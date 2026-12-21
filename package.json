@@ -1,0 +1,27 @@
+{
+  "name": "corax",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "dev:isolated": "tsx apps/runner/src/main.ts",
+    "runner:serve": "tsx apps/runner/src/main.ts --serve",
+    "codex:smoke": "tsx scripts/codex-smoke.ts",
+    "desktop-ui:dev": "npm --workspace @corax/desktop-ui run dev",
+    "tauri:dev": "tauri dev --config src-tauri/tauri.conf.json",
+    "tauri:build": "tauri build --config src-tauri/tauri.conf.json",
+    "typecheck": "npm run typecheck:runner && npm run typecheck:desktop-ui",
+    "typecheck:runner": "tsc --noEmit -p apps/runner/tsconfig.json",
+    "typecheck:desktop-ui": "tsc --noEmit -p apps/desktop-ui/tsconfig.json",
+    "build": "npm run build --workspace @corax/desktop-ui"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/ws": "^8.5.13",
+    "@tauri-apps/cli": "^2.13.1",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "ws": "^8.18.0"
+  }
+}

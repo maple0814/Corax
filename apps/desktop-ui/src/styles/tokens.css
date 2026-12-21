@@ -1,0 +1,34 @@
+:root {
+  color-scheme: dark;
+  --color-canvas: #0f0e0d;
+  --color-surface: #141311;
+  --color-surface-raised: #191816;
+  --color-surface-active: #211f1c;
+  --color-border: rgba(255, 248, 238, 0.09);
+  --color-border-strong: rgba(255, 248, 238, 0.16);
+  --color-ink: #f2eee8;
+  --color-ink-soft: #d0cbc3;
+  --color-muted: #9d9890;
+  --color-faint: #716d67;
+  --color-accent: #7fcdd6;
+  --color-accent-strong: #a3e4e8;
+  --color-accent-ink: #081416;
+  --color-success: #83d7a1;
+  --color-warning: #e5b86f;
+  --color-danger: #eb827d;
+  --color-focus: #a3e4e8;
+  --font-ui: "IBM Plex Sans", "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SFMono-Regular", "Cascadia Code", ui-monospace, monospace;
+  --radius-sm: 2px;
+  --radius-md: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --rail-width: 176px;
+  --activity-width: 232px;
+}

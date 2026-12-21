@@ -1,0 +1,141 @@
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeSync } from "node:fs";
+import { join } from "node:path";
+
+export type AssetOwner = "corax_owned" | "shared" | "external" | "user_data";
+
+export type AssetRecord = {
+  assetId: string;
+  assetType: string;
+  scope: "app" | "user" | "workspace" | "system" | "remote";
+  locator: string;
+  createdBy: string;
+  createdAt: string;
+  owner: AssetOwner;
+  creationIntentId: string;
+  expectedIdentity?: Record<string, string | number | null>;
+  permissions?: string;
+  dependencies: string[];
+  cleanupPolicy: string;
+  userData: boolean;
+  secretBearing: boolean;
+  status: "planned" | "created" | "removed" | "failed";
+};
+
+export type InstanceManifest = {
+  schemaVersion: 1;
+  instanceId: string;
+  coraxVersion: string;
+  mode: "dev-isolated";
+  workspace: string;
+  instanceDir: string;
+  createdAt: string;
+  assets: AssetRecord[];
+};
+
+export type DevInstance = {
+  manifestPath: string;
+  manifest: InstanceManifest;
+  createdCoraxDir: boolean;
+  createdDevDir: boolean;
+};
+
+function atomicWriteJson(path: string, value: unknown): void {
+  const tempPath = `${path}.${process.pid}.tmp`;
+  const content = `${JSON.stringify(value, null, 2)}\n`;
+  let fd: number | undefined;
+  try {
+    fd = openSync(tempPath, "w", 0o600);
+    writeSync(fd, content, undefined, "utf8");
+    fsyncSync(fd);
+    closeSync(fd);
+    fd = undefined;
+    renameSync(tempPath, path);
+  } catch (error) {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch { /* Retain the original write failure. */ }
+    }
+    try { unlinkSync(tempPath); } catch { /* Preserve the original manifest write error. */ }
+    throw error;
+  }
+}
+
+function newInstanceId(): string {
+  const stamp = new Date().toISOString().replaceAll(/[-:.TZ]/g, "");
+  return `dev-${stamp}-${process.pid}`;
+}
+
+export function createDevInstance(options: {
+  projectRoot: string;
+  workspace: string;
+  coraxVersion: string;
+  instanceId?: string;
+}): DevInstance {
+  const coraxDir = join(options.projectRoot, ".corax");
+  const devDir = join(coraxDir, "dev");
+  const instanceId = options.instanceId ?? newInstanceId();
+  const instanceDir = join(devDir, instanceId);
+  const createdCoraxDir = !exists(coraxDir);
+  const createdDevDir = !exists(devDir);
+  mkdirSync(instanceDir, { recursive: true, mode: 0o700 });
+
+  const manifest: InstanceManifest = {
+    schemaVersion: 1,
+    instanceId,
+    coraxVersion: options.coraxVersion,
+    mode: "dev-isolated",
+    workspace: options.workspace,
+    instanceDir,
+    createdAt: new Date().toISOString(),
+    assets: [
+      {
+        assetId: `${instanceId}:instance-dir`,
+        assetType: "temporary_directory",
+        scope: "app",
+        locator: instanceDir,
+        createdBy: `corax/${options.coraxVersion}`,
+        createdAt: new Date().toISOString(),
+        owner: "corax_owned",
+        creationIntentId: `${instanceId}:bootstrap`,
+        dependencies: [],
+        cleanupPolicy: "remove_after_process_tree_is_stopped",
+        userData: false,
+        secretBearing: false,
+        status: "created",
+      },
+    ],
+  };
+  const manifestPath = join(instanceDir, "manifest.json");
+  try {
+    atomicWriteJson(manifestPath, manifest);
+    return { manifestPath, manifest, createdCoraxDir, createdDevDir };
+  } catch (error) {
+    try { rmdirSync(instanceDir); } catch { /* Retain any unexpected file in the instance directory. */ }
+    try { if (createdDevDir && readdirSync(devDir).length === 0) rmdirSync(devDir); } catch { /* Shared directory remains untouched. */ }
+    try { if (createdCoraxDir && readdirSync(coraxDir).length === 0) rmdirSync(coraxDir); } catch { /* Shared directory remains untouched. */ }
+    throw error;
+  }
+}
+
+export function registerAsset(instance: DevInstance, asset: AssetRecord): DevInstance {
+  const manifest = { ...instance.manifest, assets: [...instance.manifest.assets, asset] };
+  atomicWriteJson(instance.manifestPath, manifest);
+  return { ...instance, manifest };
+}
+
+export function updateAsset(
+  instance: DevInstance,
+  assetId: string,
+  update: Partial<AssetRecord>,
+): DevInstance {
+  const assetIndex = instance.manifest.assets.findIndex((asset) => asset.assetId === assetId);
+  if (assetIndex < 0) throw new Error(`asset is not registered: ${assetId}`);
+  const assets = [...instance.manifest.assets];
+  assets[assetIndex] = { ...assets[assetIndex], ...update };
+  const manifest = { ...instance.manifest, assets };
+  atomicWriteJson(instance.manifestPath, manifest);
+  return { ...instance, manifest };
+}
+
+function exists(path: string): boolean {
+  return existsSync(path);
+}
