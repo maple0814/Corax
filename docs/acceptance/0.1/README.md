@@ -15,7 +15,7 @@
 | `CP-0.1-03` 启动/失败/退出清理 | `done` | Runner composition file 现为 294 行；manifest、transport、SessionService、TurnService 各有清晰所有者。fake app-server 覆盖 bind failure、process/listener manifest failure、shutdown manifest failure、Codex stop failure、active turn 崩溃和正常清理。`npm run test` 32 项通过、`npm run typecheck` 通过。 |
 | `CP-0.1-04` UI reducer/事件时序 | `done` | UI 事件归并已从 `App.tsx` 抽离；补齐 6 项 reducer 测试，覆盖去重、迟到旧 turn/旧 session、事件与 command result 乱序、停止请求态和未知 payload 字段。 |
 | `CP-0.1-05` 质量门禁 | `done` | 根目录提供 `lint`、`format`、`format:check`；43 项测试、TypeScript 检查、UI build、ESLint、Prettier、Rust fmt/check 和 macOS Tauri release binary build 均通过。 |
-| `CP-0.1-06` Codex + macOS Tauri | `in_progress` | [真实 Codex CLI smoke](./cli-smoke-2026-12-21.md) 通过：同 thread 连续两轮、两轮增量文本校验、进程和实例清理均通过；[Tauri build/launch check](./tauri-build-2026-12-21.md) 证明 release build、Vite、Runner health 和开发退出清理通过。仍需实际 Tauri GUI 两轮交互、停止顺序和窗口退出进程树证据。 |
+| `CP-0.1-06` Codex + macOS Tauri | `in_progress` | [真实 Codex CLI smoke](./cli-smoke-2026-12-21.md) 通过：同 thread 连续两轮、两轮增量文本校验、进程和实例清理均通过；[Tauri build/launch check](./tauri-build-2026-12-21.md) 证明 release build、Vite、Runner health 和开发退出清理通过；[UI browser smoke](./ui-browser-smoke-2026-12-21.md) 通过同 thread 两轮和停止顺序。仍需实际 Tauri GUI accessibility/window process-tree evidence。 |
 | `CP-0.1-07` 发布门禁 | `not_started` | 所有适用验收项通过后才能执行。 |
 
 ## 验收矩阵
@@ -28,11 +28,11 @@
 | `01-PROTOCOL` | `pass` | envelope 版本/字段/长度、事件序号、未知 payload 字段和 UI event 去重测试通过 | — |
 | `01-SESSION` | `pass` | requestId 同 payload replay、冲突 payload 拒绝和单 thread turn 生命周期测试通过 | 真实 app-server 同 thread 连续两轮 smoke 通过，见 [证据](./cli-smoke-2026-12-21.md) |
 | `01-TURN` | `pass` | active turn gate、迟到 terminal、不确定 start 和终态/UI command result 乱序测试通过 | 真实 app-server 两轮顺序完成；UI 实际交互仍由 `01-DESKTOP` 追踪 |
-| `01-INTERRUPT` | `not_run` | reducer 和 Runner 的中断失败回归通过；真实停止操作仍待 Tauri GUI 验证 | macOS GUI 的“请求停止 → Codex 终态”顺序尚未运行 |
+| `01-INTERRUPT` | `not_run` | reducer、Runner 和共享 React UI 的中断顺序回归通过，见 [UI smoke](./ui-browser-smoke-2026-12-21.md)；原生 Tauri GUI 仍待验证 | macOS Tauri GUI 的“请求停止 → Codex 终态”顺序尚未运行 |
 | `01-FAILURE` | `not_run` | fake executable 覆盖 Codex 缺失、initialize RPC 拒绝、启动前崩溃和启动后非零退出；Runner 启动清理通过 | 真实 CLI 认证失败场景未运行，也未做隔离凭据故障注入 |
 | `01-CLEANUP` | `not_run` | fake child shutdown、失败保留 manifest 和真实 smoke app-server 清理通过 | GUI 退出前后进程树、listener 和 Tauri Runner 清理尚未实测 |
 | `01-SECURITY` | `pass` | loopback/Origin/token、read-only 参数、凭据脱敏和协议长度测试通过；smoke 只保留脱敏摘要 | — |
-| `01-DESKTOP` | `not_run` | — | macOS Tauri 两轮、stream、stop、关闭清理完整记录 |
+| `01-DESKTOP` | `not_run` | 共享 UI browser smoke 已通过 | macOS Tauri accessibility 两轮、stream、stop、关闭进程树完整记录 |
 
 ## 已复现并关闭的生命周期问题
 
