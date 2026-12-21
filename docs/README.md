@@ -2,7 +2,7 @@
 
 Corax 的远期愿景是成为独立的 AI 集成中心。Corax 只发布 macOS 和 Windows 桌面版本，不提供独立 Web 产品。移动端不属于当前或已排期范围，未来如果需要移动端，只考虑作为远程调用入口。Corax 0.1 提供 macOS 开发态桌面 GUI，以对话工作台接管本机 Codex CLI；参考 OMO 的交互方向，但运行时、协议、配置和清理边界都由 Corax 自己实现。
 
-当前版本仍以 0.1 的验收为准。第二阶段的详细开发计划见 [PLAN_0.2.md](./PLAN_0.2.md)，完整版本路线见 [PHASE_PLAN.md](./PHASE_PLAN.md)。后续开发必须遵守 [ENGINEERING_STANDARDS.md](./ENGINEERING_STANDARDS.md) 和根目录 [AGENTS.md](../AGENTS.md) 中的工程入口规则。
+当前版本仍以 0.1 的验收为准。完整的产品和工程开发计划见 [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md)；当前版本计划见 [PLAN_0.1.md](./PLAN_0.1.md) 和 [PLAN_0.2.md](./PLAN_0.2.md)，阶段路线见 [PHASE_PLAN.md](./PHASE_PLAN.md)。后续开发必须遵守 [ENGINEERING_STANDARDS.md](./ENGINEERING_STANDARDS.md) 和根目录 [AGENTS.md](../AGENTS.md) 中的工程入口规则。
 
 当前界面支持连续对话、增量回复、停止运行、连接状态和实时活动记录。0.1 把 Codex thread 固定在 `read-only` sandbox 与 `on-request` approval policy，避免没有审批界面时改写工作区。它使用 `codex app-server` 的 stdio JSON-RPC，不解析 TUI 文本，也不安装 OMO 或其他全局插件。
 
@@ -16,16 +16,20 @@ Corax/
 ├── apps/
 │   ├── desktop-ui/      # Tauri WebView 界面，React + TypeScript
 │   └── runner/          # 本地执行服务，Node.js + TypeScript
+├── packages/
+│   └── protocol/        # UI/Runner 共用 Corax 协议
 ├── src-tauri/           # 桌面窗口和 Runner 进程监督
 ├── scripts/             # 开发和验证脚本
 ├── docs/                # 项目文档的统一入口
 │   ├── README.md
 │   ├── ENGINEERING_STANDARDS.md
 │   ├── PHASE_PLAN.md
+│   ├── DEVELOPMENT_PLAN.md
 │   ├── PLAN_0.1.md
 │   ├── PLAN_0.2.md
 │   ├── spec/            # 严格规范
 │   ├── decisions/       # 决策记录
+│   ├── acceptance/      # 各版本脱敏验收证据索引
 │   └── assets/          # 文档图片
 ├── package.json         # workspace 和桌面开发命令
 └── tsconfig.base.json   # 共享 TypeScript 编译选项
@@ -40,10 +44,15 @@ UI 内部按 `app/`、`i18n/`、`runner/`、`styles/` 组织。Runner 内部按 
 | [工程规范](./ENGINEERING_STANDARDS.md) | 模块职责、依赖方向、编码约束和质量门禁 |
 | [严格规范](./spec/SPEC.md) | 安装、探针、插件、资产和卸载约束 |
 | [阶段路线](./PHASE_PLAN.md) | 各版本边界、依赖和交付定义 |
+| [完整开发计划](./DEVELOPMENT_PLAN.md) | Corax 的产品内核、Context、Memory、Harness、编排、扩展和 0.x 版本执行计划 |
 | [0.1 实施计划](./PLAN_0.1.md) | 第一版桌面对话闭环和验收 |
 | [0.2 开发计划](./PLAN_0.2.md) | 工具活动、审批和安全边界 |
+| [0.1 验收记录](./acceptance/0.1/README.md) | 0.1 验收矩阵状态与可复现证据索引 |
 | [Codex 传输决策](./decisions/0001-codex-transport.md) | 已验证的 stdio 接入方式 |
 | [桌面目录决策](./decisions/0002-desktop-project-structure.md) | 桌面产品边界和文档归档规则 |
+| [首版 Codex 范围决策](./decisions/0003-first-codex-version-scope.md) | 单一 Codex Harness 基线和后续 Planner/Executor 拆分选项 |
+| [共享协议包决策](./decisions/0004-shared-protocol-package.md) | command/event 契约由 UI 和 Runner 共用单一类型定义 |
+| [requestId 幂等决策](./decisions/0005-runner-request-idempotency.md) | Runner 对重放 command 的去重窗口和冲突处理 |
 
 ## 启动桌面工作台
 

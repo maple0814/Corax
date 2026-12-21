@@ -1,5 +1,18 @@
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeSync } from "node:fs";
-import { join } from "node:path";
+import {
+  closeSync,
+  fsyncSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  realpathSync,
+  readdirSync,
+  renameSync,
+  rmdirSync,
+  statSync,
+  unlinkSync,
+  writeSync,
+} from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 
 export type AssetOwner = "corax_owned" | "shared" | "external" | "user_data";
 
@@ -33,11 +46,18 @@ export type InstanceManifest = {
 };
 
 export type DevInstance = {
+  projectRoot: string;
   manifestPath: string;
   manifest: InstanceManifest;
   createdCoraxDir: boolean;
   createdDevDir: boolean;
 };
+
+const INSTANCE_ID_PATTERN = /^dev-[A-Za-z0-9-]{1,96}$/;
+
+export function isValidInstanceId(value: string): boolean {
+  return INSTANCE_ID_PATTERN.test(value);
+}
 
 function atomicWriteJson(path: string, value: unknown): void {
   const tempPath = `${path}.${process.pid}.tmp`;
@@ -52,9 +72,17 @@ function atomicWriteJson(path: string, value: unknown): void {
     renameSync(tempPath, path);
   } catch (error) {
     if (fd !== undefined) {
-      try { closeSync(fd); } catch { /* Retain the original write failure. */ }
+      try {
+        closeSync(fd);
+      } catch {
+        /* Retain the original write failure. */
+      }
     }
-    try { unlinkSync(tempPath); } catch { /* Preserve the original manifest write error. */ }
+    try {
+      unlinkSync(tempPath);
+    } catch {
+      /* Preserve the original manifest write error. */
+    }
     throw error;
   }
 }
@@ -70,13 +98,44 @@ export function createDevInstance(options: {
   coraxVersion: string;
   instanceId?: string;
 }): DevInstance {
-  const coraxDir = join(options.projectRoot, ".corax");
+  const projectRoot = realpathSync(options.projectRoot);
+  if (!statSync(projectRoot).isDirectory())
+    throw new Error("project root must be a directory");
+  const coraxDir = join(projectRoot, ".corax");
   const devDir = join(coraxDir, "dev");
   const instanceId = options.instanceId ?? newInstanceId();
+  if (!isValidInstanceId(instanceId))
+    throw new Error("invalid Corax instance id");
   const instanceDir = join(devDir, instanceId);
-  const createdCoraxDir = !exists(coraxDir);
-  const createdDevDir = !exists(devDir);
-  mkdirSync(instanceDir, { recursive: true, mode: 0o700 });
+  if (
+    resolve(dirname(instanceDir)) !== resolve(devDir) ||
+    basename(instanceDir) !== instanceId
+  ) {
+    throw new Error("Corax instance directory escaped its managed root");
+  }
+
+  const createdCoraxDir = createOrValidateDirectory(coraxDir);
+  let createdDevDir = false;
+  try {
+    createdDevDir = createOrValidateDirectory(devDir);
+    mkdirSync(instanceDir, { mode: 0o700 });
+  } catch (error) {
+    if (createdDevDir) {
+      try {
+        rmdirSync(devDir);
+      } catch {
+        /* Retain a directory that changed during creation. */
+      }
+    }
+    if (createdCoraxDir) {
+      try {
+        rmdirSync(coraxDir);
+      } catch {
+        /* Retain a directory that changed during creation. */
+      }
+    }
+    throw error;
+  }
 
   const manifest: InstanceManifest = {
     schemaVersion: 1,
@@ -107,17 +166,57 @@ export function createDevInstance(options: {
   const manifestPath = join(instanceDir, "manifest.json");
   try {
     atomicWriteJson(manifestPath, manifest);
-    return { manifestPath, manifest, createdCoraxDir, createdDevDir };
+    return {
+      projectRoot,
+      manifestPath,
+      manifest,
+      createdCoraxDir,
+      createdDevDir,
+    };
   } catch (error) {
-    try { rmdirSync(instanceDir); } catch { /* Retain any unexpected file in the instance directory. */ }
-    try { if (createdDevDir && readdirSync(devDir).length === 0) rmdirSync(devDir); } catch { /* Shared directory remains untouched. */ }
-    try { if (createdCoraxDir && readdirSync(coraxDir).length === 0) rmdirSync(coraxDir); } catch { /* Shared directory remains untouched. */ }
+    try {
+      rmdirSync(instanceDir);
+    } catch {
+      /* Retain any unexpected file in the instance directory. */
+    }
+    try {
+      if (createdDevDir && readdirSync(devDir).length === 0) rmdirSync(devDir);
+    } catch {
+      /* Shared directory remains untouched. */
+    }
+    try {
+      if (createdCoraxDir && readdirSync(coraxDir).length === 0)
+        rmdirSync(coraxDir);
+    } catch {
+      /* Shared directory remains untouched. */
+    }
     throw error;
   }
 }
 
-export function registerAsset(instance: DevInstance, asset: AssetRecord): DevInstance {
-  const manifest = { ...instance.manifest, assets: [...instance.manifest.assets, asset] };
+function createOrValidateDirectory(path: string): boolean {
+  try {
+    mkdirSync(path, { mode: 0o700 });
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    const info = lstatSync(path);
+    if (info.isSymbolicLink() || !info.isDirectory())
+      throw new Error(`managed directory is not a real directory: ${path}`, {
+        cause: error,
+      });
+    return false;
+  }
+}
+
+export function registerAsset(
+  instance: DevInstance,
+  asset: AssetRecord,
+): DevInstance {
+  const manifest = {
+    ...instance.manifest,
+    assets: [...instance.manifest.assets, asset],
+  };
   atomicWriteJson(instance.manifestPath, manifest);
   return { ...instance, manifest };
 }
@@ -127,15 +226,13 @@ export function updateAsset(
   assetId: string,
   update: Partial<AssetRecord>,
 ): DevInstance {
-  const assetIndex = instance.manifest.assets.findIndex((asset) => asset.assetId === assetId);
+  const assetIndex = instance.manifest.assets.findIndex(
+    (asset) => asset.assetId === assetId,
+  );
   if (assetIndex < 0) throw new Error(`asset is not registered: ${assetId}`);
   const assets = [...instance.manifest.assets];
   assets[assetIndex] = { ...assets[assetIndex], ...update };
   const manifest = { ...instance.manifest, assets };
   atomicWriteJson(instance.manifestPath, manifest);
   return { ...instance, manifest };
-}
-
-function exists(path: string): boolean {
-  return existsSync(path);
 }

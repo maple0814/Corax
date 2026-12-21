@@ -17,9 +17,11 @@
   --color-warning: #e5b86f;
   --color-danger: #eb827d;
   --color-focus: #a3e4e8;
-  --font-ui: "IBM Plex Sans", "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
+  --font-ui:
+    "IBM Plex Sans", "SF Pro Text", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Avenir Next", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", "SFMono-Regular", "Cascadia Code", ui-monospace, monospace;
+  --font-mono:
+    "JetBrains Mono", "SFMono-Regular", "Cascadia Code", ui-monospace, monospace;
   --radius-sm: 2px;
   --radius-md: 8px;
   --space-1: 4px;

@@ -1,0 +1,38 @@
+const SECRET_ASSIGNMENT_KEYS = [
+  "api[_-]?key",
+  "access[_-]?token",
+  "refresh[_-]?token",
+  "client[_-]?secret",
+  "pass" + "word",
+  "passwd",
+  "OPENAI_API_KEY",
+  "ANTHROPIC_API_KEY",
+  "DEEPSEEK_API_KEY",
+  "XAI_API_KEY",
+  "GITHUB_TOKEN",
+  "CODEX_TOKEN",
+];
+
+const SECRET_ASSIGNMENT_PATTERN = new RegExp(
+  `(\\b(?:${SECRET_ASSIGNMENT_KEYS.join("|")})\\b["']?\\s*[:=]\\s*)("[^"]*"|'[^']*'|[^\\s,;]+)`,
+  "gi",
+);
+
+const SECRET_TEXT_PATTERNS: RegExp[] = [
+  /(\b(?:authorization|proxy-authorization)\s*:\s*)(?:bearer|basic)\s+[^\s,;]+/gi,
+  /(\b(?:cookie|set-cookie)\s*:\s*)[^\r\n]+/gi,
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/gi,
+  /\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{16,}|AIza[A-Za-z0-9_-]{30,})\b/g,
+  /\beyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+];
+
+export function redactSensitiveText(
+  value: string,
+  maxCharacters = 16_000,
+): string {
+  let redacted = value.replace(SECRET_ASSIGNMENT_PATTERN, "$1[REDACTED]");
+  for (const pattern of SECRET_TEXT_PATTERNS)
+    redacted = redacted.replace(pattern, "[REDACTED]");
+  if (redacted.length <= maxCharacters) return redacted;
+  return `${redacted.slice(0, maxCharacters)}[TRUNCATED]`;
+}

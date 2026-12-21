@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "tsx src/main.ts --serve",
+    "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@corax/protocol": "0.1.0",
     "ws": "^8.18.0"
   }
 }

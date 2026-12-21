@@ -4,6 +4,8 @@
 
 Corax 0.1 的唯一交付目标是：在 macOS 本机通过 Tauri 桌面窗口中的对话工作台接管一个 Codex CLI 会话，完成连续两轮对话、流式显示 agent 文本、停止运行，并在进程退出时可靠清理 Corax 自己创建的子进程。Corax 的发布平台范围是 macOS 和 Windows 桌面端，移动端不属于本项目范围。
 
+0.1 只支持一个本地 Codex app-server Harness，不引入 Claude Code、DeepSeek API worker、其他 Provider 或 Harness，也不宣称已实现最终版的 Planner/Executor 分离。最终角色分离、计划审阅和可替换执行配置仍是 Corax 产品目标；首版边界和可调整路线见 [决策 0003](./decisions/0003-first-codex-version-scope.md)。
+
 0.1 是 macOS 本地开发形态，包含可启动的 Tauri 桌面 GUI，但不是安装器或可分发的自包含桌面包。它只运行隔离探针和项目内的本地 Runner，不写全局配置、不安装插件、不注册启动项、不创建长期凭据，也不依赖 `oh-my-openagent`。
 
 严格的侵入性资产和卸载约束位于 [spec/SPEC.md](./spec/SPEC.md)。0.1 必须在启动 Codex app-server 和绑定 Runner listener 前，把对应资产的 intent 写入本次实例 manifest；关闭失败时保留 manifest 并报告未完成，不得扩大清理范围。本版的验收验证针对本次运行创建的进程、listener 和临时目录。完整卸载状态机、独立卸载验证器以及卸载终态 `clean` 属于未来引入安装器或其他宿主侵入能力时的门禁，不能由 0.1 的运行退出清理替代。
@@ -63,6 +65,8 @@ Codex app-server
 ## 5. 任务顺序
 
 Tauri 2 开发壳、主窗口、开发启动编排及 macOS release binary 已纳入 0.1。Corax 的后续桌面发布目标是 macOS 和 Windows，不提供自包含 Runner sidecar 或系统安装器。
+
+0.1 的所有 `requestId` 都是逻辑 command 的幂等键：客户端对同一 command 重试时复用 ID。Runner 的 replay ledger、容量上限、TTL 和冲突错误遵守 [决策 0005](./decisions/0005-runner-request-idempotency.md)。Runner 重启后不自动重放未确认命令；不可确定的 `turn/start` 或中断结果必须保留为不确定/恢复状态，不能复位为可再次执行。
 
 ### Task 0：建立项目骨架和严格边界
 
@@ -178,19 +182,39 @@ runner.exited
 
 ### Task 5：0.1 证据和发布检查
 
-必须保存以下本地证据：
+必须为 20.2 的验收矩阵生成 `docs/acceptance/0.1/` 证据索引。每项记录采用 `check_id / requirement / command_or_manual_steps / environment_and_version / expected_result / observed_result / evidence_path_or_hash / status` 字段；状态只能是 `pass`、`fail`、`blocked` 或 `not_run`。不得把源码存在或命令未运行记为 `pass`。
+
+必须保存以下脱敏证据：
 
 - `codex-smoke` 的脱敏输出；
-- CLI/schema 版本；
+- Corax、Node、Rust、Codex CLI/app-server/schema 版本；
 - 两轮连续对话输出；
 - 并发 turn 拒绝或排队结果；
 - stop requested 与终态的区别；
-- Codex 缺失、认证失败、崩溃和非零退出结果；
+- Codex 缺失、启动/初始化失败、认证失败、崩溃和非零退出结果；
 - 进程树清理前后结果；
 - 未知事件字段兼容结果；
-- isolated 资产 manifest 和清理验证结果。
+- isolated 资产 manifest 和清理验证结果；
+- requestId 同 payload 重放结果、payload 冲突结果和 ledger 满载结果；
+- `npm run test`、`npm run typecheck`、`npm run build`、`npm run lint`、`npm run format:check`、Rust check/build 结果。
 
-证据不得包含 token、cookie、私钥、完整环境变量或未脱敏的认证信息。
+证据不得包含 token、cookie、私钥、完整环境变量、未经脱敏的 workspace 用户路径或认证错误原文。大体积原始输出和截图保存在项目外，并在索引中注明 SHA-256；只有脱敏摘要、测试 fixture 和必要的非敏感版本信息进入 Git。
+
+### Task 5.1：验收矩阵和关键路径
+
+| ID | 验收场景 | 通过条件 |
+|---|---|---|
+| `01-ENV` | 工具版本 | 目标环境和 Codex/app-server/schema 版本已记录且无凭据 |
+| `01-PROTOCOL` | Corax 协议边界 | 错误版本、畸形/超长消息、未知字段、event 去重都得到预期结果 |
+| `01-SESSION` | session 与 request 重放 | 重放相同 `session.create` 不多建 thread；冲突 payload 不调用 Codex |
+| `01-TURN` | turn 关联 | 第二个 active turn 被拒；陈旧或重复终态不更改新 turn；连续两轮同 thread 完成 |
+| `01-INTERRUPT` | 停止状态 | 先 `interrupt_requested`，后在 Codex 确认终态时转为 `interrupted`；RPC 失败不伪报完成 |
+| `01-FAILURE` | 进程和协议失败 | spawn、initialize、RPC、非零退出、崩溃均有稳定错误码且不遗留 listener/子进程 |
+| `01-CLEANUP` | 清理 | 清理只针对本次 instance；成功后无孤儿；失败时 manifest 和失败报告保留 |
+| `01-SECURITY` | 本地边界 | loopback、Origin、subprotocol token、workspace read-only 与日志脱敏检查通过 |
+| `01-DESKTOP` | macOS Tauri GUI | 同 thread 两轮、流式渲染、停止状态顺序和退出清理实际验证 |
+
+每项至少包含一条机器可重复测试，或在明确标为人工场景的条目中附完整操作步骤和观察结果。fake app-server 测试不得替代 `01-DESKTOP`；CLI smoke 不得替代 UI 事件和停止状态验收。
 
 ## 6. 依赖关系
 
@@ -228,3 +252,5 @@ Task 1 未通过前，不开始 Task 4。Task 0 的严格边界门禁未通过�
 - 0.4：Tauri 桌面交付；
 - 0.5：Plan 审阅、本地 DAG 和流程图；
 - 后续桌面版本：Windows 支持、更多 provider 和远程 Runner。移动端不在发布计划内。
+
+实际开发按 [DEVELOPMENT_PLAN.md 第 21 节](./DEVELOPMENT_PLAN.md) 的三小时检查点执行。真实 Codex、macOS Tauri 或退出进程证据受当前主机状态影响时，必须保留 `blocked`/`not_run` 状态并继续补齐；不能因为已完成代码而越过 Task 5。

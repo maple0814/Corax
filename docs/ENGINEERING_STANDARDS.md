@@ -17,10 +17,11 @@
 1. 用户明确的产品边界和安全要求；
 2. [spec/SPEC.md](./spec/SPEC.md) 的资产、探针、卸载和 fail-closed 规则；
 3. [PHASE_PLAN.md](./PHASE_PLAN.md) 的总体路线和版本前置条件；
-4. 本文的工程结构和质量门禁；
-5. 当前版本计划，例如 [PLAN_0.1.md](./PLAN_0.1.md) 和 [PLAN_0.2.md](./PLAN_0.2.md)；
-6. `docs/decisions/` 中已批准的决策记录；
-7. 代码中的局部实现。
+4. [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md) 的产品内核、目标架构和跨阶段门禁；
+5. 本文的工程结构和质量门禁；
+6. 当前版本计划，例如 [PLAN_0.1.md](./PLAN_0.1.md) 和 [PLAN_0.2.md](./PLAN_0.2.md)；
+7. `docs/decisions/` 中已批准的决策记录；
+8. 代码中的局部实现。
 
 无法确认的行为必须停止并形成决策记录，不能用猜测填补协议、权限或资源归属。
 
@@ -58,6 +59,8 @@ Corax/
 │           ├── protocol/         # command/event envelope 和边界解码
 │           ├── codex/            # Codex app-server adapter
 │           └── isolation/        # manifest、intent 和 cleanup
+├── packages/
+│   └── protocol/                 # UI 与 Runner 共用的 Corax command/event 契约
 ├── scripts/                      # 可重复运行的开发、探针和质量脚本
 ├── docs/
 │   ├── README.md                 # 文档索引、目录说明和启动方式
@@ -71,7 +74,7 @@ Corax/
 └── src-tauri/                    # 只负责窗口、进程生命周期和平台适配
 ```
 
-后续按实际功能引入目录，不提交空占位。UI 的 `components/` 放无业务副作用的复用视图，`features/` 放 conversation、activity、approval 等业务切片，`hooks/` 放生命周期适配，`protocol/` 放边界解码。Runner 的 `domain/` 放领域状态机，`transport/` 放连接管理，`observability/` 放脱敏诊断。需要共享契约时再引入 `packages/protocol/`。
+后续按实际功能引入目录，不提交空占位。UI 的 `components/` 放无业务副作用的复用视图，`features/` 放 conversation、activity、approval 等业务切片，`hooks/` 放生命周期适配。Runner 的 `domain/` 放领域状态机，`transport/` 放连接管理，`observability/` 放脱敏诊断。UI 与 Runner 共同使用的命令和事件契约只能定义在 `packages/protocol/`，应用内路径只允许保留兼容 re-export，不得复制一套类型。
 
 产品说明、规范、阶段计划、决策和文档图片 MUST 统一位于 `docs/`。根目录仅保留自动发现所需的 `AGENTS.md` 开发入口和工程文件，不再创建独立 `doc/`、`spec/` 或 Web 应用目录。本次目录决策见 [0002-desktop-project-structure.md](./decisions/0002-desktop-project-structure.md)。
 

@@ -1,6 +1,8 @@
 export type Language = "zh-CN" | "en-US";
 
-export const defaultLanguage: Language = import.meta.env.DEV ? "zh-CN" : "en-US";
+export const defaultLanguage: Language = import.meta.env.DEV
+  ? "zh-CN"
+  : "en-US";
 
 const messages = {
   "zh-CN": {
@@ -31,7 +33,8 @@ const messages = {
     codexReadOnly: "Codex app-server · 只读",
     dismissError: "关闭错误",
     startWithWorkspace: "从工作区开始",
-    emptyDescription: "让 Codex 检查、解释或改进项目。Corax 会保留完整对话，并把运行状态放在手边。",
+    emptyDescription:
+      "让 Codex 检查、解释或改进项目。Corax 会保留完整对话，并把运行状态放在手边。",
     summarizeWorkspace: "总结这个工作区",
     findImprovement: "找一个值得改进的地方",
     explainRunning: "解释当前运行内容",
@@ -40,6 +43,9 @@ const messages = {
     messagePlaceholderConnecting: "连接本地 Runner 后即可开始……",
     composerHint: "Enter 发送 · Shift + Enter 换行",
     stop: "停止",
+    stopPending: "等待 Codex 停止",
+    startingTurn: "正在启动",
+    turnStateUnknown: "状态待确认",
     send: "发送",
     liveTrace: "实时轨迹",
     activity: "活动",
@@ -104,7 +110,8 @@ const messages = {
     codexReadOnly: "Codex app-server · read-only",
     dismissError: "Dismiss error",
     startWithWorkspace: "Start with the workspace.",
-    emptyDescription: "Ask Codex to inspect, explain, or improve the project. Corax keeps the conversation visible and the execution state close at hand.",
+    emptyDescription:
+      "Ask Codex to inspect, explain, or improve the project. Corax keeps the conversation visible and the execution state close at hand.",
     summarizeWorkspace: "Summarize this workspace",
     findImprovement: "Find one useful improvement",
     explainRunning: "Explain what is running",
@@ -113,6 +120,9 @@ const messages = {
     messagePlaceholderConnecting: "Connect the local Runner to start…",
     composerHint: "Enter to send · Shift + Enter for a new line",
     stop: "Stop",
+    stopPending: "Waiting for Codex to stop",
+    startingTurn: "Starting",
+    turnStateUnknown: "Status needs confirmation",
     send: "Send",
     liveTrace: "Live trace",
     activity: "Activity",
@@ -151,10 +161,11 @@ const messages = {
   },
 } as const;
 
-export type TranslationKey = keyof typeof messages["en-US"];
+export type TranslationKey = keyof (typeof messages)["en-US"];
 
 export function translate(language: Language, key: TranslationKey): string {
   return messages[language][key];
 }
 
-export const languageLabel = (language: Language): string => language === "zh-CN" ? "中文" : "EN";
+export const languageLabel = (language: Language): string =>
+  language === "zh-CN" ? "中文" : "EN";

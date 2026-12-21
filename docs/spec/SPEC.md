@@ -1,12 +1,112 @@
-# Corax 严格安装、探针、插件与卸载规范
+# Corax 安全、执行、探针、插件与卸载规范
 
 <!-- Canonical specification path: ./docs/spec/SPEC.md -->
 
 **状态：Normative / 强制规范**
 
-本文中的 `MUST`、`MUST NOT`、`SHOULD`、`SHOULD NOT` 和 `MAY` 具有规范含义。任何安装器、探针、Runner、插件、桌面壳、更新器或未来的远程组件，都必须遵守本文。
+**规范修订版本：0.3**
 
-本文为整个 Corax 项目及其后续组件制定长期约束，不表示下列所有资产类型或卸载机制都已在 Corax 0.1 中实现。Corax 的发布平台范围是 macOS 和 Windows 桌面端。移动端不属于当前或已排期范围，未来若支持移动端，只能作为远程调用入口。0.1 仅提供 macOS 开发态桌面 GUI 和本次运行的本地 Runner/Codex app-server/listener 生命周期；其退出清理不等同于完整卸载，也不得将运行实例清理报告为卸载终态 `clean`。0.1 的具体交付范围见 [PLAN_0.1.md](../PLAN_0.1.md)。
+本文中的 `MUST`、`MUST NOT`、`SHOULD`、`SHOULD NOT` 和 `MAY` 具有规范含义。任何安装器、探针、Runner、编排器、Harness adapter、插件、桌面壳、更新器或未来的远程组件，都必须遵守本文。
+
+本文为整个 Corax 项目及其后续组件制定长期约束，不表示下列所有资产类型、编排能力或卸载机制都已在 Corax 0.1 中实现。Corax 的发布平台范围是 macOS 和 Windows 桌面端。移动端不属于当前或已排期范围，未来若重新立项，只能作为远程调用入口。0.1 仅提供 macOS 开发态桌面 GUI 和本次运行的本地 Runner/Codex app-server/listener 生命周期；其退出清理不等同于完整卸载，也不得将运行实例清理报告为卸载终态 `clean`。0.1 的具体交付范围见 [PLAN_0.1.md](../PLAN_0.1.md)。完整产品和阶段边界见 [DEVELOPMENT_PLAN.md](../DEVELOPMENT_PLAN.md)。
+
+## 0. 产品范围、版本和术语
+
+Corax 是一个单 Agent 入口的桌面编排系统。用户只和一个顶级编排 Agent 交互；执行模型和进程是该编排器调度的执行资源，不构成互相协作、互相拥有状态的 Agent 团队。Corax MUST NOT 把“多个执行配置”实现为未经编排器和用户授权的 peer-agent 网络。
+
+首个可交付版本以一个本地 Codex app-server Harness 为唯一外部 Agent 执行基准。首版 MUST NOT 宣称支持 Claude Code、Grok CLI、DeepSeek API worker 或其他 Harness。后续接入其他模型提供方或 Harness，必须由独立版本计划、能力清单、适配器决策和测试矩阵批准。首版只接入 Codex 不得成为把 Codex 原始协议提升为 Corax 公共协议的理由。
+
+本规范区分：
+
+- **OrchestrationProfile**：顶级编排模型的模型/运行配置及只读编排能力；
+- **ExecutionProfile**：被批准计划节点引用的具体模型、Harness、工作区范围和执行能力；
+- **Harness**：执行模型运行时和工具循环的接入方式，例如 Codex app-server；
+- **Provider**：模型或 API 的提供方，例如 OpenAI、DeepSeek 或 Anthropic；
+- **PlanRevision**：不可变、可审阅、可哈希的计划版本；
+- **Run/Step**：一次已批准计划的执行实例及其步骤；
+- **RunEvent**：描述实际状态变化和外部副作用的关联事件；
+- **Context**：为一次模型调用组装的有预算输入；
+- **History**：对话和运行产生的完整、可追溯事实；
+- **Memory**：从 History 中按策略筛选、验证并跨调用保留的事实。
+
+各能力按版本计划逐步启用。长期 MUST 不能当成本版已经实现的证据；本版计划未包含的功能必须报告为未交付，不得用 UI 占位、模型 prompt 或手工流程宣称完成。
+
+## 0.1 运行期授权和编排闸门
+
+所有模型输出、Harness 输出、工作区文件、skill、MCP 响应和历史内容都属于不可信输入。模型生成的计划是提案，不是副作用授权。
+
+支持计划审阅的版本 MUST 满足以下条件：
+
+1. Planner 可以读取获准的 workspace/context 并生成 `PlanDraft`，但 MUST NOT 获得工作区写能力。
+2. 可执行计划必须固定为不可变 `PlanRevision`，包括 workspace scope、ExecutionProfile、capability、依赖、验收标准、超时和 retry policy，并计算稳定 hash。
+3. 用户批准必须绑定确切的 plan revision/hash、workspace、执行配置和 capability 集合。
+4. Runner 在每个 dispatch 前必须再次校验批准状态、hash、workspace identity、profile identity 和 capability；UI 显示“已批准”不能代替 Runner 校验。
+5. 批准只授权计划明确列出的行为。任何扩大目标、workspace、权限、网络、模型风险等级或副作用的改动，都必须生成新 revision 并重新审阅。
+6. Harness 无法证明自己满足已批准的 workspace/capability 边界时，Runner MUST 拒绝 dispatch，不得静默降级或扩大权限。
+7. 重复或重放的批准/dispatch 请求必须幂等，不能创建第二个 Run 或重复执行同一副作用。
+
+Corax command 的 `requestId` 是逻辑命令的幂等键，客户端超时后重试同一命令时 MUST 复用原 ID。每个 Runner 实例必须维护有大小和 TTL 上限的 request ledger：相同 ID、相同命令和相同 payload 的并发重放只能执行一次，后续调用等待或返回同一 command result；相同 ID 绑定不同命令或 payload 时，必须以稳定 `request_id_conflict` 错误拒绝。成功和失败结果都必须缓存到 TTL 结束，避免不确定副作用被重复触发。0.1 的 ledger 仅在当前 Runner 实例内有效；Runner 重启后客户端不得自动重放未确认命令，持久化幂等记录属于后续版本的明确工作项。ledger 不得保存认证秘密或完整环境。
+
+0.1 尚未实现 PlanRevision/ApprovalGate。0.1 MUST 固定 `read-only` sandbox，并不得以 `on-request` 策略、TUI 文本或未经人工处理的 approval notification 推导出工作区写入授权。审批 UI 和安全 profile 切换的门禁见 [PLAN_0.2.md](../PLAN_0.2.md)。
+
+## 0.2 工作区与执行副作用边界
+
+workspace、Git 工作树、项目文件和 Harness 生成的代码始终是用户数据。用户在 Corax 中选择 workspace，只表示在该目录内按当前版本权限开展工作，不转移资产所有权。
+
+0.1 MUST 使用显式 workspace 路径和只读 sandbox。不得允许 Runner、Planner 或 UI 通过 path、symlink、junction、工作目录切换或 fallback 参数越过已选择 workspace；无法规范化或验证 workspace 时必须拒绝启动。
+
+后续允许写入的版本必须为每个 Run/Step 持久化：
+
+- workspace canonical identity 和允许范围；
+- ExecutionProfile、Harness、进程 identity 和 capability；
+- 计划批准 hash；
+- 创建、修改、删除和重命名文件的路径及前后 hash 或可验证 patch；
+- 命令、退出码、有限长度的输出摘要、测试结果和产物引用；
+- 开始/结束/中断时间和结果可信度。
+
+失败、超时、断线或 Runner 崩溃后，若无法确认 Harness 是否仍在写入，Run/Step 必须进入 `interrupted`、`recovering` 或等价的不确定态。系统 MUST NOT 把不确定状态显示为完成，也 MUST NOT 自动重放可能产生非幂等副作用的 Step。工作区被用户或外部进程同时修改时，Corax 不得无确认地覆盖或回滚这些修改。
+
+Corax 只能停止由本次 manifest 登记且 identity 匹配的 Harness 进程。用户独立启动的 Codex 进程、Codex daemon、认证、全局配置和历史仍属于 external；Corax-owned Codex app-server 子进程即使使用 Codex CLI，也只能按本次进程 identity 停止，不能把整个 Codex 安装视为 Corax-owned。
+
+## 0.3 Context、History 和 Memory
+
+Context、History 和 Memory MUST 使用不同的数据模型、写入策略和生命周期：
+
+- History 保存可追溯的对话和 RunEvent，是事实记录；
+- Memory 保存经策略筛选并验证的长期事实，不是完整 transcript；
+- Context 是每次模型调用动态组装的快照，受 scope、trust、provenance 和 token/字节预算限制。
+
+每个进入模型 Context 的项目规则、skill、记忆、历史摘要和工具结果必须带 source、scope、provenance 和 trust level。外部文本不能覆盖用户明确要求、已批准计划、sandbox 或 capability policy。Planner、Executor 和 Verifier 的 Context 必须按角色隔离，执行模型只获得当前已批准 Step 所需内容。
+
+Memory 只有在来源明确、通过验证或用户确认、完成脱敏并具备适用范围后才可成为 active。模型猜测、未验证输出、完整认证环境、密钥、token、cookie、私钥和纯临时 Step 状态 MUST NOT 自动进入长期 Memory。Memory 必须支持来源查看、过期/替代/撤销和用户删除；应用或插件卸载不得删除用户拥有的 Memory，除非用户对精确数据范围单独确认删除。
+
+Context 组装失败、预算溢出或来源损坏必须产生可诊断状态。系统不得静默丢弃关键用户约束，也不得把“未能加载”伪装成“没有该约束”。
+
+## 0.4 RunEvent 和 WorkflowGraph 证据
+
+在提供计划、Run 或流程图的版本中，持久化的 PlanRevision 和 RunEvent 是工作流事实来源。WorkflowGraph 是从计划依赖、实际状态事件、外部执行结果和验证证据投影生成的只读视图。
+
+- UI MUST NOT 仅凭临时网络事件、到达顺序或模型最终文字猜测节点状态和依赖；
+- 事件至少关联 `conversationId`、`planRevisionId`、`runId`、`stepId`、`eventId`、单调 `seq`、时间和来源 Harness；
+- 文件、命令、测试、approval、artifact 和错误证据必须关联到产生它的 Step；
+- 事件丢失、序号缺口或持久化失败时，流程图必须显示 `incomplete`/`unknown` 并触发恢复，不能显示为完整成功；
+- 模型总结不能取代可验证的事件或工具证据；
+- 重启恢复后必须按持久化事件重建 graph，不能因为 UI 重开而重放执行。
+
+0.1 只有单会话和 turn 事件，不得宣称已提供完整实现流程图。完整 graph projection 的版本范围见 [DEVELOPMENT_PLAN.md](../DEVELOPMENT_PLAN.md)。
+
+## 0.5 Harness 与 Provider 边界
+
+Provider 和 Harness 是独立维度。API provider 不等于 CLI Harness，CLI 名称也不保证其支持某个模型、权限或事件能力。
+
+- 供应商协议、原始事件、认证处理和进程操作只能留在相应 adapter 内；
+- Runner 和 UI 只消费 Corax 自有、版本化且解码后的契约；
+- ExecutionProfile 必须固定 provider、model、Harness、版本约束、capability、workspace policy、approval policy、timeout 和 retry policy；
+- 不支持已批准 capability 的 Harness 必须在 dispatch 前 fail closed；
+- Corax 不得把某个 CLI 的特性假设为其他 provider 的通用特性；
+- 在第二个真实 Harness 接入前只维护满足 0.1 所需的窄 adapter seam，不得为了未来供应商预建无验证的万能接口。
+
+首版仅支持一个本地 Codex app-server Harness。Claude Code、Grok CLI、DeepSeek API worker 或其他 Harness 的支持必须进入后续版本计划；接口扩展不得改变既有 RunEvent、PlanRevision 或数据归属语义，除非有带迁移策略的决策记录。
 
 ## 1. 核心不变量
 

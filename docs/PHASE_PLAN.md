@@ -8,6 +8,8 @@ Corax 的远期愿景是成为独立的 AI 集成中心。它参考 OMO (`oh-my-
 
 本文是 Corax 的总体路线图。当前唯一执行目标是 [Corax 0.1 实施计划](./PLAN_0.1.md)；未完成 0.1 的验收前，不进入后续版本。
 
+产品内核、Context/Memory/Harness 的目标边界、各 0.x 阶段任务与验收门禁见 [完整开发计划](./DEVELOPMENT_PLAN.md)。本路线图用于快速查看阶段关系；出现阶段细节差异时，以当前版本计划和完整开发计划共同约束，不得跳过其门禁。
+
 本地产品路线先解决一个问题：
 
 > 在本机用对话界面接管 Codex CLI，让用户可以创建会话、连续对话、查看流式输出、处理审批、停止运行，并在应用重启后恢复历史会话。
@@ -231,38 +233,52 @@ type CoraxEvent = {
 
 ## 4. 0.4 之后
 
-### Phase 5：计划审阅和本地编排基础
+后续版本延续单 Agent 入口。执行计划可以有多个步骤、模型和 harness，但它们是顶级编排 Agent 调度的执行资源，不构成互相协作的 Agent 团队。
 
-- 把用户任务和单个 Codex turn 分离为 `Task` 和 `Run`；
-- Planner 只生成结构化 `PlanDraft`，不执行副作用；
-- 用户批准不可变的 `PlanRevision` 后才允许 dispatch；
-- 支持串行步骤、依赖、重试、取消和失败暂停；
-- 事件流区分用户消息、模型输出、工具活动、审批和运行状态；
-- 从后端 DAG 状态生成任务详情和流程图。
+### Phase 5 / Corax 0.5：顶级编排模型和计划审阅
 
-### Phase 6：子 agent 和多 provider
+- 引入只读的 `OrchestrationProfile`；
+- 顶级编排模型生成结构化 `PlanDraft` 和不可变 `PlanRevision`；
+- UI 展示计划差异、风险、执行配置、权限和验收条件；
+- 后端 `ApprovalGate` 校验 plan hash、workspace、profile 和 capability；
+- 未经用户批准的 revision 不能创建 Run 或 dispatch；
+- 需要扩大范围或改变副作用时创建新 revision 并重新审阅。
 
-- 引入 `AgentAdapter` 和 `CapabilityManifest`；
-- Codex 之外再接入 Claude、Gemini 和 xAI API；
-- 子 agent 作为 DAG 节点，不允许隐式互相修改状态；
-- 为每个节点声明工具、目录、网络、预算和超时；
-- 动态增加步骤必须创建新 plan revision 并重新审批。
+### Phase 6 / Corax 0.6：执行配置、DAG 和 Harness
 
-### Phase 7：远程 Runner（桌面控制）
+- 引入 `ExecutionProfile`、capability manifest 和 harness registry；
+- 将 Codex CLI/app-server 从业务编排中隔离为 adapter；
+- 为 DAG 做纯函数编译、依赖校验、并发限制、retry、timeout 和恢复；
+- 由用户为每个步骤指定 GPT、DeepSeek、Claude 等模型及对应执行 harness；
+- 接入 API worker 和至少第二种真实 CLI/API 执行后端；
+- 所有执行节点只能访问批准计划的 capability 和 workspace scope；
+- 所有新增步骤或权限升级重新进入 plan review。
 
-- 稳定 Corax Gateway、SSE/WebSocket 和事件重放协议；
-- 设备注册、短期 token、设备撤销和权限审计；
-- 桌面控制端先支持审批、状态和日志查看；
-- 只支持 macOS 和 Windows 桌面端作为控制端；移动端不属于 Corax 的发布范围；
-- 远程 Runner 使用能力标签、租约、心跳和 workload token。
+### Phase 7 / Corax 0.7：Memory 和持续上下文
 
-### Phase 8：生产编排平台
+- 区分完整 History、精选 Memory 和单次调用 Context；
+- 建立 global/project/workspace/run/execution memory scope；
+- 只允许有 provenance 和验证策略的内容进入长期记忆；
+- 将记忆检索、规则、技能、计划和历史纳入有预算的 `ContextAssembler`；
+- 提供记忆查看、撤销、过期、冲突和敏感信息治理。
 
-- 多用户、项目、组织和资源级权限；
-- 事件审计、预算、配额、数据保留和密钥托管；
-- 容器或 microVM 隔离执行；
-- 可靠的事件总线、灾备、重放和故障演练；
-- 根据长任务规模评估 Temporal 或其他 durable workflow engine。
+### Phase 8 / Corax 0.8：Skills、MCP 和扩展生命周期
+
+- 加入有 scope、优先级和 provenance 的 skill loader；
+- 加入 session-scoped MCP registry、环境过滤、idle cleanup 和 shutdown；
+- 插件安装、启用、停用、更新和卸载都经过 manifest、intent、receipt 和 identity 验证；
+- 提供按依赖逆序的 typed cleanup、启动 reconciliation 和脱敏报告；
+- 不清理用户工作区、用户记忆和未经 Corax 登记的外部资产。
+
+### Phase 9 / Corax 0.9：多执行后端稳定化
+
+- 稳定多个 CLI/API harness 的兼容矩阵；
+- 完成执行 profile 管理、预算、并发、诊断和恢复；
+- 流程图可回溯到计划节点、实际运行事件、文件、命令、测试和产物；
+- 完成 macOS/Windows 安装、升级、卸载和恢复门禁；
+- 形成 0.x 长期维护基线。
+
+远程 Runner、云端组织功能和移动端控制都不属于当前已排期路线。若将来提出，只能作为独立产品决策重新评审；移动端不得承担本地执行。
 
 ## 5. 版本门槛
 
@@ -272,8 +288,11 @@ type CoraxEvent = {
 | `0.2` | 能展示工具活动并完成审批、拒绝和取消闭环 |
 | `0.3` | 会话、事件和快照持久化，应用重启后可恢复历史 |
 | `0.4` | Tauri 桌面交付稳定，单用户本地 Codex 接管可用 |
-| `0.5` | 计划审阅、本地 DAG 和当前实现流程图 |
-| `0.6` | 多 provider、远程 Runner、桌面控制和权限审计 |
+| `0.5` | 顶级编排模型、计划审阅和后端批准闸门 |
+| `0.6` | DAG、ExecutionProfile 和可替换 Harness 执行后端 |
+| `0.7` | 有 provenance 和策略约束的 Memory 与 Context |
+| `0.8` | Skill、MCP、插件和可验证资源生命周期 |
+| `0.9` | 多执行后端稳定化及 macOS/Windows 维护基线 |
 
 ## 6. 关键风险和决策记录
 

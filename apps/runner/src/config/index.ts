@@ -26,7 +26,9 @@ export function projectRoot(): string {
   return fileURLToPath(new URL("../../../../", import.meta.url));
 }
 
-export function parseRunnerConfig(argv: string[] = process.argv.slice(2)): RunnerConfig {
+export function parseRunnerConfig(
+  argv: string[] = process.argv.slice(2),
+): RunnerConfig {
   const mode = argumentValue(argv, "--mode") ?? CORAX_MODE;
   if (mode !== CORAX_MODE) {
     throw new Error(`unsupported Corax mode: ${mode}`);
@@ -35,10 +37,14 @@ export function parseRunnerConfig(argv: string[] = process.argv.slice(2)): Runne
   const root = projectRoot();
   const workspaceArg = argumentValue(argv, "--workspace");
   if (!workspaceArg) {
-    throw new Error("--workspace is required; Corax never falls back to the current directory");
+    throw new Error(
+      "--workspace is required; Corax never falls back to the current directory",
+    );
   }
 
-  const workspace = isAbsolute(workspaceArg) ? resolve(workspaceArg) : resolve(root, workspaceArg);
+  const workspace = isAbsolute(workspaceArg)
+    ? resolve(workspaceArg)
+    : resolve(root, workspaceArg);
   if (!existsSync(workspace) || !statSync(workspace).isDirectory()) {
     throw new Error(`workspace is not an existing directory: ${workspace}`);
   }

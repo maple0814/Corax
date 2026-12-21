@@ -16,7 +16,8 @@ export default defineConfig({
           // Same-origin fetches omit Origin. Preserve the loopback origin when Vite
           // forwards the request so the Runner can keep its origin gate enabled.
           proxy.on("proxyReq", (request) => {
-            if (!request.getHeader("origin")) request.setHeader("origin", "http://127.0.0.1:4173");
+            if (!request.getHeader("origin"))
+              request.setHeader("origin", "http://127.0.0.1:4173");
           });
         },
       },

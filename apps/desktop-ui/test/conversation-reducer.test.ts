@@ -1,0 +1,241 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type {
+  CoraxCommandResultEnvelope,
+  CoraxEvent,
+  CoraxEventType,
+} from "@corax/protocol";
+import {
+  conversationReducer,
+  initialConversationState,
+  type ConversationUiState,
+  type RunnerCommandType,
+} from "../src/app/conversation-reducer.js";
+
+const occurredAt = "2026-12-21T02:00:00.000Z";
+
+function event(
+  seq: number,
+  type: CoraxEventType,
+  values: Partial<
+    Pick<
+      CoraxEvent,
+      "sessionId" | "threadId" | "turnId" | "itemId" | "eventId" | "payload"
+    >
+  > = {},
+): CoraxEvent {
+  return {
+    version: 1,
+    eventId: values.eventId ?? `event-${seq}`,
+    seq,
+    type,
+    sessionId: values.sessionId ?? "session-1",
+    threadId: values.threadId ?? "thread-1",
+    turnId: values.turnId,
+    itemId: values.itemId,
+    occurredAt,
+    payload: values.payload ?? {},
+  };
+}
+
+function result(
+  ok: true,
+  values?: Partial<CoraxCommandResultEnvelope>,
+): CoraxCommandResultEnvelope;
+function result(
+  ok: false,
+  values: {
+    error: { code: string; message: string };
+  } & Partial<CoraxCommandResultEnvelope>,
+): CoraxCommandResultEnvelope;
+function result(
+  ok: boolean,
+  values: Partial<CoraxCommandResultEnvelope> = {},
+): CoraxCommandResultEnvelope {
+  return {
+    kind: "result",
+    requestId: "request-1",
+    ok,
+    ...values,
+  } as CoraxCommandResultEnvelope;
+}
+
+function command(
+  state: ConversationUiState,
+  commandType: RunnerCommandType,
+  value: CoraxCommandResultEnvelope,
+): ConversationUiState {
+  return conversationReducer(state, {
+    type: "command_result",
+    commandType,
+    result: value,
+  });
+}
+
+function withSession(): ConversationUiState {
+  return command(
+    initialConversationState,
+    "session.create",
+    result(true, { sessionId: "session-1", threadId: "thread-1" }),
+  );
+}
+
+function beginTurn(state = withSession()): ConversationUiState {
+  return conversationReducer(state, {
+    type: "send_requested",
+    message: { id: "user-1", role: "user", text: "Inspect the project" },
+  });
+}
+
+test("keeps an observed terminal event authoritative when the command result arrives later", () => {
+  let state = beginTurn();
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(1, "turn.started", { turnId: "turn-1" }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(2, "message.delta", {
+      turnId: "turn-1",
+      itemId: "item-1",
+      payload: { delta: "Done." },
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(3, "turn.completed", { turnId: "turn-1" }),
+  });
+  state = command(
+    state,
+    "turn.send",
+    result(false, {
+      error: { code: "command_failed", message: "late response failure" },
+    }),
+  );
+
+  assert.equal(state.turnStatus, "completed");
+  assert.equal(state.turnId, undefined);
+  assert.equal(state.messages.at(-1)?.text, "Done.");
+  assert.equal(state.messages.at(-1)?.streaming, false);
+});
+
+test("preserves the stop-requested state until Codex sends its terminal event", () => {
+  let state = beginTurn();
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(1, "turn.started", { turnId: "turn-1" }),
+  });
+  state = command(state, "turn.interrupt", result(true));
+  assert.equal(state.turnStatus, "interrupt_requested");
+
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(2, "turn.interrupted", { turnId: "turn-1" }),
+  });
+  assert.equal(state.turnStatus, "interrupted");
+  assert.equal(state.turnId, undefined);
+});
+
+test("ignores duplicate and late terminal events from a previously settled turn", () => {
+  let state = beginTurn();
+  const started = event(1, "turn.started", { turnId: "turn-1" });
+  state = conversationReducer(state, { type: "runner_event", event: started });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(2, "turn.completed", { turnId: "turn-1" }),
+  });
+  state = beginTurn(state);
+
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(3, "turn.completed", {
+      turnId: "turn-1",
+      eventId: "late-completion",
+    }),
+  });
+  assert.equal(state.turnStatus, "starting");
+
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(4, "turn.started", { turnId: "turn-2" }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(5, "turn.completed", { turnId: "turn-2" }),
+  });
+  assert.equal(state.turnStatus, "completed");
+  assert.deepEqual(state.settledTurnIds, ["turn-1", "turn-2"]);
+});
+
+test("a late session-created event resolves an uncertain create without leaving the composer locked", () => {
+  let state = beginTurn(initialConversationState);
+  state = command(
+    state,
+    "session.create",
+    result(false, {
+      error: { code: "command_failed", message: "response timed out" },
+    }),
+  );
+  assert.equal(state.sessionCreationUnknown, true);
+  assert.equal(state.turnStatus, "start_unknown");
+
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(1, "session.started"),
+  });
+  assert.equal(state.sessionId, "session-1");
+  assert.equal(state.sessionCreationUnknown, false);
+  assert.equal(state.turnStatus, "idle");
+});
+
+test("a failed session close does not reset the conversation, while a successful close retires late events", () => {
+  let state = withSession();
+  state = command(
+    state,
+    "session.close",
+    result(false, {
+      error: { code: "session_close_failed", message: "still active" },
+    }),
+  );
+  assert.equal(state.sessionId, "session-1");
+
+  state = command(
+    state,
+    "session.close",
+    result(true, { sessionId: "session-1" }),
+  );
+  assert.equal(state.sessionId, undefined);
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(1, "session.started", {
+      sessionId: "session-1",
+      eventId: "late-session",
+    }),
+  });
+  assert.equal(state.sessionId, undefined);
+
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(2, "session.started", {
+      sessionId: "session-2",
+      threadId: "thread-2",
+    }),
+  });
+  assert.equal(state.sessionId, "session-2");
+  assert.equal(state.threadId, "thread-2");
+});
+
+test("deduplicates events and tolerates extra Codex payload fields", () => {
+  const first = event(1, "message.delta", {
+    turnId: "turn-1",
+    itemId: "item-1",
+    payload: { delta: "Hello", newSchemaField: { nested: true } },
+  });
+  let state = beginTurn();
+  state = conversationReducer(state, { type: "runner_event", event: first });
+  const once = state;
+  state = conversationReducer(state, { type: "runner_event", event: first });
+
+  assert.equal(state, once);
+  assert.equal(state.messages.at(-1)?.text, "Hello");
+});

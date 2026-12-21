@@ -1,0 +1,293 @@
+import {
+  CodexRpcError,
+  extractRecord,
+  extractString,
+  type CodexAppServerPort,
+  type CodexNotification,
+} from "../codex/app-server.js";
+import { redactSensitiveText } from "../security/redaction.js";
+import type { Session, SessionEventSink } from "./session-state.js";
+
+function resultError(
+  code: string,
+  message: string,
+): { ok: false; error: { code: string; message: string } } {
+  return { ok: false, error: { code, message } };
+}
+
+function commandMessage(error: unknown): string {
+  return redactSensitiveText(
+    error instanceof Error ? error.message : "Corax command failed",
+    2_000,
+  );
+}
+
+export class TurnService {
+  constructor(
+    private readonly codex: CodexAppServerPort,
+    private readonly emit: SessionEventSink,
+  ) {}
+
+  async start(
+    session: Session,
+    text: string,
+  ): Promise<Record<string, unknown>> {
+    if (session.status === "start_unknown") {
+      return resultError(
+        "turn_state_unknown",
+        "Codex may still be running this turn; close the Runner before starting another turn",
+      );
+    }
+    if (
+      session.activeTurnId ||
+      session.status === "starting" ||
+      session.status === "running" ||
+      session.status === "interrupt_requested"
+    ) {
+      return resultError(
+        "turn_active",
+        "This session already has an active turn",
+      );
+    }
+
+    const previousTerminalTurnId = session.lastTerminalTurnId;
+    session.status = "starting";
+    try {
+      const turn = await this.codex.startTurn(session.threadId, text);
+      if (session.status === "starting") {
+        session.activeTurnId = turn.id;
+        session.status = "running";
+      } else if (session.activeTurnId && session.activeTurnId !== turn.id) {
+        return resultError(
+          "turn_state_conflict",
+          "Codex reported a different active turn than the start response",
+        );
+      }
+      return {
+        ok: true,
+        sessionId: session.id,
+        threadId: session.threadId,
+        turnId: turn.id,
+      };
+    } catch (error) {
+      if (session.activeTurnId) {
+        return {
+          ok: true,
+          sessionId: session.id,
+          threadId: session.threadId,
+          turnId: session.activeTurnId,
+        };
+      }
+      if (
+        session.lastTerminalTurnId &&
+        session.lastTerminalTurnId !== previousTerminalTurnId
+      ) {
+        return {
+          ok: true,
+          sessionId: session.id,
+          threadId: session.threadId,
+          turnId: session.lastTerminalTurnId,
+        };
+      }
+      if (error instanceof CodexRpcError) {
+        session.status = "idle";
+        return resultError("turn_rejected", commandMessage(error));
+      }
+      session.status = "start_unknown";
+      return resultError("turn_start_uncertain", commandMessage(error));
+    }
+  }
+
+  async interrupt(session: Session): Promise<Record<string, unknown>> {
+    if (session.status === "start_unknown" || session.status === "starting") {
+      return resultError(
+        "turn_state_unknown",
+        "Codex turn state is not confirmed yet",
+      );
+    }
+    if (!session.activeTurnId)
+      return resultError("no_active_turn", "This session has no active turn");
+
+    const activeTurnId = session.activeTurnId;
+    session.status = "interrupt_requested";
+    this.emit(
+      "turn.interrupt_requested",
+      session,
+      { requested: true },
+      { turnId: activeTurnId },
+    );
+    try {
+      await this.codex.interruptTurn(session.threadId, activeTurnId);
+    } catch (error) {
+      if (
+        session.activeTurnId === activeTurnId &&
+        session.status === "interrupt_requested"
+      )
+        session.status = "running";
+      if (
+        !session.activeTurnId &&
+        session.lastTerminalTurnId === activeTurnId
+      ) {
+        return {
+          ok: true,
+          sessionId: session.id,
+          turnId: activeTurnId,
+          alreadyTerminal: true,
+        };
+      }
+      return resultError("interrupt_failed", commandMessage(error));
+    }
+    return { ok: true, sessionId: session.id, turnId: activeTurnId };
+  }
+
+  handleNotification(session: Session, notification: CodexNotification): void {
+    const params = notification.params;
+    const turn = extractRecord(params, "turn");
+    const explicitTurnId =
+      extractString(params, ["turnId"]) ?? extractString(turn, ["id"]);
+    const turnId = explicitTurnId ?? session.activeTurnId;
+    const item = extractRecord(params, "item");
+    const itemId =
+      extractString(params, ["itemId"]) ?? extractString(item, ["id"]);
+
+    if (notification.method === "turn/started") {
+      if (!explicitTurnId) {
+        this.emit("codex.notification", session, {
+          method: notification.method,
+          ignored: "missing_turn_id",
+        });
+        return;
+      }
+      if (session.activeTurnId === explicitTurnId) return;
+      if (
+        session.activeTurnId ||
+        (session.status !== "starting" && session.status !== "start_unknown")
+      ) {
+        this.emit("codex.notification", session, {
+          method: notification.method,
+          ignored: "turn_start_mismatch",
+          incomingTurnId: explicitTurnId,
+        });
+        return;
+      }
+      session.status = "running";
+      session.activeTurnId = explicitTurnId;
+      this.emit(
+        "turn.started",
+        session,
+        { status: "running" },
+        { turnId: explicitTurnId },
+      );
+      return;
+    }
+
+    if (notification.method === "item/agentMessage/delta") {
+      if (
+        explicitTurnId &&
+        session.activeTurnId &&
+        explicitTurnId !== session.activeTurnId
+      ) {
+        this.emit("codex.notification", session, {
+          method: notification.method,
+          ignored: "turn_id_mismatch",
+          incomingTurnId: explicitTurnId,
+          itemId,
+        });
+        return;
+      }
+      if (
+        explicitTurnId &&
+        !session.activeTurnId &&
+        (session.status === "starting" || session.status === "start_unknown")
+      ) {
+        session.activeTurnId = explicitTurnId;
+        session.status = "running";
+      }
+      const delta =
+        extractString(params, ["delta", "text"]) ??
+        extractString(item, ["delta", "text"]) ??
+        "";
+      this.emit("message.delta", session, { delta }, { turnId, itemId });
+      return;
+    }
+
+    if (
+      notification.method === "item/started" ||
+      notification.method === "item/completed"
+    ) {
+      this.emit(
+        notification.method === "item/started"
+          ? "item.started"
+          : "item.completed",
+        session,
+        { method: notification.method },
+        { turnId, itemId },
+      );
+      return;
+    }
+
+    if (notification.method === "thread/status/changed") {
+      this.emit("session.status", session, { status: "changed" });
+      return;
+    }
+
+    if (notification.method === "turn/completed") {
+      this.handleCompleted(session, params, turn, explicitTurnId);
+      return;
+    }
+
+    this.emit("codex.notification", session, { method: notification.method });
+  }
+
+  private handleCompleted(
+    session: Session,
+    params: Record<string, unknown>,
+    turn: Record<string, unknown> | undefined,
+    turnId: string | undefined,
+  ): void {
+    if (!turnId || !session.activeTurnId || turnId !== session.activeTurnId) {
+      this.emit("codex.notification", session, {
+        method: "turn/completed",
+        ignored: "terminal_turn_mismatch",
+        incomingTurnId: turnId,
+        activeTurnId: session.activeTurnId,
+      });
+      return;
+    }
+
+    const status =
+      extractString(turn, ["status"]) ?? extractString(params, ["status"]);
+    const outcome =
+      status === "failed"
+        ? "failed"
+        : status === "interrupted" ||
+            status === "cancelled" ||
+            status === "canceled"
+          ? "interrupted"
+          : status === "completed"
+            ? "completed"
+            : "unknown";
+    session.status =
+      outcome === "completed"
+        ? "idle"
+        : outcome === "interrupted"
+          ? "interrupted"
+          : "failed";
+    this.emit(
+      outcome === "completed"
+        ? "turn.completed"
+        : outcome === "interrupted"
+          ? "turn.interrupted"
+          : "turn.failed",
+      session,
+      {
+        code:
+          outcome === "unknown" ? "unknown_turn_terminal_status" : undefined,
+        status: status ?? "missing",
+      },
+      { turnId },
+    );
+    session.lastTerminalTurnId = turnId;
+    session.activeTurnId = undefined;
+  }
+}
