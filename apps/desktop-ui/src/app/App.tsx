@@ -62,11 +62,13 @@ function App(): ReactElement {
     setModelSelection,
     codexVersion,
     conversation,
+    sessions,
     isBusy,
     canStop,
     draft,
     setDraft,
     sendTurn,
+    openSession,
     stopTurn,
     respondToApproval,
     reconnect,
@@ -198,6 +200,7 @@ function App(): ReactElement {
         {t("skipToConversation")}
       </a>
       <Sidebar
+        key={selectedWorkspace}
         {...{
           t,
           language,
@@ -205,15 +208,17 @@ function App(): ReactElement {
           setTheme: (value: Theme) => setTheme(value),
           workspace,
           conversation,
+          sessions,
           open: sidebarOpen,
           onToggle: toggleSidebar,
           onNew: newThread,
+          onSelectSession: (sessionId: string) => void openSession(sessionId),
           onSearch: showSearch,
           compact: isCompact,
           onSettings: () => setSettingsOpen(true),
           onSelectWorkspace: () => void selectWorkspace(),
           workspaceSelecting,
-          busy: isBusy || workspaceSelecting,
+          busy: isBusy || workspaceSelecting || runnerState === "connecting",
         }}
       />
       {isCompact && sidebarOpen && (
@@ -279,6 +284,11 @@ function App(): ReactElement {
                 </button>
               </div>
             )}
+            {conversation.historyReadOnly && (
+              <div className="history-readonly-notice" role="status">
+                {t("historyReadOnlyNotice")}
+              </div>
+            )}
             <ConversationView
               {...{
                 t,
@@ -288,7 +298,7 @@ function App(): ReactElement {
                 setLanguage,
                 conversation,
                 workspace,
-                runnerReady,
+                runnerReady: runnerReady && !conversation.historyReadOnly,
                 busy: isBusy || workspaceSelecting,
                 canStop,
                 draft,
@@ -308,7 +318,11 @@ function App(): ReactElement {
                 searchQuery: searchOpen ? searchQuery : "",
                 searchOpen,
                 onSearchChange: setSearchQuery,
-                promptDisabled: !runnerReady || isBusy || workspaceSelecting,
+                promptDisabled:
+                  !runnerReady ||
+                  isBusy ||
+                  workspaceSelecting ||
+                  conversation.historyReadOnly,
               }}
             />
             <ActivityDrawer

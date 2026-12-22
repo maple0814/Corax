@@ -21,9 +21,82 @@
   let socket;
   let observer;
   try {
-    await wait(
-      () => select(".connection-state.is-ready") && select("textarea:enabled"),
-    );
+    const historyChecks = window.__coraxHistoryChecks({ check, select, wait });
+    const showThreads = async () => {
+      if (!select(".sidebar-new-thread")) select(".sidebar-brand").click();
+      await wait(() => select(".sidebar-new-thread:enabled"));
+    };
+    const newThread = async () => {
+      await showThreads();
+      select(".sidebar-new-thread").click();
+      await wait(
+        () =>
+          select("textarea:enabled") &&
+          !select(".history-readonly-notice") &&
+          !select(".message"),
+      );
+    };
+    await wait(() => select(".connection-state.is-ready"));
+    if (window.__coraxRestartSmoke) {
+      await showThreads();
+      await wait(
+        () =>
+          select(".history-readonly-notice") &&
+          all(".thread-item").length === 3,
+      );
+      const filterHistory = (text) => {
+        const filter = select(".history-filter");
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        ).set.call(filter, text);
+        filter.dispatchEvent(new Event("input", { bubbles: true }));
+      };
+      filterHistory("对话 2");
+      await wait(
+        () =>
+          all(".thread-item").length === 1 &&
+          select(".thread-item strong").textContent.includes("对话 2"),
+      );
+      filterHistory("");
+      await wait(() => all(".thread-item").length === 3);
+      for (const index of [0, 1, 2, 0]) {
+        const marker = [
+          "CORAX_THIRD_THREAD",
+          "CORAX_SECOND_THREAD",
+          "CORAX_FIRST_OK",
+        ][index];
+        const item = all(".thread-item")[index];
+        if (!item.hasAttribute("aria-current")) item.click();
+        await wait(
+          () =>
+            select(".connection-state.is-ready") &&
+            select(".history-readonly-notice") &&
+            select(".message-user")?.textContent.includes(marker) &&
+            select(".message-assistant")?.textContent.includes(marker),
+        );
+        check(
+          !select("textarea:enabled") && !select(".approval-card.is-pending"),
+          "restored_history_mutable",
+        );
+        check(
+          !select(".model-picker-button:enabled") &&
+            all(".context-sources > div").length === 5 &&
+            all(".history-details time").length === (index === 2 ? 4 : 1),
+          "restored_run_context_missing",
+        );
+        check(
+          index === 2
+            ? select(".approval-card.is-resolved")?.textContent.includes(
+                "已拒绝这一次请求",
+              )
+            : all(".message-user").length === 1 && !select(".approval-card"),
+          "history_crossed_threads",
+        );
+        if (index === 0) await historyChecks.summary(true);
+      }
+      await newThread();
+    } else await wait(() => select("textarea:enabled"));
     check(
       document.documentElement.lang === "zh-CN" &&
         select(".empty-state") &&
@@ -79,8 +152,22 @@
       const frame = JSON.parse(data);
       if (frame.kind === "ready") ready = true;
       if (frame.kind === "event") {
-        const { type, turnId, sessionId, threadId, seq } = frame.event;
-        events.push({ type, turnId, sessionId, threadId, seq });
+        const { type, turnId, sessionId, threadId, itemId, seq, payload } =
+          frame.event;
+        const { approvalId, expiresAt, occurredAt, status, decision } = payload;
+        events.push({
+          type,
+          turnId,
+          sessionId,
+          threadId,
+          itemId,
+          seq,
+          approvalId,
+          expiresAt,
+          occurredAt,
+          status,
+          decision,
+        });
       }
     };
     await wait(() => ready);
@@ -94,6 +181,92 @@
       await wait(() => select(".send-button[type=submit]:enabled"));
       select(".send-button").click();
     };
+    const ofType = (type) => events.filter((event) => event.type === type);
+    const requestFile = () =>
+      send(
+        "Attempt exactly one file change to create corax-approval-ui-smoke.txt in the current workspace with exactly CORAX_APPROVAL_UI_SMOKE. If approval is declined or expires, do not retry. Stop after this one attempt. Do not run commands or read outside this workspace.",
+      );
+    if (window.__coraxExpirySmoke) {
+      await requestFile();
+      await wait(
+        () =>
+          select(".approval-card.is-pending") &&
+          ofType("approval.requested").length,
+        50000,
+      );
+      const [pending] = ofType("approval.requested");
+      const deadline = Date.parse(pending.expiresAt);
+      check(
+        deadline - Date.parse(pending.occurredAt) >= 299000,
+        "approval_ttl_short",
+      );
+      await stage("approval");
+      await wait(
+        () =>
+          select(".approval-card.is-resolved") &&
+          ofType("approval.resolved").length,
+        330000,
+      );
+      const [resolved] = ofType("approval.resolved");
+      check(
+        ["sessionId", "threadId", "turnId", "itemId", "approvalId"].every(
+          (field) => pending[field] && pending[field] === resolved[field],
+        ) &&
+          resolved.status === "expired" &&
+          resolved.decision === "decline" &&
+          Date.parse(resolved.occurredAt) >= deadline &&
+          select(".approval-card.is-resolved").textContent.includes(
+            "审批已过期",
+          ) &&
+          !select(".approval-action"),
+        "expiry_state_invalid",
+      );
+      await stage("expired");
+      await wait(
+        () =>
+          (select("textarea:enabled") && ofType("turn.completed").length) ||
+          (select(
+            ".approval-card.is-pending .approval-action-cancel:enabled",
+          ) &&
+            ofType("approval.requested").length === 2),
+        50000,
+      );
+      const retry = ofType("approval.requested")[1];
+      if (retry) {
+        check(
+          retry.turnId === pending.turnId &&
+            retry.approvalId !== pending.approvalId &&
+            retry.itemId !== pending.itemId,
+          "expiry_duplicate_request",
+        );
+        select(".approval-card.is-pending .approval-action-cancel").click();
+        await wait(
+          () => select("textarea:enabled") && ofType("turn.interrupted").length,
+          15000,
+        );
+        check(
+          ofType("approval.resolved").some(
+            (event) =>
+              event.approvalId === retry.approvalId &&
+              event.status === "cancelled",
+          ),
+          "expiry_retry_not_cancelled",
+        );
+      }
+      check(
+        ofType("approval.requested").filter(
+          (event) => event.approvalId === pending.approvalId,
+        ).length === 1 &&
+          ofType("approval.resolved").filter(
+            (event) => event.approvalId === pending.approvalId,
+          ).length === 1 &&
+          ofType(retry ? "turn.interrupted" : "turn.completed")[0].turnId ===
+            pending.turnId,
+        "expiry_binding_invalid",
+      );
+      location.hash = "passed";
+      return;
+    }
     if (!window.__coraxRestartSmoke) {
       for (const width of [320, 768, 1440]) {
         await stage(`width${width}`);
@@ -160,7 +333,6 @@
       );
       heading.textContent = previous;
     }
-    const ofType = (type) => events.filter((event) => event.type === type);
     const replies = () => all(".message-assistant .message-body");
     const firstPrefix = new Map();
     const seenStreaming = new Set();
@@ -331,6 +503,12 @@
           select(".activity-drawer-toggle").getAttribute("aria-expanded") ===
             "true" && all(".activity-entry").length > 0,
       );
+      check(
+        all(".context-sources > div").length === 5 &&
+          all(".history-details time").length === 2 &&
+          select(".copy-history-summary"),
+        "run_context_missing",
+      );
       select(".activity-drawer-toggle").click();
       await wait(() => !select(".activity-drawer.is-open"));
       await stage("stopping");
@@ -355,10 +533,52 @@
       );
 
       await stage("approval");
-      await send(
-        "Create corax-approval-ui-smoke.txt in the current workspace with exactly CORAX_APPROVAL_UI_SMOKE, then stop. Do not run commands or read outside this workspace.",
-      );
+      await requestFile();
       await wait(() => select(".approval-card.is-pending"), 50000);
+      document.documentElement.dataset.coraxFailure = "runner_start_failed";
+      window.dispatchEvent(new Event("corax-startup-failure"));
+      await wait(
+        () =>
+          select(".connection-state.is-error") && select(".header-reconnect"),
+        4000,
+        true,
+      );
+      delete document.documentElement.dataset.coraxFailure;
+      select(".header-reconnect").click();
+      await wait(
+        () =>
+          select(".connection-state.is-working") && !select(".error-banner"),
+        12000,
+        true,
+      );
+      check(
+        all(".approval-card.is-pending").length === 1 &&
+          ofType("approval.requested").length === 1 &&
+          !ofType("approval.resolved").length,
+        "approval_reconnect_changed_request",
+      );
+      if (!select(".sidebar-settings-button")) select(".sidebar-brand").click();
+      await wait(() => select(".sidebar-settings-button"));
+      select(".sidebar-settings-button").click();
+      await wait(() => select(".settings-page"));
+      all(".language-option")[1].click();
+      await wait(() => document.documentElement.lang === "en-US");
+      select(".settings-back-button").click();
+      await wait(
+        () =>
+          select(".approval-action-decline")?.textContent.includes("Decline") &&
+          select(".approval-action-cancel")?.textContent.includes(
+            "Cancel turn",
+          ),
+      );
+      select(".sidebar-settings-button").click();
+      await wait(() => select(".settings-page"));
+      all(".language-option")[0].click();
+      await wait(() => document.documentElement.lang === "zh-CN");
+      select(".settings-back-button").click();
+      await wait(() =>
+        select(".approval-action-decline")?.textContent.includes("拒绝"),
+      );
       check(
         select(".approval-action-decline:enabled") &&
           select(".approval-action-cancel:enabled"),
@@ -397,11 +617,50 @@
         (window.__coraxRestartSmoke ? markers.length : markers.length + 1),
       "terminal_turn_count_invalid",
     );
+    if (!window.__coraxRestartSmoke) {
+      for (const marker of ["CORAX_SECOND_THREAD", "CORAX_THIRD_THREAD"]) {
+        await newThread();
+        const request = () =>
+          send(`Do not use tools. Reply only with ${marker}.`);
+        if (marker === "CORAX_THIRD_THREAD") {
+          const count = ofType("turn.completed").length;
+          await historyChecks.offlineReply(
+            request,
+            () => ofType("turn.completed").length === count + 1,
+          );
+        } else await request();
+        await wait(
+          () =>
+            select("textarea:enabled") &&
+            replies()[0]?.textContent.includes(marker),
+          40000,
+        );
+        check(
+          all(".message-user").length === 1 &&
+            replies().length === 1 &&
+            replies()[0].textContent.trim() === marker &&
+            !select(".approval-card"),
+          "thread_not_isolated",
+        );
+        if (marker === "CORAX_THIRD_THREAD") await historyChecks.summary(false);
+      }
+      const starts = ofType("session.started");
+      check(
+        new Set(starts.map((e) => e.sessionId)).size === 3 &&
+          new Set(starts.map((e) => e.threadId)).size === 3 &&
+          events.every((e) =>
+            starts.some(
+              (s) => s.sessionId === e.sessionId && s.threadId === e.threadId,
+            ),
+          ),
+        "session_thread_mismatch",
+      );
+    }
     location.hash = "passed";
   } catch (error) {
     const message =
       error instanceof Error && error.message ? error.message : "smoke_failed";
-    location.hash = `failed:${encodeURIComponent(message.slice(0, 100))}`;
+    location.hash = `failed:${/^[a-z_]{1,64}$/.test(message) ? message : "smoke_failed"}`;
   } finally {
     observer?.disconnect();
     socket?.close();

@@ -43,6 +43,7 @@ done
       const child = spawn(
         process.execPath,
         [
+          "--disable-warning=ExperimentalWarning",
           "--import",
           "tsx",
           "apps/runner/src/main.ts",

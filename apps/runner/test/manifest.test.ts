@@ -141,7 +141,7 @@ test("rejects managed-root symlinks", () => {
   try {
     const outside = join(project.root, "outside");
     mkdirSync(outside);
-    symlinkSync(outside, join(project.root, ".corax"));
+    symlinkSync(outside, join(project.root, ".corax"), "junction");
     assert.throws(
       () =>
         createDevInstance({

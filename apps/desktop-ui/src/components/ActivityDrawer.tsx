@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from "react";
 import type { ConversationUiState } from "../app/conversation-state.js";
 import type { LocalizedView } from "../app/workbench.js";
+import { HistoryDetails } from "./HistoryDetails.js";
 import { Icon } from "./Icon.js";
 
 type Props = LocalizedView & { conversation: ConversationUiState };
@@ -63,6 +64,14 @@ export function ActivityDrawer({
             <Icon name="close" size={15} />
           </button>
         </div>
+        {conversation.sessionId && (
+          <HistoryDetails
+            key={conversation.sessionId}
+            conversation={conversation}
+            t={t}
+            language={language}
+          />
+        )}
         {conversation.activities.length === 0 ? (
           <div className="activity-empty">
             <Icon name="activity" size={17} />

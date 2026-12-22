@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "^22.18.0 || >=24.0.0"
+  },
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -17,6 +20,7 @@
     "probe:codex-approval:cancel-file": "node --import tsx scripts/codex-approval-probe.ts --decision=cancel-file",
     "probe:codex-approval:cancel-command": "node --import tsx scripts/codex-approval-probe.ts --decision=cancel-command",
     "desktop:smoke": "node --import tsx scripts/desktop-smoke.ts",
+    "desktop:native": "node --import tsx scripts/native-build.ts",
     "desktop-ui:dev": "npm --workspace @corax/desktop-ui run dev",
     "tauri:dev": "tauri dev --config src-tauri/tauri.conf.json",
     "tauri:build": "tauri build --config src-tauri/tauri.conf.json",

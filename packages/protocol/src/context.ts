@@ -1,0 +1,93 @@
+// Only provenance and accounting cross the bridge; rule text is never a payload.
+export const contextSources = {
+  request: {
+    scope: "run",
+    trust: "user",
+    priority: 100,
+    provenance: "message.created",
+  },
+  agents: {
+    scope: "project",
+    trust: "external",
+    priority: 80,
+    provenance: "AGENTS.md",
+  },
+  standards: {
+    scope: "project",
+    trust: "external",
+    priority: 70,
+    provenance: "docs/ENGINEERING_STANDARDS.md",
+  },
+  workspace: {
+    scope: "workspace",
+    trust: "runner",
+    priority: 60,
+    provenance: "workspace.status",
+  },
+  history: {
+    scope: "run",
+    trust: "external",
+    priority: 40,
+    provenance: "session.events",
+  },
+} as const;
+export type ContextSource = keyof typeof contextSources;
+export const contextOrder = Object.keys(contextSources) as ContextSource[];
+export type ContextFragment = (typeof contextSources)[ContextSource] & {
+  source: ContextSource;
+  bytes: number;
+  redacted: boolean;
+  truncated: boolean;
+  state: "included" | "missing" | "unavailable" | "empty";
+  persistBody: false;
+};
+export type ContextAudit = {
+  version: 1;
+  bytes: number;
+  tokenEstimate: number;
+  historyThroughSeq: number;
+  fragments: ContextFragment[];
+};
+export const contextBudget = 96 * 1024;
+function count(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+function object(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+export function isContextAudit(value: unknown): value is ContextAudit {
+  if (
+    !object(value) ||
+    value.version !== 1 ||
+    Object.keys(value).length !== 5 ||
+    !count(value.bytes) ||
+    value.bytes > contextBudget ||
+    !count(value.historyThroughSeq) ||
+    value.tokenEstimate !== Math.ceil(value.bytes / 4) ||
+    !Array.isArray(value.fragments) ||
+    value.fragments.length !== contextOrder.length
+  )
+    return false;
+  let total = 0;
+  for (const [i, fragment] of value.fragments.entries()) {
+    const source = contextOrder[i]!;
+    if (
+      !object(fragment) ||
+      fragment.source !== source ||
+      Object.keys(fragment).length !== 10 ||
+      !Object.entries(contextSources[source]).every(
+        ([key, expected]) => fragment[key] === expected,
+      ) ||
+      !count(fragment.bytes) ||
+      typeof fragment.redacted !== "boolean" ||
+      typeof fragment.truncated !== "boolean" ||
+      fragment.persistBody !== false ||
+      !["included", "missing", "unavailable", "empty"].some(
+        (state) => state === fragment.state,
+      )
+    )
+      return false;
+    total += fragment.bytes;
+  }
+  return total <= value.bytes;
+}

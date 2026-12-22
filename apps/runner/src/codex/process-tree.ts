@@ -2,8 +2,8 @@ import {
   execFileSync,
   type ChildProcessWithoutNullStreams,
 } from "node:child_process";
-import { accessSync, constants, realpathSync } from "node:fs";
-import { delimiter, resolve } from "node:path";
+import { accessSync, constants, realpathSync, statSync } from "node:fs";
+import { posix, win32 } from "node:path";
 
 export type AppServerIdentity = Readonly<{
   pid: number;
@@ -15,21 +15,40 @@ export type AppServerIdentity = Readonly<{
   version: string;
 }>;
 
+export function executableCandidates(
+  executable: string,
+  env: NodeJS.ProcessEnv,
+  cwd: string,
+  platform = process.platform,
+): string[] {
+  const windows = platform === "win32";
+  const path = windows ? win32 : posix;
+  const extension = path.extname(executable).toLowerCase();
+  if (windows && extension && extension !== ".exe") return [];
+  const name = windows && !extension ? `${executable}.exe` : executable;
+  if (path.isAbsolute(name)) return [path.normalize(name)];
+  if (name.includes("/") || (windows && name.includes("\\")))
+    return [path.resolve(cwd, name)];
+  const value = env.PATH ?? (windows ? env.Path : undefined) ?? "";
+  return value
+    .split(path.delimiter)
+    .map((dir) => (windows ? dir.replace(/^"(.*)"$/, "$1") : dir))
+    .filter((dir) => path.isAbsolute(dir))
+    .map((dir) => path.resolve(dir, name));
+}
+
 export function resolveExecutable(
   executable: string,
   env: NodeJS.ProcessEnv,
   cwd: string,
 ): string {
-  const candidates = executable.includes("/")
-    ? [resolve(cwd, executable)]
-    : (env.PATH ?? "")
-        .split(delimiter)
-        .filter(Boolean)
-        .map((dir) => resolve(cwd, dir, executable));
-  for (const candidate of candidates) {
+  for (const candidate of executableCandidates(executable, env, cwd)) {
     try {
       accessSync(candidate, constants.X_OK);
-      return realpathSync(candidate);
+      const real = realpathSync(candidate);
+      if (!statSync(real).isFile()) continue;
+      if (process.platform === "win32" && !/\.exe$/i.test(real)) continue;
+      return real;
     } catch {
       /* Try the next entry in the child's PATH. */
     }

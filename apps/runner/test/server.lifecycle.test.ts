@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
 } from "node:fs";
 import { createServer as createTcpServer } from "node:net";
@@ -14,6 +15,7 @@ import test from "node:test";
 import WebSocket from "ws";
 import type {
   CoraxCommand,
+  CoraxEvent,
   ModelOption,
   ModelSelection,
 } from "@corax/protocol";
@@ -24,6 +26,10 @@ import {
   type CodexServerRequest,
 } from "../src/codex/app-server.js";
 import { createDevInstance, updateAsset } from "../src/isolation/manifest.js";
+import {
+  SqliteStore,
+  workspaceDatabasePath,
+} from "../src/persistence/sqlite-store.js";
 import type { AssetManifestWriter } from "../src/server/runner-assets.js";
 import { startRunnerServer } from "../src/server/index.js";
 
@@ -36,6 +42,7 @@ type ResultMessage = {
   threadId?: string;
   turnId?: string;
   status?: string;
+  replayComplete?: boolean;
   error?: { code: string };
 };
 
@@ -76,6 +83,10 @@ class FakeCodex extends EventEmitter implements CodexAppServerPort {
     if (this.failStart) throw new Error("fake app-server failed to start");
   }
 
+  threadMatches = true;
+  async matchesThreadWorkspace(): Promise<boolean> {
+    return this.threadMatches;
+  }
   async startThread(): Promise<{ id: string; raw: Record<string, unknown> }> {
     this.threadStarts += 1;
     await this.threadStartGate;
@@ -157,7 +168,9 @@ type Fixture = {
   close: () => Promise<void>;
 };
 
-async function openFixture(): Promise<Fixture> {
+async function openFixture(
+  configureStore?: (store: SqliteStore) => void,
+): Promise<Fixture> {
   const root = mkdtempSync(join(tmpdir(), "corax-server-test-"));
   const workspace = join(root, "workspace");
   mkdirSync(workspace);
@@ -168,8 +181,13 @@ async function openFixture(): Promise<Fixture> {
     instanceId: "dev-server-test",
   });
   const codex = new FakeCodex();
+  const persistence = configureStore
+    ? new SqliteStore(workspaceDatabasePath(root, workspace))
+    : undefined;
+  if (persistence) configureStore?.(persistence);
   const runner = await startRunnerServer({
     instance,
+    persistence,
     workspace,
     requestedPort: 0,
     codex,
@@ -243,6 +261,88 @@ function expectSocketRejected(
   });
 }
 
+test("failed turn.started append blocks success, broadcasts and further dispatch but closes resources", async () => {
+  let closed = false;
+  const fixture = await openFixture((store) => {
+    const append = store.appendEvent.bind(store);
+    const close = store.close.bind(store);
+    store.appendEvent = (event, projection) => {
+      if (event.type === "turn.started")
+        throw new Error("injected write failure");
+      append(event, projection);
+    };
+    store.close = () => {
+      close();
+      closed = true;
+    };
+  });
+  try {
+    const events: string[] = [];
+    fixture.socket.on("message", (data) => {
+      const frame = JSON.parse(data.toString());
+      if (frame.kind === "event") events.push(frame.event.type);
+    });
+    const created = await sendCommand(fixture, "write-session", {
+      type: "session.create",
+    });
+    const command = {
+      type: "turn.send" as const,
+      sessionId: created.sessionId!,
+      text: "check",
+    };
+    const result = await sendCommand(fixture, "write-turn", command);
+    assert.equal(result.ok, false);
+    assert.equal(
+      (await sendCommand(fixture, "write-again", command)).error?.code,
+      "runner_draining",
+    );
+    assert.equal(fixture.codex.turnStarts, 1);
+    assert.deepEqual(events, [
+      "session.started",
+      "message.created",
+      "turn.starting",
+    ]);
+    await assert.rejects(fixture.stopRunner(), /persistence_shutdown_failed/);
+    assert.equal(closed, true);
+    assert.equal(fixture.codex.stopCalls, 1);
+    assert.equal(existsSync(join(fixture.instanceDir, "manifest.json")), true);
+  } finally {
+    fixture.socket.close();
+    await fixture.stopRunner().catch(() => undefined);
+    rmSync(fixture.projectRoot, { recursive: true, force: true });
+  }
+});
+
+test("failed interrupt persistence during drain still stops Codex and retains the recovery manifest", async () => {
+  const fixture = await openFixture((store) => {
+    const append = store.appendEvent.bind(store);
+    store.appendEvent = (event, projection) => {
+      if (event.type === "turn.interrupt_requested")
+        throw new Error("injected");
+      append(event, projection);
+    };
+  });
+  try {
+    const created = await sendCommand(fixture, "create", {
+      type: "session.create",
+    });
+    assert.ok(created.sessionId);
+    const turn = await sendCommand(fixture, "send", {
+      type: "turn.send",
+      sessionId: created.sessionId,
+      text: "start",
+    });
+    assert.equal(turn.ok, true);
+    await assert.rejects(fixture.stopRunner(), /persistence_shutdown_failed/);
+    assert.equal(fixture.codex.stopCalls, 1);
+    assert.equal(existsSync(join(fixture.instanceDir, "manifest.json")), true);
+  } finally {
+    fixture.socket.close();
+    await fixture.stopRunner().catch(() => undefined);
+    rmSync(fixture.projectRoot, { recursive: true, force: true });
+  }
+});
+
 test("bootstrap requires an exact Origin and never enables wildcard CORS", async () => {
   const fixture = await openFixture();
   try {
@@ -307,6 +407,21 @@ test("normal Runner shutdown removes its listener/process manifest and instance 
 
   assert.equal(fixture.codex.stopCalls, 1);
   assert.equal(existsSync(fixture.instanceDir), false);
+});
+
+test("clean Runner shutdown retains the user-owned history database", async () => {
+  const fixture = await openFixture();
+  const databasePath = workspaceDatabasePath(
+    fixture.projectRoot,
+    fixture.workspace,
+  );
+  fixture.socket.close();
+  await fixture.stopRunner();
+  try {
+    assert.equal(existsSync(databasePath), true);
+  } finally {
+    rmSync(fixture.projectRoot, { recursive: true, force: true });
+  }
 });
 
 test("session.started records only the selected workspace and current conversation context", async () => {
@@ -858,6 +973,210 @@ test("replaying session.create with the same requestId reuses one thread and one
   }
 });
 
+test("supports three sessions and replays persisted events by last sequence", async () => {
+  const fixture = await openFixture();
+  try {
+    const created: string[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      const result = await sendCommand(fixture, `multi-create-${index}`, {
+        type: "session.create",
+      });
+      assert.equal(result.ok, true);
+      assert.ok(result.sessionId);
+      created.push(result.sessionId);
+    }
+
+    const listed = await sendCommand(fixture, "multi-list", {
+      type: "session.list",
+    });
+    const sessions = (
+      listed as ResultMessage & {
+        sessions?: Array<{ id: string; workspace: string }>;
+      }
+    ).sessions;
+    assert.equal(sessions?.length, 3);
+    assert.deepEqual(
+      sessions?.map((session) => session.workspace),
+      [
+        realpathSync(fixture.workspace),
+        realpathSync(fixture.workspace),
+        realpathSync(fixture.workspace),
+      ],
+    );
+
+    const replayed = await sendCommand(fixture, "multi-replay", {
+      type: "session.replay",
+      sessionId: created[0]!,
+      lastSeq: 0,
+    });
+    const events = (
+      replayed as ResultMessage & {
+        events?: Array<{ sessionId: string; type: string; seq: number }>;
+        replayComplete?: boolean;
+      }
+    ).events;
+    assert.equal(
+      events?.some((event) => event.type === "session.started"),
+      true,
+    );
+    assert.equal(
+      events?.every((event) => event.sessionId === created[0]),
+      true,
+    );
+    assert.equal(replayed.replayComplete, true);
+
+    for (const [index, sessionId] of created.entries()) {
+      const closed = await sendCommand(fixture, `multi-close-${index}`, {
+        type: "session.close",
+        sessionId,
+      });
+      assert.equal(closed.ok, true);
+    }
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("cold restart restores redacted transcript history as read-only", async () => {
+  const fixture = await openFixture();
+  let restartedRunner:
+    Awaited<ReturnType<typeof startRunnerServer>> | undefined;
+  let restartedSocket: WebSocket | undefined;
+  let firstRunnerStopped = false;
+  try {
+    const created = await sendCommand(fixture, "history-create", {
+      type: "session.create",
+    });
+    if (!created.sessionId) throw new Error("missing session id");
+    const turn = await sendCommand(fixture, "history-send", {
+      type: "turn.send",
+      sessionId: created.sessionId,
+      messageId: "message-history-1",
+      text: "Check API_KEY=supersecret and summarize this project",
+    });
+    if (!turn.turnId) throw new Error("missing turn id");
+    for (const delta of [
+      "The project is ready. API_",
+      "KEY = ",
+      "private-delta-value",
+    ])
+      fixture.codex.emitNotification("item/agentMessage/delta", {
+        threadId: created.threadId,
+        turnId: turn.turnId,
+        itemId: "item-history-1",
+        delta,
+      });
+    fixture.codex.emitNotification("turn/completed", {
+      threadId: created.threadId,
+      turnId: turn.turnId,
+      status: "completed",
+    });
+
+    fixture.socket.close();
+    await fixture.stopRunner();
+    firstRunnerStopped = true;
+    const restartInstance = createDevInstance({
+      projectRoot: fixture.projectRoot,
+      workspace: fixture.workspace,
+      coraxVersion: "0.1.0",
+      instanceId: "dev-server-restart-test",
+    });
+    const restartedCodex = new FakeCodex();
+    restartedRunner = await startRunnerServer({
+      instance: restartInstance,
+      workspace: fixture.workspace,
+      requestedPort: 0,
+      codex: restartedCodex,
+    });
+    restartedSocket = new WebSocket(
+      `ws://127.0.0.1:${restartedRunner.port}/ws`,
+      ["corax.v1", `corax.auth.${restartedRunner.token}`],
+      { headers: { origin: "http://127.0.0.1:4173" } },
+    );
+    const readyPromise = waitForMessage(
+      restartedSocket,
+      (message) => message.kind === "ready",
+    );
+    await new Promise<void>((resolve, reject) => {
+      restartedSocket?.once("open", resolve);
+      restartedSocket?.once("error", reject);
+    });
+    await readyPromise;
+    const restartedFixture: Fixture = {
+      ...fixture,
+      codex: restartedCodex,
+      socket: restartedSocket,
+      host: restartedRunner.host,
+      port: restartedRunner.port,
+      token: restartedRunner.token,
+      instanceDir: restartInstance.manifest.instanceDir,
+      stopRunner: restartedRunner.close,
+      close: async () => {
+        restartedSocket?.close();
+        await restartedRunner?.close();
+      },
+    };
+    restartedCodex.threadMatches = false;
+    for (const type of ["session.open", "session.replay"] as const) {
+      const rejected = await sendCommand(
+        restartedFixture,
+        `wrong-workspace-${type}`,
+        type === "session.replay"
+          ? { type, sessionId: created.sessionId!, lastSeq: 0 }
+          : { type, sessionId: created.sessionId! },
+      );
+      assert.equal(rejected.error?.code, "session_scope_mismatch");
+    }
+    restartedCodex.threadMatches = true;
+    const opened = await sendCommand(restartedFixture, "history-open", {
+      type: "session.open",
+      sessionId: created.sessionId,
+    });
+    assert.equal(opened.ok, true);
+    assert.equal(
+      (opened as ResultMessage & { readOnly?: boolean }).readOnly,
+      true,
+    );
+    const replay = await sendCommand(restartedFixture, "history-replay", {
+      type: "session.replay",
+      sessionId: created.sessionId,
+      lastSeq: 0,
+    });
+    const events = (replay as ResultMessage & { events?: CoraxEvent[] }).events;
+    const userMessage = events?.find(
+      (event) => event.type === "message.created",
+    );
+    assert.equal(
+      userMessage?.payload.text,
+      "Check API_KEY=[REDACTED] and summarize this project",
+    );
+    assert.equal(
+      events
+        ?.filter((event) => event.type === "message.delta")
+        .map((event) => event.payload.delta)
+        .join(""),
+      "The project is ready. API_KEY = [REDACTED]",
+    );
+    assert.doesNotMatch(JSON.stringify(events), /private-delta-value/);
+    const turnRejected = await sendCommand(
+      restartedFixture,
+      "history-read-only-send",
+      {
+        type: "turn.send",
+        sessionId: created.sessionId,
+        text: "do not run",
+      },
+    );
+    assert.equal(turnRejected.error?.code, "session_not_found");
+    assert.equal(restartedCodex.turnStarts, 0);
+  } finally {
+    restartedSocket?.close();
+    await restartedRunner?.close();
+    if (!firstRunnerStopped) await fixture.stopRunner();
+    rmSync(fixture.projectRoot, { recursive: true, force: true });
+  }
+});
+
 test("reusing a requestId for a different command is rejected without executing it", async () => {
   const fixture = await openFixture();
   try {
@@ -1264,7 +1583,12 @@ test("turn start, repeated stop and terminal events keep their wire order", asyn
         type: "turn.interrupt",
         sessionId: session.sessionId,
       });
-    assert.deepEqual(events, ["turn.started", "turn.interrupt_requested"]);
+    assert.deepEqual(events, [
+      "message.created",
+      "turn.starting",
+      "turn.started",
+      "turn.interrupt_requested",
+    ]);
     assert.equal(fixture.codex.interruptCalls, 1);
     fixture.codex.emitNotification("turn/completed", {
       ...ids,
@@ -1280,6 +1604,8 @@ test("turn start, repeated stop and terminal events keep their wire order", asyn
     });
     assert.equal(status.status, "interrupted");
     assert.deepEqual(events, [
+      "message.created",
+      "turn.starting",
       "turn.started",
       "turn.interrupt_requested",
       "turn.interrupted",

@@ -43,6 +43,7 @@ function readOwnedManifest(instance: DevInstance): ManifestCheck {
     const unresolved = manifest.assets.filter(
       (asset) =>
         asset.assetId !== instanceDirectoryId &&
+        asset.owner !== "user_data" &&
         (asset.status === "created" || asset.status === "failed"),
     );
     if (unresolved.length > 0) {

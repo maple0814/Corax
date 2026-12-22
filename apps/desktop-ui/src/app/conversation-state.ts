@@ -4,6 +4,7 @@ import type {
   ApprovalStatus,
   CoraxCommandResultEnvelope,
   CoraxEvent,
+  ContextAudit,
 } from "@corax/protocol";
 import type { TranslationKey } from "../i18n/index.js";
 
@@ -52,6 +53,13 @@ export type ConversationApproval = {
 export type ConversationUiState = {
   sessionId?: string;
   threadId?: string;
+  historyReadOnly: boolean;
+  context?: ContextAudit;
+  runs: {
+    status: "completed" | "interrupted" | "failed";
+    sequence: number;
+    occurredAt: string;
+  }[];
   turnId?: string;
   turnStatus: TurnUiStatus;
   sessionCreationUnknown: boolean;
@@ -70,7 +78,8 @@ export type RunnerCommandType =
   | "turn.send"
   | "turn.interrupt"
   | "approval.respond"
-  | "session.close";
+  | "session.close"
+  | "session.open";
 
 export type ConversationAction =
   | { type: "send_requested"; message: ConversationMessage }
@@ -105,6 +114,8 @@ export type ConversationAction =
   | { type: "reset" };
 
 export const initialConversationState: ConversationUiState = {
+  historyReadOnly: false,
+  runs: [],
   turnStatus: "idle",
   sessionCreationUnknown: false,
   messages: [],

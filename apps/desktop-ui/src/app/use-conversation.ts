@@ -18,6 +18,7 @@ import {
   type RunnerCommandType,
 } from "./conversation-reducer.js";
 import { CoraxRunnerClient, type RunnerState } from "../runner/client.js";
+import { useSessionHistory } from "./use-session-history.js";
 import { failureKey, type TranslationKey } from "../i18n/index.js";
 
 export function useConversation() {
@@ -28,6 +29,8 @@ export function useConversation() {
     conversationReducer,
     initialConversationState,
   );
+  const conversationRef = useRef(conversation);
+  conversationRef.current = conversation;
   const [runnerState, setRunnerState] = useState<RunnerState>("connecting");
   const [failure, setFailure] = useState<TranslationKey>();
   const [workspaceFailure, setWorkspaceFailure] = useState<TranslationKey>();
@@ -37,6 +40,20 @@ export function useConversation() {
   const [gitBranch, setGitBranch] = useState<string>();
   const [codexVersion, setCodexVersion] = useState<string>();
   const instance = useRef<string | undefined>(undefined);
+  const {
+    sessions,
+    setSessions,
+    refreshSessions,
+    restore,
+    restoring,
+    invalidate,
+  } = useSessionHistory(
+    runner,
+    conversationRef,
+    dispatch,
+    setRunnerState,
+    setFailure,
+  );
   const { sessionId, turnId } = conversation;
   const isBusy =
     conversation.sessionCreationUnknown ||
@@ -87,16 +104,44 @@ export function useConversation() {
     }
   }, [runner]);
 
+  const openSession = useCallback(
+    async (selected: string) => {
+      if (
+        runnerState !== "ready" ||
+        isBusy ||
+        sendInFlightRef.current ||
+        restoring.current
+      )
+        return;
+      setDraft("");
+      await restore({ sessionId: selected });
+    },
+    [runnerState, isBusy, restore, restoring],
+  );
+
   useEffect(() => {
-    runner.onEvent((event) => {
+    runner.onEvent((event, historical) => {
       dispatch({ type: "runner_event", event });
+      if (historical) return;
+      if (
+        event.type === "session.started" ||
+        event.type === "session.status" ||
+        event.type === "turn.completed" ||
+        event.type === "turn.failed" ||
+        event.type === "turn.interrupted"
+      )
+        void refreshSessions().catch(() => setFailure("historyUnavailable"));
       if (event.type === "runner.exited") {
+        invalidate();
         setFailure("codexExited");
         setRunnerState("error");
       }
     });
     runner.onState((state, detail) => {
-      setRunnerState(state);
+      if (state !== "ready") {
+        invalidate();
+        setRunnerState(state);
+      }
       if (state === "error" && !document.documentElement.dataset.coraxFailure)
         setFailure(
           detail === "unsupported_protocol_version"
@@ -104,14 +149,20 @@ export function useConversation() {
             : "couldNotConnect",
         );
       if (state !== "ready") return;
-      if (instance.current && instance.current !== runner.instanceId)
+      const cold = instance.current !== runner.instanceId;
+      if (cold) {
         dispatch({ type: "runner_changed" });
-      instance.current = runner.instanceId;
+        conversationRef.current = initialConversationState;
+      }
+      const connectedId = runner.instanceId;
       setWorkspace(runner.workspace);
       setCodexVersion(runner.codexVersion);
       setFailure(undefined);
       setWorkspaceFailure(undefined);
       void refreshComposerContext();
+      void restore({ cold }).then((ready) => {
+        if (ready) instance.current = connectedId;
+      });
     });
     const startupFailure = () => {
       const code = document.documentElement.dataset.coraxFailure;
@@ -125,9 +176,17 @@ export function useConversation() {
     else void connect();
     return () => {
       window.removeEventListener("corax-startup-failure", startupFailure);
+      invalidate();
       runner.disconnect();
     };
-  }, [runner, connect, refreshComposerContext]);
+  }, [
+    runner,
+    connect,
+    refreshComposerContext,
+    refreshSessions,
+    restore,
+    invalidate,
+  ]);
 
   const reconnect = useCallback(() => {
     dispatch({ type: "clear_error" });
@@ -145,6 +204,7 @@ export function useConversation() {
       await invoke<string>("choose_workspace");
       runner.disconnect();
       dispatch({ type: "runner_changed" });
+      setSessions([]);
       setWorkspace(undefined);
       setGitBranch(undefined);
       setCodexVersion(undefined);
@@ -174,7 +234,7 @@ export function useConversation() {
       workspaceSelectionInFlight.current = false;
       setWorkspaceSelecting(false);
     }
-  }, [connect, runner]);
+  }, [connect, runner, setSessions]);
   const invokeCommand = useCallback(
     async (commandType: RunnerCommandType, command: CoraxCommand) => {
       try {
@@ -211,6 +271,7 @@ export function useConversation() {
       if (
         !text.trim() ||
         !workspace ||
+        conversation.historyReadOnly ||
         runnerState !== "ready" ||
         isBusy ||
         sendInFlightRef.current
@@ -218,9 +279,10 @@ export function useConversation() {
         return;
       sendInFlightRef.current = true;
       const cleanText = text.trim();
+      const messageId = crypto.randomUUID();
       dispatch({
         type: "send_requested",
-        message: { id: crypto.randomUUID(), role: "user", text: cleanText },
+        message: { id: messageId, role: "user", text: cleanText },
       });
       setDraft("");
       try {
@@ -229,6 +291,7 @@ export function useConversation() {
         await invokeCommand("turn.send", {
           type: "turn.send",
           sessionId: activeSessionId,
+          messageId,
           text: cleanText,
           ...(selection ? { selection } : {}),
         });
@@ -242,6 +305,7 @@ export function useConversation() {
       isBusy,
       modelSelection,
       runnerState,
+      conversation.historyReadOnly,
       sessionId,
       workspace,
     ],
@@ -259,7 +323,13 @@ export function useConversation() {
 
   const respondToApproval = useCallback(
     async (approvalId: string, decision: ApprovalDecision): Promise<void> => {
-      if (!sessionId) return;
+      if (
+        !sessionId ||
+        conversation.historyReadOnly ||
+        restoring.current ||
+        runnerState !== "ready"
+      )
+        return;
       dispatch({ type: "approval_response_requested", approvalId, decision });
       try {
         const result = await runner.command({
@@ -279,11 +349,15 @@ export function useConversation() {
         });
       }
     },
-    [runner, sessionId],
+    [runner, sessionId, conversation.historyReadOnly, runnerState, restoring],
   );
 
   const newConversation = useCallback(async (): Promise<void> => {
-    if (isBusy) return;
+    if (isBusy || restoring.current || runnerState !== "ready") return;
+    if (conversation.historyReadOnly) {
+      dispatch({ type: "reset" });
+      return;
+    }
     if (sessionId) {
       const result = await invokeCommand("session.close", {
         type: "session.close",
@@ -293,7 +367,15 @@ export function useConversation() {
     } else {
       dispatch({ type: "reset" });
     }
-  }, [invokeCommand, isBusy, sessionId]);
+  }, [
+    conversation.historyReadOnly,
+    dispatch,
+    runnerState,
+    restoring,
+    invokeCommand,
+    isBusy,
+    sessionId,
+  ]);
 
   return {
     runnerState,
@@ -311,12 +393,14 @@ export function useConversation() {
     setModelSelection,
     codexVersion,
     conversation,
+    sessions,
     dispatch,
     isBusy,
     canStop,
     draft,
     setDraft,
     sendTurn,
+    openSession,
     respondToApproval,
     stopTurn,
     reconnect,

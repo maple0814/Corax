@@ -1,3 +1,4 @@
+import type { AssembledContext } from "../context/assembler.js";
 import {
   CodexRpcError,
   extractRecord,
@@ -8,6 +9,7 @@ import {
 import { isAuthenticationError } from "../codex/rpc.js";
 import type { ModelSelection } from "../protocol/envelope.js";
 import { redactSensitiveText } from "../security/redaction.js";
+import { StreamRedaction } from "../security/stream-redaction.js";
 import type { Session, SessionEventSink } from "./session-state.js";
 
 function resultError(
@@ -25,6 +27,7 @@ function commandMessage(error: unknown): string {
 }
 
 export class TurnService {
+  private readonly streams = new WeakMap<Session, StreamRedaction>();
   constructor(
     private readonly codex: CodexAppServerPort,
     private readonly emit: SessionEventSink,
@@ -32,7 +35,8 @@ export class TurnService {
 
   async start(
     session: Session,
-    text: string,
+    messageId: string,
+    context: AssembledContext,
     selection?: ModelSelection,
   ): Promise<Record<string, unknown>> {
     if (session.status === "start_unknown") {
@@ -53,35 +57,24 @@ export class TurnService {
       );
     }
 
+    this.emit("message.created", session, {
+      messageId,
+      role: "user",
+      text: context.request,
+    });
     const previousTerminalTurnId = session.lastTerminalTurnId;
     session.status = "starting";
+    this.emit("turn.starting", session, {
+      status: "starting",
+      context: context.audit,
+    });
+    let turn: { id: string };
     try {
-      const turn = await this.codex.startTurn(
+      turn = await this.codex.startTurn(
         session.threadId,
-        text,
+        context.prompt,
         selection,
       );
-      if (session.status === "starting") {
-        session.activeTurnId = turn.id;
-        session.status = "running";
-        this.emit(
-          "turn.started",
-          session,
-          { status: "running" },
-          { turnId: turn.id },
-        );
-      } else if (session.activeTurnId && session.activeTurnId !== turn.id) {
-        return resultError(
-          "turn_state_conflict",
-          "Codex reported a different active turn than the start response",
-        );
-      }
-      return {
-        ok: true,
-        sessionId: session.id,
-        threadId: session.threadId,
-        turnId: turn.id,
-      };
     } catch (error) {
       if (session.activeTurnId) {
         return {
@@ -104,14 +97,37 @@ export class TurnService {
       }
       if (error instanceof CodexRpcError) {
         session.status = "idle";
+        this.emit("session.status", session, { status: "idle" });
         return resultError(
           error.code === "codex_auth_required" ? error.code : "turn_rejected",
           commandMessage(error),
         );
       }
       session.status = "start_unknown";
+      this.emit("session.status", session, { status: "start_unknown" });
       return resultError("turn_start_uncertain", commandMessage(error));
     }
+    if (session.status === "starting") {
+      session.activeTurnId = turn.id;
+      session.status = "running";
+      this.emit(
+        "turn.started",
+        session,
+        { status: "running" },
+        { turnId: turn.id },
+      );
+    } else if (session.activeTurnId && session.activeTurnId !== turn.id) {
+      return resultError(
+        "turn_state_conflict",
+        "Codex reported a different active turn than the start response",
+      );
+    }
+    return {
+      ok: true,
+      sessionId: session.id,
+      threadId: session.threadId,
+      turnId: turn.id,
+    };
   }
 
   async interrupt(session: Session): Promise<Record<string, unknown>> {
@@ -140,8 +156,10 @@ export class TurnService {
       if (
         session.activeTurnId === activeTurnId &&
         session.status === "interrupt_requested"
-      )
+      ) {
         session.status = "running";
+        this.emit("session.status", session, { status: "running" });
+      }
       if (
         !session.activeTurnId &&
         session.lastTerminalTurnId === activeTurnId
@@ -219,7 +237,19 @@ export class TurnService {
         extractString(params, ["delta", "text"]) ??
         extractString(item, ["delta", "text"]) ??
         "";
-      this.emit("message.delta", session, { delta }, { turnId, itemId });
+      let stream = this.streams.get(session);
+      if (!stream) {
+        stream = new StreamRedaction((text, id) =>
+          this.emit(
+            "message.delta",
+            session,
+            { delta: text },
+            { turnId, itemId: id },
+          ),
+        );
+        this.streams.set(session, stream);
+      }
+      stream.push(delta, itemId);
       return;
     }
 
@@ -229,6 +259,8 @@ export class TurnService {
     ) {
       if (!session.activeTurnId || explicitTurnId !== session.activeTurnId)
         return;
+      if (notification.method === "item/completed")
+        this.streams.get(session)?.finish(itemId);
       this.emit(
         notification.method === "item/started"
           ? "item.started"
@@ -269,6 +301,8 @@ export class TurnService {
       return;
     }
 
+    this.streams.get(session)?.finishAll();
+    this.streams.delete(session);
     const status =
       extractString(turn, ["status"]) ?? extractString(params, ["status"]);
     const outcome =

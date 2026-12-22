@@ -117,7 +117,7 @@ function inspect(path: string, id: string, workspace: string) {
 
 async function runWindow(
   workspace: string,
-  scenario: "cold" | "restart",
+  scenario: "cold" | "restart" | "expiry",
 ): Promise<void> {
   if ((await listening(4173)) || (await listening(4310)))
     throw new Error("ports_busy");
@@ -150,7 +150,7 @@ async function runWindow(
     const reason = /^CORAX_WINDOW_REASON (.+)$/.exec(line)?.[1];
     if (reason) console.log(scenario, "reason", reason);
     const stage =
-      /^CORAX_WINDOW (ready|width320|width768|width1440|first|second|stopping|approval|restart|passed|failed|close_failed)$/.exec(
+      /^CORAX_WINDOW (ready|width320|width768|width1440|first|second|stopping|approval|expired|restart|passed|failed|close_failed)$/.exec(
         line,
       )?.[1];
     if (stage) {
@@ -193,7 +193,10 @@ async function runWindow(
   };
   process.on("SIGINT", cancel);
   process.on("SIGTERM", cancel);
-  const watchdog = setTimeout(cancel, 240_000);
+  const watchdog = setTimeout(
+    cancel,
+    scenario === "expiry" ? 540_000 : 240_000,
+  );
   const exit = await closed.finally(() => {
     process.off("SIGINT", cancel);
     process.off("SIGTERM", cancel);
@@ -224,6 +227,9 @@ async function runWindow(
 
 async function main(): Promise<void> {
   if (process.platform !== "darwin") throw new Error("macos_required");
+  const args = process.argv.slice(2);
+  if (args.length > 1 || (args.length === 1 && args[0] !== "--expiry"))
+    throw new Error("invalid_smoke_scenario");
   const root = projectRoot();
   const id = `dev-window-probe-${randomUUID()}`;
   const workspace = join(root, ".corax/dev", id, "workspace");
@@ -258,8 +264,11 @@ async function main(): Promise<void> {
       status: "created",
       expectedIdentity: { device: identity.dev, inode: identity.ino },
     });
-    await runWindow(workspace, "cold");
-    await runWindow(workspace, "restart");
+    if (args[0] === "--expiry") await runWindow(workspace, "expiry");
+    else {
+      await runWindow(workspace, "cold");
+      await runWindow(workspace, "restart");
+    }
   } catch {
     failed = true;
   }

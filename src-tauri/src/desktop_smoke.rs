@@ -32,11 +32,11 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
         thread::spawn(move || {
             let window = view.window();
             let start = Instant::now();
-            let expected: &[&str] = if std::env::var("CORAX_SMOKE_CASE").as_deref() == Ok("restart")
-            {
-                &["ready", "restart", "passed"]
-            } else {
-                &[
+            let scenario = std::env::var("CORAX_SMOKE_CASE").unwrap_or_default();
+            let expected: &[&str] = match scenario.as_str() {
+                "expiry" => &["ready", "approval", "expired", "passed"],
+                "restart" => &["ready", "restart", "passed"],
+                _ => &[
                     "ready",
                     "width320",
                     "width768",
@@ -46,16 +46,23 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
                     "stopping",
                     "approval",
                     "passed",
-                ]
+                ],
             };
             let mut index = 0;
-            if std::env::var("CORAX_SMOKE_CASE").as_deref() == Ok("restart") {
+            if scenario == "restart" {
                 view.eval("window.__coraxRestartSmoke = true").unwrap();
+            } else if scenario == "expiry" {
+                view.eval("window.__coraxExpirySmoke = true").unwrap();
             }
-            view.eval(include_str!("../../scripts/desktop-window.js"))
-                .unwrap();
+            view.eval(concat!(
+                include_str!("../../scripts/desktop-history-smoke.js"),
+                "\n",
+                include_str!("../../scripts/desktop-window.js")
+            ))
+            .unwrap();
             let mut passed = false;
-            while start.elapsed() < Duration::from_secs(150) {
+            let limit = if scenario == "expiry" { 450 } else { 150 };
+            while start.elapsed() < Duration::from_secs(limit) {
                 thread::sleep(Duration::from_millis(50));
                 let Ok(url) = view.url() else { break };
                 if url.origin().ascii_serialization() != "http://127.0.0.1:4173"
@@ -95,7 +102,7 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
                         }
                     }
                     "ready" | "layout" | "first" | "second" | "stopping" | "approval"
-                    | "restart" => (),
+                    | "expired" | "restart" => (),
                     "passed" => {
                         passed = true;
                         break;

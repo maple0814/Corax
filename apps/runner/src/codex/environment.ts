@@ -17,6 +17,8 @@ export function safeEnvironment(): NodeJS.ProcessEnv {
     "XDG_CACHE_HOME",
     "CODEX_HOME",
   ];
+  if (process.platform === "win32")
+    allowed.push("SystemRoot", "USERPROFILE", "LOCALAPPDATA", "APPDATA");
   const environment: NodeJS.ProcessEnv = {};
   for (const key of allowed) {
     const value = process.env[key];

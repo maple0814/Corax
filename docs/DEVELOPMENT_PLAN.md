@@ -4,6 +4,8 @@
 **适用版本：Corax 0.1 及后续 0.x 版本**  
 **当前应用版本：0.1.0**
 
+执行进度（2026-12-22）：[0.1](./acceptance/0.1/README.md) macOS 开发态通过；[0.2](./acceptance/0.2/README.md) 已提交审批反馈；[0.3](./PLAN_0.3.md) 已实现本地持久化、上下文和历史恢复，见[验收索引](./acceptance/0.3/README.md)。Windows 原生构建和清理仍缺证据。0.4–0.9 尚未进入实施，以下各版目标和通过条件保持有效。
+
 本文把 Corax 的产品目标、核心架构、模块边界、状态模型、开发阶段、验收门禁和发布顺序整理为一份可执行计划。它建立在 [ENGINEERING_STANDARDS.md](./ENGINEERING_STANDARDS.md)、[spec/SPEC.md](./spec/SPEC.md)、[PHASE_PLAN.md](./PHASE_PLAN.md)、[PLAN_0.1.md](./PLAN_0.1.md) 和 [PLAN_0.2.md](./PLAN_0.2.md) 之上。
 
 如果本文件与安全规范冲突，以 `spec/SPEC.md` 为准；如果与当前版本计划冲突，必须先更新对应计划和决策记录，再开始编码。没有写入本计划或对应版本计划的功能，不得通过隐式实现进入产品。

@@ -15,6 +15,13 @@ export type RunnerAssetRegistry = {
   markTokenRemoved(): void;
   markProcessRemoved(): void;
   markListenerRemoved(): void;
+  registerUserDataAsset(asset: {
+    assetId: string;
+    assetType: string;
+    locator: string;
+    cleanupPolicy: string;
+    secretBearing?: boolean;
+  }): void;
   cleanup(): ReturnType<typeof cleanupDevInstance>;
 };
 
@@ -120,6 +127,23 @@ export function createRunnerAssetRegistry(
     markTokenRemoved: () => update(tokenAssetId, { status: "removed" }),
     markProcessRemoved: () => update(processAssetId, { status: "removed" }),
     markListenerRemoved: () => update(listenerAssetId, { status: "removed" }),
+    registerUserDataAsset: (asset) => {
+      current = registerAsset(current, {
+        assetId: asset.assetId,
+        assetType: asset.assetType,
+        scope: "user",
+        locator: asset.locator,
+        createdBy: `corax/${coraxVersion}`,
+        createdAt: new Date().toISOString(),
+        owner: "user_data",
+        creationIntentId: asset.assetId,
+        dependencies: [`${instanceId}:instance-dir`],
+        cleanupPolicy: asset.cleanupPolicy,
+        userData: true,
+        secretBearing: asset.secretBearing ?? false,
+        status: "created",
+      });
+    },
     cleanup: () => cleanupDevInstance(current),
   };
 }

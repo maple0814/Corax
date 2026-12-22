@@ -1,10 +1,10 @@
-# Corax 0.1
+# Corax 桌面工作台
 
 Corax 的远期愿景是成为独立的 AI 集成中心。Corax 只发布 macOS 和 Windows 桌面版本，不提供独立 Web 产品。移动端不属于当前或已排期范围，未来如果需要移动端，只考虑作为远程调用入口。Corax 0.1 提供 macOS 开发态桌面 GUI，以对话工作台接管本机 Codex CLI；参考 OMO 的交互方向，但运行时、协议、配置和清理边界都由 Corax 自己实现。
 
-当前版本仍以 0.1 的验收为准。完整的产品和工程开发计划见 [DEVELOPMENT_PLAN.md](./DEVELOPMENT_PLAN.md)；当前版本计划见 [PLAN_0.1.md](./PLAN_0.1.md) 和 [PLAN_0.2.md](./PLAN_0.2.md)，阶段路线见 [PHASE_PLAN.md](./PHASE_PLAN.md)。后续开发必须遵守 [ENGINEERING_STANDARDS.md](./ENGINEERING_STANDARDS.md) 和根目录 [AGENTS.md](../AGENTS.md) 中的工程入口规则。
+当前应用标识仍为 `0.1.0`。0.1 的 macOS 开发态验收已完成；0.2 审批反馈和 0.3 本地历史已实现开发态功能，尚缺 Windows 原生证据。详见 [0.3 验收记录](./acceptance/0.3/README.md)、[完整开发计划](./DEVELOPMENT_PLAN.md) 和 [阶段路线](./PHASE_PLAN.md)。后续开发必须遵守 [工程规范](./ENGINEERING_STANDARDS.md) 和根目录 [AGENTS.md](../AGENTS.md) 中的工程入口规则。
 
-当前界面支持连续对话、增量回复、停止运行、连接状态和实时活动记录。0.1 把 Codex thread 固定在 `read-only` sandbox 与 `on-request` approval policy，避免没有审批界面时改写工作区。它使用 `codex app-server` 的 stdio JSON-RPC，不解析 TUI 文本，也不安装 OMO 或其他全局插件。
+当前界面支持按目录对话、模型选择、增量回复、停止运行、活动与审批、历史筛选、上下文来源和诊断摘要。Codex 仍使用临时 thread、`read-only` sandbox 与 `on-request` 审批策略。Runner 通过 `codex app-server` 的 stdio JSON-RPC 通信，不解析 TUI 文本，也不安装 OMO 或其他全局插件。
 
 ## 目录结构
 
@@ -27,6 +27,7 @@ Corax/
 │   ├── DEVELOPMENT_PLAN.md
 │   ├── PLAN_0.1.md
 │   ├── PLAN_0.2.md
+│   ├── PLAN_0.3.md
 │   ├── spec/            # 严格规范
 │   ├── decisions/       # 决策记录
 │   ├── acceptance/      # 各版本脱敏验收证据索引
@@ -35,54 +36,53 @@ Corax/
 └── tsconfig.base.json   # 共享 TypeScript 编译选项
 ```
 
-UI 内部按 `app/`、`i18n/`、`runner/`、`styles/` 组织。Runner 内部按 `config/`、`server/`、`codex/`、`protocol/`、`isolation/` 组织。后续领域拆分按工程规范逐步引入，目录中只保留实际使用的模块。
+UI 内部按 `app/`、`components/`、`i18n/`、`runner/`、`styles/` 组织。Runner 在 `server/` 组合服务，`codex/` 对接 CLI，`context/` 装配每轮输入，`persistence/` 管理历史，`isolation/` 和 `security/` 负责资产、清理与脱敏。
 
 ## 文档索引
 
-| 文档 | 用途 |
-|---|---|
-| [工程规范](./ENGINEERING_STANDARDS.md) | 模块职责、依赖方向、编码约束和质量门禁 |
-| [严格规范](./spec/SPEC.md) | 安装、探针、插件、资产和卸载约束 |
-| [阶段路线](./PHASE_PLAN.md) | 各版本边界、依赖和交付定义 |
-| [完整开发计划](./DEVELOPMENT_PLAN.md) | Corax 的产品内核、Context、Memory、Harness、编排、扩展和 0.x 版本执行计划 |
-| [0.1 实施计划](./PLAN_0.1.md) | 第一版桌面对话闭环和验收 |
-| [0.2 开发计划](./PLAN_0.2.md) | 工具活动、审批和安全边界 |
-| [0.1 验收记录](./acceptance/0.1/README.md) | 0.1 验收矩阵状态与可复现证据索引 |
-| [Codex 传输决策](./decisions/0001-codex-transport.md) | 已验证的 stdio 接入方式 |
-| [桌面目录决策](./decisions/0002-desktop-project-structure.md) | 桌面产品边界和文档归档规则 |
-| [首版 Codex 范围决策](./decisions/0003-first-codex-version-scope.md) | 单一 Codex Harness 基线和后续 Planner/Executor 拆分选项 |
-| [共享协议包决策](./decisions/0004-shared-protocol-package.md) | command/event 契约由 UI 和 Runner 共用单一类型定义 |
-| [requestId 幂等决策](./decisions/0005-runner-request-idempotency.md) | Runner 对重放 command 的去重窗口和冲突处理 |
+| 文档                                                                 | 用途                                                                      |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [工程规范](./ENGINEERING_STANDARDS.md)                               | 模块职责、依赖方向、编码约束和质量门禁                                    |
+| [严格规范](./spec/SPEC.md)                                           | 安装、探针、插件、资产和卸载约束                                          |
+| [阶段路线](./PHASE_PLAN.md)                                          | 各版本边界、依赖和交付定义                                                |
+| [完整开发计划](./DEVELOPMENT_PLAN.md)                                | Corax 的产品内核、Context、Memory、Harness、编排、扩展和 0.x 版本执行计划 |
+| [0.1 实施计划](./PLAN_0.1.md)                                        | 第一版桌面对话闭环和验收                                                  |
+| [0.2 开发计划](./PLAN_0.2.md)                                        | 工具活动、审批和安全边界                                                  |
+| [0.3 开发计划](./PLAN_0.3.md)                                        | 本地 SQLite 持久化、事件回放和恢复                                        |
+| [0.1 验收记录](./acceptance/0.1/README.md)                           | 0.1 验收矩阵状态与可复现证据索引                                          |
+| [0.2 验收记录](./acceptance/0.2/README.md)                           | 0.2 审批、安全和平台门禁状态                                              |
+| [0.3 验收记录](./acceptance/0.3/README.md)                           | 0.3 持久化切片和恢复门禁状态                                              |
+| [Codex 传输决策](./decisions/0001-codex-transport.md)                | 已验证的 stdio 接入方式                                                   |
+| [桌面目录决策](./decisions/0002-desktop-project-structure.md)        | 桌面产品边界和文档归档规则                                                |
+| [首版 Codex 范围决策](./decisions/0003-first-codex-version-scope.md) | 单一 Codex Harness 基线和后续 Planner/Executor 拆分选项                   |
+| [共享协议包决策](./decisions/0004-shared-protocol-package.md)        | command/event 契约由 UI 和 Runner 共用单一类型定义                        |
+| [requestId 幂等决策](./decisions/0005-runner-request-idempotency.md) | Runner 对重放 command 的去重窗口和冲突处理                                |
 
 ## 启动桌面工作台
 
 以下命令均在项目根目录执行。
 
-需要 Node.js、Rust toolchain 和已安装并可认证的 Codex CLI。
+需要 Node.js `^22.18.0 || >=24.0.0`、Rust toolchain、Tauri 平台构建依赖和已安装并可认证的 Codex CLI。Windows 需要 PATH 中可直接执行的 `codex.exe`。
 
 ```bash
-npm install --ignore-scripts
+npm ci --ignore-scripts
 npm run tauri:dev
 ```
 
-默认工作区是 Corax 项目目录。可以通过环境变量指定工作区：
-
-```bash
-CORAX_WORKSPACE=/absolute/path/to/workspace npm run tauri:dev
-```
+从左侧选择目录后才会启动对应的 Runner。再次选择相同目录可打开本地历史；已关闭或上次运行的会话为只读。要继续工作，请新建对话并显式发送请求。切换目录时会先关闭旧 Runner，取消目录选择不会关闭现有对话。
 
 Tauri 开发窗口由 Rust shell 启动并监督本次 Runner；关闭桌面应用时会向 Runner 发出终止信号并等待其清理 Codex app-server。桌面 UI 的 Vite 服务器只服务 Tauri 开发窗口，不构成独立 Web 产品。Runner 默认监听 `127.0.0.1:4310`，启动时生成随机会话 token，只接受固定 UI/Tauri origin，并仅绑定 loopback。
 
-`npm run tauri:build` 会编译未打包的 Tauri desktop binary。目前不包含自包含 Node Runner sidecar、Codex CLI 或安装器，因此可分发桌面包仍不属于 0.1 的交付范围。
+Runner 把历史存放在 Corax 工程的 `.corax/data/workspace-<sha256-prefix>/`，按工作区隔离。正常退出保留这些用户数据及其资产清单。`npm run tauri:build` 只编译未打包的桌面二进制，当前目录选择和 Runner 启动需要开发态；自包含运行时、安装器和升级属于 0.4。
 
 ## 检查
 
 ```bash
-npm run typecheck
-npm run build
+npm run quality:check
 npm run codex:smoke -- --workspace .
-cargo check --offline --manifest-path src-tauri/Cargo.toml
-npm run tauri:build
+npm run rust:check
 ```
+
+分别在对应系统执行 `npm run desktop:native -- macos` 或 `npm run desktop:native -- windows`。macOS 的调试窗口验收为 `npm run desktop:smoke`，真实五分钟审批过期另跑 `npm run desktop:smoke -- --expiry`。复现条件与平台缺口见 [验收索引](./acceptance/0.3/README.md)。
 
 严格的侵入性资产和卸载约束见 [spec/SPEC.md](./spec/SPEC.md)，0.1 的实施边界见 [PLAN_0.1.md](./PLAN_0.1.md)。本版的“清理完成”只表示本次运行登记的 Runner 子进程、loopback listener 和临时实例目录已清理；它不代表完整卸载验证状态 `clean`，因为 0.1 不提供安装器或卸载器。正常退出时先停止 Corax 创建的 Codex app-server，再删除本次 `.corax/dev/<instanceId>`。Corax 不删除用户数据、Codex 凭据或外部 Codex daemon。

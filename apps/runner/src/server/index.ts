@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { createBridge, type Client } from "./bridge.js";
 import {
   CodexAppServer,
@@ -7,18 +7,15 @@ import {
 } from "../codex/app-server.js";
 import { CORAX_VERSION } from "../config/index.js";
 import { retainFailure, type DevInstance } from "../isolation/manifest.js";
-import {
-  CORAX_PROTOCOL_VERSION,
-  type CoraxEvent,
-} from "../protocol/envelope.js";
 import { redactSensitiveText } from "../security/redaction.js";
 import { SessionService } from "./session-service.js";
-import type { SessionEventContext } from "./session-state.js";
+import { openRunnerHistory } from "./runner-history.js";
 import {
   createRunnerAssetRegistry,
   type AssetManifestWriter,
 } from "./runner-assets.js";
 import { stopRunnerTransport } from "./transport-lifecycle.js";
+import type { PersistenceStore } from "../persistence/store-port.js";
 
 export type RunnerServer = {
   host: "127.0.0.1";
@@ -40,9 +37,9 @@ export async function startRunnerServer(options: {
   requestedPort?: number;
   codex?: CodexAppServerPort;
   assetWriter?: AssetManifestWriter;
+  persistence?: PersistenceStore;
 }): Promise<RunnerServer> {
   const clients = new Set<Client>();
-  let sequence = 0;
   let acceptingCommands = true;
   let exited = false;
   const codex =
@@ -55,43 +52,48 @@ export async function startRunnerServer(options: {
     options.assetWriter,
   );
   const token = randomBytes(24).toString("hex");
-
-  const emit = (
-    type: CoraxEvent["type"],
-    session: SessionEventContext,
-    payload: Record<string, unknown>,
-    ids?: Partial<CoraxEvent>,
-  ): void => {
-    const event: CoraxEvent = {
-      version: CORAX_PROTOCOL_VERSION,
-      eventId: randomUUID(),
-      seq: ++sequence,
-      type,
-      sessionId: session.id,
-      threadId: session.threadId,
-      turnId: ids?.turnId ?? session.activeTurnId,
-      itemId: ids?.itemId,
-      occurredAt: new Date().toISOString(),
-      payload,
-    };
-    const message = JSON.stringify({ kind: "event", event });
-    for (const client of clients)
-      if (client.socket.bufferedAmount > 1024 * 1024)
-        client.socket.close(1013, "Slow client");
-      else if (client.socket.readyState === client.socket.OPEN)
-        client.socket.send(message);
+  let persistenceFailed = false;
+  const { store, emit, releaseStore } = await openRunnerHistory({
+    assets,
+    codex,
+    workspace: options.workspace,
+    persistence: options.persistence,
+    fail: () => {
+      acceptingCommands = false;
+      persistenceFailed = true;
+    },
+    broadcast: (event) => {
+      const message = JSON.stringify({ kind: "event", event });
+      for (const client of clients)
+        if (client.socket.bufferedAmount > 1024 * 1024)
+          client.socket.close(1013, "Slow client");
+        else if (client.socket.readyState === client.socket.OPEN)
+          client.socket.send(message);
+    },
+  });
+  const sessions = new SessionService(codex, options.workspace, emit, store);
+  const onCodexEvent = (handle: () => void): void => {
+    if (persistenceFailed) return;
+    try {
+      handle();
+    } catch (error) {
+      if (!persistenceFailed) throw error;
+      for (const client of clients)
+        client.socket.close(1011, "History unavailable");
+    }
   };
-  const sessions = new SessionService(codex, options.workspace, emit);
   codex.on("notification", (notification) =>
-    sessions.handleNotification(notification),
+    onCodexEvent(() => sessions.handleNotification(notification)),
   );
-  codex.on("request", (request) => sessions.handleServerRequest(request));
+  codex.on("request", (request) =>
+    onCodexEvent(() => sessions.handleServerRequest(request)),
+  );
   codex.on("diagnostic", (diagnostic: Record<string, unknown>) =>
-    sessions.handleDiagnostic(diagnostic),
+    onCodexEvent(() => sessions.handleDiagnostic(diagnostic)),
   );
   codex.on("exit", (exit: Record<string, unknown>) => {
     exited = true;
-    sessions.handleExit(exit, Boolean(codex.stderrText));
+    onCodexEvent(() => sessions.handleExit(exit, Boolean(codex.stderrText)));
   });
 
   try {
@@ -100,13 +102,20 @@ export async function startRunnerServer(options: {
     const identity = codex.identity;
     if (!identity) throw new Error("Codex app-server identity is unavailable");
     assets.markProcessCreated(identity);
+    store.recordRunnerProcess(
+      options.instance.manifest.instanceId,
+      process.pid,
+      identity,
+      "running",
+    );
   } catch (error) {
+    const released = releaseStore();
     const stopped = await codex.stop();
     if (stopped) {
       try {
         assets.markProcessRemoved();
         assets.markTokenRemoved();
-        if (!assets.cleanup().removed)
+        if (!released || !assets.cleanup().removed)
           retainFailure(assets.instance, "startup");
       } catch {
         retainFailure(assets.instance, "startup");
@@ -134,12 +143,13 @@ export async function startRunnerServer(options: {
       );
     });
   } catch (error) {
+    const released = releaseStore();
     const stopped = await codex.stop();
     if (stopped) {
       try {
         assets.markProcessRemoved();
         assets.markTokenRemoved();
-        if (!assets.cleanup().removed)
+        if (!released || !assets.cleanup().removed)
           retainFailure(assets.instance, "startup");
       } catch {
         retainFailure(assets.instance, "startup");
@@ -184,6 +194,8 @@ export async function startRunnerServer(options: {
     } catch (cleanupError) {
       cleanupFailures.push(`Codex app-server: ${commandMessage(cleanupError)}`);
     }
+    if (!releaseStore() || persistenceFailed)
+      cleanupFailures.push("persistence_shutdown_failed");
     if (cleanupFailures.length === 0) {
       const cleanup = assets.cleanup();
       if (!cleanup.removed)
@@ -207,7 +219,13 @@ export async function startRunnerServer(options: {
     if (closePromise) return closePromise;
     closePromise = (async (): Promise<void> => {
       acceptingCommands = false;
-      await sessions.drain(1250);
+      if (!persistenceFailed) {
+        try {
+          await sessions.drain(1250);
+        } catch {
+          persistenceFailed = true;
+        }
+      }
       const transport = await stopRunnerTransport({
         websocket,
         server,
@@ -236,6 +254,9 @@ export async function startRunnerServer(options: {
           `codex: ${error instanceof Error ? error.message : "unknown error"}`,
         );
       }
+      sessions.dispose();
+      if (!releaseStore() || persistenceFailed)
+        failures.push("persistence_shutdown_failed");
       if (codexStopped) {
         try {
           assets.markProcessRemoved();

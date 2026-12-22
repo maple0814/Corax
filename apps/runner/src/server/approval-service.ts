@@ -1,3 +1,4 @@
+import type { PersistenceStore } from "../persistence/store-port.js";
 import { randomUUID } from "node:crypto";
 import type {
   ApprovalDecision,
@@ -64,6 +65,11 @@ export class ApprovalService {
   constructor(
     private readonly codex: CodexAppServerPort,
     private readonly emit: SessionEventSink,
+    private readonly options: {
+      approvalTtlMs?: number;
+      store?: Pick<PersistenceStore, "beginApprovalResponse">;
+      now?: () => number;
+    } = {},
   ) {}
 
   handleRequest(
@@ -93,6 +99,7 @@ export class ApprovalService {
       this.reject(request.id, -32000, "Approval capacity reached");
       return;
     }
+    const now = this.options.now?.() ?? Date.now();
     const decoded = decodeApprovalRequest(
       request,
       {
@@ -101,6 +108,7 @@ export class ApprovalService {
         workspace: session.workspace,
       },
       randomUUID,
+      now,
     );
     if (!decoded.ok) {
       this.reject(
@@ -115,11 +123,18 @@ export class ApprovalService {
       this.reject(request.id, -32600, "Duplicate pending approval item");
       return;
     }
+    const ttl = this.options.approvalTtlMs ?? decoded.value.expiresAt - now;
     const entry = {
       sessionId: session.id,
       itemKey,
-      approval: decoded.value,
-      timer: setTimeout(() => this.expire(entry), 5 * 60_000),
+      approval: { ...decoded.value, expiresAt: now + ttl },
+      timer: setTimeout(() => {
+        try {
+          this.expire(entry);
+        } catch {
+          /* The event sink stopped admission. Recovery owns the unresolved intent. */
+        }
+      }, ttl),
       status: "requested" as const,
     } satisfies Entry;
     const rpcKey = rpcIdKey(request.id);
@@ -165,6 +180,13 @@ export class ApprovalService {
         "Approval request no longer belongs to the active turn",
       );
     }
+    if ((this.options.now?.() ?? Date.now()) >= entry.approval.expiresAt) {
+      this.expire(entry);
+      return errorResult(
+        "approval_already_resolved",
+        "Approval request expired",
+      );
+    }
     if (!canRespondToApproval(entry.approval, decision))
       return errorResult(
         "approval_scope_not_supported",
@@ -173,14 +195,27 @@ export class ApprovalService {
     return this.sendDecision(entry, decision, "responded");
   }
 
-  cancelPendingForTurn(session: Session, turnId: string): boolean {
+  cancelPendingForTurn(
+    session: Session,
+    turnId: string,
+  ): "none" | "cancelled" | "failed" {
     const entries = [...this.pendingById.values()].filter(
       (entry) =>
         entry.sessionId === session.id && entry.approval.turnId === turnId,
     );
-    for (const entry of entries)
-      this.sendDecision(entry, "cancel", "responded");
-    return entries.length > 0;
+    if (!entries.length) return "none";
+    const results = entries.map((entry) =>
+      this.sendDecision(entry, "cancel", "responded"),
+    );
+    return results.every((result) => result.ok) ? "cancelled" : "failed";
+  }
+
+  dispose(): void {
+    for (const entry of this.pendingById.values()) clearTimeout(entry.timer);
+    this.pendingById.clear();
+    this.entriesById.clear();
+    this.pendingItemKeys.clear();
+    this.approvalIdByRpcId.clear();
   }
 
   settleTurn(sessionId: string, turnId: string): void {
@@ -218,24 +253,33 @@ export class ApprovalService {
     status: "responded" | "expired",
   ): Record<string, unknown> {
     try {
-      this.codex.respondToServerRequest(entry.approval.rpcId, { decision });
-      this.finish(
-        entry,
-        decision === "cancel" ? "cancelled" : status,
-        decision,
-      );
-      return {
-        ok: true,
+      this.options.store?.beginApprovalResponse({
+        ...entry.approval,
         sessionId: entry.sessionId,
-        approvalId: entry.approval.approvalId,
-      };
+      });
     } catch {
-      this.finish(entry, "failed", decision);
+      this.reject(entry.approval.rpcId, -32000, "Approval intent unavailable");
+      this.finish(entry, "failed");
       return errorResult(
         "approval_response_failed",
-        "Codex could not confirm the approval response was sent",
+        "Approval intent unavailable",
       );
     }
+    try {
+      this.codex.respondToServerRequest(entry.approval.rpcId, { decision });
+    } catch {
+      this.finish(entry, "failed");
+      return errorResult(
+        "approval_response_failed",
+        "Approval response failed",
+      );
+    }
+    this.finish(entry, decision === "cancel" ? "cancelled" : status, decision);
+    return {
+      ok: true,
+      sessionId: entry.sessionId,
+      approvalId: entry.approval.approvalId,
+    };
   }
 
   private reject(id: number | string, code: number, message: string): void {

@@ -1,0 +1,128 @@
+import { randomUUID } from "node:crypto";
+import type { CodexAppServerPort } from "../codex/app-server.js";
+import { retainFailure } from "../isolation/manifest.js";
+import type {
+  EventProjection,
+  PersistenceStore,
+} from "../persistence/store-port.js";
+import {
+  CORAX_PROTOCOL_VERSION,
+  type CoraxEvent,
+} from "../protocol/envelope.js";
+import type { RunnerAssetRegistry } from "./runner-assets.js";
+import type { SessionEventSink } from "./session-state.js";
+
+function projectionFor(event: CoraxEvent): EventProjection {
+  if (event.type !== "approval.requested" && event.type !== "approval.resolved")
+    return {};
+  const { approvalId, status, decision, expiresAt } = event.payload;
+  const { sessionId, threadId, turnId, itemId, occurredAt } = event;
+  if (
+    !threadId ||
+    !turnId ||
+    !itemId ||
+    typeof approvalId !== "string" ||
+    typeof status !== "string" ||
+    typeof expiresAt !== "string"
+  )
+    throw new Error("persistence_invalid_approval");
+  return {
+    approval: {
+      approvalId,
+      sessionId,
+      threadId,
+      turnId,
+      itemId,
+      status,
+      decision: typeof decision === "string" ? decision : undefined,
+      occurredAt,
+      expiresAt,
+    },
+  };
+}
+
+export async function openRunnerHistory(options: {
+  assets: RunnerAssetRegistry;
+  workspace: string;
+  codex: CodexAppServerPort;
+  persistence?: PersistenceStore;
+  fail: () => void;
+  broadcast: (event: CoraxEvent) => void;
+}) {
+  const { assets, workspace, codex } = options;
+  const { projectRoot, manifest } = assets.instance;
+  const { instanceId } = manifest;
+  let store: PersistenceStore;
+  try {
+    const { SqliteStore, workspaceDatabasePath } =
+      await import("../persistence/sqlite-store.js");
+    const databasePath = workspaceDatabasePath(projectRoot, workspace);
+    assets.registerUserDataAsset({
+      assetId: `${instanceId}:history-database`,
+      assetType: "sqlite_database",
+      locator: databasePath,
+      cleanupPolicy: "retain_until_user_data_delete_with_wal_and_shm",
+    });
+    store = options.persistence ?? new SqliteStore(databasePath);
+  } catch (error) {
+    if (!assets.cleanup().removed) retainFailure(assets.instance, "startup");
+    throw new Error("Corax persistence startup failed", { cause: error });
+  }
+  let claimed = false;
+  let failed = false;
+  let sequence: number;
+  const releaseStore = (): boolean => {
+    try {
+      if (claimed)
+        store.recordRunnerProcess(
+          instanceId,
+          process.pid,
+          codex.identity ?? {},
+          "exited",
+        );
+    } catch {
+      failed = true;
+    }
+    try {
+      store.close();
+    } catch {
+      failed = true;
+    }
+    return !failed;
+  };
+  try {
+    store.claimRunnerProcess(instanceId, process.pid);
+    claimed = true;
+    sequence = store.latestSequence();
+  } catch (error) {
+    if (!releaseStore() || !assets.cleanup().removed)
+      retainFailure(assets.instance, "startup");
+    throw new Error("Corax persistence startup failed", { cause: error });
+  }
+
+  const emit: SessionEventSink = (type, session, payload, ids) => {
+    if (failed) throw new Error("persistence_event_append_failed");
+    const event: CoraxEvent = {
+      version: CORAX_PROTOCOL_VERSION,
+      eventId: randomUUID(),
+      seq: sequence + 1,
+      type,
+      sessionId: session.id,
+      threadId: session.threadId,
+      turnId: ids?.turnId ?? session.activeTurnId,
+      itemId: ids?.itemId,
+      occurredAt: new Date().toISOString(),
+      payload,
+    };
+    try {
+      store.appendEvent(event, projectionFor(event));
+      sequence = event.seq;
+    } catch (error) {
+      failed = true;
+      options.fail();
+      throw new Error("persistence_event_append_failed", { cause: error });
+    }
+    options.broadcast(event);
+  };
+  return { store, emit, releaseStore };
+}

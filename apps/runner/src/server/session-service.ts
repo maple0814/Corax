@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { loadTurnContext } from "../context/workspace-context.js";
 import { createContextSnapshot } from "../context/context-snapshot.js";
 import {
   CodexRpcError,
@@ -11,9 +12,11 @@ import {
 import { redactSensitiveText } from "../security/redaction.js";
 import type { CoraxCommand, ModelOption } from "../protocol/envelope.js";
 import { readGitBranch } from "../workspace/git-branch.js";
+import { HistoryService } from "./history-service.js";
 import { TurnService } from "./turn-service.js";
 import type { Session, SessionEventSink } from "./session-state.js";
 import { ApprovalService } from "./approval-service.js";
+import type { PersistenceStore } from "../persistence/store-port.js";
 
 function resultError(
   code: string,
@@ -25,6 +28,7 @@ function resultError(
 export class SessionService {
   private readonly sessions = new Map<string, Session>();
   private readonly queues = new Map<string, Promise<void>>();
+  private readonly history: HistoryService;
   private readonly turns: TurnService;
   private readonly approvals: ApprovalService;
   private creating = false;
@@ -48,6 +52,7 @@ export class SessionService {
     this.draining = true;
     const deadline = Date.now() + timeoutMs;
     const attempted = new Set<string>();
+    let interruptFailed = false;
     while (Date.now() < deadline) {
       const active = [...this.sessions.values()].filter(
         (session) =>
@@ -68,20 +73,32 @@ export class SessionService {
             session,
             session.activeTurnId,
           );
-          if (!approvalCancelled) void this.turns.interrupt(session);
+          if (approvalCancelled !== "cancelled") {
+            void this.turns.interrupt(session).catch(() => {
+              interruptFailed = true;
+            });
+          }
         }
       }
       await new Promise((resolve) => setTimeout(resolve, 25));
+      if (interruptFailed) throw new Error("runner_drain_failed");
     }
+  }
+
+  dispose(): void {
+    this.draining = true;
+    this.approvals.dispose();
   }
 
   constructor(
     private readonly codex: CodexAppServerPort,
     private readonly workspace: string,
     private readonly emit: SessionEventSink,
+    private readonly store?: PersistenceStore,
   ) {
+    this.history = new HistoryService(workspace, this.sessions, codex, store);
     this.turns = new TurnService(codex, emit);
-    this.approvals = new ApprovalService(codex, emit);
+    this.approvals = new ApprovalService(codex, emit, { store });
   }
 
   async execute(command: CoraxCommand): Promise<Record<string, unknown>> {
@@ -90,9 +107,20 @@ export class SessionService {
     if (command.type === "workspace.status")
       return { ok: true, gitBranch: await readGitBranch(this.workspace) };
     if (command.type === "models.list") return this.listModels();
+    if (
+      command.type === "session.list" ||
+      command.type === "session.open" ||
+      command.type === "session.replay"
+    )
+      return this.history.execute(command);
     if (command.type === "session.create") {
-      if (this.creating || this.sessions.size)
-        return resultError("session_active", "A session already exists");
+      if (this.sessions.size >= 32)
+        return resultError(
+          "session_limit",
+          "Close a session before creating another",
+        );
+      if (this.creating)
+        return resultError("session_creating", "A session is being created");
       this.creating = true;
       try {
         return await this.create();
@@ -122,7 +150,19 @@ export class SessionService {
               "Unsupported model or reasoning level",
             );
         }
-        return await this.turns.start(session, command.text, selection);
+        const context = await loadTurnContext(
+          session,
+          command.text,
+          this.store,
+        );
+        if (this.draining)
+          return resultError("runner_draining", "Runner is closing");
+        return this.turns.start(
+          session,
+          command.messageId ?? randomUUID(),
+          context,
+          selection,
+        );
       }
       if (command.type === "approval.respond")
         return this.approvals.respond(
@@ -131,16 +171,21 @@ export class SessionService {
           command.decision,
         );
       if (command.type === "turn.interrupt") {
-        if (
+        const cancellation =
           session.activeTurnId &&
-          this.approvals.cancelPendingForTurn(session, session.activeTurnId)
-        )
+          this.approvals.cancelPendingForTurn(session, session.activeTurnId);
+        if (cancellation === "failed")
+          return resultError(
+            "interrupt_failed",
+            "Approval cancellation failed",
+          );
+        if (cancellation === "cancelled")
           return {
             ok: true,
             sessionId: session.id,
             turnId: session.activeTurnId,
           };
-        return await this.turns.interrupt(session);
+        return this.turns.interrupt(session);
       }
       if (command.type === "session.status") {
         return {
@@ -165,6 +210,7 @@ export class SessionService {
       }
       session.status = "closed";
       this.approvals.clearForSession(session.id);
+      this.emit("session.status", session, { status: "closed" });
       this.sessions.delete(session.id);
       return { ok: true, sessionId: session.id };
     });
@@ -178,12 +224,14 @@ export class SessionService {
       (candidate) => candidate.threadId === threadId,
     );
     if (session) {
+      let notificationTurnId: string | undefined;
       if (notification.method === "turn/completed") {
         const turn = extractRecord(notification.params, "turn");
-        const turnId =
+        notificationTurnId =
           extractString(notification.params, ["turnId"]) ??
           extractString(turn, ["id"]);
-        if (turnId) this.approvals.settleTurn(session.id, turnId);
+        if (notificationTurnId)
+          this.approvals.settleTurn(session.id, notificationTurnId);
       }
       this.turns.handleNotification(session, notification);
     }
@@ -207,6 +255,7 @@ export class SessionService {
 
   handleExit(exit: Record<string, unknown>, stderrPresent: boolean): void {
     this.approvals.clearAll();
+    if (this.draining) return;
     const exitDetails = {
       exitCode: typeof exit.code === "number" ? exit.code : null,
       signal: typeof exit.signal === "string" ? exit.signal : null,
@@ -223,6 +272,7 @@ export class SessionService {
           { code: "codex_process_exited", ...exitDetails },
           { turnId: failedTurnId },
         );
+      else this.emit("session.status", session, { status: "failed" });
       this.emit("runner.exited", session, {
         code: "codex_process_exited",
         ...exitDetails,
@@ -239,6 +289,8 @@ export class SessionService {
         id: sessionId,
         threadId: thread.id,
         workspace: this.workspace,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
         contextSnapshot: createContextSnapshot({
           workspace: this.workspace,
           sessionId,
@@ -246,11 +298,12 @@ export class SessionService {
         }),
         status: "idle",
       };
-      this.sessions.set(session.id, session);
+      this.persistSession(session);
       this.emit("session.started", session, {
         workspace: session.workspace,
         contextSnapshot: session.contextSnapshot,
       });
+      this.sessions.set(session.id, session);
       return { ok: true, sessionId: session.id, threadId: session.threadId };
     } catch (error) {
       const code =
@@ -265,6 +318,23 @@ export class SessionService {
       );
       return resultError(code, message);
     }
+  }
+
+  private persistSession(session: Session): void {
+    if (!this.store) return;
+    const now = new Date().toISOString();
+    session.updatedAt = now;
+    this.store.saveSession({
+      id: session.id,
+      threadId: session.threadId,
+      workspace: session.workspace,
+      status: session.status,
+      createdAt: session.createdAt ?? now,
+      updatedAt: now,
+      contextSnapshot: session.contextSnapshot,
+      activeTurnId: session.activeTurnId,
+      lastTerminalTurnId: session.lastTerminalTurnId,
+    });
   }
 
   private async serialize<T>(

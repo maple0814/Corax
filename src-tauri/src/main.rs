@@ -69,8 +69,9 @@ fn start_runner(app: &AppHandle, state: &RunnerProcess, workspace: PathBuf) -> R
     let project_root = project_root();
     let mut command = Command::new("node");
     command
+        .arg("--disable-warning=ExperimentalWarning")
         .arg("--import")
-        .arg(project_root.join("node_modules/tsx/dist/loader.mjs"))
+        .arg("tsx")
         .arg(project_root.join("apps/runner/src/main.ts"))
         .args(["--serve", "--supervised", "--workspace"])
         .arg(workspace)

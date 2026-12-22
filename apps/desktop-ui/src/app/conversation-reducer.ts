@@ -1,4 +1,4 @@
-import type { CoraxEvent } from "@corax/protocol";
+import { isContextAudit, type CoraxEvent } from "@corax/protocol";
 import { failureKey, type TranslationKey } from "../i18n/index.js";
 
 import {
@@ -102,14 +102,11 @@ function applyEvent(
   state: ConversationUiState,
   event: CoraxEvent,
 ): ConversationUiState {
-  if (
-    state.seenEventIds.includes(event.eventId) ||
-    event.seq <= state.lastSequence
-  )
-    return state;
+  if (state.seenEventIds.includes(event.eventId)) return state;
+  if (state.retiredSessionIds.includes(event.sessionId)) return state;
+  if (state.sessionId && event.sessionId !== state.sessionId) return state;
+  if (event.seq <= state.lastSequence) return state;
   const recorded = recordEvent(state, event);
-  if (state.retiredSessionIds.includes(event.sessionId)) return recorded;
-  if (state.sessionId && event.sessionId !== state.sessionId) return recorded;
 
   const isTerminalEvent =
     event.type === "turn.completed" ||
@@ -141,13 +138,14 @@ function applyEvent(
     (!isApprovalEvent || !knownApproval || isTerminalEvent) &&
     (isTerminalEvent ||
       event.type === "turn.started" ||
+      event.type === "turn.starting" ||
       event.type === "turn.interrupt_requested" ||
       event.type === "message.delta" ||
       isApprovalEvent)
   )
     return recorded;
 
-  const tracked = {
+  const tracked: ConversationUiState = {
     ...state,
     sessionId: state.sessionId ?? event.sessionId,
     threadId: event.threadId ?? state.threadId,
@@ -159,6 +157,26 @@ function applyEvent(
     seenEventIds: recorded.seenEventIds,
   };
 
+  if (
+    isTerminalEvent ||
+    (event.type === "session.status" &&
+      event.payload.status === "interrupted" &&
+      event.payload.reason === "runner_restart")
+  ) {
+    tracked.runs = [
+      {
+        sequence: event.seq,
+        occurredAt: event.occurredAt,
+        status:
+          event.type === "turn.completed"
+            ? ("completed" as const)
+            : event.type === "turn.failed"
+              ? ("failed" as const)
+              : ("interrupted" as const),
+      },
+      ...state.runs,
+    ].slice(0, 32);
+  }
   if (event.type === "session.started") {
     const wasUncertainSessionCreate = tracked.sessionCreationUnknown;
     return withActivity(
@@ -176,6 +194,58 @@ function applyEvent(
       event.occurredAt,
     );
   }
+  if (event.type === "session.status") {
+    const status = event.payload.status;
+    if (status === "interrupted")
+      return withActivity(
+        {
+          ...tracked,
+          turnStatus: "interrupted",
+          turnId: undefined,
+          messages: finishStreaming(tracked.messages),
+        },
+        event.eventId,
+        "sessionRecovered",
+        "turnWasNotResumed",
+        event.occurredAt,
+      );
+    if (status === "failed" || status === "closed")
+      return {
+        ...tracked,
+        historyReadOnly: status === "closed" || state.historyReadOnly,
+        turnStatus: status === "failed" ? "failed" : "idle",
+        turnId: undefined,
+        messages: finishStreaming(tracked.messages),
+      };
+    if (
+      status === "idle" ||
+      status === "starting" ||
+      status === "start_unknown" ||
+      status === "running" ||
+      status === "interrupt_requested"
+    )
+      return {
+        ...tracked,
+        turnStatus: status,
+        ...(status === "idle" ? { turnId: undefined } : {}),
+      };
+  }
+  if (event.type === "turn.starting") {
+    return withActivity(
+      {
+        ...tracked,
+        context: isContextAudit(event.payload.context)
+          ? event.payload.context
+          : undefined,
+        turnStatus: "starting",
+        sessionCreationUnknown: false,
+      },
+      event.eventId,
+      "turnStarting",
+      "workingInWorkspace",
+      event.occurredAt,
+    );
+  }
   if (event.type === "turn.started") {
     return withActivity(
       { ...tracked, turnStatus: "running", sessionCreationUnknown: false },
@@ -184,6 +254,27 @@ function applyEvent(
       "workingInWorkspace",
       event.occurredAt,
     );
+  }
+  if (event.type === "message.created") {
+    const messageId = String(event.payload.messageId);
+    const messageText = String(event.payload.text);
+    const existing = tracked.messages.findIndex(
+      (message) => message.id === messageId && message.role === "user",
+    );
+    const message: ConversationMessage = {
+      id: messageId,
+      role: "user",
+      text: messageText,
+    };
+    return {
+      ...tracked,
+      messages:
+        existing < 0
+          ? [...tracked.messages, message]
+          : tracked.messages.map((current, index) =>
+              index === existing ? message : current,
+            ),
+    };
   }
   if (event.type === "message.delta") {
     const delta =
@@ -263,7 +354,9 @@ function applyEvent(
         turnId: undefined,
         settledTurnIds: remember(tracked.settledTurnIds, event.turnId, 64),
         messages: finishStreaming(tracked.messages),
-        error: failureKey(event.payload.code),
+        error: state.historyReadOnly
+          ? undefined
+          : failureKey(event.payload.code),
       },
       event.eventId,
       "executionError",
@@ -312,13 +405,19 @@ function applyEvent(
     const label =
       decision === "cancel" ? "approvalCancelled" : "approvalResolved";
     const detail =
-      decision === "accept"
-        ? "approvalAccepted"
-        : decision === "decline"
-          ? "approvalDeclined"
-          : decision === "cancel"
-            ? "approvalCancelledDetail"
-            : "approvalFinalized";
+      status === "unknown"
+        ? "approvalResponseUnknown"
+        : status === "failed"
+          ? "approvalResponseFailed"
+          : status === "expired"
+            ? "approvalExpired"
+            : decision === "accept"
+              ? "approvalAccepted"
+              : decision === "decline"
+                ? "approvalDeclined"
+                : decision === "cancel"
+                  ? "approvalCancelledDetail"
+                  : "approvalFinalized";
     return withActivity(
       {
         ...tracked,
@@ -343,7 +442,9 @@ function applyEvent(
         turnStatus: active ? "start_unknown" : tracked.turnStatus,
         turnId: active ? tracked.turnId : undefined,
         messages: active ? tracked.messages : finishStreaming(tracked.messages),
-        error: failureKey(event.payload.code),
+        error: state.historyReadOnly
+          ? undefined
+          : failureKey(event.payload.code),
       },
       event.eventId,
       "executionError",
@@ -475,6 +576,22 @@ function reduceConversation(
       turnStatus: uncertain ? "start_unknown" : "idle",
       sessionCreationUnknown: uncertain,
       error: failureKey(result.error?.code),
+    };
+  }
+
+  if (commandType === "session.open") {
+    if (!result.ok || !result.sessionId || !result.threadId)
+      return { ...state, error: failureKey(result.error?.code) };
+    return {
+      ...initialConversationState,
+      sessionId: result.sessionId,
+      threadId: result.threadId,
+      historyReadOnly: result.readOnly === true,
+      retiredSessionIds: remember(
+        state.retiredSessionIds,
+        state.sessionId,
+        128,
+      ).filter((id) => id !== result.sessionId),
     };
   }
 

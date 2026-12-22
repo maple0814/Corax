@@ -146,6 +146,30 @@ export class CodexAppServer extends EventEmitter {
     });
   }
 
+  async matchesThreadWorkspace(
+    threadId: string,
+    workspace: string,
+  ): Promise<boolean> {
+    this.assertReady();
+    const { result } = await this.request("thread/list", {
+      includedThreadIds: [threadId],
+      sourceKinds: ["appServer"],
+      useStateDbOnly: true,
+      limit: 1,
+    });
+    if (
+      !Array.isArray(result?.data) ||
+      result.data.length > 1 ||
+      result.nextCursor !== null
+    )
+      throw new CodexFailure("codex_protocol_error");
+    // Ephemeral threads need not have an indexed rollout. A match never grants write access.
+    if (!result.data.length) return true;
+    const record = extractRecord({ thread: result.data[0] }, "thread");
+    if (record?.id !== threadId || typeof record.cwd !== "string") return false;
+    return realpathSync(record.cwd) === realpathSync(workspace);
+  }
+
   async listModels(): Promise<ModelOption[]> {
     this.assertReady();
     const response = await this.request("model/list", {});
@@ -354,6 +378,7 @@ export type CodexAppServerPort = Pick<EventEmitter, "on"> &
     | "start"
     | "startThread"
     | "listModels"
+    | "matchesThreadWorkspace"
     | "startTurn"
     | "interruptTurn"
     | "stop"

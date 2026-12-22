@@ -11,8 +11,33 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { CodexAppServer } from "../src/codex/app-server.js";
+import { executableCandidates } from "../src/codex/process-tree.js";
 import { createDevInstance } from "../src/isolation/manifest.js";
 import { startRunnerServer } from "../src/server/index.js";
+
+test("Windows resolves only native executables without using the selected project as PATH", () => {
+  const cwd = "D:\\用户项目";
+  const env = { Path: '.;bin;;"C:\\Program Files\\工具";D:\\tools' };
+  assert.deepEqual(executableCandidates("codex", env, cwd, "win32"), [
+    "C:\\Program Files\\工具\\codex.exe",
+    "D:\\tools\\codex.exe",
+  ]);
+  const absolute = "D:\\工具 目录\\codex.EXE";
+  assert.deepEqual(executableCandidates(absolute, env, cwd, "win32"), [
+    absolute,
+  ]);
+  for (const name of ["codex.cmd", "codex.bat", "codex.ps1"])
+    assert.deepEqual(executableCandidates(name, env, cwd, "win32"), []);
+  assert.deepEqual(
+    executableCandidates(
+      "codex",
+      { PATH: ".::bin:/usr/bin" },
+      "/project",
+      "darwin",
+    ),
+    ["/usr/bin/codex"],
+  );
+});
 
 for (const stubborn of [false, true]) {
   test(

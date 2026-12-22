@@ -362,9 +362,11 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
               }
             }}
             placeholder={
-              runnerReady
-                ? t("messagePlaceholderReady")
-                : t("messagePlaceholderConnecting")
+              conversation.historyReadOnly
+                ? t("historyInputDisabled")
+                : runnerReady
+                  ? t("messagePlaceholderReady")
+                  : t("messagePlaceholderConnecting")
             }
             disabled={!runnerReady || busy}
             aria-label={t("messageCodex")}
@@ -392,6 +394,7 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
               <div className="model-picker">
                 <button
                   className="model-picker-button"
+                  disabled={!runnerReady}
                   type="button"
                   onClick={() => setModelOpen((value) => !value)}
                   aria-expanded={modelOpen}
@@ -403,7 +406,7 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                   <span>{selectedModel?.name ?? t("codexModel")}</span>
                   <Icon name="chevron" size={13} />
                 </button>
-                {modelOpen && (
+                {modelOpen && runnerReady && (
                   <div
                     className="model-picker-menu"
                     role="listbox"

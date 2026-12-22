@@ -26,15 +26,19 @@ export function ApprovalCard({ t, language, approval, onDecision }: Props) {
           ? t("approvalResponseFailed")
           : undefined;
   const statusMessage = !isPending
-    ? approval.status === "expired"
-      ? t("approvalExpired")
-      : approval.decision === "accept"
-        ? t("approvalAccepted")
-        : approval.decision === "decline"
-          ? t("approvalDeclined")
-          : approval.decision === "cancel"
-            ? t("approvalCancelled")
-            : t("approvalFinalized")
+    ? approval.status === "unknown"
+      ? t("approvalResponseUnknown")
+      : approval.status === "failed"
+        ? t("approvalResponseFailed")
+        : approval.status === "expired"
+          ? t("approvalExpired")
+          : approval.decision === "accept"
+            ? t("approvalAccepted")
+            : approval.decision === "decline"
+              ? t("approvalDeclined")
+              : approval.decision === "cancel"
+                ? t("approvalCancelled")
+                : t("approvalFinalized")
     : undefined;
 
   return (

@@ -1,3 +1,5 @@
+import { isContextAudit } from "./context.js";
+export * from "./context.js";
 import {
   isGitBranch,
   isModelSelection,
@@ -10,11 +12,30 @@ export const CORAX_PROTOCOL_VERSION = 1 as const;
 export const MAX_COMMAND_TEXT_BYTES = 64 * 1024;
 export const MAX_PROTOCOL_ID_LENGTH = 128;
 export const MAX_APPROVAL_TEXT_LENGTH = 8_192;
+export const MAX_REPLAY_EVENTS = 256;
+export const MAX_REPLAY_BYTES = 512 * 1024;
 
 export type ApprovalKind = "command" | "file_change";
 export type ApprovalDecision = "accept" | "decline" | "cancel";
 export type ApprovalStatus =
-  "requested" | "responded" | "expired" | "cancelled" | "failed";
+  "requested" | "responded" | "expired" | "cancelled" | "failed" | "unknown";
+export type SessionStatus =
+  | "idle"
+  | "starting"
+  | "start_unknown"
+  | "running"
+  | "interrupt_requested"
+  | "interrupted"
+  | "failed"
+  | "closed";
+export type SessionSummary = {
+  id: string;
+  threadId: string;
+  workspace: string;
+  status: SessionStatus;
+  createdAt: string;
+  updatedAt: string;
+};
 export type ApprovalEventPayload = {
   approvalId: string;
   kind: ApprovalKind;
@@ -35,11 +56,13 @@ export type CoraxEventType =
   | "runner.exited"
   | "session.started"
   | "session.status"
+  | "turn.starting"
   | "turn.started"
   | "turn.interrupt_requested"
   | "turn.completed"
   | "turn.failed"
   | "turn.interrupted"
+  | "message.created"
   | "message.delta"
   | "item.started"
   | "item.completed"
@@ -62,11 +85,19 @@ export type CoraxEvent = {
 
 export type CoraxCommand =
   | { type: "session.create" }
+  | { type: "session.list" }
+  | { type: "session.open"; sessionId: string }
+  | {
+      type: "session.replay";
+      sessionId: string;
+      lastSeq: number;
+    }
   | { type: "workspace.status" }
   | { type: "models.list" }
   | {
       type: "turn.send";
       sessionId: string;
+      messageId?: string;
       text: string;
       selection?: ModelSelection;
     }
@@ -94,6 +125,11 @@ export type CoraxCommandResult = {
   sessionId?: string;
   threadId?: string;
   turnId?: string;
+  readOnly?: boolean;
+  sessions?: SessionSummary[];
+  events?: CoraxEvent[];
+  replayComplete?: boolean;
+  nextSeq?: number;
   error?: { code: string; message: string };
 };
 
@@ -109,17 +145,30 @@ const EVENT_TYPES = new Set<CoraxEventType>([
   "runner.exited",
   "session.started",
   "session.status",
+  "turn.starting",
   "turn.started",
   "turn.interrupt_requested",
   "turn.completed",
   "turn.failed",
   "turn.interrupted",
+  "message.created",
   "message.delta",
   "item.started",
   "item.completed",
   "codex.notification",
   "approval.requested",
   "approval.resolved",
+]);
+
+const SESSION_STATUSES = new Set<SessionStatus>([
+  "idle",
+  "starting",
+  "start_unknown",
+  "running",
+  "interrupt_requested",
+  "interrupted",
+  "failed",
+  "closed",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -141,12 +190,24 @@ function isWithinTextLimit(value: string): boolean {
 
 export function isCoraxCommand(value: unknown): value is CoraxCommand {
   if (!isRecord(value) || typeof value.type !== "string") return false;
-  if (value.type === "session.create") return Object.keys(value).length === 1;
+  if (value.type === "session.create" || value.type === "session.list")
+    return Object.keys(value).length === 1;
+  if (value.type === "session.open")
+    return isIdentifier(value.sessionId) && Object.keys(value).length === 2;
+  if (value.type === "session.replay") {
+    return (
+      isIdentifier(value.sessionId) &&
+      Number.isSafeInteger(value.lastSeq) &&
+      Number(value.lastSeq) >= 0 &&
+      Object.keys(value).length === 3
+    );
+  }
   if (value.type === "workspace.status" || value.type === "models.list")
     return Object.keys(value).length === 1;
   if (value.type === "turn.send") {
     return (
       isIdentifier(value.sessionId) &&
+      (value.messageId === undefined || isIdentifier(value.messageId)) &&
       typeof value.text === "string" &&
       value.text.trim().length > 0 &&
       isWithinTextLimit(value.text) &&
@@ -155,6 +216,7 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
         (key) =>
           key === "type" ||
           key === "sessionId" ||
+          key === "messageId" ||
           key === "text" ||
           key === "selection",
       )
@@ -227,6 +289,20 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
   ) {
     return isApprovalEventPayload(value.payload, value.type);
   }
+  if (value.type === "turn.starting" && value.payload.context !== undefined)
+    return isContextAudit(value.payload.context);
+  if (value.type === "message.created") {
+    return (
+      isIdentifier(value.payload.messageId) &&
+      value.payload.role === "user" &&
+      typeof value.payload.text === "string" &&
+      value.payload.text.trim().length > 0 &&
+      isWithinTextLimit(value.payload.text) &&
+      Object.keys(value.payload).every((key) =>
+        ["messageId", "role", "text"].includes(key),
+      )
+    );
+  }
   return true;
 }
 
@@ -240,6 +316,7 @@ export function isApprovalEventPayload(
     (value.kind !== "command" && value.kind !== "file_change") ||
     (value.status !== "requested" &&
       value.status !== "responded" &&
+      value.status !== "unknown" &&
       value.status !== "expired" &&
       value.status !== "cancelled" &&
       value.status !== "failed") ||
@@ -270,6 +347,7 @@ export function isApprovalEventPayload(
   if (
     eventType === "approval.resolved" &&
     (value.status === "requested" ||
+      (value.status === "unknown" && value.decision !== undefined) ||
       (value.status === "responded" && value.decision === undefined))
   )
     return false;
@@ -304,9 +382,97 @@ export function isCoraxCommandResultEnvelope(
   for (const key of ["threadId", "sessionId", "turnId"]) {
     if (value[key] !== undefined && !isIdentifier(value[key])) return false;
   }
+  if (value.readOnly !== undefined && typeof value.readOnly !== "boolean")
+    return false;
   if (value.gitBranch !== undefined && !isGitBranch(value.gitBranch))
     return false;
   if (value.models !== undefined && !isModelCatalog(value.models)) return false;
+  if (
+    value.sessions !== undefined &&
+    (!Array.isArray(value.sessions) ||
+      value.sessions.length > 128 ||
+      value.sessions.some(
+        (session) =>
+          !isRecord(session) ||
+          !isIdentifier(session.id) ||
+          !isIdentifier(session.threadId) ||
+          typeof session.workspace !== "string" ||
+          session.workspace.trim().length === 0 ||
+          session.workspace.length > 4096 ||
+          typeof session.createdAt !== "string" ||
+          Number.isNaN(Date.parse(session.createdAt)) ||
+          typeof session.updatedAt !== "string" ||
+          Number.isNaN(Date.parse(session.updatedAt)) ||
+          !SESSION_STATUSES.has(session.status as SessionStatus) ||
+          Object.keys(session).some(
+            (key) =>
+              ![
+                "id",
+                "threadId",
+                "workspace",
+                "status",
+                "createdAt",
+                "updatedAt",
+              ].includes(key),
+          ),
+      ))
+  )
+    return false;
+  if (
+    value.events !== undefined &&
+    (!Array.isArray(value.events) ||
+      value.events.length > MAX_REPLAY_EVENTS ||
+      value.events.some((event) => !isCoraxEvent(event)) ||
+      new TextEncoder().encode(JSON.stringify(value.events)).byteLength >
+        MAX_REPLAY_BYTES)
+  )
+    return false;
+  if (
+    value.replayComplete !== undefined &&
+    typeof value.replayComplete !== "boolean"
+  )
+    return false;
+  if (
+    value.nextSeq !== undefined &&
+    (!Number.isSafeInteger(value.nextSeq) || Number(value.nextSeq) < 0)
+  )
+    return false;
+  if (
+    !value.ok &&
+    (value.models !== undefined ||
+      value.sessions !== undefined ||
+      value.events !== undefined ||
+      value.replayComplete !== undefined ||
+      value.nextSeq !== undefined ||
+      value.gitBranch !== undefined ||
+      value.threadId !== undefined ||
+      value.turnId !== undefined)
+  )
+    return false;
+  if (
+    value.events !== undefined &&
+    (value.replayComplete === undefined || value.nextSeq === undefined)
+  )
+    return false;
+  if (value.replayComplete !== undefined && value.events === undefined)
+    return false;
+  if (
+    value.sessions !== undefined &&
+    (value.events !== undefined || value.replayComplete !== undefined)
+  )
+    return false;
+  if (value.events !== undefined) {
+    const events = value.events as CoraxEvent[];
+    if (events.some((event) => event.sessionId !== value.sessionId))
+      return false;
+    if (
+      events.some(
+        (event, index) => index > 0 && event.seq <= events[index - 1]!.seq,
+      )
+    )
+      return false;
+    if (events.length > 0 && value.nextSeq !== events.at(-1)?.seq) return false;
+  }
   if (value.ok) return value.error === undefined;
   return (
     isRecord(value.error) &&

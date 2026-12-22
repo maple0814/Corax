@@ -29,12 +29,13 @@ export class CoraxRunnerClient {
   private connectGeneration = 0;
   private connectPromise: Promise<void> | undefined;
   private readonly pending = new Map<string, PendingCommand>();
-  private lastSequence = 0;
-  private eventListener: ((event: CoraxEvent) => void) | undefined;
+  private replay?: { queue: CoraxEvent[]; overflow: boolean };
+  private eventListener:
+    ((event: CoraxEvent, historical: boolean) => void) | undefined;
   private stateListener:
     ((state: RunnerState, detail?: string) => void) | undefined;
 
-  onEvent(listener: (event: CoraxEvent) => void): void {
+  onEvent(listener: (event: CoraxEvent, historical: boolean) => void): void {
     this.eventListener = listener;
   }
   onState(listener: (state: RunnerState, detail?: string) => void): void {
@@ -117,8 +118,6 @@ export class CoraxRunnerClient {
       throw new Error("unsupported_protocol_version");
     if (signal.aborted || generation !== this.connectGeneration)
       throw new Error("connection_superseded");
-    if (bootstrap.instanceId !== this.bootstrap?.instanceId)
-      this.lastSequence = 0;
     this.bootstrap = {
       workspace: bootstrap.workspace,
       codexVersion: bootstrap.codexVersion,
@@ -149,6 +148,9 @@ export class CoraxRunnerClient {
           reject(new Error("Runner did not negotiate the Corax protocol"));
           return;
         }
+        if (generation !== this.connectGeneration || this.socket !== socket)
+          return;
+        this.replay = { queue: [], overflow: false };
         this.stateListener?.("ready");
         resolve();
       };
@@ -167,6 +169,7 @@ export class CoraxRunnerClient {
         if (this.socket === socket) {
           this.socket = undefined;
           this.stateListener?.("disconnected");
+          this.replay = undefined;
           for (const pending of this.pending.values()) {
             window.clearTimeout(pending.timer);
             pending.reject(new Error("Runner disconnected"));
@@ -184,7 +187,7 @@ export class CoraxRunnerClient {
     this.connectPromise = undefined;
     this.socket?.close(1000, "Corax UI closed");
     this.socket = undefined;
-    this.lastSequence = 0;
+    this.replay = undefined;
     for (const pending of this.pending.values()) {
       window.clearTimeout(pending.timer);
       pending.reject(new Error("Runner disconnected"));
@@ -235,9 +238,10 @@ export class CoraxRunnerClient {
         this.stateListener?.("error", "Runner sent an unsupported Corax event");
         return;
       }
-      if (envelope.event.seq <= this.lastSequence) return;
-      this.lastSequence = envelope.event.seq;
-      this.eventListener?.(envelope.event);
+      if (this.replay) {
+        if (this.replay.queue.length >= 2048) this.replay.overflow = true;
+        else this.replay.queue.push(envelope.event);
+      } else this.eventListener?.(envelope.event, false);
       return;
     }
     if (isCoraxCommandResultEnvelope(envelope)) {
@@ -249,5 +253,45 @@ export class CoraxRunnerClient {
     } else if (envelope.kind === "result" || envelope.kind === "error") {
       this.stateListener?.("error", "unsupported_protocol_version");
     }
+  }
+
+  async restoreSession(sessionId?: string, lastSeq = 0): Promise<void> {
+    const replay = (this.replay ??= { queue: [], overflow: false });
+    let cursor = lastSeq;
+    if (sessionId) {
+      for (let page = 0; ; page++) {
+        if (page >= 128 || replay.overflow)
+          throw new Error("event_replay_incomplete");
+        const result = await this.command({
+          type: "session.replay",
+          sessionId,
+          lastSeq: cursor,
+        });
+        if (
+          this.replay !== replay ||
+          !result.ok ||
+          result.sessionId !== sessionId ||
+          !result.events ||
+          result.events.some(
+            (event) => event.sessionId !== sessionId || event.seq <= cursor,
+          )
+        )
+          throw new Error("event_replay_incomplete");
+        for (const event of result.events) this.eventListener?.(event, true);
+        cursor = result.events.at(-1)?.seq ?? cursor;
+        if (result.replayComplete) break;
+        if (!result.events.length) throw new Error("event_replay_incomplete");
+      }
+    }
+    if (replay.overflow || this.replay !== replay)
+      throw new Error("event_replay_incomplete");
+    this.replay = undefined;
+    for (const event of replay.queue)
+      if (
+        event.type === "runner.exited" ||
+        event.sessionId !== sessionId ||
+        event.seq > cursor
+      )
+        this.eventListener?.(event, false);
   }
 }

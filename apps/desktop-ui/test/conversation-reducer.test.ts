@@ -241,6 +241,149 @@ test("deduplicates events and tolerates extra Codex payload fields", () => {
   assert.equal(state.messages.at(-1)?.text, "Hello");
 });
 
+test("events from another session do not advance the active replay cursor", () => {
+  let state = beginTurn();
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(3, "message.delta", {
+      sessionId: "session-other",
+      turnId: "turn-other",
+      payload: { delta: "other" },
+    }),
+  });
+  assert.equal(state.lastSequence, 0);
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(2, "turn.started", { turnId: "turn-1" }),
+  });
+  assert.equal(state.lastSequence, 2);
+  assert.equal(state.turnStatus, "running");
+});
+
+test("restores a saved session transcript from durable message and run events", () => {
+  let state = conversationReducer(beginTurn(), {
+    type: "runner_event",
+    event: event(1, "turn.started", { turnId: "turn-old" }),
+  });
+  state = conversationReducer(state, {
+    type: "command_result",
+    commandType: "session.open",
+    result: result(true, {
+      sessionId: "session-restored",
+      threadId: "thread-restored",
+      readOnly: true,
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(2, "session.started", {
+      sessionId: "session-restored",
+      threadId: "thread-restored",
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(3, "message.created", {
+      sessionId: "session-restored",
+      threadId: "thread-restored",
+      payload: {
+        messageId: "user-restored",
+        role: "user",
+        text: "Review this workspace",
+      },
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(4, "turn.started", {
+      sessionId: "session-restored",
+      threadId: "thread-restored",
+      turnId: "turn-restored",
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(5, "message.delta", {
+      sessionId: "session-restored",
+      threadId: "thread-restored",
+      turnId: "turn-restored",
+      itemId: "item-restored",
+      payload: { delta: "The project is ready." },
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(6, "turn.completed", {
+      sessionId: "session-restored",
+      threadId: "thread-restored",
+      turnId: "turn-restored",
+    }),
+  });
+
+  assert.equal(state.historyReadOnly, true);
+  assert.deepEqual(
+    state.messages.map(({ role, text }) => [role, text]),
+    [
+      ["user", "Review this workspace"],
+      ["assistant", "The project is ready."],
+    ],
+  );
+  assert.equal(state.turnStatus, "completed");
+  assert.equal(state.sessionId, "session-restored");
+});
+
+test("restores interrupted sessions without replaying their active turn", () => {
+  let state = conversationReducer(initialConversationState, {
+    type: "command_result",
+    commandType: "session.open",
+    result: result(true, {
+      sessionId: "session-recovered",
+      threadId: "thread-recovered",
+      readOnly: true,
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(1, "message.created", {
+      sessionId: "session-recovered",
+      threadId: "thread-recovered",
+      payload: {
+        messageId: "user-recovered",
+        role: "user",
+        text: "Run one change",
+      },
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(2, "turn.starting", {
+      sessionId: "session-recovered",
+      threadId: "thread-recovered",
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(3, "turn.started", {
+      sessionId: "session-recovered",
+      threadId: "thread-recovered",
+      turnId: "turn-recovered",
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(4, "session.status", {
+      sessionId: "session-recovered",
+      threadId: "thread-recovered",
+      payload: { status: "interrupted", reason: "runner_restart" },
+    }),
+  });
+
+  assert.equal(state.turnStatus, "interrupted");
+  assert.equal(state.turnId, undefined);
+  assert.equal(state.messages[0]?.streaming, undefined);
+  assert.equal(state.historyReadOnly, true);
+});
+
 test("auth rejection marks the optimistic message as failed and never renders raw diagnostics", () => {
   const state = command(
     beginTurn(),
@@ -356,4 +499,37 @@ test("does not turn an approval transport failure into a decline", () => {
   assert.equal(state.approvals[0]?.status, "requested");
   assert.equal(state.approvals[0]?.decision, "decline");
   assert.equal(state.approvals[0]?.responseState, "unknown");
+});
+
+test("reopening A after B restores settled turns without reviving historical Runner errors", () => {
+  let state = initialConversationState;
+  for (const id of ["A", "B", "A"]) {
+    const values = { sessionId: id, threadId: `thread-${id}` };
+    state = command(
+      state,
+      "session.open",
+      result(true, { ...values, readOnly: true }),
+    );
+    for (const item of [
+      event(1, "turn.started", { ...values, turnId: id }),
+      event(2, "message.delta", {
+        ...values,
+        turnId: id,
+        payload: { delta: id },
+      }),
+      event(3, "turn.completed", { ...values, turnId: id }),
+      event(4, "runner.exited", {
+        ...values,
+        payload: { code: "codex_process_exited" },
+      }),
+    ]) {
+      state = conversationReducer(state, { type: "runner_event", event: item });
+    }
+    assert.deepEqual(
+      state.messages.map((message) => message.text),
+      [id],
+    );
+    assert.equal(state.turnStatus, "completed");
+    assert.equal(state.error, undefined);
+  }
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -18,61 +18,22 @@ import { startRunnerServer } from "../src/server/index.js";
 
 function makeFakeCodex(): { root: string; executable: string } {
   const root = mkdtempSync(join(tmpdir(), "corax-app-server-test-"));
-  const executable = join(root, "fake-codex");
-  const source = `#!/bin/sh
-if [ "$CORAX_APP_SERVER_TEST_MODE" = "crash_before_initialize" ]; then
-  exit 17
-fi
-while IFS= read -r line; do
-  if [ -n "$CORAX_CAPTURE_PATH" ]; then
-    printf '%s\\n' "$line" >> "$CORAX_CAPTURE_PATH"
-  fi
-  case "$line" in
-    *'"method":"initialize"'*)
-      if [ "$CORAX_APP_SERVER_TEST_MODE" = "timeout" ]; then
-        continue
-      elif [ "$CORAX_APP_SERVER_TEST_MODE" = "malformed" ]; then
-        printf '%s\\n' '{broken'
-      elif [ "$CORAX_APP_SERVER_TEST_MODE" = "collision" ]; then
-        printf '%s\\n' '{"id":1,"method":"item/commandExecution/requestApproval","params":{}}'
-        printf '%s\\n' '{"id":1,"result":{"userAgent":"codex/0.177.4"}}'
-      elif [ "$CORAX_APP_SERVER_TEST_MODE" = "request" ]; then
-        printf '%s\\n' '{"jsonrpc":"2.0","id":42,"method":"item/fileChange/requestApproval","params":{"threadId":"probe-thread","turnId":"probe-turn","itemId":"probe-item","startedAtMs":1}}'
-        printf '%s\\n' '{"jsonrpc":"2.0","id":1,"result":{"userAgent":"codex/0.177.4"}}'
-      elif [ "$CORAX_APP_SERVER_TEST_MODE" = "duplicate_request" ]; then
-        printf '%s\\n' '{"jsonrpc":"2.0","id":42,"method":"item/fileChange/requestApproval","params":{"threadId":"probe-thread","turnId":"probe-turn","itemId":"probe-item","startedAtMs":1}}'
-        printf '%s\\n' '{"jsonrpc":"2.0","id":42,"method":"item/fileChange/requestApproval","params":{"threadId":"probe-thread","turnId":"probe-turn","itemId":"probe-item","startedAtMs":1}}'
-        printf '%s\\n' '{"jsonrpc":"2.0","id":1,"result":{"userAgent":"codex/0.177.4"}}'
-      elif [ "$CORAX_APP_SERVER_TEST_MODE" = "auth" ]; then
-        printf '%s\\n' '{"id":1,"error":{"code":401,"message":"unauthorized fixture-private-detail"}}'
-      elif [ "$CORAX_APP_SERVER_TEST_MODE" = "initialize_error" ]; then
-        printf '%s\\n' '{"jsonrpc":"2.0","id":1,"error":{"code":-32001,"message":"fake initialize rejected"}}'
-      else
-        printf '%s\\n' '{"jsonrpc":"2.0","id":1,"result":{"userAgent":"fake-codex"}}'
-      fi
-      ;;
-    *'"method":"thread/start"'*)
-      printf '%s\\n' '{"jsonrpc":"2.0","id":2,"result":{"thread":{"id":"fake-thread"}}}'
-      ;;
-    *'"method":"model/list"'*)
-      printf '%s\\n' '{"jsonrpc":"2.0","id":2,"result":{"data":[{"id":"gpt-5-codex","model":"gpt-5-codex","displayName":"GPT-5 Codex","hidden":false,"supportedReasoningEfforts":[{"reasoningEffort":"medium"},{"reasoningEffort":"high"}],"defaultReasoningEffort":"medium"}]}}'
-      ;;
-    *'"method":"initialized"'*)
-      if [ "$CORAX_APP_SERVER_TEST_MODE" = "crash_after_initialize" ]; then
-        exit 23
-      fi
-      ;;
-  esac
-done
-`;
-  writeFileSync(executable, source, { mode: 0o700 });
-  chmodSync(executable, 0o700);
-  return { root, executable };
+  // The adapter supplies "app-server" as argv[1]. Use Node as the native
+  // executable so the same stdio contract runs without /bin/sh on Windows.
+  copyFileSync(
+    new URL("./fixtures/codex-stdio.mjs", import.meta.url),
+    join(root, "app-server"),
+  );
+  writeFileSync(join(root, "package.json"), JSON.stringify({ type: "module" }));
+  return { root, executable: process.execPath };
 }
 
-function makeServer(executable: string, mode: string): CodexAppServer {
+function makeServer(
+  { root, executable }: ReturnType<typeof makeFakeCodex>,
+  mode: string,
+): CodexAppServer {
   return new CodexAppServer({
-    cwd: tmpdir(),
+    cwd: root,
     executable,
     env: {
       PATH: process.env.PATH,
@@ -84,7 +45,10 @@ function makeServer(executable: string, mode: string): CodexAppServer {
 test("reports a missing executable without claiming a live app-server child", async () => {
   const root = mkdtempSync(join(tmpdir(), "corax-app-server-missing-"));
   try {
-    const server = makeServer(join(root, "missing-codex"), "unused");
+    const server = makeServer(
+      { root, executable: join(root, "missing-codex") },
+      "unused",
+    );
     await assert.rejects(server.start(), /codex_not_found/);
     assert.equal(server.isRunning, false);
     assert.equal(await server.stop(), true);
@@ -124,7 +88,7 @@ test("Runner startup with a missing Codex executable removes its registered inst
 test("reports an initialize RPC rejection and stops the spawned app-server", async () => {
   const fake = makeFakeCodex();
   try {
-    const server = makeServer(fake.executable, "initialize_error");
+    const server = makeServer(fake, "initialize_error");
     await assert.rejects(
       server.start(),
       (error: unknown) =>
@@ -142,7 +106,7 @@ test("reports an initialize RPC rejection and stops the spawned app-server", asy
 test("reports a crash before initialize and confirms the child is gone", async () => {
   const fake = makeFakeCodex();
   try {
-    const server = makeServer(fake.executable, "crash_before_initialize");
+    const server = makeServer(fake, "crash_before_initialize");
     await assert.rejects(server.start(), /codex_process_exited/);
     assert.equal(server.isRunning, false);
     assert.equal(await server.stop(), true);
@@ -154,7 +118,7 @@ test("reports a crash before initialize and confirms the child is gone", async (
 test("reports a non-zero exit after initialize", async () => {
   const fake = makeFakeCodex();
   try {
-    const server = makeServer(fake.executable, "crash_after_initialize");
+    const server = makeServer(fake, "crash_after_initialize");
     const exit = new Promise<{
       code: number | null;
       signal: NodeJS.Signals | null;
@@ -212,10 +176,27 @@ test("sends an explicit read-only workspace policy to Codex thread/start", async
   }
 });
 
+test("history lookup restricts thread/list to one app-server ID and checks ownership", async () => {
+  const fake = makeFakeCodex();
+  const server = makeServer(fake, "success");
+  try {
+    await server.start();
+    const owns = (id: string) => server.matchesThreadWorkspace(id, fake.root);
+    assert.equal(await owns("matched"), true);
+    assert.equal(await owns("ephemeral"), true);
+    assert.equal(await owns("outside"), false);
+    assert.equal(await owns("wrong-id"), false);
+    await assert.rejects(owns("more"), /codex_protocol_error/);
+  } finally {
+    await server.stop();
+    rmSync(fake.root, { recursive: true, force: true });
+  }
+});
+
 test("decodes the bounded Codex model catalog without exposing raw provider fields", async () => {
   const fake = makeFakeCodex();
   try {
-    const server = makeServer(fake.executable, "success");
+    const server = makeServer(fake, "success");
     await server.start();
     assert.deepEqual(await server.listModels(), [
       {
@@ -250,7 +231,7 @@ for (const [mode, code] of [
       cwd: fake.root,
       executable: fake.executable,
       env: { PATH: process.env.PATH, CORAX_APP_SERVER_TEST_MODE: mode },
-      requestTimeoutMs: 500,
+      requestTimeoutMs: mode === "timeout" ? 500 : 3000,
     });
     try {
       await assert.rejects(

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .corax/dev/
+.corax/data/
 .corax/evidence/
 .playwright-mcp/
 src-tauri/target/

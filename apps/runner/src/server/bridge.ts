@@ -57,12 +57,24 @@ function commandFingerprint(command: CoraxCommand): string {
     case "workspace.status":
     case "models.list":
     case "session.create":
+    case "session.list":
       canonical = JSON.stringify([command.type]);
+      break;
+    case "session.open":
+      canonical = JSON.stringify([command.type, command.sessionId]);
+      break;
+    case "session.replay":
+      canonical = JSON.stringify([
+        command.type,
+        command.sessionId,
+        command.lastSeq,
+      ]);
       break;
     case "turn.send":
       canonical = JSON.stringify([
         command.type,
         command.sessionId,
+        command.messageId,
         command.text,
         command.selection?.id,
         command.selection?.effort,
@@ -249,7 +261,14 @@ export function createBridge(options: {
       }
       if (
         options.state() === "codex_exited" &&
-        !["session.close", "session.status"].includes(envelope.command.type)
+        ![
+          "session.close",
+          "session.status",
+          "session.list",
+          "session.open",
+          "session.replay",
+          "workspace.status",
+        ].includes(envelope.command.type)
       ) {
         sendResult(
           socket,
