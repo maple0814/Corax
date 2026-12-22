@@ -1,6 +1,6 @@
 # Corax 0.1 验收记录
 
-**状态：Corax 0.1 核心 macOS 窗口验收通过；工作区原生 picker 手工项尚未执行，Windows 发布和完整卸载仍属于后续阶段**
+**状态：Corax 0.1 适用门禁全部通过；Windows 发布和完整卸载仍属于后续阶段**
 **规范基线：** [DEVELOPMENT_PLAN.md](../../DEVELOPMENT_PLAN.md)、[PLAN_0.1.md](../../PLAN_0.1.md)、[SPEC.md](../../spec/SPEC.md)
 
 本文件是 0.1 的验收证据索引。代码实现、静态审阅和 TypeScript 构建不能替代真实 Codex/Tauri/进程清理验收。只有矩阵中全部适用项为 `pass` 才能将版本标记为已交付。
@@ -15,8 +15,8 @@
 | `CP-0.1-03` 启动/失败/退出清理  | `done`        | Runner composition file 现为 294 行；manifest、transport、SessionService、TurnService 各有清晰所有者。fake app-server 覆盖 bind failure、process/listener manifest failure、shutdown manifest failure、Codex stop failure、active turn 崩溃和正常清理。`npm run test` 32 项通过、`npm run typecheck` 通过。                                                                                |
 | `CP-0.1-04` UI reducer/事件时序 | `done`        | UI 事件归并已从 `App.tsx` 抽离；补齐 6 项 reducer 测试，覆盖去重、迟到旧 turn/旧 session、事件与 command result 乱序、停止请求态和未知 payload 字段。                                                                                                                                                                                                                                      |
 | `CP-0.1-05` 质量门禁            | `done`        | 根目录提供 `lint`、`format`、`format:check`；65 项测试、TypeScript 检查、UI build、ESLint、Prettier、Rust fmt/check 和 macOS Tauri release binary build 均通过。                                                                                                                                                                                                                           |
-| `CP-0.1-06` Codex + macOS Tauri | `done`        | [自动化与真实 Codex 验收](./checks-2026-12-22.md) 和 [原生窗口验收](./desktop-2026-12-22.md) 覆盖两轮流式对话、停止顺序、三档窗口、空态居中、窄屏侧栏键盘关闭、长名称省略、消息搜索高亮、快捷提问、设置分栏、权限说明、Codex 模型入口、Git 分支上下文、活动抽屉、IME Enter、就绪重连入口、关窗清理和冷启动重启。目录选择实现已完成，但原生 picker 交互单独记录为 `not_run`。 |
-| `CP-0.1-07` 发布门禁            | `partial`     | 自动化和静态质量门禁已完成；[工作区选择验收](./workspace-selection-2026-12-22.md) 的原生 picker 点击项尚未执行。本文件列明了 Windows 发布、安装器、完整卸载和后续编排能力等未纳入本版的范围。 |
+| `CP-0.1-06` Codex + macOS Tauri | `done`        | [自动化与真实 Codex 验收](./checks-2026-12-22.md)、[原生窗口验收](./desktop-2026-12-22.md) 和[工作区选择验收](./workspace-selection-2026-12-22.md)覆盖对话、设置、活动、原生目录选择、取消、切换、发送和清理。 |
+| `CP-0.1-07` 发布门禁            | `done`        | 所有适用于 0.1 的检查均为 `pass`。Windows 发布、安装器、完整卸载和后续编排能力未纳入本版范围。 |
 
 ## 验收矩阵
 
@@ -35,7 +35,7 @@
 | `01-DESKTOP`   | `pass` | 原生 Tauri smoke 覆盖中文默认、英语切换、三档尺寸、空态居中、窄屏侧栏、长名称、IME、搜索高亮、提示词、设置分栏、只读权限、Codex 模型入口、主题、活动抽屉、就绪重连、同一 session/thread 两轮增量、停止和冷启动重启 | 真实窗口记录见 [原生窗口验收](./desktop-2026-12-22.md) |
 | `01-COMPOSER-CONTEXT` | `pass` | 协议、模型解码、Git 元数据边界和桌面窗口输入框断言通过 | 真实 `model/list` 返回 27 个有界 Codex 选项；本仓库当前分支为 `main`；空 smoke 工作区显示无分支 | [原生窗口](./desktop-2026-12-22.md) |
 | `01-SETTINGS-ACTIVITY` | `pass` | 设置页左右结构、语言/主题、只读权限提示、右下活动入口与抽屉开关均在真实 Tauri smoke 中通过 | cold/restart 两次窗口通过 | [原生窗口](./desktop-2026-12-22.md) |
-| `01-WORKSPACE-PICKER` | `not_run` | 原生目录选择、取消和切换目录手工项 | [工作区选择验收](./workspace-selection-2026-12-22.md) |
+| `01-WORKSPACE-PICKER` | `pass` | 原生目录选择、取消后继续发送、切换目录和第二目录发送 | [工作区选择验收](./workspace-selection-2026-12-22.md) |
 
 ## 已复现并关闭的生命周期问题
 
@@ -61,6 +61,7 @@
 | `01-SECURITY` | 验证 loopback、Origin、token、read-only 和脱敏边界 | `npm run test`，读取 fake executable 实际 stdin；核对日志与证据 | macOS arm64；CLI `codex 0.177.4`；Node `v24.14.1`；Rust `1.93.1` | 有效 Origin/token 连接成功；缺失/未登记 Origin、错误 token 被拒；Codex 请求固定 read-only；秘密不进 URL/日志 | 正反向桥接、参数和脱敏测试全部通过 | [检查](./checks-2026-12-22.md) | `pass` |
 | `01-CLEANUP` | 验证真实 Tauri 窗口退出后本次进程树、listener、manifest 状态 | `npm run desktop:smoke`；记录关闭前后本次 PID/PGID、loopback listener 和 instance manifest | macOS 27.0.1 arm64；Codex `0.177.4` | Runner、Codex app-server 进程组和 listener 消失；成功路径 instance 清理；失败路径保留 manifest 和脱敏诊断 | 两次窗口运行均退出码 0，`gone=true`、`portsClosed=true`、`removed=true` | [原生窗口](./desktop-2026-12-22.md) | `pass` |
 | `01-DESKTOP` | 验证 Corax 原生 Tauri 窗口对话与工作台交互 | `npm run desktop:smoke`；验证三档尺寸、窄屏导航、搜索/提示词/主题/活动、IME、两轮消息和停止 | macOS 27.0.1 arm64；Codex `0.177.4` | 同一 thread 两轮增量回复；设置与导航可用；停止先出现请求态，再出现 Codex terminal 后的 interrupted 态 | 冷启动和重启窗口均通过；三档宽度、空态居中、中英文、长名称、IME、查找高亮、提示词、主题、活动、就绪重连、流式文本及停止均通过 | [原生窗口](./desktop-2026-12-22.md) | `pass` |
+| `01-WORKSPACE-PICKER` | 验证原生选择、取消和切换 | 真实 macOS Tauri debug 窗口；选择两个隔离目录、取消一次、在取消后的旧 workspace 发送，再切换并在新 workspace 发送 | macOS 27.0.1 arm64；Corax `0.1.0`；Codex `0.177.4`；Node `v24.14.1` | picker 返回 canonical directory；取消后原 Runner 可继续发送；切换清空旧对话，新 workspace 可创建并完成新 thread | 两个目录均在 UI 以 canonical path 显示；取消后第一目录仍为“就绪”并完成 `READY`；切换后旧对话计数归零，第二目录完成 `READY`；只读状态保持 | [原生 picker CUA 记录](./workspace-selection-cua-2026-12-22.md) | `pass` |
 
 Runner bind、manifest、spawn、initialize、模型目录、Git 分支边界、崩溃、非零退出、request ledger、UI reducer 和原生窗口均有回归证据；当前 71 项自动化测试和真实 Codex/Tauri smoke 通过。详细范围和门禁见 [检查点定义](../../DEVELOPMENT_PLAN.md#21-三小时检查点和进度报告) 与 [0.1 验收要求](../../PLAN_0.1.md#task-5-01-证据和发布检查)。
 
