@@ -18,6 +18,10 @@ import {
   type RequestLease,
 } from "./request-ledger.js";
 import type { SessionService } from "./session-service.js";
+import {
+  commandUnavailable,
+  type RunnerStateReader,
+} from "./runner-availability.js";
 export type Client = { socket: WebSocket; origin: string };
 function writeJson(
   response: ServerResponse,
@@ -104,7 +108,7 @@ export function createBridge(options: {
   workspace: string;
   instanceId: string;
   codexVersion: string;
-  state: () => "ready" | "draining" | "codex_exited";
+  state: RunnerStateReader;
 }) {
   const { clients, token, sessions } = options;
   const requestLedger = new RequestLedger<Record<string, unknown>>({
@@ -251,32 +255,11 @@ export function createBridge(options: {
       const envelope = decodeCoraxRequestEnvelope(value);
       if (!envelope) return invalid("invalid_command_envelope");
       const requestIdValue = envelope.requestId;
-      if (options.state() === "draining") {
-        sendResult(
-          socket,
-          requestIdValue,
-          resultError("runner_draining", "Corax is shutting down"),
-        );
-        return;
-      }
-      if (
-        options.state() === "codex_exited" &&
-        ![
-          "session.close",
-          "session.status",
-          "session.list",
-          "session.open",
-          "session.replay",
-          "workspace.status",
-        ].includes(envelope.command.type)
-      ) {
-        sendResult(
-          socket,
-          requestIdValue,
-          resultError("codex_process_exited", "Codex exited"),
-        );
-        return;
-      }
+      const unavailable = commandUnavailable(
+        options.state(),
+        envelope.command.type,
+      );
+      if (unavailable) return sendResult(socket, requestIdValue, unavailable);
       let lease: RequestLease<Record<string, unknown>>;
       try {
         lease = requestLedger.acquire(

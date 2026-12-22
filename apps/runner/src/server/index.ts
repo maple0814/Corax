@@ -9,10 +9,12 @@ import { CORAX_VERSION } from "../config/index.js";
 import { retainFailure, type DevInstance } from "../isolation/manifest.js";
 import { redactSensitiveText } from "../security/redaction.js";
 import { SessionService } from "./session-service.js";
+import type { RunnerStateReader } from "./runner-availability.js";
 import { openRunnerHistory } from "./runner-history.js";
 import {
   createRunnerAssetRegistry,
   type AssetManifestWriter,
+  type RunnerAssetRegistry,
 } from "./runner-assets.js";
 import { stopRunnerTransport } from "./transport-lifecycle.js";
 import type { PersistenceStore } from "../persistence/store-port.js";
@@ -31,6 +33,24 @@ function commandMessage(error: unknown): string {
   );
 }
 
+async function rollbackBeforeListening(
+  assets: RunnerAssetRegistry,
+  codex: CodexAppServerPort,
+  releaseStore: () => boolean,
+): Promise<void> {
+  const released = releaseStore();
+  try {
+    if (await codex.stop()) {
+      assets.markProcessRemoved();
+      assets.markTokenRemoved();
+      if (released && assets.cleanup().removed) return;
+    }
+  } catch {
+    // Startup remains the primary failure. Never infer that an unconfirmed process stopped.
+  }
+  retainFailure(assets.instance, "startup");
+}
+
 export async function startRunnerServer(options: {
   instance: DevInstance;
   workspace: string;
@@ -40,7 +60,7 @@ export async function startRunnerServer(options: {
   persistence?: PersistenceStore;
 }): Promise<RunnerServer> {
   const clients = new Set<Client>();
-  let acceptingCommands = true;
+  let phase: "open" | "settling" | "closed" = "open";
   let exited = false;
   const codex =
     options.codex ??
@@ -59,7 +79,6 @@ export async function startRunnerServer(options: {
     workspace: options.workspace,
     persistence: options.persistence,
     fail: () => {
-      acceptingCommands = false;
       persistenceFailed = true;
     },
     broadcast: (event) => {
@@ -71,7 +90,22 @@ export async function startRunnerServer(options: {
           client.socket.send(message);
     },
   });
-  const sessions = new SessionService(codex, options.workspace, emit, store);
+  const state: RunnerStateReader = (purpose = "command") => {
+    if (
+      persistenceFailed ||
+      phase === "closed" ||
+      (phase === "settling" && purpose === "command")
+    )
+      return "draining";
+    return exited ? "codex_exited" : "ready";
+  };
+  const sessions = new SessionService(
+    codex,
+    options.workspace,
+    emit,
+    state,
+    store,
+  );
   const onCodexEvent = (handle: () => void): void => {
     if (persistenceFailed) return;
     try {
@@ -109,18 +143,7 @@ export async function startRunnerServer(options: {
       "running",
     );
   } catch (error) {
-    const released = releaseStore();
-    const stopped = await codex.stop();
-    if (stopped) {
-      try {
-        assets.markProcessRemoved();
-        assets.markTokenRemoved();
-        if (!released || !assets.cleanup().removed)
-          retainFailure(assets.instance, "startup");
-      } catch {
-        retainFailure(assets.instance, "startup");
-      }
-    } else retainFailure(assets.instance, "startup");
+    await rollbackBeforeListening(assets, codex, releaseStore);
     throw error;
   }
 
@@ -131,8 +154,7 @@ export async function startRunnerServer(options: {
     workspace: options.workspace,
     instanceId: options.instance.manifest.instanceId,
     codexVersion: codex.identity?.version ?? "unknown",
-    state: () =>
-      !acceptingCommands ? "draining" : exited ? "codex_exited" : "ready",
+    state,
   });
 
   try {
@@ -143,18 +165,7 @@ export async function startRunnerServer(options: {
       );
     });
   } catch (error) {
-    const released = releaseStore();
-    const stopped = await codex.stop();
-    if (stopped) {
-      try {
-        assets.markProcessRemoved();
-        assets.markTokenRemoved();
-        if (!released || !assets.cleanup().removed)
-          retainFailure(assets.instance, "startup");
-      } catch {
-        retainFailure(assets.instance, "startup");
-      }
-    } else retainFailure(assets.instance, "startup");
+    await rollbackBeforeListening(assets, codex, releaseStore);
     throw error;
   }
   let port: number;
@@ -218,7 +229,7 @@ export async function startRunnerServer(options: {
   const close = (): Promise<void> => {
     if (closePromise) return closePromise;
     closePromise = (async (): Promise<void> => {
-      acceptingCommands = false;
+      phase = "settling";
       if (!persistenceFailed) {
         try {
           await sessions.drain(1250);
@@ -226,6 +237,7 @@ export async function startRunnerServer(options: {
           persistenceFailed = true;
         }
       }
+      phase = "closed";
       const transport = await stopRunnerTransport({
         websocket,
         server,

@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { EventEmitter } from "node:events";
 import {
   existsSync,
   mkdtempSync,
@@ -13,218 +12,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import WebSocket from "ws";
-import type {
-  CoraxCommand,
-  CoraxEvent,
-  ModelOption,
-  ModelSelection,
-} from "@corax/protocol";
+import type { CoraxEvent } from "@corax/protocol";
 import {
-  CodexRpcError,
-  type CodexAppServerPort,
-  type CodexNotification,
-  type CodexServerRequest,
-} from "../src/codex/app-server.js";
+  FakeCodex,
+  openFixture,
+  sendCommand,
+  waitForMessage,
+  type Fixture,
+  type ResultMessage,
+} from "./fixtures/runner-server.js";
 import { createDevInstance, updateAsset } from "../src/isolation/manifest.js";
-import {
-  SqliteStore,
-  workspaceDatabasePath,
-} from "../src/persistence/sqlite-store.js";
+import { workspaceDatabasePath } from "../src/persistence/sqlite-store.js";
 import type { AssetManifestWriter } from "../src/server/runner-assets.js";
 import { startRunnerServer } from "../src/server/index.js";
-
-type Command = CoraxCommand;
-type ResultMessage = {
-  kind: "result";
-  requestId: string;
-  ok: boolean;
-  sessionId?: string;
-  threadId?: string;
-  turnId?: string;
-  status?: string;
-  replayComplete?: boolean;
-  error?: { code: string };
-};
-
-class FakeCodex extends EventEmitter implements CodexAppServerPort {
-  readonly identity = {
-    pid: process.pid,
-    processGroupId: null,
-    version: "0.177.4",
-    cwd: tmpdir(),
-    startedAt: new Date().toISOString(),
-    executable: "fake-codex",
-    parentPid: process.pid,
-  };
-  readonly stderrText = "";
-  threadStarts = 0;
-  turnStarts = 0;
-  interruptCalls = 0;
-  stopCalls = 0;
-  serverResponses: Array<{
-    id: number | string;
-    result: Record<string, unknown>;
-  }> = [];
-  serverRejections: Array<{
-    id: number | string;
-    code: number;
-    message: string;
-  }> = [];
-  models: ModelOption[] = [];
-  selections: (ModelSelection | undefined)[] = [];
-  failStartTurn: "before_accept" | "after_accept" | "rpc_reject" | undefined;
-  failInterrupt = false;
-  threadStartGate: Promise<void> | undefined;
-  turnStartGate: Promise<void> | undefined;
-  failStart = false;
-  stopResult = true;
-
-  async start(): Promise<void> {
-    if (this.failStart) throw new Error("fake app-server failed to start");
-  }
-
-  threadMatches = true;
-  async matchesThreadWorkspace(): Promise<boolean> {
-    return this.threadMatches;
-  }
-  async startThread(): Promise<{ id: string; raw: Record<string, unknown> }> {
-    this.threadStarts += 1;
-    await this.threadStartGate;
-    return { id: `thread-${this.threadStarts}`, raw: {} };
-  }
-
-  async listModels(): Promise<ModelOption[]> {
-    return this.models;
-  }
-
-  async startTurn(
-    threadId: string,
-    _text?: string,
-    selection?: ModelSelection,
-  ): Promise<{ id: string; raw: Record<string, unknown> }> {
-    this.selections.push(selection);
-    this.turnStarts += 1;
-    const turnId = `turn-${this.turnStarts}`;
-    if (this.failStartTurn === "after_accept") {
-      this.emitNotification("turn/started", { threadId, turnId });
-      throw new Error("fake response was lost after Codex accepted turn/start");
-    }
-    if (this.failStartTurn === "before_accept")
-      throw new Error("fake turn/start rejected");
-    if (this.failStartTurn === "rpc_reject")
-      throw new CodexRpcError(
-        "turn/start",
-        -1,
-        "fake definitive RPC rejection",
-      );
-    await this.turnStartGate;
-    return { id: turnId, raw: {} };
-  }
-
-  async interruptTurn(): Promise<void> {
-    this.interruptCalls += 1;
-    if (this.failInterrupt) throw new Error("fake interrupt request failed");
-  }
-
-  respondToServerRequest(
-    id: number | string,
-    result: Record<string, unknown>,
-  ): void {
-    this.serverResponses.push({ id, result });
-  }
-
-  rejectServerRequest(
-    id: number | string,
-    code = -32601,
-    message = "Unsupported request",
-  ): void {
-    this.serverRejections.push({ id, code, message });
-  }
-
-  async stop(): Promise<boolean> {
-    this.stopCalls += 1;
-    return this.stopResult;
-  }
-
-  emitNotification(method: string, params: Record<string, unknown>): void {
-    this.emit("notification", { method, params } satisfies CodexNotification);
-  }
-
-  emitServerRequest(request: CodexServerRequest): void {
-    this.emit("request", request);
-  }
-}
-
-type Fixture = {
-  codex: FakeCodex;
-  socket: WebSocket;
-  host: "127.0.0.1";
-  port: number;
-  token: string;
-  workspace: string;
-  projectRoot: string;
-  instanceDir: string;
-  stopRunner: () => Promise<void>;
-  close: () => Promise<void>;
-};
-
-async function openFixture(
-  configureStore?: (store: SqliteStore) => void,
-): Promise<Fixture> {
-  const root = mkdtempSync(join(tmpdir(), "corax-server-test-"));
-  const workspace = join(root, "workspace");
-  mkdirSync(workspace);
-  const instance = createDevInstance({
-    projectRoot: root,
-    workspace,
-    coraxVersion: "0.1.0",
-    instanceId: "dev-server-test",
-  });
-  const codex = new FakeCodex();
-  const persistence = configureStore
-    ? new SqliteStore(workspaceDatabasePath(root, workspace))
-    : undefined;
-  if (persistence) configureStore?.(persistence);
-  const runner = await startRunnerServer({
-    instance,
-    persistence,
-    workspace,
-    requestedPort: 0,
-    codex,
-  });
-  const socket = new WebSocket(
-    `ws://127.0.0.1:${runner.port}/ws`,
-    ["corax.v1", `corax.auth.${runner.token}`],
-    {
-      headers: { origin: "http://127.0.0.1:4173" },
-    },
-  );
-  const readyPromise = waitForMessage(
-    socket,
-    (message) => message.kind === "ready",
-  );
-  await new Promise<void>((resolve, reject) => {
-    socket.once("open", resolve);
-    socket.once("error", reject);
-  });
-  await readyPromise;
-  return {
-    codex,
-    socket,
-    host: runner.host,
-    port: runner.port,
-    token: runner.token,
-    workspace,
-    projectRoot: root,
-    instanceDir: instance.manifest.instanceDir,
-    stopRunner: runner.close,
-    close: async () => {
-      socket.close();
-      await runner.close();
-      rmSync(root, { recursive: true, force: true });
-    },
-  };
-}
 
 function expectSocketRejected(
   port: number,
@@ -894,46 +694,6 @@ test("Codex exit fails an active turn and releases the session for close", async
     await fixture.close();
   }
 });
-
-function waitForMessage(
-  socket: WebSocket,
-  predicate: (message: Record<string, unknown>) => boolean,
-): Promise<Record<string, unknown>> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      socket.off("message", onMessage);
-      reject(new Error("timed out waiting for Runner message"));
-    }, 2_000);
-    const onMessage = (data: WebSocket.RawData): void => {
-      let value: unknown;
-      try {
-        value = JSON.parse(data.toString()) as unknown;
-      } catch {
-        return;
-      }
-      if (!value || typeof value !== "object" || Array.isArray(value)) return;
-      const message = value as Record<string, unknown>;
-      if (!predicate(message)) return;
-      clearTimeout(timer);
-      socket.off("message", onMessage);
-      resolve(message);
-    };
-    socket.on("message", onMessage);
-  });
-}
-
-async function sendCommand(
-  fixture: Fixture,
-  requestId: string,
-  command: Command,
-): Promise<ResultMessage> {
-  const resultPromise = waitForMessage(
-    fixture.socket,
-    (message) => message.kind === "result" && message.requestId === requestId,
-  );
-  fixture.socket.send(JSON.stringify({ version: 1, requestId, command }));
-  return (await resultPromise) as ResultMessage;
-}
 
 test("replaying session.create with the same requestId reuses one thread and one result", async () => {
   const fixture = await openFixture();

@@ -103,6 +103,29 @@ test("reports an initialize RPC rejection and stops the spawned app-server", asy
   }
 });
 
+test("an unconfirmed stop cannot hide the original initialize rejection", async () => {
+  const fake = makeFakeCodex();
+  const server = makeServer(fake, "initialize_error");
+  const stop = server.stop.bind(server);
+  server.stop = async () => {
+    await stop();
+    throw new Error("unconfirmed stop");
+  };
+  try {
+    await assert.rejects(
+      server.start(),
+      (error: unknown) =>
+        error instanceof CodexRpcError &&
+        error.method === "initialize" &&
+        error.rpcCode === -32001,
+    );
+    assert.equal(server.isRunning, false);
+  } finally {
+    await stop();
+    rmSync(fake.root, { recursive: true, force: true });
+  }
+});
+
 test("reports a crash before initialize and confirms the child is gone", async () => {
   const fake = makeFakeCodex();
   try {

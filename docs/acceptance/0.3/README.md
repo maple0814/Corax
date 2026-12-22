@@ -64,18 +64,39 @@ M 的二进制 SHA-256 为 `58cd80afe7244d2d074938f5eb6a7b71c967ba5d203d65b7cf91
 | D 初测 | desktop-awake | `5bbfcef0b615e5b12b05a346ee5a1564fcc3ecef998195350c595471175c57ea` |
 | E 初测 | expiry | `29c4a060e1fcc7ce319eb34a88aee84de782030db4ec04e1bbc7fd46d46aa73d` |
 
+## CP-0.3-04E
+
+2026-12-22 UTC，`082d80f` 之后的 Runner 修复，见[决策 0012](../../decisions/0012-runner-late-results.md)。本节覆盖本地故障恢复，不改变 05 的平台门禁。上文 118 项为原始 0.3 基线，本轮增加 12 项。
+
+- `runner-late-results.test.ts`：初测 7 项均失败。退出先于启动响应时原先可能写回错误状态或报告成功；启动通知落库失败时可能保留活动 ID；启动或绑定失败后，停止异常会掩盖原错。修复后上述 7 项和已完成回合 ID 不符的补测均通过。回滚测试检查数据库关闭、原始错误及保留 `startup/PARTIAL`，未确认的进程不标为已移除。
+- `app-server.test.ts`：Node stdio 测试进程拒绝初始化，注入停止异常。初测只收到停止错误，修复后收到原始 `initialize` RPC 拒绝。
+- `approval-recovery.test.ts`：真实 WebSocket 与 SQLite、模拟 Codex。发出审批答复后注入终态写入失败，重复请求被阻止；数据库重开只有一条 `unknown`，无决定字段，模拟端只收到一次答复。此用例未执行真实文件变更。
+- `runner-drain.test.ts`：正常关窗期间才确认或拒绝启动。初测均失败，前者没有中断，后者丢失明确拒绝。修复后收尾期间拒绝新建，确认的回合收到一次中断，拒绝的回合回到空闲，两种情况重启时需异常恢复的会话数均为零。初次重开时测试目录别名与清单不符，已让 fixture 使用与 Runner 相同的规范路径，保留原有资产校验。
+
+命令同上表，日志前缀为 `.corax/evidence/0.3/2026-12-22/`。本轮未改变审批期限，五分钟实测沿用 E。
+
+| 编号 | 本轮结果 | 日志 | SHA-256 |
+| --- | --- | --- | --- |
+| Q | 130 项通过，零失败和跳过；格式、lint、类型、UI 构建通过，151 个文件扫描零发现，依赖审计零漏洞 | `04e-quality-final.log` | `d7b671d994a1f5a3b3590e8ad267455250cf28ecf7c3c660ab97799027962638` |
+| C | 真实 Codex 两轮各 6 个 delta，文本校验通过，stderr 空 | `04e-cli.log` | `f937ee837c912fd18af4799125a914ebdc33ec34e8688d4f1b6003ea157252d2` |
+| R | 离线 Rust 检查通过 | `04e-rust.log` | `ad9442989e914f26a7c14bc0ff7d28777fd3229bd5110eeea339b7d224ac85ef` |
+| D | 冷启动与重启通过，退出码均为 0，进程、端口和实例清理均通过 | `04e-desktop-final.log` | `3a5560dd64629753e612ba2bcb9a09d407453d7e1230be9ae821a1e53d2e9c6b` |
+| M | macOS 原生构建通过，提交前 `dirty:true`；独立核对二进制 SHA-256 与上文 M 一致 | `04e-native.log` | `c061b9c0f0417fe590316e0389e3a72163aa46eab5570f9d4eef186533b712e6` |
+
 ## 下一检查点：Windows 原生门禁
 
 需要 Windows x64 或 arm64 桌面、同架构 Node 24 与 Rust MSVC、Visual Studio C++ Build Tools 与 Windows SDK、WebView2 和 Git。GUI 复测还需可认证的原生 `codex.exe`；文件符号链接测试需具备创建权限。仅从干净修订构建，不复制 Mac 的 `node_modules`、`.corax` 或 `target`。如使用本地 Git bundle，在其所在目录运行前两行；已有同一提交的干净检出可直接从第三行开始。
 
 ```powershell
-git clone -b main .\Corax-0.3.bundle Corax
+git clone --config core.autocrlf=false -b main .\Corax-0.3.bundle Corax
 Set-Location Corax
 git rev-parse HEAD
-npm ci --ignore-scripts
-npm run desktop:native -- windows
+npm.cmd ci --ignore-scripts
+npm.cmd run desktop:native -- windows
 ```
+
+`core.autocrlf=false` 仅对新检出生效。用 `082d80f` 的 bundle 在 macOS 实测，开启自动转换换行后格式检查失败，关闭后同一修订在含中文和空格的路径下通过 118 项测试和原生构建。此项只验证检出方式。
 
 逐步检查退出码，任一失败停止并保留脱敏错误码。通过时保存最后一行 JSON，要求 `status=pass`、`platform=windows`、`dirty=false`、修订与交接提交一致、host 为对应的 MSVC 三元组。核对 `Get-FileHash .\src-tauri\target\release\corax-desktop.exe -Algorithm SHA256` 与 JSON 一致。回传该 JSON 和系统版本即可核对构建，无需提供用户目录、会话库或环境变量。
 
-接着运行 `npm run quality:check`、`npm run rust:check` 和 `npm run tauri:dev`。使用独立空目录验证含空格和中文的路径、同一目录下三会话、审批拒绝与重启后的只读恢复；核验退出时本次 Runner、Codex、所创建的子进程、监听和临时实例消失，外部进程及用户历史保留。记录通过、失败及跳过项，不能使用 macOS 专用 `desktop:smoke` 或跳过的 POSIX 测试替代 Windows 进程证据。跨平台原生构建是[总计划第 17 节](../../DEVELOPMENT_PLAN.md)的 0.4 入口条件；Job Object、自包含运行时、安装、升级及卸载仍须单独验收。
+接着运行 `npm.cmd run quality:check`、`npm.cmd run rust:check` 和 `npm.cmd run tauri:dev`。使用独立空目录验证含空格和中文的路径、同一目录下三会话、审批拒绝与重启后的只读恢复；核验退出时本次 Runner、Codex、所创建的子进程、监听和临时实例消失，外部进程及用户历史保留。记录通过、失败及跳过项，不能使用 macOS 专用 `desktop:smoke` 或跳过的 POSIX 测试替代 Windows 进程证据。跨平台原生构建是[总计划第 17 节](../../DEVELOPMENT_PLAN.md)的 0.4 入口条件；Job Object、自包含运行时、安装、升级及卸载仍须单独验收。

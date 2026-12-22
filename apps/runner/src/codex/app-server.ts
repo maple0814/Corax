@@ -128,7 +128,11 @@ export class CodexAppServer extends EventEmitter {
       this.write({ jsonrpc: "2.0", method: "initialized", params: {} });
       this.initialized = true;
     } catch (error) {
-      await this.stop();
+      try {
+        await this.stop();
+      } catch {
+        // Runner rollback checks the same cached stop promise and retains the receipt.
+      }
       if (!this.spawned) throw new CodexFailure("codex_spawn_failed");
       throw error;
     }

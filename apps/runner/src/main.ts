@@ -84,19 +84,17 @@ async function main(): Promise<void> {
       await shutdownSignal;
       await server.close();
     } catch (error) {
-      if (shutdownRequested && !server) {
-        const stopped = await codex.stop();
-        if (stopped && !existsSync(instance.manifestPath)) return;
-        process.exitCode = 2;
-      }
-      if (server) {
-        try {
+      try {
+        if (server) {
           await server.close();
-        } catch {
-          process.exitCode = 2;
+        } else {
+          const stopped = await codex.stop();
+          const retained = existsSync(instance.manifestPath);
+          if (!stopped || retained) process.exitCode = 2;
+          else if (shutdownRequested) return;
         }
-      } else {
-        if (!(await codex.stop())) process.exitCode = 2;
+      } catch {
+        process.exitCode = 2;
       }
       throw error;
     } finally {

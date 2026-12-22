@@ -13,6 +13,10 @@ import { redactSensitiveText } from "../security/redaction.js";
 import type { CoraxCommand, ModelOption } from "../protocol/envelope.js";
 import { readGitBranch } from "../workspace/git-branch.js";
 import { HistoryService } from "./history-service.js";
+import {
+  commandUnavailable,
+  type RunnerStateReader,
+} from "./runner-availability.js";
 import { TurnService } from "./turn-service.js";
 import type { Session, SessionEventSink } from "./session-state.js";
 import { ApprovalService } from "./approval-service.js";
@@ -94,16 +98,17 @@ export class SessionService {
     private readonly codex: CodexAppServerPort,
     private readonly workspace: string,
     private readonly emit: SessionEventSink,
+    private readonly state: RunnerStateReader,
     private readonly store?: PersistenceStore,
   ) {
     this.history = new HistoryService(workspace, this.sessions, codex, store);
-    this.turns = new TurnService(codex, emit);
+    this.turns = new TurnService(codex, emit, state);
     this.approvals = new ApprovalService(codex, emit, { store });
   }
 
   async execute(command: CoraxCommand): Promise<Record<string, unknown>> {
-    if (this.draining)
-      return resultError("runner_draining", "Runner is closing");
+    const unavailable = commandUnavailable(this.state(), command.type);
+    if (unavailable) return unavailable;
     if (command.type === "workspace.status")
       return { ok: true, gitBranch: await readGitBranch(this.workspace) };
     if (command.type === "models.list") return this.listModels();
@@ -130,8 +135,8 @@ export class SessionService {
     }
 
     return await this.serialize(command.sessionId, async () => {
-      if (this.draining)
-        return resultError("runner_draining", "Runner is closing");
+      const blocked = commandUnavailable(this.state(), command.type);
+      if (blocked) return blocked;
       const session = this.sessions.get(command.sessionId);
       if (!session)
         return resultError("session_not_found", "Corax session not found");
@@ -155,8 +160,8 @@ export class SessionService {
           command.text,
           this.store,
         );
-        if (this.draining)
-          return resultError("runner_draining", "Runner is closing");
+        const stopped = commandUnavailable(this.state(), command.type);
+        if (stopped) return stopped;
         return this.turns.start(
           session,
           command.messageId ?? randomUUID(),
@@ -284,6 +289,8 @@ export class SessionService {
   private async create(): Promise<Record<string, unknown>> {
     try {
       const thread = await this.codex.startThread(this.workspace);
+      const unavailable = commandUnavailable(this.state(), "session.create");
+      if (unavailable) return unavailable;
       const sessionId = randomUUID();
       const session: Session = {
         id: sessionId,
@@ -306,6 +313,8 @@ export class SessionService {
       this.sessions.set(session.id, session);
       return { ok: true, sessionId: session.id, threadId: session.threadId };
     } catch (error) {
+      const unavailable = commandUnavailable(this.state(), "session.create");
+      if (unavailable) return unavailable;
       const code =
         error instanceof CodexRpcError
           ? error.code === "codex_auth_required"

@@ -10,6 +10,10 @@ import { isAuthenticationError } from "../codex/rpc.js";
 import type { ModelSelection } from "../protocol/envelope.js";
 import { redactSensitiveText } from "../security/redaction.js";
 import { StreamRedaction } from "../security/stream-redaction.js";
+import {
+  commandUnavailable,
+  type RunnerStateReader,
+} from "./runner-availability.js";
 import type { Session, SessionEventSink } from "./session-state.js";
 
 function resultError(
@@ -31,7 +35,14 @@ export class TurnService {
   constructor(
     private readonly codex: CodexAppServerPort,
     private readonly emit: SessionEventSink,
+    private readonly state: RunnerStateReader,
   ) {}
+
+  private confirmStarted(session: Session, turnId: string): void {
+    this.emit("turn.started", session, { status: "running" }, { turnId });
+    session.activeTurnId = turnId;
+    session.status = "running";
+  }
 
   async start(
     session: Session,
@@ -76,6 +87,11 @@ export class TurnService {
         selection,
       );
     } catch (error) {
+      const unavailable = commandUnavailable(
+        this.state("turn_result"),
+        "turn.send",
+      );
+      if (unavailable) return unavailable;
       if (session.activeTurnId) {
         return {
           ok: true,
@@ -107,16 +123,16 @@ export class TurnService {
       this.emit("session.status", session, { status: "start_unknown" });
       return resultError("turn_start_uncertain", commandMessage(error));
     }
+    const unavailable = commandUnavailable(
+      this.state("turn_result"),
+      "turn.send",
+    );
+    if (unavailable) return unavailable;
     if (session.status === "starting") {
-      session.activeTurnId = turn.id;
-      session.status = "running";
-      this.emit(
-        "turn.started",
-        session,
-        { status: "running" },
-        { turnId: turn.id },
-      );
-    } else if (session.activeTurnId && session.activeTurnId !== turn.id) {
+      this.confirmStarted(session, turn.id);
+    } else if (
+      (session.activeTurnId ?? session.lastTerminalTurnId) !== turn.id
+    ) {
       return resultError(
         "turn_state_conflict",
         "Codex reported a different active turn than the start response",
@@ -207,14 +223,7 @@ export class TurnService {
         });
         return;
       }
-      session.status = "running";
-      session.activeTurnId = explicitTurnId;
-      this.emit(
-        "turn.started",
-        session,
-        { status: "running" },
-        { turnId: explicitTurnId },
-      );
+      this.confirmStarted(session, explicitTurnId);
       return;
     }
 
