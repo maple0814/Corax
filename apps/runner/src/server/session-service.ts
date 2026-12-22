@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { createContextSnapshot } from "../context/context-snapshot.js";
 import {
   CodexRpcError,
   extractRecord,
@@ -22,6 +23,34 @@ export class SessionService {
   private readonly sessions = new Map<string, Session>();
   private readonly queues = new Map<string, Promise<void>>();
   private readonly turns: TurnService;
+  private creating = false;
+  private draining = false;
+
+  async drain(timeoutMs: number): Promise<void> {
+    this.draining = true;
+    const deadline = Date.now() + timeoutMs;
+    const attempted = new Set<string>();
+    while (Date.now() < deadline) {
+      const active = [...this.sessions.values()].filter(
+        (session) =>
+          session.activeTurnId ||
+          session.status === "starting" ||
+          session.status === "start_unknown",
+      );
+      if (!active.length && !this.creating) return;
+      for (const session of active) {
+        if (
+          session.activeTurnId &&
+          session.status === "running" &&
+          !attempted.has(session.activeTurnId)
+        ) {
+          attempted.add(session.activeTurnId);
+          void this.turns.interrupt(session);
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  }
 
   constructor(
     private readonly codex: CodexAppServerPort,
@@ -32,9 +61,22 @@ export class SessionService {
   }
 
   async execute(command: CoraxCommand): Promise<Record<string, unknown>> {
-    if (command.type === "session.create") return await this.create();
+    if (this.draining)
+      return resultError("runner_draining", "Runner is closing");
+    if (command.type === "session.create") {
+      if (this.creating || this.sessions.size)
+        return resultError("session_active", "A session already exists");
+      this.creating = true;
+      try {
+        return await this.create();
+      } finally {
+        this.creating = false;
+      }
+    }
 
     return await this.serialize(command.sessionId, async () => {
+      if (this.draining)
+        return resultError("runner_draining", "Runner is closing");
       const session = this.sessions.get(command.sessionId);
       if (!session)
         return resultError("session_not_found", "Corax session not found");
@@ -82,12 +124,16 @@ export class SessionService {
   handleDiagnostic(diagnostic: Record<string, unknown>): void {
     for (const session of this.sessions.values())
       this.emit("runner.error", session, {
-        code: "invalid_codex_event",
+        code: "codex_protocol_error",
         diagnostic,
       });
   }
 
   handleExit(exit: Record<string, unknown>, stderrPresent: boolean): void {
+    const exitDetails = {
+      exitCode: typeof exit.code === "number" ? exit.code : null,
+      signal: typeof exit.signal === "string" ? exit.signal : null,
+    };
     for (const session of this.sessions.values()) {
       if (session.status === "closed") continue;
       const failedTurnId = session.activeTurnId;
@@ -97,11 +143,12 @@ export class SessionService {
         this.emit(
           "turn.failed",
           session,
-          { code: "codex_process_exited", ...exit },
+          { code: "codex_process_exited", ...exitDetails },
           { turnId: failedTurnId },
         );
       this.emit("runner.exited", session, {
-        ...exit,
+        code: "codex_process_exited",
+        ...exitDetails,
         stderr: stderrPresent ? "present_redacted" : "empty",
       });
     }
@@ -110,19 +157,30 @@ export class SessionService {
   private async create(): Promise<Record<string, unknown>> {
     try {
       const thread = await this.codex.startThread(this.workspace);
+      const sessionId = randomUUID();
       const session: Session = {
-        id: randomUUID(),
+        id: sessionId,
         threadId: thread.id,
         workspace: this.workspace,
+        contextSnapshot: createContextSnapshot({
+          workspace: this.workspace,
+          sessionId,
+          threadId: thread.id,
+        }),
         status: "idle",
       };
       this.sessions.set(session.id, session);
-      this.emit("session.started", session, { workspace: session.workspace });
+      this.emit("session.started", session, {
+        workspace: session.workspace,
+        contextSnapshot: session.contextSnapshot,
+      });
       return { ok: true, sessionId: session.id, threadId: session.threadId };
     } catch (error) {
       const code =
         error instanceof CodexRpcError
-          ? "session_rejected"
+          ? error.code === "codex_auth_required"
+            ? error.code
+            : "session_rejected"
           : "session_create_uncertain";
       const message = redactSensitiveText(
         error instanceof Error ? error.message : "Codex thread creation failed",

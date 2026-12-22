@@ -5,6 +5,7 @@ import {
   type CodexAppServerPort,
   type CodexNotification,
 } from "../codex/app-server.js";
+import { isAuthenticationError } from "../codex/rpc.js";
 import { redactSensitiveText } from "../security/redaction.js";
 import type { Session, SessionEventSink } from "./session-state.js";
 
@@ -57,6 +58,12 @@ export class TurnService {
       if (session.status === "starting") {
         session.activeTurnId = turn.id;
         session.status = "running";
+        this.emit(
+          "turn.started",
+          session,
+          { status: "running" },
+          { turnId: turn.id },
+        );
       } else if (session.activeTurnId && session.activeTurnId !== turn.id) {
         return resultError(
           "turn_state_conflict",
@@ -91,7 +98,10 @@ export class TurnService {
       }
       if (error instanceof CodexRpcError) {
         session.status = "idle";
-        return resultError("turn_rejected", commandMessage(error));
+        return resultError(
+          error.code === "codex_auth_required" ? error.code : "turn_rejected",
+          commandMessage(error),
+        );
       }
       session.status = "start_unknown";
       return resultError("turn_start_uncertain", commandMessage(error));
@@ -109,6 +119,8 @@ export class TurnService {
       return resultError("no_active_turn", "This session has no active turn");
 
     const activeTurnId = session.activeTurnId;
+    if (session.status === "interrupt_requested")
+      return { ok: true, sessionId: session.id, turnId: activeTurnId };
     session.status = "interrupt_requested";
     this.emit(
       "turn.interrupt_requested",
@@ -150,6 +162,7 @@ export class TurnService {
     const itemId =
       extractString(params, ["itemId"]) ?? extractString(item, ["id"]);
 
+    if (explicitTurnId && session.settledTurnIds?.has(explicitTurnId)) return;
     if (notification.method === "turn/started") {
       if (!explicitTurnId) {
         this.emit("codex.notification", session, {
@@ -195,14 +208,7 @@ export class TurnService {
         });
         return;
       }
-      if (
-        explicitTurnId &&
-        !session.activeTurnId &&
-        (session.status === "starting" || session.status === "start_unknown")
-      ) {
-        session.activeTurnId = explicitTurnId;
-        session.status = "running";
-      }
+      if (!session.activeTurnId || !explicitTurnId) return;
       const delta =
         extractString(params, ["delta", "text"]) ??
         extractString(item, ["delta", "text"]) ??
@@ -215,6 +221,8 @@ export class TurnService {
       notification.method === "item/started" ||
       notification.method === "item/completed"
     ) {
+      if (!session.activeTurnId || explicitTurnId !== session.activeTurnId)
+        return;
       this.emit(
         notification.method === "item/started"
           ? "item.started"
@@ -282,11 +290,23 @@ export class TurnService {
       session,
       {
         code:
-          outcome === "unknown" ? "unknown_turn_terminal_status" : undefined,
+          outcome === "unknown"
+            ? "unknown_turn_terminal_status"
+            : outcome === "failed"
+              ? isAuthenticationError(extractRecord(turn, "error")?.message)
+                ? "codex_auth_required"
+                : "codex_turn_failed"
+              : undefined,
         status: status ?? "missing",
       },
       { turnId },
     );
+    session.settledTurnIds ??= new Set();
+    session.settledTurnIds.add(turnId);
+    if (session.settledTurnIds.size > 128)
+      session.settledTurnIds.delete(
+        session.settledTurnIds.values().next().value!,
+      );
     session.lastTerminalTurnId = turnId;
     session.activeTurnId = undefined;
   }

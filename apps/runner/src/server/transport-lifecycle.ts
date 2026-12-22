@@ -25,7 +25,9 @@ export async function stopRunnerTransport(options: {
       client.socket.close(1001, "Corax runner shutting down");
     await new Promise<void>((resolve) => {
       let settled = false;
+      let hardLimit: NodeJS.Timeout | undefined;
       const finish = (): void => {
+        clearTimeout(hardLimit);
         if (!settled) {
           settled = true;
           resolve();
@@ -34,8 +36,7 @@ export async function stopRunnerTransport(options: {
       const timer = setTimeout(() => {
         for (const client of options.clients) client.socket.terminate();
         result.failures.push("websocket: close timed out; manifest retained");
-        options.websocket.close();
-        finish();
+        hardLimit = setTimeout(finish, timeoutMs);
       }, timeoutMs);
       options.websocket.close(() => {
         result.websocketStopped = true;
@@ -52,7 +53,9 @@ export async function stopRunnerTransport(options: {
   try {
     await new Promise<void>((resolve) => {
       let settled = false;
+      let hardLimit: NodeJS.Timeout | undefined;
       const finish = (): void => {
+        clearTimeout(hardLimit);
         if (!settled) {
           settled = true;
           resolve();
@@ -61,7 +64,7 @@ export async function stopRunnerTransport(options: {
       const timer = setTimeout(() => {
         result.failures.push("http: close timed out; manifest retained");
         options.server.closeAllConnections?.();
-        finish();
+        hardLimit = setTimeout(finish, timeoutMs);
       }, timeoutMs);
       options.server.close((error) => {
         clearTimeout(timer);

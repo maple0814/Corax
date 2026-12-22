@@ -52,10 +52,12 @@ test("limits commands by UTF-8 byte size", () => {
 test("requires a stable request id before accepting a command", () => {
   assert.deepEqual(
     decodeCoraxRequestEnvelope({
+      version: 1,
       requestId: "req-1",
       command: { type: "session.create" },
     }),
     {
+      version: 1,
       requestId: "req-1",
       command: { type: "session.create" },
     },
@@ -66,6 +68,7 @@ test("requires a stable request id before accepting a command", () => {
   );
   assert.equal(
     decodeCoraxRequestEnvelope({
+      version: 1,
       requestId: "",
       command: { type: "session.create" },
     }),

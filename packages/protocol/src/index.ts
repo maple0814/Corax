@@ -39,6 +39,7 @@ export type CoraxCommand =
   | { type: "session.close"; sessionId: string };
 
 export type CoraxRequestEnvelope = {
+  version: typeof CORAX_PROTOCOL_VERSION;
   requestId: string;
   command: CoraxCommand;
 };
@@ -53,6 +54,7 @@ export type CoraxCommandResult = {
 };
 
 export type CoraxCommandResultEnvelope = CoraxCommandResult & {
+  version: typeof CORAX_PROTOCOL_VERSION;
   kind: "result";
   requestId: string;
 };
@@ -78,7 +80,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isIdentifier(value: unknown): value is string {
+export function isIdentifier(value: unknown): value is string {
   return (
     typeof value === "string" &&
     value.length > 0 &&
@@ -115,11 +117,16 @@ export function decodeCoraxRequestEnvelope(
 ): CoraxRequestEnvelope | undefined {
   if (
     !isRecord(value) ||
+    value.version !== CORAX_PROTOCOL_VERSION ||
     !isIdentifier(value.requestId) ||
     !isCoraxCommand(value.command)
   )
     return undefined;
-  return { requestId: value.requestId, command: value.command };
+  return {
+    version: CORAX_PROTOCOL_VERSION,
+    requestId: value.requestId,
+    command: value.command,
+  };
 }
 
 export function isCoraxEvent(value: unknown): value is CoraxEvent {
@@ -155,14 +162,48 @@ export function isCoraxCommandResultEnvelope(
   if (
     !isRecord(value) ||
     value.kind !== "result" ||
+    value.version !== CORAX_PROTOCOL_VERSION ||
     !isIdentifier(value.requestId) ||
     typeof value.ok !== "boolean"
   )
     return false;
+  for (const key of ["threadId", "sessionId", "turnId"]) {
+    if (value[key] !== undefined && !isIdentifier(value[key])) return false;
+  }
   if (value.ok) return value.error === undefined;
   return (
     isRecord(value.error) &&
-    typeof value.error.code === "string" &&
-    typeof value.error.message === "string"
+    isIdentifier(value.error.code) &&
+    typeof value.error.message === "string" &&
+    value.error.message.length <= 4096
+  );
+}
+
+export type Bootstrap = {
+  protocolVersion: typeof CORAX_PROTOCOL_VERSION;
+  secretBearing: true;
+  token: string;
+  port: number;
+  workspace: string;
+  instanceId: string;
+  codexVersion: string;
+};
+export function isBootstrap(value: unknown): value is Bootstrap {
+  return (
+    isRecord(value) &&
+    value.protocolVersion === CORAX_PROTOCOL_VERSION &&
+    value.secretBearing === true &&
+    typeof value.port === "number" &&
+    Number.isInteger(value.port) &&
+    value.port > 0 &&
+    value.port <= 65535 &&
+    typeof value.token === "string" &&
+    /^[a-f0-9]{48}$/.test(value.token) &&
+    typeof value.workspace === "string" &&
+    value.workspace.length > 0 &&
+    value.workspace.length <= 4096 &&
+    isIdentifier(value.instanceId) &&
+    typeof value.codexVersion === "string" &&
+    /^(unknown|\d+\.\d+\.\d+)$/.test(value.codexVersion)
   );
 }

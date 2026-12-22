@@ -4,6 +4,8 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -22,13 +24,28 @@ if [ "$CORAX_APP_SERVER_TEST_MODE" = "crash_before_initialize" ]; then
   exit 17
 fi
 while IFS= read -r line; do
+  if [ -n "$CORAX_CAPTURE_PATH" ]; then
+    printf '%s\\n' "$line" >> "$CORAX_CAPTURE_PATH"
+  fi
   case "$line" in
     *'"method":"initialize"'*)
-      if [ "$CORAX_APP_SERVER_TEST_MODE" = "initialize_error" ]; then
+      if [ "$CORAX_APP_SERVER_TEST_MODE" = "timeout" ]; then
+        continue
+      elif [ "$CORAX_APP_SERVER_TEST_MODE" = "malformed" ]; then
+        printf '%s\\n' '{broken'
+      elif [ "$CORAX_APP_SERVER_TEST_MODE" = "collision" ]; then
+        printf '%s\\n' '{"id":1,"method":"item/commandExecution/requestApproval","params":{}}'
+        printf '%s\\n' '{"id":1,"result":{"userAgent":"codex/0.177.4"}}'
+      elif [ "$CORAX_APP_SERVER_TEST_MODE" = "auth" ]; then
+        printf '%s\\n' '{"id":1,"error":{"code":401,"message":"unauthorized fixture-private-detail"}}'
+      elif [ "$CORAX_APP_SERVER_TEST_MODE" = "initialize_error" ]; then
         printf '%s\\n' '{"jsonrpc":"2.0","id":1,"error":{"code":-32001,"message":"fake initialize rejected"}}'
       else
         printf '%s\\n' '{"jsonrpc":"2.0","id":1,"result":{"userAgent":"fake-codex"}}'
       fi
+      ;;
+    *'"method":"thread/start"'*)
+      printf '%s\\n' '{"jsonrpc":"2.0","id":2,"result":{"thread":{"id":"fake-thread"}}}'
       ;;
     *'"method":"initialized"'*)
       if [ "$CORAX_APP_SERVER_TEST_MODE" = "crash_after_initialize" ]; then
@@ -58,7 +75,7 @@ test("reports a missing executable without claiming a live app-server child", as
   const root = mkdtempSync(join(tmpdir(), "corax-app-server-missing-"));
   try {
     const server = makeServer(join(root, "missing-codex"), "unused");
-    await assert.rejects(server.start(), /ENOENT|not found/);
+    await assert.rejects(server.start(), /codex_not_found/);
     assert.equal(server.isRunning, false);
     assert.equal(await server.stop(), true);
   } finally {
@@ -85,7 +102,7 @@ test("Runner startup with a missing Codex executable removes its registered inst
   try {
     await assert.rejects(
       startRunnerServer({ instance, workspace, requestedPort: 0, codex }),
-      /ENOENT/,
+      /codex_not_found/,
     );
     assert.equal(codex.isRunning, false);
     assert.equal(existsSync(instance.manifest.instanceDir), false);
@@ -116,7 +133,7 @@ test("reports a crash before initialize and confirms the child is gone", async (
   const fake = makeFakeCodex();
   try {
     const server = makeServer(fake.executable, "crash_before_initialize");
-    await assert.rejects(server.start(), /exited \(17, no signal\)/);
+    await assert.rejects(server.start(), /codex_process_exited/);
     assert.equal(server.isRunning, false);
     assert.equal(await server.stop(), true);
   } finally {
@@ -140,6 +157,109 @@ test("reports a non-zero exit after initialize", async () => {
     assert.equal(server.isRunning, false);
     assert.equal(await server.stop(), true);
   } finally {
+    rmSync(fake.root, { recursive: true, force: true });
+  }
+});
+
+test("sends an explicit read-only workspace policy to Codex thread/start", async () => {
+  const fake = makeFakeCodex();
+  const capturePath = join(fake.root, "requests.jsonl");
+  try {
+    const server = new CodexAppServer({
+      cwd: fake.root,
+      executable: fake.executable,
+      env: {
+        PATH: process.env.PATH,
+        CORAX_APP_SERVER_TEST_MODE: "success",
+        CORAX_CAPTURE_PATH: capturePath,
+      },
+    });
+    await server.start();
+    await server.startThread(fake.root);
+    assert.equal(await server.stop(), true);
+
+    const requests = readFileSync(capturePath, "utf8")
+      .trim()
+      .split("\n")
+      .map(
+        (line) =>
+          JSON.parse(line) as {
+            method?: string;
+            params?: Record<string, unknown>;
+          },
+      );
+    const startThread = requests.find(
+      (request) => request.method === "thread/start",
+    );
+    assert.deepEqual(startThread?.params, {
+      cwd: realpathSync(fake.root),
+      ephemeral: true,
+      approvalPolicy: "on-request",
+      sandbox: "read-only",
+    });
+  } finally {
+    rmSync(fake.root, { recursive: true, force: true });
+  }
+});
+
+for (const [mode, code] of [
+  ["timeout", "codex_timeout"],
+  ["malformed", "codex_protocol_error"],
+  ["auth", "codex_auth_required"],
+  ["initialize_error", "codex_initialize_failed"],
+  ["crash_before_initialize", "codex_process_exited"],
+]) {
+  test(`isolates ${mode} during initialization and removes Runner assets`, async () => {
+    const fake = makeFakeCodex();
+    const instance = createDevInstance({
+      projectRoot: fake.root,
+      workspace: fake.root,
+      coraxVersion: "0.1.0",
+    });
+    const codex = new CodexAppServer({
+      cwd: fake.root,
+      executable: fake.executable,
+      env: { PATH: process.env.PATH, CORAX_APP_SERVER_TEST_MODE: mode },
+      requestTimeoutMs: 500,
+    });
+    try {
+      await assert.rejects(
+        startRunnerServer({
+          instance,
+          workspace: fake.root,
+          codex,
+          requestedPort: 0,
+        }),
+        (error: unknown) => error instanceof Error && error.message === code,
+      );
+      assert.equal(codex.isRunning, false);
+      assert.equal(existsSync(instance.manifest.instanceDir), false);
+    } finally {
+      await codex.stop();
+      rmSync(fake.root, { recursive: true, force: true });
+    }
+  });
+}
+
+test("server request with a colliding ID is rejected without accepting an approval", async () => {
+  const fake = makeFakeCodex();
+  const capture = join(fake.root, "capture");
+  const codex = new CodexAppServer({
+    cwd: fake.root,
+    executable: fake.executable,
+    env: {
+      PATH: process.env.PATH,
+      CORAX_APP_SERVER_TEST_MODE: "collision",
+      CORAX_CAPTURE_PATH: capture,
+    },
+  });
+  try {
+    await codex.start();
+    await codex.startThread(fake.root);
+    assert.equal(codex.identity?.version, "0.177.4");
+    assert.match(readFileSync(capture, "utf8"), /"error":\{"code":-32601/);
+  } finally {
+    await codex.stop();
     rmSync(fake.root, { recursive: true, force: true });
   }
 });

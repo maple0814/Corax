@@ -2,6 +2,7 @@ export type RunnerState = "connecting" | "ready" | "disconnected" | "error";
 
 import {
   CORAX_PROTOCOL_VERSION,
+  isBootstrap,
   isCoraxCommandResultEnvelope,
   isCoraxEvent,
   type CoraxCommand,
@@ -17,13 +18,13 @@ type PendingCommand = {
 };
 
 function runnerBaseUrl(): string {
-  return import.meta.env.VITE_CORAX_RUNNER_URL ?? "/corax";
+  return "/corax";
 }
 
 export class CoraxRunnerClient {
   private socket: WebSocket | undefined;
   private bootstrap:
-    { port: number; token: string; workspace?: string } | undefined;
+    { workspace: string; codexVersion: string; instanceId: string } | undefined;
   private connectAbort: AbortController | undefined;
   private connectGeneration = 0;
   private connectPromise: Promise<void> | undefined;
@@ -43,6 +44,12 @@ export class CoraxRunnerClient {
     return this.bootstrap?.workspace;
   }
 
+  get codexVersion(): string | undefined {
+    return this.bootstrap?.codexVersion;
+  }
+  get instanceId(): string | undefined {
+    return this.bootstrap?.instanceId;
+  }
   async connect(): Promise<void> {
     if (this.socket?.readyState === WebSocket.OPEN) return;
     if (this.connectPromise) return this.connectPromise;
@@ -50,12 +57,19 @@ export class CoraxRunnerClient {
     this.connectAbort?.abort();
     const abort = new AbortController();
     this.connectAbort = abort;
-    this.connectPromise = this.openConnection(generation, abort.signal).finally(
-      () => {
+    this.connectPromise = this.openConnection(generation, abort.signal)
+      .catch((error: unknown) => {
+        if (generation === this.connectGeneration && !abort.signal.aborted)
+          this.stateListener?.(
+            "error",
+            error instanceof Error ? error.message : undefined,
+          );
+        throw error;
+      })
+      .finally(() => {
         if (this.connectGeneration === generation)
           this.connectPromise = undefined;
-      },
-    );
+      });
     return this.connectPromise;
   }
 
@@ -98,43 +112,19 @@ export class CoraxRunnerClient {
     }
     if (!response)
       throw lastError ?? new Error("Timed out waiting for Corax Runner");
-    const bootstrap = (await response.json()) as {
-      version?: unknown;
-      protocolVersion?: unknown;
-      port?: unknown;
-      token?: unknown;
-      workspace?: unknown;
-      secretBearing?: unknown;
-    };
-    if (bootstrap.protocolVersion !== CORAX_PROTOCOL_VERSION)
-      throw new Error("Runner protocol version is not supported");
-    if (
-      bootstrap.secretBearing !== true ||
-      typeof bootstrap.port !== "number" ||
-      !Number.isInteger(bootstrap.port) ||
-      bootstrap.port < 1 ||
-      bootstrap.port > 65_535 ||
-      typeof bootstrap.token !== "string" ||
-      !/^[a-f0-9]{48}$/.test(bootstrap.token)
-    ) {
-      throw new Error("Runner bootstrap response is incomplete");
-    }
-    if (
-      bootstrap.workspace !== undefined &&
-      typeof bootstrap.workspace !== "string"
-    )
-      throw new Error("Runner workspace path is invalid");
+    const bootstrap: unknown = await response.json();
+    if (!isBootstrap(bootstrap))
+      throw new Error("unsupported_protocol_version");
     if (signal.aborted || generation !== this.connectGeneration)
-      throw new Error("Runner connection was superseded");
+      throw new Error("connection_superseded");
+    if (bootstrap.instanceId !== this.bootstrap?.instanceId)
+      this.lastSequence = 0;
     this.bootstrap = {
-      port: bootstrap.port,
-      token: bootstrap.token,
-      workspace: bootstrap.workspace as string | undefined,
+      workspace: bootstrap.workspace,
+      codexVersion: bootstrap.codexVersion,
+      instanceId: bootstrap.instanceId,
     };
-    const explicitUrl = import.meta.env.VITE_CORAX_RUNNER_URL;
-    const wsUrl = explicitUrl
-      ? explicitUrl.replace(/^http/, "ws").replace(/\/$/, "") + "/ws"
-      : `ws://127.0.0.1:${bootstrap.port}/ws`;
+    const wsUrl = `ws://127.0.0.1:${bootstrap.port}/ws`;
 
     await new Promise<void>((resolve, reject) => {
       const socket = new WebSocket(wsUrl, [
@@ -173,11 +163,14 @@ export class CoraxRunnerClient {
       };
       socket.onclose = () => {
         window.clearTimeout(timer);
+        reject(new Error("Runner disconnected"));
         if (this.socket === socket) {
           this.socket = undefined;
           this.stateListener?.("disconnected");
-          for (const pending of this.pending.values())
+          for (const pending of this.pending.values()) {
+            window.clearTimeout(pending.timer);
             pending.reject(new Error("Runner disconnected"));
+          }
           this.pending.clear();
         }
       };
@@ -210,7 +203,18 @@ export class CoraxRunnerClient {
       }, 30_000);
       this.pending.set(requestId, { resolve, reject, timer });
     });
-    this.socket.send(JSON.stringify({ requestId, command }));
+    try {
+      this.socket.send(
+        JSON.stringify({ version: CORAX_PROTOCOL_VERSION, requestId, command }),
+      );
+    } catch {
+      const pending = this.pending.get(requestId);
+      if (pending) {
+        window.clearTimeout(pending.timer);
+        pending.reject(new Error("Runner disconnected"));
+      }
+      this.pending.delete(requestId);
+    }
     return result;
   }
 
@@ -241,7 +245,9 @@ export class CoraxRunnerClient {
       if (!pending) return;
       window.clearTimeout(pending.timer);
       this.pending.delete(envelope.requestId);
-      pending.resolve(envelope as Result);
+      pending.resolve(envelope);
+    } else if (envelope.kind === "result" || envelope.kind === "error") {
+      this.stateListener?.("error", "unsupported_protocol_version");
     }
   }
 }

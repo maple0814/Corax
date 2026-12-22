@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { isAbsolute, resolve } from "node:path";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 
 export const CORAX_VERSION = "0.1.0";
 export const CORAX_MODE = "dev-isolated" as const;
@@ -52,7 +52,7 @@ export function parseRunnerConfig(
   return {
     mode: CORAX_MODE,
     projectRoot: root,
-    workspace,
+    workspace: realpathSync(workspace),
     instanceId: argumentValue(argv, "--instance-id"),
   };
 }

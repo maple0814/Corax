@@ -1,20 +1,11 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
-  useReducer,
-  useRef,
   useState,
   type FormEvent,
   type ReactElement,
 } from "react";
-import { type CoraxCommand, type CoraxEvent } from "@corax/protocol";
-import {
-  conversationReducer,
-  initialConversationState,
-  type RunnerCommandType,
-} from "./conversation-reducer.js";
-import { CoraxRunnerClient, type RunnerState } from "../runner/client.js";
+import { useConversation } from "./use-conversation.js";
 import {
   defaultLanguage,
   languageLabel,
@@ -37,180 +28,52 @@ function formatTime(value: string, language: Language): string {
 }
 
 function App(): ReactElement {
-  const runner = useMemo(() => new CoraxRunnerClient(), []);
   const [language, setLanguage] = useState<Language>(defaultLanguage);
-  const languageRef = useRef<Language>(language);
   const t = useCallback(
     (key: TranslationKey): string => translate(language, key),
     [language],
   );
-  const [conversation, dispatch] = useReducer(
-    conversationReducer,
-    initialConversationState,
+  const {
+    runnerState,
+    failure,
+    dismissFailure,
+    workspace: selectedWorkspace,
+    codexVersion,
+    conversation,
+    dispatch,
+    isBusy,
+    canStop,
+    draft,
+    setDraft,
+    sendTurn,
+    stopTurn,
+    reconnect,
+    newConversation,
+  } = useConversation();
+  const { sessionId, messages, activities } = conversation;
+  const workspace = selectedWorkspace ?? t("localWorkspace");
+  const runnerDetail = t(
+    failure ??
+      (runnerState === "ready"
+        ? "localBridgeConnected"
+        : runnerState === "connecting"
+          ? "startingLocalBridge"
+          : "localBridgeUnavailable"),
   );
-  const [runnerState, setRunnerState] = useState<RunnerState>("connecting");
-  const [runnerDetail, setRunnerDetail] = useState(t("startingLocalBridge"));
-  const [workspace, setWorkspace] = useState("local workspace");
-  const { sessionId, turnId, messages, activities } = conversation;
-  const isBusy =
-    conversation.sessionCreationUnknown ||
-    ["starting", "running", "interrupt_requested", "start_unknown"].includes(
-      conversation.turnStatus,
-    );
-  const canStop =
-    Boolean(turnId) &&
-    (conversation.turnStatus === "running" ||
-      conversation.turnStatus === "interrupt_requested");
-  const [draft, setDraft] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(
     () =>
       typeof window !== "undefined" &&
       window.matchMedia("(min-width: 768px)").matches,
   );
-  const composerRef = useRef<HTMLTextAreaElement>(null);
-  const sendInFlightRef = useRef(false);
-
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
-  useEffect(() => {
-    languageRef.current = language;
-  }, [language]);
-  useEffect(() => {
-    if (runnerState === "ready") setRunnerDetail(t("localBridgeConnected"));
-    else if (runnerState === "connecting")
-      setRunnerDetail(t("startingLocalBridge"));
-    else if (runnerState === "disconnected")
-      setRunnerDetail(t("localBridgeUnavailable"));
-  }, [language, runnerState, t]);
-
-  const handleEvent = useCallback(
-    (event: CoraxEvent) => dispatch({ type: "runner_event", event }),
-    [],
-  );
-
-  useEffect(() => {
-    runner.onEvent(handleEvent);
-    runner.onState((state, detail) => {
-      setRunnerState(state);
-      setRunnerDetail(
-        detail ??
-          translate(
-            languageRef.current,
-            state === "ready"
-              ? "localBridgeConnected"
-              : "localBridgeUnavailable",
-          ),
-      );
-    });
-    void runner
-      .connect()
-      .then(() => {
-        if (runner.workspace) setWorkspace(runner.workspace);
-      })
-      .catch((connectError: unknown) => {
-        const message =
-          connectError instanceof Error
-            ? connectError.message
-            : translate(languageRef.current, "couldNotConnect");
-        setRunnerState("error");
-        setRunnerDetail(message);
-      });
-    return () => runner.disconnect();
-  }, [handleEvent, runner]);
-
   useEffect(() => {
     const breakpoint = window.matchMedia("(min-width: 768px)");
     const syncNavigation = (): void => setSidebarOpen(breakpoint.matches);
     breakpoint.addEventListener("change", syncNavigation);
     return () => breakpoint.removeEventListener("change", syncNavigation);
   }, []);
-
-  const invokeCommand = useCallback(
-    async (commandType: RunnerCommandType, command: CoraxCommand) => {
-      try {
-        const result = await runner.command(command);
-        dispatch({ type: "command_result", commandType, result });
-        return result;
-      } catch (error) {
-        dispatch({
-          type: "command_transport_failed",
-          commandType,
-          message: error instanceof Error ? error.message : t("commandFailed"),
-        });
-        return undefined;
-      }
-    },
-    [runner, t],
-  );
-
-  const createSession = useCallback(async (): Promise<string | undefined> => {
-    const result = await invokeCommand("session.create", {
-      type: "session.create",
-    });
-    return result?.ok && typeof result.sessionId === "string"
-      ? result.sessionId
-      : undefined;
-  }, [invokeCommand]);
-
-  const sendTurn = useCallback(
-    async (text: string): Promise<void> => {
-      if (!text.trim() || isBusy || sendInFlightRef.current) return;
-      sendInFlightRef.current = true;
-      const cleanText = text.trim();
-      dispatch({
-        type: "send_requested",
-        message: { id: crypto.randomUUID(), role: "user", text: cleanText },
-      });
-      setDraft("");
-      try {
-        const activeSessionId = sessionId ?? (await createSession());
-        if (!activeSessionId) return;
-        await invokeCommand("turn.send", {
-          type: "turn.send",
-          sessionId: activeSessionId,
-          text: cleanText,
-        });
-      } finally {
-        sendInFlightRef.current = false;
-      }
-    },
-    [createSession, invokeCommand, isBusy, sessionId],
-  );
-
-  const stopTurn = useCallback(async (): Promise<void> => {
-    if (!sessionId || !turnId || !canStop) return;
-    await invokeCommand("turn.interrupt", {
-      type: "turn.interrupt",
-      sessionId,
-    });
-  }, [canStop, invokeCommand, sessionId, turnId]);
-
-  const reconnect = useCallback(() => {
-    dispatch({ type: "clear_error" });
-    void runner.connect().catch((connectError: unknown) =>
-      dispatch({
-        type: "command_transport_failed",
-        commandType: "turn.send",
-        message:
-          connectError instanceof Error
-            ? connectError.message
-            : t("couldNotReconnect"),
-      }),
-    );
-  }, [runner, t]);
-  const newConversation = useCallback(async (): Promise<void> => {
-    if (isBusy) return;
-    if (sessionId) {
-      const result = await invokeCommand("session.close", {
-        type: "session.close",
-        sessionId,
-      });
-      if (!result?.ok) return;
-    } else {
-      dispatch({ type: "reset" });
-    }
-  }, [invokeCommand, isBusy, sessionId]);
 
   const toggleLanguage = (): void =>
     setLanguage((current) => (current === "zh-CN" ? "en-US" : "zh-CN"));
@@ -262,7 +125,7 @@ function App(): ReactElement {
           {sidebarOpen && (
             <div>
               <div className="brand-name">Corax</div>
-              <div className="brand-version">0.1 · local</div>
+              <div className="brand-version">{t("localVersion")}</div>
             </div>
           )}
           <button
@@ -350,10 +213,8 @@ function App(): ReactElement {
               className="language-button"
               type="button"
               onClick={toggleLanguage}
-              aria-label={
-                language === "zh-CN" ? "Switch to English" : "切换到中文"
-              }
-              title={language === "zh-CN" ? "Switch to English" : "切换到中文"}
+              aria-label={t("switchLanguage")}
+              title={t("switchLanguage")}
             >
               {languageLabel(language)}
             </button>
@@ -366,16 +227,23 @@ function App(): ReactElement {
           <span className="context-key">{t("workspaceContext")}</span>
           <code>{workspace}</code>
           <span className="context-separator">·</span>
-          <span className="context-value">{t("codexReadOnly")}</span>
+          <span className="context-value">
+            {t("codexReadOnly")} {codexVersion !== "unknown" && codexVersion}
+          </span>
         </div>
-        {conversation.error && (
+        {(conversation.error || failure) && (
           <div className="error-banner" role="alert">
             <span className="error-icon">!</span>
-            <span>{conversation.error}</span>
+            <span>
+              {conversation.error ? t(conversation.error) : runnerDetail}
+            </span>
             <button
               type="button"
               className="dismiss-button"
-              onClick={() => dispatch({ type: "clear_error" })}
+              onClick={() => {
+                dismissFailure();
+                dispatch({ type: "clear_error" });
+              }}
               aria-label={t("dismissError")}
             >
               ×
@@ -420,6 +288,15 @@ function App(): ReactElement {
                           ? t("codex")
                           : t("corax")}
                     </span>
+                    {message.delivery && (
+                      <span>
+                        {t(
+                          message.delivery === "failed"
+                            ? "sendFailed"
+                            : "sendUnknown",
+                        )}
+                      </span>
+                    )}
                     {message.streaming && (
                       <span className="streaming-label">{t("streaming")}</span>
                     )}
@@ -443,7 +320,6 @@ function App(): ReactElement {
         <div className="composer-wrap">
           <form className="composer" onSubmit={submit}>
             <textarea
-              ref={composerRef}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {

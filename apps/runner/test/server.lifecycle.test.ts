@@ -36,6 +36,9 @@ type ResultMessage = {
 class FakeCodex extends EventEmitter implements CodexAppServerPort {
   readonly identity = {
     pid: process.pid,
+    processGroupId: null,
+    version: "0.177.4",
+    cwd: tmpdir(),
     startedAt: new Date().toISOString(),
     executable: "fake-codex",
     parentPid: process.pid,
@@ -101,6 +104,10 @@ class FakeCodex extends EventEmitter implements CodexAppServerPort {
 type Fixture = {
   codex: FakeCodex;
   socket: WebSocket;
+  host: "127.0.0.1";
+  port: number;
+  token: string;
+  workspace: string;
   projectRoot: string;
   instanceDir: string;
   stopRunner: () => Promise<void>;
@@ -143,6 +150,10 @@ async function openFixture(): Promise<Fixture> {
   return {
     codex,
     socket,
+    host: runner.host,
+    port: runner.port,
+    token: runner.token,
+    workspace,
     projectRoot: root,
     instanceDir: instance.manifest.instanceDir,
     stopRunner: runner.close,
@@ -154,12 +165,144 @@ async function openFixture(): Promise<Fixture> {
   };
 }
 
+function expectSocketRejected(
+  port: number,
+  token: string,
+  origin?: string,
+  route = "/ws",
+): Promise<void> {
+  const socket = new WebSocket(
+    `ws://127.0.0.1:${port}${route}`,
+    ["corax.v1", `corax.auth.${token}`],
+    origin ? { headers: { origin } } : undefined,
+  );
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      socket.terminate();
+      reject(new Error("timed out waiting for rejected WebSocket handshake"));
+    }, 2_000);
+    const finish = (error?: Error): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve();
+    };
+    socket.once("open", () => {
+      socket.close();
+      finish(new Error("Runner accepted an unauthorized WebSocket handshake"));
+    });
+    socket.once("error", () => finish());
+    socket.once("close", () => finish());
+  });
+}
+
+test("bootstrap requires an exact Origin and never enables wildcard CORS", async () => {
+  const fixture = await openFixture();
+  try {
+    assert.equal(fixture.host, "127.0.0.1");
+    const baseUrl = `http://${fixture.host}:${fixture.port}/bootstrap`;
+    const query = await fetch(`${baseUrl}?token=forbidden`, {
+      headers: { Origin: "http://127.0.0.1:4173" },
+    });
+    assert.equal(query.status, 404);
+    const missingOrigin = await fetch(baseUrl);
+    assert.equal(missingOrigin.status, 403);
+    const unknownOrigin = await fetch(baseUrl, {
+      headers: { Origin: "https://untrusted.invalid" },
+    });
+    assert.equal(unknownOrigin.status, 403);
+
+    const accepted = await fetch(baseUrl, {
+      headers: { Origin: "http://127.0.0.1:4173" },
+    });
+    assert.equal(accepted.status, 200);
+    assert.equal(accepted.headers.get("cache-control"), "no-store");
+    assert.equal(accepted.headers.get("access-control-allow-origin"), null);
+    const bootstrap = (await accepted.json()) as { token?: unknown };
+    assert.equal(
+      typeof bootstrap.token === "string" &&
+        /^[a-f0-9]{48}$/.test(bootstrap.token),
+      true,
+    );
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("WebSocket rejects missing Origin, unknown Origin, and an incorrect token", async () => {
+  const fixture = await openFixture();
+  try {
+    await expectSocketRejected(fixture.port, fixture.token);
+    await expectSocketRejected(
+      fixture.port,
+      fixture.token,
+      "http://127.0.0.1:4173",
+      "/ws?token=forbidden",
+    );
+    await expectSocketRejected(
+      fixture.port,
+      fixture.token,
+      "https://untrusted.invalid",
+    );
+    await expectSocketRejected(
+      fixture.port,
+      "0".repeat(48),
+      "http://127.0.0.1:4173",
+    );
+  } finally {
+    await fixture.close();
+  }
+});
+
 test("normal Runner shutdown removes its listener/process manifest and instance directory", async () => {
   const fixture = await openFixture();
   await fixture.close();
 
   assert.equal(fixture.codex.stopCalls, 1);
   assert.equal(existsSync(fixture.instanceDir), false);
+});
+
+test("session.started records only the selected workspace and current conversation context", async () => {
+  const fixture = await openFixture();
+  try {
+    const eventPromise = waitForMessage(
+      fixture.socket,
+      (message) =>
+        message.kind === "event" &&
+        (message.event as { type?: string } | undefined)?.type ===
+          "session.started",
+    );
+    const session = await sendCommand(fixture, "create-context", {
+      type: "session.create",
+    });
+    const event = await eventPromise;
+    const payload = (event.event as { payload?: Record<string, unknown> })
+      .payload;
+    const snapshot = payload?.contextSnapshot as
+      | {
+          id?: string;
+          workspace?: { path?: string; provenance?: string };
+          conversation?: {
+            sessionId?: string;
+            threadId?: string;
+            provenance?: string;
+          };
+        }
+      | undefined;
+
+    assert.equal(typeof snapshot?.id, "string");
+    assert.equal(snapshot?.workspace?.path, fixture.workspace);
+    assert.equal(snapshot?.workspace?.provenance, "runner-selected-workspace");
+    assert.equal(snapshot?.conversation?.sessionId, session.sessionId);
+    assert.equal(snapshot?.conversation?.threadId, session.threadId);
+    assert.equal(snapshot?.conversation?.provenance, "corax-session-thread");
+  } finally {
+    await fixture.close();
+  }
 });
 
 test("manifest failure during shutdown retains the instance for recovery", async () => {
@@ -365,7 +508,21 @@ test("Codex exit fails an active turn and releases the session for close", async
       sessionId: session.sessionId,
       text: "start",
     });
+    const failurePromise = waitForMessage(
+      fixture.socket,
+      (message) =>
+        message.kind === "event" &&
+        (message.event as { type?: string } | undefined)?.type ===
+          "turn.failed",
+    );
     fixture.codex.emit("exit", { code: 23, signal: null });
+    const failureEvent = await failurePromise;
+    const failurePayload = (
+      failureEvent.event as { payload?: Record<string, unknown> }
+    ).payload;
+    assert.equal(failurePayload?.code, "codex_process_exited");
+    assert.equal(failurePayload?.exitCode, 23);
+    assert.equal(failurePayload?.signal, null);
 
     const status = await sendCommand(fixture, "status", {
       type: "session.status",
@@ -419,7 +576,7 @@ async function sendCommand(
     fixture.socket,
     (message) => message.kind === "result" && message.requestId === requestId,
   );
-  fixture.socket.send(JSON.stringify({ requestId, command }));
+  fixture.socket.send(JSON.stringify({ version: 1, requestId, command }));
   return (await resultPromise) as ResultMessage;
 }
 
@@ -738,6 +895,149 @@ test("failed turn/interrupt restores the still-active turn to running", async ()
     assert.equal(interrupted.error?.code, "interrupt_failed");
     assert.equal(status.ok, true);
     assert.equal(status.status, "running");
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("wire errors are versioned, correlated where possible, and never dispatch", async () => {
+  const fixture = await openFixture();
+  try {
+    for (const [raw, code] of [
+      ["{bad", "invalid_json"],
+      [
+        JSON.stringify({
+          version: 2,
+          requestId: "wrong",
+          command: { type: "session.create" },
+        }),
+        "unsupported_protocol_version",
+      ],
+      [
+        JSON.stringify({
+          requestId: "missing",
+          command: { type: "session.create" },
+        }),
+        "invalid_command_envelope",
+      ],
+      [
+        JSON.stringify({
+          version: 1,
+          requestId: "large",
+          command: {
+            type: "turn.send",
+            sessionId: "s",
+            text: "界".repeat(22000),
+          },
+        }),
+        "invalid_command_envelope",
+      ],
+    ]) {
+      const received = waitForMessage(
+        fixture.socket,
+        (value) => value.kind === "result" || value.kind === "error",
+      );
+      fixture.socket.send(raw);
+      const message = await received;
+      assert.equal(message.version, 1);
+      assert.equal(message.kind, raw === "{bad" ? "error" : "result");
+      if (message.kind === "result")
+        assert.equal(message.requestId, JSON.parse(raw).requestId);
+      assert.equal((message.error as { code: string }).code, code);
+    }
+    assert.equal(fixture.codex.threadStarts, 0);
+    assert.equal(fixture.codex.turnStarts, 0);
+    const closed = new Promise<number>((resolve) =>
+      fixture.socket.once("close", resolve),
+    );
+    fixture.socket.send("x".repeat(128 * 1024 + 1));
+    assert.equal(await closed, 1009);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("turn start, repeated stop and terminal events keep their wire order", async () => {
+  const fixture = await openFixture();
+  try {
+    const session = await sendCommand(fixture, "session", {
+      type: "session.create",
+    });
+    const events: string[] = [];
+    fixture.socket.on("message", (data) => {
+      const frame = JSON.parse(data.toString());
+      if (frame.kind === "event") events.push(frame.event.type);
+    });
+    const turn = await sendCommand(fixture, "start", {
+      type: "turn.send",
+      sessionId: session.sessionId,
+      text: "start",
+    });
+    const ids = { threadId: session.threadId, turnId: turn.turnId };
+    fixture.codex.emitNotification("turn/started", ids);
+    for (const id of ["stop", "stop-again"])
+      await sendCommand(fixture, id, {
+        type: "turn.interrupt",
+        sessionId: session.sessionId,
+      });
+    assert.deepEqual(events, ["turn.started", "turn.interrupt_requested"]);
+    assert.equal(fixture.codex.interruptCalls, 1);
+    fixture.codex.emitNotification("turn/completed", {
+      ...ids,
+      status: "interrupted",
+    });
+    fixture.codex.emitNotification("item/agentMessage/delta", {
+      ...ids,
+      delta: "late",
+    });
+    const status = await sendCommand(fixture, "state", {
+      type: "session.status",
+      sessionId: session.sessionId,
+    });
+    assert.equal(status.status, "interrupted");
+    assert.deepEqual(events, [
+      "turn.started",
+      "turn.interrupt_requested",
+      "turn.interrupted",
+    ]);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("authentication terminal and crashed health expose only stable diagnostics", async () => {
+  const fixture = await openFixture();
+  try {
+    const session = await sendCommand(fixture, "session", {
+      type: "session.create",
+    });
+    const turn = await sendCommand(fixture, "start", {
+      type: "turn.send",
+      sessionId: session.sessionId,
+      text: "start",
+    });
+    const terminal = waitForMessage(
+      fixture.socket,
+      (frame) => (frame.event as { type?: string })?.type === "turn.failed",
+    );
+    fixture.codex.emitNotification("turn/completed", {
+      threadId: session.threadId,
+      turn: {
+        id: turn.turnId,
+        status: "failed",
+        error: { message: "401 Unauthorized: fixture-private-detail" },
+      },
+    });
+    const result = JSON.stringify(await terminal);
+    assert.match(result, /codex_auth_required/);
+    assert.doesNotMatch(result, /fixture-private-detail/);
+    fixture.codex.emit("exit", { code: 23, signal: null });
+    const health = await fetch(`http://127.0.0.1:${fixture.port}/health`);
+    assert.equal(health.status, 503);
+    assert.equal(
+      ((await health.json()) as { state: string }).state,
+      "codex_exited",
+    );
   } finally {
     await fixture.close();
   }

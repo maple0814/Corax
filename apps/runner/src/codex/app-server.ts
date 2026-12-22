@@ -1,416 +1,307 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { createInterface } from "node:readline";
-import { randomUUID } from "node:crypto";
-import { EventEmitter } from "node:events";
-import { basename } from "node:path";
-import { redactSensitiveText } from "../security/redaction.js";
+import { EventEmitter, once } from "node:events";
+import { realpathSync } from "node:fs";
+import { CORAX_VERSION } from "../config/index.js";
+import {
+  captureGroup,
+  resolveExecutable,
+  stopProcessTree,
+  type AppServerIdentity,
+  type Member,
+} from "./process-tree.js";
+import {
+  CodexFailure,
+  CodexRpcError,
+  decodeRpc,
+  extractRecord,
+  type RpcResponse,
+} from "./rpc.js";
+export {
+  CodexFailure,
+  CodexRpcError,
+  extractRecord,
+  extractString,
+  type CodexNotification,
+} from "./rpc.js";
+export type { AppServerIdentity } from "./process-tree.js";
 
-export type JsonRpcMessage = {
-  jsonrpc?: "2.0";
-  id?: string | number;
-  method?: string;
-  params?: Record<string, unknown>;
-  result?: Record<string, unknown>;
-  error?: { code?: number; message?: string; data?: unknown };
-};
-
-type PendingRequest = {
-  resolve: (message: JsonRpcMessage) => void;
+type Pending = {
+  resolve: (result: RpcResponse) => void;
   reject: (error: Error) => void;
   timer: NodeJS.Timeout;
 };
-
-function waitForExit(
-  child: ChildProcessWithoutNullStreams,
-  timeoutMs: number,
-): Promise<boolean> {
-  if (child.exitCode !== null || child.signalCode !== null)
-    return Promise.resolve(true);
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (exited: boolean): void => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      child.off("exit", onExit);
-      resolve(exited);
-    };
-    const onExit = (): void => finish(true);
-    const timer = setTimeout(() => finish(false), timeoutMs);
-    child.once("exit", onExit);
-  });
-}
-
-function waitForSpawn(child: ChildProcessWithoutNullStreams): Promise<void> {
-  if (child.pid) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const cleanup = (): void => {
-      child.off("spawn", onSpawn);
-      child.off("error", onError);
-    };
-    const onSpawn = (): void => {
-      cleanup();
-      resolve();
-    };
-    const onError = (error: Error): void => {
-      cleanup();
-      reject(error);
-    };
-    child.once("spawn", onSpawn);
-    child.once("error", onError);
-  });
-}
-
-export type CodexNotification = {
-  method: string;
-  params: Record<string, unknown>;
-};
-
-export type AppServerIdentity = {
-  pid: number;
-  startedAt: string;
-  executable: string;
-  parentPid: number;
-};
-
-export class CodexRpcError extends Error {
-  constructor(
-    readonly method: string,
-    readonly rpcCode: number | undefined,
-    message: string,
-  ) {
-    super(message);
-    this.name = "CodexRpcError";
-  }
-}
+type Started = { id: string; raw: Record<string, unknown> };
 
 export class CodexAppServer extends EventEmitter {
-  private child: ChildProcessWithoutNullStreams | undefined;
+  private child?: ChildProcessWithoutNullStreams;
+  private spawned?: AppServerIdentity;
+  private group: Member[] = [];
   private nextRequestId = 1;
-  private readonly pending = new Map<number, PendingRequest>();
-  private readonly startedAt = new Date().toISOString();
-  private stderr = "";
+  private readonly pending = new Map<number, Pending>();
+  private hasStderr = false;
   private initialized = false;
-  private stopPromise: Promise<boolean> | undefined;
+  private stopPromise?: Promise<boolean>;
 
   constructor(
     private readonly options: {
       cwd: string;
       env: NodeJS.ProcessEnv;
       executable?: string;
+      requestTimeoutMs?: number;
     },
   ) {
     super();
   }
 
   get identity(): AppServerIdentity | undefined {
-    if (!this.child?.pid) return undefined;
-    return {
-      pid: this.child.pid,
-      startedAt: this.startedAt,
-      executable: basename(this.options.executable ?? "codex"),
-      parentPid: process.pid,
-    };
+    return this.spawned;
   }
-
   get stderrText(): string {
-    return this.stderr;
+    return this.hasStderr ? "present_redacted" : "";
   }
-
   get isRunning(): boolean {
     return Boolean(
-      this.child &&
-      this.child.pid &&
+      this.child?.pid &&
       this.child.exitCode === null &&
       this.child.signalCode === null,
     );
   }
 
-  async start(): Promise<void> {
-    if (this.child) throw new Error("Codex app-server already started");
+  async start(onSpawn?: (identity: AppServerIdentity) => void): Promise<void> {
+    if (this.child || this.stopPromise)
+      throw new CodexFailure("codex_spawn_failed");
+    const { env } = this.options;
+    const cwd = realpathSync(this.options.cwd);
+    let executable: string;
     try {
-      this.child = spawn(
+      executable = resolveExecutable(
         this.options.executable ?? "codex",
-        ["app-server", "--listen", "stdio://"],
-        {
-          cwd: this.options.cwd,
-          env: this.options.env,
-          stdio: ["pipe", "pipe", "pipe"],
-          detached: process.platform !== "win32",
-          shell: false,
-        },
+        env,
+        cwd,
       );
-      // Attach the error listener before checking pid. ENOENT and other spawn
-      // failures are delivered asynchronously by ChildProcess.
-      this.attachStreams(this.child);
-      await waitForSpawn(this.child);
-      if (!this.child.pid)
-        throw new Error("Codex app-server did not provide a pid");
-      const response = await this.request("initialize", {
-        clientInfo: { name: "corax-runner", version: "0.1.0" },
+    } catch {
+      throw new CodexFailure("codex_not_found");
+    }
+    try {
+      const child = spawn(executable, ["app-server", "--listen", "stdio://"], {
+        cwd,
+        env,
+        stdio: ["pipe", "pipe", "pipe"],
+        detached: process.platform !== "win32",
+        shell: false,
       });
-      if (response.error) throw this.rpcError("initialize", response.error);
-      this.sendNotification("initialized", {});
+      this.child = child;
+      this.attachStreams(child);
+      if (!child.pid) await once(child, "spawn");
+      if (!child.pid) throw new CodexFailure("codex_spawn_failed");
+      this.spawned = Object.freeze({
+        pid: child.pid,
+        startedAt: new Date().toISOString(),
+        executable,
+        parentPid: process.pid,
+        processGroupId: process.platform === "win32" ? null : child.pid,
+        cwd,
+        version: "unknown",
+      });
+      onSpawn?.(this.spawned);
+      const response = await this.request("initialize", {
+        clientInfo: { name: "corax-runner", version: CORAX_VERSION },
+      });
+      const agent = response.result?.userAgent;
+      if (typeof agent !== "string" || !agent.trim())
+        throw new CodexFailure("codex_protocol_error");
+      const version =
+        typeof agent === "string"
+          ? /(?:^|\/)(\d+\.\d+\.\d+)(?:\s|$)/.exec(agent)?.[1]
+          : undefined;
+      if (version) this.spawned = Object.freeze({ ...this.spawned, version });
+      this.group = captureGroup(this.spawned);
+      this.write({ jsonrpc: "2.0", method: "initialized", params: {} });
       this.initialized = true;
     } catch (error) {
-      // A failed initialize, timeout, or spawn must not leave an app-server
-      // outside the manifest's cleanup boundary.
       await this.stop();
+      if (!this.spawned) throw new CodexFailure("codex_spawn_failed");
       throw error;
     }
   }
 
-  async startThread(
-    cwd: string,
-  ): Promise<{ id: string; raw: Record<string, unknown> }> {
+  async startThread(cwd: string): Promise<Started> {
     this.assertReady();
-    const response = await this.request("thread/start", {
-      cwd,
+    if (realpathSync(cwd) !== this.spawned?.cwd)
+      throw new CodexFailure("codex_protocol_error");
+    return this.startEntity("thread", {
+      cwd: this.spawned.cwd,
       ephemeral: true,
       approvalPolicy: "on-request",
       sandbox: "read-only",
     });
-    if (response.error) throw this.rpcError("thread/start", response.error);
-    const thread = response.result?.thread;
-    if (
-      !thread ||
-      typeof thread !== "object" ||
-      typeof (thread as { id?: unknown }).id !== "string"
-    ) {
-      throw new Error("thread/start did not return a thread id");
-    }
-    return {
-      id: (thread as { id: string }).id,
-      raw: thread as Record<string, unknown>,
-    };
   }
 
-  async startTurn(
-    threadId: string,
-    text: string,
-  ): Promise<{ id: string; raw: Record<string, unknown> }> {
+  async startTurn(threadId: string, text: string): Promise<Started> {
     this.assertReady();
-    const response = await this.request("turn/start", {
+    return this.startEntity("turn", {
       threadId,
       input: [{ type: "text", text }],
     });
-    if (response.error) throw this.rpcError("turn/start", response.error);
-    const turn = response.result?.turn;
+  }
+
+  private async startEntity(
+    kind: "thread" | "turn",
+    params: Record<string, unknown>,
+  ): Promise<Started> {
+    const response = await this.request(`${kind}/start`, params);
+    const raw = extractRecord(response.result, kind);
     if (
-      !turn ||
-      typeof turn !== "object" ||
-      typeof (turn as { id?: unknown }).id !== "string"
-    ) {
-      throw new Error("turn/start did not return a turn id");
-    }
-    return {
-      id: (turn as { id: string }).id,
-      raw: turn as Record<string, unknown>,
-    };
+      !raw ||
+      typeof raw.id !== "string" ||
+      !raw.id.trim() ||
+      raw.id.length > 128
+    )
+      throw new CodexFailure("codex_protocol_error");
+    return { id: raw.id, raw };
   }
 
   async interruptTurn(threadId: string, turnId: string): Promise<void> {
     this.assertReady();
-    const response = await this.request("turn/interrupt", { threadId, turnId });
-    if (response.error) throw this.rpcError("turn/interrupt", response.error);
+    await this.request("turn/interrupt", { threadId, turnId });
   }
 
-  async stop(): Promise<boolean> {
-    if (this.stopPromise) return this.stopPromise;
-    this.stopPromise = (async (): Promise<boolean> => {
-      const child = this.child;
-      if (!child?.pid) return true;
-      if (child.exitCode === null && child.signalCode === null) {
-        if (process.platform !== "win32" && child.pid) {
-          try {
-            process.kill(-child.pid, "SIGTERM");
-          } catch {
-            child.kill("SIGTERM");
-          }
-        } else {
-          child.kill("SIGTERM");
-        }
-      }
-      if (!(await waitForExit(child, 1_250))) {
-        if (process.platform !== "win32" && child.pid) {
-          try {
-            process.kill(-child.pid, "SIGKILL");
-          } catch {
-            child.kill("SIGKILL");
-          }
-        } else {
-          child.kill("SIGKILL");
-        }
-        await waitForExit(child, 1_500);
-      }
-      return child.exitCode !== null || child.signalCode !== null;
-    })();
+  stop(): Promise<boolean> {
+    this.initialized = false;
+    this.stopPromise ??=
+      this.child && this.spawned
+        ? stopProcessTree(this.child, this.spawned, this.group)
+        : Promise.resolve(!this.child?.pid);
     return this.stopPromise;
   }
 
   private attachStreams(child: ChildProcessWithoutNullStreams): void {
-    const lines = createInterface({ input: child.stdout });
-    lines.on("line", (line) => this.handleLine(line));
-    child.stderr.on("data", (chunk: Buffer) => {
-      this.stderr = redactSensitiveText(this.stderr + chunk.toString("utf8"));
-      if (this.stderr.length > 16_000) this.stderr = this.stderr.slice(-16_000);
+    let buffer = "";
+    let dropping = false;
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      const lines = chunk.split("\n");
+      for (const [index, part] of lines.entries()) {
+        if (!dropping) buffer += part;
+        if (buffer.length > 4 * 1024 * 1024) {
+          this.protocolFailure();
+          dropping = true;
+          buffer = "";
+        }
+        if (index === lines.length - 1) break;
+        if (!dropping) this.handleLine(buffer);
+        buffer = "";
+        dropping = false;
+      }
     });
-    child.on("error", (error) => this.failPending(error));
+    child.stderr.on("data", () => {
+      this.hasStderr = true;
+    });
+    const disconnected = (): void =>
+      this.failPending(new CodexFailure("codex_process_exited"));
+    child.stdin.on("error", disconnected);
+    child.stdout.on("error", disconnected);
+    child.on("error", disconnected);
     child.on("exit", (code, signal) => {
-      this.failPending(
-        new Error(
-          `Codex app-server exited (${code ?? "null"}, ${signal ?? "no signal"})`,
-        ),
-      );
+      this.initialized = false;
+      disconnected();
+      child.stdout.destroy();
+      child.stderr.destroy();
       this.emit("exit", { code, signal });
     });
   }
 
-  private handleLine(line: string): void {
-    try {
-      const message = JSON.parse(line) as JsonRpcMessage;
-      if (message.id !== undefined && this.pending.has(Number(message.id))) {
-        const pending = this.pending.get(Number(message.id));
-        if (!pending) return;
-        clearTimeout(pending.timer);
-        this.pending.delete(Number(message.id));
-        pending.resolve(message);
-        return;
-      }
-      if (message.method) {
-        this.emit("notification", {
-          method: message.method,
-          params: message.params ?? {},
-        } satisfies CodexNotification);
-      }
-    } catch {
-      this.emit("diagnostic", {
-        type: "invalid_json",
-        line: redactSensitiveText(line, 500),
-      });
-    }
+  private protocolFailure(): void {
+    this.failPending(new CodexFailure("codex_protocol_error"));
+    this.emit("diagnostic", { type: "codex_protocol_error" });
   }
 
-  private request(
+  private handleLine(line: string): void {
+    const frame = decodeRpc(line);
+    if (!frame) return this.protocolFailure();
+    if (frame.kind === "notification") {
+      this.emit("notification", frame.value);
+      return;
+    }
+    if (frame.kind === "request") {
+      try {
+        this.write({
+          jsonrpc: "2.0",
+          id: frame.id,
+          error: { code: -32601, message: "Unsupported request" },
+        });
+      } catch {
+        this.protocolFailure();
+      }
+      return;
+    }
+    const pending = this.pending.get(frame.value.id);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    this.pending.delete(frame.value.id);
+    pending.resolve(frame.value);
+  }
+
+  private write(message: object): void {
+    const stream = this.child?.stdin;
+    if (!this.isRunning || !stream?.writable || this.stopPromise)
+      throw new CodexFailure("codex_process_exited");
+    if (stream.writableNeedDrain || stream.writableLength > 128 * 1024)
+      throw new CodexFailure("codex_backpressure");
+    stream.write(`${JSON.stringify(message)}\n`);
+  }
+
+  private async request(
     method: string,
     params: Record<string, unknown>,
-  ): Promise<JsonRpcMessage> {
-    if (
-      !this.child?.stdin ||
-      this.child.exitCode !== null ||
-      this.child.signalCode !== null
-    ) {
-      return Promise.reject(new Error("Codex app-server is not running"));
-    }
+  ): Promise<RpcResponse> {
+    if (this.pending.size >= 32) throw new CodexFailure("codex_backpressure");
     const id = this.nextRequestId++;
-    const message = JSON.stringify({ jsonrpc: "2.0", id, method, params });
-    return new Promise((resolve, reject) => {
+    const response = await new Promise<RpcResponse>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`Codex request timed out: ${method}`));
-      }, 30_000);
+        reject(new CodexFailure("codex_timeout"));
+      }, this.options.requestTimeoutMs ?? 30_000);
       this.pending.set(id, { resolve, reject, timer });
-      this.child?.stdin.write(`${message}\n`);
+      try {
+        this.write({ jsonrpc: "2.0", id, method, params });
+      } catch (error) {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        reject(error);
+      }
     });
-  }
-
-  private sendNotification(
-    method: string,
-    params: Record<string, unknown>,
-  ): void {
-    this.child?.stdin.write(
-      `${JSON.stringify({ jsonrpc: "2.0", method, params })}\n`,
-    );
+    if (response.error)
+      throw new CodexRpcError(
+        method,
+        response.error.code,
+        response.error.message,
+      );
+    return response;
   }
 
   private assertReady(): void {
-    if (!this.initialized)
-      throw new Error("Codex app-server is not initialized");
+    if (!this.initialized) throw new CodexFailure("codex_process_exited");
   }
-
-  private rpcError(
-    method: string,
-    error: NonNullable<JsonRpcMessage["error"]>,
-  ): CodexRpcError {
-    const message = redactSensitiveText(
-      `Codex ${method} failed (${error.code ?? "unknown"}): ${error.message ?? "unknown error"}`,
-      2_000,
-    );
-    return new CodexRpcError(method, error.code, message);
-  }
-
   private failPending(error: Error): void {
-    for (const [id, pending] of this.pending) {
+    for (const pending of this.pending.values()) {
       clearTimeout(pending.timer);
       pending.reject(error);
-      this.pending.delete(id);
     }
+    this.pending.clear();
   }
 }
 
-/** Narrow lifecycle/event contract used by the Runner composition boundary and deterministic fixtures. */
-export type CodexAppServerPort = Pick<
-  CodexAppServer,
-  | "on"
-  | "start"
-  | "startThread"
-  | "startTurn"
-  | "interruptTurn"
-  | "stop"
-  | "identity"
-  | "stderrText"
->;
+export type CodexAppServerPort = Pick<EventEmitter, "on"> &
+  Pick<
+    CodexAppServer,
+    | "start"
+    | "startThread"
+    | "startTurn"
+    | "interruptTurn"
+    | "stop"
+    | "identity"
+    | "stderrText"
+  >;
 
-export function safeEnvironment(): NodeJS.ProcessEnv {
-  const allowed = [
-    "PATH",
-    "HOME",
-    "USER",
-    "LOGNAME",
-    "TMPDIR",
-    "TMP",
-    "TEMP",
-    "LANG",
-    "LC_ALL",
-    "LC_CTYPE",
-    "TERM",
-    "TERM_PROGRAM",
-    "XDG_CONFIG_HOME",
-    "XDG_DATA_HOME",
-    "XDG_CACHE_HOME",
-    "CODEX_HOME",
-  ];
-  const environment: NodeJS.ProcessEnv = {};
-  for (const key of allowed) {
-    const value = process.env[key];
-    if (value !== undefined) environment[key] = value;
-  }
-  environment.CORAX_MODE = "dev-isolated";
-  return environment;
-}
-
-export function extractString(
-  value: unknown,
-  keys: string[],
-): string | undefined {
-  if (!value || typeof value !== "object") return undefined;
-  const object = value as Record<string, unknown>;
-  for (const key of keys)
-    if (typeof object[key] === "string") return object[key] as string;
-  return undefined;
-}
-
-export function extractRecord(
-  value: unknown,
-  key: string,
-): Record<string, unknown> | undefined {
-  if (!value || typeof value !== "object") return undefined;
-  const record = (value as Record<string, unknown>)[key];
-  return record && typeof record === "object"
-    ? (record as Record<string, unknown>)
-    : undefined;
-}
-
-export function requestId(): string {
-  return randomUUID();
-}
+export { safeEnvironment } from "./environment.js";

@@ -57,6 +57,7 @@ Codex app-server
 - Runner 使用 Node.js + TypeScript；Rust 仅提供 Tauri 窗口和进程生命周期壳；
 - app-server 使用 stdio，不监听 TCP/WebSocket 端口；
 - UI 到 Runner 的本地桥接只监听 loopback，并使用随机 session token 和严格 Origin 校验；Codex app-server 本身仅走 stdio；
+- macOS 原生验收通过 `npm run tauri:dev` 执行；Tauri 窗口从项目内 Vite dev server 加载 UI，bootstrap 走固定 Origin 的 `/corax` 同源代理，WebSocket 再按 bootstrap 返回的端口直连 loopback Runner；不使用浏览器 smoke 冒充桌面证据；
 - UI 依赖 Corax 自己的事件 envelope，不直接依赖 Codex 原始 JSON 或 ANSI；
 - 运行临时目录位于项目专属 `.corax/dev/` 或由系统生成的、已登记的临时目录；
 - Codex 工作目录由启动参数显式传入，并在 Runner 状态中记录；
@@ -178,6 +179,8 @@ runner.exited
 5. 关闭 Corax，确认 Runner 和 app-server 都退出；
 6. 重新启动后可以创建新会话，但不假装恢复未持久化的旧 turn。
 
+自动化安全证据必须覆盖有效 Origin/token 连接、缺失与未登记 Origin 拒绝、错误 token 拒绝，并直接断言 Codex `thread/start` 的 `cwd`、`sandbox: "read-only"` 和 `approvalPolicy: "on-request"`。共享浏览器 UI smoke 只作辅助证据。
+
 0.1 不交付自包含 Runner sidecar；开发桌面窗口通过项目内 Node Runner 与 Vite 启动。Codex CLI 和认证由用户现有安装提供。
 
 ### Task 5：0.1 证据和发布检查
@@ -202,21 +205,23 @@ runner.exited
 
 ### Task 5.1：验收矩阵和关键路径
 
-| ID | 验收场景 | 通过条件 |
-|---|---|---|
-| `01-ENV` | 工具版本 | 目标环境和 Codex/app-server/schema 版本已记录且无凭据 |
-| `01-PROTOCOL` | Corax 协议边界 | 错误版本、畸形/超长消息、未知字段、event 去重都得到预期结果 |
-| `01-SESSION` | session 与 request 重放 | 重放相同 `session.create` 不多建 thread；冲突 payload 不调用 Codex |
-| `01-TURN` | turn 关联 | 第二个 active turn 被拒；陈旧或重复终态不更改新 turn；连续两轮同 thread 完成 |
-| `01-INTERRUPT` | 停止状态 | 先 `interrupt_requested`，后在 Codex 确认终态时转为 `interrupted`；RPC 失败不伪报完成 |
-| `01-FAILURE` | 进程和协议失败 | spawn、initialize、RPC、非零退出、崩溃均有稳定错误码且不遗留 listener/子进程 |
-| `01-CLEANUP` | 清理 | 清理只针对本次 instance；成功后无孤儿；失败时 manifest 和失败报告保留 |
-| `01-SECURITY` | 本地边界 | loopback、Origin、subprotocol token、workspace read-only 与日志脱敏检查通过 |
-| `01-DESKTOP` | macOS Tauri GUI | 同 thread 两轮、流式渲染、停止状态顺序和退出清理实际验证 |
+| ID             | 验收场景                | 通过条件                                                                                                |
+| -------------- | ----------------------- | ------------------------------------------------------------------------------------------------------- |
+| `01-ENV`       | 工具版本                | 目标环境和 Codex/app-server/schema 版本已记录且无凭据                                                   |
+| `01-PROTOCOL`  | Corax 协议边界          | 错误版本、畸形/超长消息、未知字段、event 去重都得到预期结果                                             |
+| `01-SESSION`   | session 与 request 重放 | 重放相同 `session.create` 不多建 thread；冲突 payload 不调用 Codex                                      |
+| `01-TURN`      | turn 关联               | 第二个 active turn 被拒；陈旧或重复终态不更改新 turn；连续两轮同 thread 完成                            |
+| `01-INTERRUPT` | 停止状态                | 先 `interrupt_requested`，后在 Codex 确认终态时转为 `interrupted`；RPC 失败不伪报完成                   |
+| `01-FAILURE`   | 进程和协议失败          | spawn、initialize、RPC、非零退出、崩溃均有稳定错误码且不遗留 listener/子进程                            |
+| `01-CLEANUP`   | 清理                    | 清理只针对本次 instance；成功后无孤儿；失败时 manifest 和失败报告保留                                   |
+| `01-SECURITY`  | 本地边界                | 有效/拒绝 Origin 与 token、loopback bind、Codex `thread/start` 只读参数及敏感信息脱敏均有直接自动化证据 |
+| `01-DESKTOP`   | macOS Tauri GUI         | 同 thread 两轮、流式渲染、停止状态顺序和退出清理实际验证                                                |
 
-每项至少包含一条机器可重复测试，或在明确标为人工场景的条目中附完整操作步骤和观察结果。fake app-server 测试不得替代 `01-DESKTOP`；CLI smoke 不得替代 UI 事件和停止状态验收。
+每项至少包含一条机器可重复测试，或在明确标为人工场景的条目中附完整操作步骤和观察结果。fake app-server 测试不得替代 `01-DESKTOP`；CLI smoke 不得替代 UI 事件和停止状态验收。Runner 只有在 HTTP/WebSocket transport 关闭、manifest 登记的 Codex app-server 整个进程组退出并完成资产清理后才能按成功退出；Tauri 进程组回退不能单独证明 detached app-server 已清理。
 
 ## 6. 依赖关系
+
+`CP-0.1-06` 续项按 [决策 0007](./decisions/0007-native-smoke-and-failure-contract.md) 拆分：A 核验本地桥接、脱敏和只读参数；B 仅在 debug feature 中驱动原生窗口，验证三档尺寸、中英文、两轮增量与停止；C 由窗口外复查进程组、listener、manifest、重启及强杀留证；D 核验协议版本、故障注入、错误翻译与证据索引。涉及 UI、Runner、共享协议、Tauri shell 和 scripts，不扩大 Codex 权限，不新增生产自动化接口或安装资产。未通过项保留失败记录并阻止 0.1 关闭。
 
 ```text
 Task 0

@@ -10,8 +10,10 @@ import {
   rmdirSync,
   statSync,
   unlinkSync,
-  writeSync,
+  writeFileSync,
+  readFileSync,
 } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import { basename, dirname, join, resolve } from "node:path";
 
 export type AssetOwner = "corax_owned" | "shared" | "external" | "user_data";
@@ -63,9 +65,11 @@ function atomicWriteJson(path: string, value: unknown): void {
   const tempPath = `${path}.${process.pid}.tmp`;
   const content = `${JSON.stringify(value, null, 2)}\n`;
   let fd: number | undefined;
+  let created = false;
   try {
-    fd = openSync(tempPath, "w", 0o600);
-    writeSync(fd, content, undefined, "utf8");
+    fd = openSync(tempPath, "wx", 0o600);
+    created = true;
+    writeFileSync(fd, content, "utf8");
     fsyncSync(fd);
     closeSync(fd);
     fd = undefined;
@@ -79,7 +83,7 @@ function atomicWriteJson(path: string, value: unknown): void {
       }
     }
     try {
-      unlinkSync(tempPath);
+      if (created) unlinkSync(tempPath);
     } catch {
       /* Preserve the original manifest write error. */
     }
@@ -209,6 +213,37 @@ function createOrValidateDirectory(path: string): boolean {
   }
 }
 
+function assertReceipt(instance: DevInstance): void {
+  if (
+    realpathSync(instance.manifestPath) !== instance.manifestPath ||
+    !lstatSync(instance.manifestPath).isFile() ||
+    !isDeepStrictEqual(
+      JSON.parse(readFileSync(instance.manifestPath, "utf8")),
+      instance.manifest,
+    )
+  )
+    throw new Error("manifest receipt changed");
+}
+
+export function retainFailure(
+  instance: DevInstance,
+  stage: "startup" | "shutdown" | "smoke",
+): void {
+  try {
+    assertReceipt(instance);
+    atomicWriteJson(instance.manifestPath, {
+      ...instance.manifest,
+      cleanupFailure: {
+        stage,
+        status: "PARTIAL",
+        occurredAt: new Date().toISOString(),
+      },
+    });
+  } catch {
+    /* Never overwrite a replaced or unreadable manifest. */
+  }
+}
+
 export function registerAsset(
   instance: DevInstance,
   asset: AssetRecord,
@@ -217,6 +252,7 @@ export function registerAsset(
     ...instance.manifest,
     assets: [...instance.manifest.assets, asset],
   };
+  assertReceipt(instance);
   atomicWriteJson(instance.manifestPath, manifest);
   return { ...instance, manifest };
 }
@@ -233,6 +269,7 @@ export function updateAsset(
   const assets = [...instance.manifest.assets];
   assets[assetIndex] = { ...assets[assetIndex], ...update };
   const manifest = { ...instance.manifest, assets };
+  assertReceipt(instance);
   atomicWriteJson(instance.manifestPath, manifest);
   return { ...instance, manifest };
 }

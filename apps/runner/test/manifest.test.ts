@@ -157,3 +157,28 @@ test("rejects managed-root symlinks", () => {
     project.remove();
   }
 });
+
+test("a modified on-disk ownership receipt blocks writes and automatic cleanup", () => {
+  const project = makeProject();
+  try {
+    const instance = createDevInstance({
+      projectRoot: project.root,
+      workspace: project.workspace,
+      coraxVersion: "0.1.0",
+    });
+    const changed = JSON.parse(readFileSync(instance.manifestPath, "utf8"));
+    changed.assets[0].owner = "external";
+    writeFileSync(instance.manifestPath, JSON.stringify(changed));
+    assert.throws(
+      () => registerAsset(instance, instance.manifest.assets[0]),
+      /receipt changed/,
+    );
+    assert.equal(cleanupDevInstance(instance).removed, false);
+    assert.equal(
+      JSON.parse(readFileSync(instance.manifestPath, "utf8")).assets[0].owner,
+      "external",
+    );
+  } finally {
+    project.remove();
+  }
+});

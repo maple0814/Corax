@@ -11,6 +11,7 @@ import {
   writeSync,
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import type { DevInstance, InstanceManifest } from "./manifest.js";
 
 type ManifestCheck =
@@ -35,7 +36,9 @@ function readOwnedManifest(instance: DevInstance): ManifestCheck {
     }
     if (!Array.isArray(value.assets))
       return { ok: false, reason: "manifest asset list is missing" };
-    const manifest = value as unknown as InstanceManifest;
+    if (!isDeepStrictEqual(value, instance.manifest))
+      return { ok: false, reason: "manifest receipt changed" };
+    const manifest = instance.manifest;
     const instanceDirectoryId = `${manifest.instanceId}:instance-dir`;
     const unresolved = manifest.assets.filter(
       (asset) =>

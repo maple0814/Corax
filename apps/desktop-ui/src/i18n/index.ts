@@ -1,11 +1,22 @@
 export type Language = "zh-CN" | "en-US";
 
-export const defaultLanguage: Language = import.meta.env.DEV
-  ? "zh-CN"
-  : "en-US";
+export const defaultLanguage: Language =
+  (import.meta.env?.DEV ?? true) ? "zh-CN" : "en-US";
 
 const messages = {
   "zh-CN": {
+    localVersion: "0.1 · 本地",
+    localWorkspace: "本地工作区",
+    switchLanguage: "Switch to English",
+    authRequired: "Codex 登录已失效，请在 Codex 中重新登录后再试。",
+    codexMissing: "找不到 Codex，请检查本机 CLI 安装后重启 Corax。",
+    codexExited: "Codex 进程已退出，请重启 Corax 开始新会话。",
+    codexTimeout: "Codex 响应超时，请检查本地进程。",
+    codexStartup: "Codex 无法启动，请检查本地 CLI 后重启 Corax。",
+    protocolMismatch:
+      "协议不兼容，请将桌面端和 Runner 更新到同一版本并重新启动。",
+    sendFailed: "发送失败",
+    sendUnknown: "发送状态待确认，请勿重复发送。",
     skipToConversation: "跳转到对话",
     navigation: "Corax 导航",
     collapseSidebar: "收起侧栏",
@@ -34,7 +45,7 @@ const messages = {
     dismissError: "关闭错误",
     startWithWorkspace: "从工作区开始",
     emptyDescription:
-      "让 Codex 检查、解释或改进项目。Corax 会保留完整对话，并把运行状态放在手边。",
+      "让 Codex 检查、解释或改进项目。本次对话仅在当前窗口中保留。",
     summarizeWorkspace: "总结这个工作区",
     findImprovement: "找一个值得改进的地方",
     explainRunning: "解释当前运行内容",
@@ -83,6 +94,20 @@ const messages = {
     invalidEvent: "收到无法识别的 Codex 事件",
   },
   "en-US": {
+    localVersion: "0.1 · local",
+    localWorkspace: "Local workspace",
+    switchLanguage: "切换到中文",
+    authRequired: "Sign in to Codex again, then retry.",
+    codexMissing:
+      "Codex was not found. Check the local CLI installation and restart Corax.",
+    codexExited: "Codex exited. Restart Corax to begin a new conversation.",
+    codexTimeout: "Codex timed out. Check the local process.",
+    codexStartup:
+      "Codex could not start. Check your local CLI and restart Corax.",
+    protocolMismatch:
+      "Update the desktop app and Runner to matching versions, then restart.",
+    sendFailed: "Send failed",
+    sendUnknown: "Delivery is unconfirmed. Do not resend.",
     skipToConversation: "Skip to conversation",
     navigation: "Corax navigation",
     collapseSidebar: "Collapse sidebar",
@@ -169,3 +194,36 @@ export function translate(language: Language, key: TranslationKey): string {
 
 export const languageLabel = (language: Language): string =>
   language === "zh-CN" ? "中文" : "EN";
+
+export function failureKey(code: unknown): TranslationKey {
+  switch (code) {
+    case "codex_auth_required":
+      return "authRequired";
+    case "codex_not_found":
+      return "codexMissing";
+    case "codex_process_exited":
+      return "codexExited";
+    case "codex_protocol_error":
+      return "invalidEvent";
+    case "codex_timeout":
+      return "codexTimeout";
+    case "runner_start_failed":
+    case "codex_initialize_failed":
+    case "codex_spawn_failed":
+      return "codexStartup";
+    case "unsupported_protocol_version":
+      return "protocolMismatch";
+    case "interrupt_failed":
+      return "codexDidNotAcceptStop";
+    case "turn_rejected":
+      return "codexRejectedTurn";
+    case "session_not_found":
+      return "noSession";
+    case "turn_start_uncertain":
+    case "session_create_uncertain":
+    case "turn_state_unknown":
+      return "sendUnknown";
+    default:
+      return "commandFailed";
+  }
+}

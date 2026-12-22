@@ -1,74 +1,14 @@
-import type { CoraxCommandResultEnvelope, CoraxEvent } from "@corax/protocol";
-import type { TranslationKey } from "../i18n/index.js";
+import type { CoraxEvent } from "@corax/protocol";
+import { failureKey, type TranslationKey } from "../i18n/index.js";
 
-export type TurnUiStatus =
-  | "idle"
-  | "starting"
-  | "running"
-  | "interrupt_requested"
-  | "start_unknown"
-  | "completed"
-  | "interrupted"
-  | "failed";
-
-export type ConversationMessage = {
-  id: string;
-  role: "user" | "assistant" | "system";
-  text: string;
-  streaming?: boolean;
-};
-
-export type ConversationActivity = {
-  id: string;
-  label: TranslationKey;
-  detail: TranslationKey;
-  occurredAt: string;
-};
-
-export type ConversationUiState = {
-  sessionId?: string;
-  threadId?: string;
-  turnId?: string;
-  turnStatus: TurnUiStatus;
-  sessionCreationUnknown: boolean;
-  messages: ConversationMessage[];
-  activities: ConversationActivity[];
-  error?: string;
-  lastSequence: number;
-  seenEventIds: string[];
-  retiredSessionIds: string[];
-  settledTurnIds: string[];
-};
-
-export type RunnerCommandType =
-  "session.create" | "turn.send" | "turn.interrupt" | "session.close";
-
-export type ConversationAction =
-  | { type: "send_requested"; message: ConversationMessage }
-  | { type: "runner_event"; event: CoraxEvent }
-  | {
-      type: "command_result";
-      commandType: RunnerCommandType;
-      result: CoraxCommandResultEnvelope;
-    }
-  | {
-      type: "command_transport_failed";
-      commandType: RunnerCommandType;
-      message: string;
-    }
-  | { type: "clear_error" }
-  | { type: "reset" };
-
-export const initialConversationState: ConversationUiState = {
-  turnStatus: "idle",
-  sessionCreationUnknown: false,
-  messages: [],
-  activities: [],
-  lastSequence: 0,
-  seenEventIds: [],
-  retiredSessionIds: [],
-  settledTurnIds: [],
-};
+import {
+  initialConversationState,
+  type ConversationAction,
+  type ConversationMessage,
+  type ConversationUiState,
+  type TurnUiStatus,
+} from "./conversation-state.js";
+export * from "./conversation-state.js";
 
 const ACTIVE_TURN_STATUSES = new Set<TurnUiStatus>([
   "starting",
@@ -104,12 +44,6 @@ function finishStreaming(
   return messages.map((message) =>
     message.streaming ? { ...message, streaming: false } : message,
   );
-}
-
-function eventError(event: CoraxEvent, fallback: string): string {
-  return typeof event.payload.message === "string"
-    ? event.payload.message
-    : fallback;
 }
 
 function remember(
@@ -288,7 +222,7 @@ function applyEvent(
         turnId: undefined,
         settledTurnIds: remember(tracked.settledTurnIds, event.turnId, 64),
         messages: finishStreaming(tracked.messages),
-        error: eventError(event, "Turn failed"),
+        error: failureKey(event.payload.code),
       },
       event.eventId,
       "executionError",
@@ -304,7 +238,7 @@ function applyEvent(
         turnStatus: active ? "start_unknown" : tracked.turnStatus,
         turnId: active ? tracked.turnId : undefined,
         messages: active ? tracked.messages : finishStreaming(tracked.messages),
-        error: eventError(event, "Codex reported an error"),
+        error: failureKey(event.payload.code),
       },
       event.eventId,
       "executionError",
@@ -328,10 +262,11 @@ function applyEvent(
   return tracked;
 }
 
-export function conversationReducer(
+function reduceConversation(
   state: ConversationUiState,
   action: ConversationAction,
 ): ConversationUiState {
+  if (action.type === "runner_changed") return initialConversationState;
   if (action.type === "reset") return resetConversation(state);
   if (action.type === "clear_error") return { ...state, error: undefined };
   if (action.type === "send_requested") {
@@ -384,7 +319,7 @@ export function conversationReducer(
         ...state,
         turnStatus: state.turnStatus === "starting" ? "idle" : state.turnStatus,
         sessionCreationUnknown: false,
-        error: result.error?.message,
+        error: failureKey(result.error?.code),
       };
     const code = result.error?.code;
     const uncertain =
@@ -393,7 +328,7 @@ export function conversationReducer(
       ...state,
       turnStatus: uncertain ? "start_unknown" : "idle",
       sessionCreationUnknown: uncertain,
-      error: result.error?.message ?? "Codex session creation failed",
+      error: failureKey(result.error?.code),
     };
   }
 
@@ -416,7 +351,7 @@ export function conversationReducer(
       state.turnStatus === "running" ||
       TERMINAL_TURN_STATUSES.has(state.turnStatus)
     ) {
-      return { ...state, error: result.error?.message ?? state.error };
+      return { ...state, error: failureKey(result.error?.code) };
     }
     const code = result.error?.code;
     const uncertain =
@@ -434,7 +369,7 @@ export function conversationReducer(
       sessionId: code === "session_not_found" ? undefined : state.sessionId,
       threadId: code === "session_not_found" ? undefined : state.threadId,
       turnId: uncertain ? state.turnId : undefined,
-      error: result.error?.message ?? "Codex rejected the turn",
+      error: failureKey(result.error?.code),
     };
   }
 
@@ -449,16 +384,20 @@ export function conversationReducer(
       };
     }
     if (TERMINAL_TURN_STATUSES.has(state.turnStatus))
-      return { ...state, error: result.error?.message ?? state.error };
+      return { ...state, error: failureKey(result.error?.code) };
     if (result.error?.code === "interrupt_failed")
-      return { ...state, turnStatus: "running", error: result.error.message };
+      return {
+        ...state,
+        turnStatus: "running",
+        error: failureKey(result.error.code),
+      };
     if (result.error?.code === "no_active_turn")
       return {
         ...state,
         turnStatus: "idle",
         turnId: undefined,
         messages: finishStreaming(state.messages),
-        error: result.error.message,
+        error: failureKey(result.error.code),
       };
     return {
       ...state,
@@ -466,12 +405,42 @@ export function conversationReducer(
         state.turnStatus === "running"
           ? "interrupt_requested"
           : state.turnStatus,
-      error: result.error?.message,
+      error: failureKey(result.error?.code),
     };
   }
 
   if (commandType === "session.close" && result.ok)
     return resetConversation(state, result.sessionId ?? state.sessionId);
 
+  if (!result.ok) return { ...state, error: failureKey(result.error?.code) };
   return state;
+}
+
+export function conversationReducer(
+  state: ConversationUiState,
+  action: ConversationAction,
+): ConversationUiState {
+  const next = reduceConversation(state, action);
+  const failed =
+    (action.type === "command_transport_failed" ||
+      (action.type === "command_result" && !action.result.ok)) &&
+    (action.commandType === "session.create" ||
+      action.commandType === "turn.send");
+  const confirmed =
+    action.type === "runner_event" &&
+    action.event.type === "turn.started" &&
+    next.turnStatus === "running";
+  if ((!failed && !confirmed) || (failed && state.turnStatus !== "starting"))
+    return next;
+  const last = next.messages.at(-1);
+  if (!last || last.role !== "user") return next;
+  const delivery = confirmed
+    ? undefined
+    : next.turnStatus === "start_unknown"
+      ? "unknown"
+      : "failed";
+  return {
+    ...next,
+    messages: [...next.messages.slice(0, -1), { ...last, delivery }],
+  };
 }

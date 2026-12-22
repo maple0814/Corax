@@ -824,7 +824,8 @@ Corax/
 - 单 thread 单 active turn；
 - 明确区分 running、interrupt requested、interrupted、failed 和 completed；
 - UI 显示 conversation、连接状态、工作目录和错误；
-- Runner 和 Codex 退出时清理自己登记的资源；
+- macOS Tauri 开发窗口通过 Vite 同源代理连接本地 Runner；
+- Runner 和 Codex 退出时清理自己登记的资源，并验证 app-server 整个进程组已经退出；
 - Corax envelope 有版本、seq、eventId 和稳定错误码；
 - 0.1 不启用 workspace-write，不做安装器、插件、MCP、历史数据库和多 provider。
 
@@ -836,7 +837,7 @@ Corax/
 - 为 `CodexAppServer` 准备窄的 adapter port，但保持只有一个实现；
 - 为 Context 预留 `ContextSnapshot`，只实现 workspace 和当前 conversation 来源。
 
-**验收**：见 [PLAN_0.1.md](./PLAN_0.1.md)。
+**验收**：见 [PLAN_0.1.md](./PLAN_0.1.md) 和 [决策 0006](./decisions/0006-tauri-dev-window-and-runner-shutdown.md)。
 
 ### Corax 0.2：活动、审批和安全执行反馈
 
@@ -1085,19 +1086,19 @@ npm run tauri:build
 
 ## 18. 主要风险和处理方式
 
-| 风险 | 影响 | 处理方式 |
-|---|---|---|
-| Runner 继续承担所有逻辑 | 进入编排阶段后快速膨胀 | 先拆 domain/application/transport，再加新功能 |
-| Codex 协议泄漏到公共协议 | 后续 harness 无法接入 | 所有外部事件先转 Corax envelope |
-| UI 成为第二个业务后端 | 状态不一致、无法恢复 | UI 只消费 typed state 和 protocol |
-| 计划批准只在 UI 实现 | 可通过伪造命令绕过 | 后端 ApprovalGate 和 plan hash 校验 |
-| 记忆保存模型猜测 | 长期污染 Context | provenance、confidence、verified extraction |
-| Context 无预算 | 长任务成本和稳定性失控 | source priority、token budget、摘要和截断 |
-| 过早抽象万能 adapter | 供应商差异被错误压平 | 先定义窄 port，第二个真实 harness 出现后再扩展 |
-| 插件/MCP 越权 | 用户数据和进程泄漏 | manifest intent、环境过滤、identity cleanup |
-| Windows 生命周期缺失 | 发行包留下孤儿进程 | Job Object、原生 smoke 和对称 shutdown |
-| DAG 只存在于 UI | 执行不可审计、不可恢复 | 编译器、Scheduler、Run event 和 WorkflowGraph 由 Runner 掌控 |
-| 长任务重启重复执行 | 工作区被重复修改 | durable run、step lease、recovery 状态和显式 retry |
+| 风险                     | 影响                   | 处理方式                                                     |
+| ------------------------ | ---------------------- | ------------------------------------------------------------ |
+| Runner 继续承担所有逻辑  | 进入编排阶段后快速膨胀 | 先拆 domain/application/transport，再加新功能                |
+| Codex 协议泄漏到公共协议 | 后续 harness 无法接入  | 所有外部事件先转 Corax envelope                              |
+| UI 成为第二个业务后端    | 状态不一致、无法恢复   | UI 只消费 typed state 和 protocol                            |
+| 计划批准只在 UI 实现     | 可通过伪造命令绕过     | 后端 ApprovalGate 和 plan hash 校验                          |
+| 记忆保存模型猜测         | 长期污染 Context       | provenance、confidence、verified extraction                  |
+| Context 无预算           | 长任务成本和稳定性失控 | source priority、token budget、摘要和截断                    |
+| 过早抽象万能 adapter     | 供应商差异被错误压平   | 先定义窄 port，第二个真实 harness 出现后再扩展               |
+| 插件/MCP 越权            | 用户数据和进程泄漏     | manifest intent、环境过滤、identity cleanup                  |
+| Windows 生命周期缺失     | 发行包留下孤儿进程     | Job Object、原生 smoke 和对称 shutdown                       |
+| DAG 只存在于 UI          | 执行不可审计、不可恢复 | 编译器、Scheduler、Run event 和 WorkflowGraph 由 Runner 掌控 |
+| 长任务重启重复执行       | 工作区被重复修改       | durable run、step lease、recovery 状态和显式 retry           |
 
 ## 19. 完成定义
 
@@ -1143,17 +1144,17 @@ status                 # pass | fail | blocked | not_run
 
 0.1 的完整操作步骤和安全边界以 [PLAN_0.1.md](./PLAN_0.1.md) 为准。验收记录必须至少覆盖以下项目：
 
-| ID | 必须验证的行为 | 通过条件 | 必须保存的证据 |
-|---|---|---|---|
-| `01-ENV` | 环境和外部协议版本 | macOS、Node、Rust、Codex CLI 与 app-server/schema 版本可辨认；认证信息不输出 | 版本清单与脱敏命令摘要 |
-| `01-PROTOCOL` | Corax envelope | 合法请求可解码；错误版本、超长/畸形消息得到稳定错误；未知可选字段不崩溃；事件按 `eventId`/`seq` 去重 | 协议测试结果与 fixture |
-| `01-SESSION` | 创建和复用 thread | 一次新建对应一个 Codex thread；同一 requestId 重放不创建第二个 thread；同一 thread 连续两轮都关联正确 | fake app-server 测试及真实两轮 smoke 摘要 |
-| `01-TURN` | 单 active turn 与终态 | 第二个并发 turn 得到 `turn_active`；旧 turn/重复 terminal 不改变新 turn；正常完成、失败、取消各进入正确终态 | 可控 app-server 事件序列测试 |
-| `01-INTERRUPT` | 两段式停止 | 先观测 `interrupt_requested`；收到 Codex 终态之前不报 `interrupted`；interrupt RPC 失败保留可恢复或明确失败状态 | WebSocket 事件序列与 UI 状态记录 |
-| `01-FAILURE` | 外部程序失败 | Codex 不存在、启动超时、初始化错误、认证错误、非零退出和崩溃均有稳定错误码，且没有半启动 listener/子进程 | 故障注入测试矩阵 |
-| `01-CLEANUP` | 资源登记和退出清理 | 所有副作用前已有 intent；只清理由本次 instance 登记且 identity 匹配的资源；失败保留 manifest；成功退出后进程树和 listener 无残留 | manifest 前后快照、进程树核验和清理报告 |
-| `01-SECURITY` | 本地桥接与脱敏 | listener 只绑定 loopback；Origin/token 校验拒绝无权连接；token 不在 URL；日志和诊断测试样例不含秘密 | 安全测试输出和脱敏扫描摘要 |
-| `01-DESKTOP` | macOS Tauri 桌面纵切 | 桌面窗口创建 thread、显示两轮流式回复、停止状态次序正确，退出无 Runner/app-server 孤儿进程 | 环境信息、场景逐项结果和退出前后进程记录 |
+| ID             | 必须验证的行为        | 通过条件                                                                                                                                                       | 必须保存的证据                                 |
+| -------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `01-ENV`       | 环境和外部协议版本    | macOS、Node、Rust、Codex CLI 与 app-server/schema 版本可辨认；认证信息不输出                                                                                   | 版本清单与脱敏命令摘要                         |
+| `01-PROTOCOL`  | Corax envelope        | 合法请求可解码；错误版本、超长/畸形消息得到稳定错误；未知可选字段不崩溃；事件按 `eventId`/`seq` 去重                                                           | 协议测试结果与 fixture                         |
+| `01-SESSION`   | 创建和复用 thread     | 一次新建对应一个 Codex thread；同一 requestId 重放不创建第二个 thread；同一 thread 连续两轮都关联正确                                                          | fake app-server 测试及真实两轮 smoke 摘要      |
+| `01-TURN`      | 单 active turn 与终态 | 第二个并发 turn 得到 `turn_active`；旧 turn/重复 terminal 不改变新 turn；正常完成、失败、取消各进入正确终态                                                    | 可控 app-server 事件序列测试                   |
+| `01-INTERRUPT` | 两段式停止            | 先观测 `interrupt_requested`；收到 Codex 终态之前不报 `interrupted`；interrupt RPC 失败保留可恢复或明确失败状态                                                | WebSocket 事件序列与 UI 状态记录               |
+| `01-FAILURE`   | 外部程序失败          | Codex 不存在、启动超时、初始化错误、认证错误、非零退出和崩溃均有稳定错误码，且没有半启动 listener/子进程                                                       | 故障注入测试矩阵                               |
+| `01-CLEANUP`   | 资源登记和退出清理    | 所有副作用前已有 intent；只清理由本次 instance 登记且 identity 匹配的资源；失败保留 manifest；成功退出后进程树和 listener 无残留                               | manifest 前后快照、进程树核验和清理报告        |
+| `01-SECURITY`  | 本地桥接与脱敏        | listener 只绑定 loopback；有效 Origin/token 可连接，缺失/未登记 Origin 与错误 token 被拒绝；Codex 实际请求为 read-only；token 不在 URL；日志和诊断样例不含秘密 | 安全测试输出和脱敏扫描摘要，列出正向和负向用例 |
+| `01-DESKTOP`   | macOS Tauri 桌面纵切  | 桌面窗口创建 thread、显示两轮流式回复、停止状态次序正确，退出无 Runner/app-server 孤儿进程                                                                     | 环境信息、场景逐项结果和退出前后进程记录       |
 
 最终 0.1 只有在上述所有适用项目为 `pass` 后才通过。测试工作区必须是只读 sandbox；不能用 `npm run build` 或 CLI smoke 的代码路径推断桌面端到端已经通过。Windows 可分发包、安装、升级和卸载属于 0.4；0.1 的实际 Tauri GUI 验收限于 macOS。
 
@@ -1161,16 +1162,16 @@ status                 # pass | fail | blocked | not_run
 
 每个阶段都要在阶段计划中列明 command/test fixture、人工场景、通过阈值和证据位置。最低验收对象如下：
 
-| 版本 | 自动化通过条件 | 外部/人工证据门槛 |
-|---|---|---|
-| `0.2` | approval 状态机、重复审批、过期 ID、背压和拒绝路径测试全通过；没有有效 approval 时写入 dispatch 数为 0 | 真实 Codex approval probe；允许/拒绝/取消各一条完整关联记录；UI 中英文回归 |
-| `0.3` | migration、WAL、lastSeq 补齐、eventId 去重、崩溃恢复和磁盘/损坏故障测试通过；恢复不重复执行未确认副作用 | 三个会话冷重启核验；恢复前后数据摘要和诊断脱敏扫描 |
-| `0.4` | macOS/Windows release build 和 Runner 版本匹配检查通过；两平台进程树清理与 stale manifest 测试通过 | 每个平台的干净安装/启动/对话/退出/升级/卸载记录；重启后无 Corax-owned 残留 |
-| `0.5` | 未批准/篡改 hash/错 workspace/错 profile 的 Run 创建及 dispatch 测试全部拒绝；Planner 写操作数为 0 | 用户批准、拒绝、请求修订的审计轨迹；计划 hash 与 UI 显示核对 |
-| `0.6` | DAG cycle/依赖/并发/retry/timeout/recovery 测试通过；profile capability 不足时 dispatch 数为 0 | Codex 与第二个真实后端各完成一个有证据的 step；同一标准化事件契约通过 |
-| `0.7` | provenance、scope、TTL、撤销、冲突和 secret exclusion 测试通过 | 新会话检索确认偏好/项目事实；Inspector 展示来源并成功撤销 |
-| `0.8` | manifest intent/receipt/reconciliation/重复卸载/未知资产和失败注入测试通过；未知资产自动删除数为 0 | 每个平台插件/MCP 生命周期记录；S0–S4 独立验证结果和保护资产核对 |
-| `0.9` | 支持矩阵中的每个 provider/harness/profile 通过自动化兼容检查；长任务恢复和并发压测达到版本阈值 | macOS/Windows 正式发行候选的冷启动、运行、恢复、升级、卸载及脱敏报告 |
+| 版本  | 自动化通过条件                                                                                          | 外部/人工证据门槛                                                          |
+| ----- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `0.2` | approval 状态机、重复审批、过期 ID、背压和拒绝路径测试全通过；没有有效 approval 时写入 dispatch 数为 0  | 真实 Codex approval probe；允许/拒绝/取消各一条完整关联记录；UI 中英文回归 |
+| `0.3` | migration、WAL、lastSeq 补齐、eventId 去重、崩溃恢复和磁盘/损坏故障测试通过；恢复不重复执行未确认副作用 | 三个会话冷重启核验；恢复前后数据摘要和诊断脱敏扫描                         |
+| `0.4` | macOS/Windows release build 和 Runner 版本匹配检查通过；两平台进程树清理与 stale manifest 测试通过      | 每个平台的干净安装/启动/对话/退出/升级/卸载记录；重启后无 Corax-owned 残留 |
+| `0.5` | 未批准/篡改 hash/错 workspace/错 profile 的 Run 创建及 dispatch 测试全部拒绝；Planner 写操作数为 0      | 用户批准、拒绝、请求修订的审计轨迹；计划 hash 与 UI 显示核对               |
+| `0.6` | DAG cycle/依赖/并发/retry/timeout/recovery 测试通过；profile capability 不足时 dispatch 数为 0          | Codex 与第二个真实后端各完成一个有证据的 step；同一标准化事件契约通过      |
+| `0.7` | provenance、scope、TTL、撤销、冲突和 secret exclusion 测试通过                                          | 新会话检索确认偏好/项目事实；Inspector 展示来源并成功撤销                  |
+| `0.8` | manifest intent/receipt/reconciliation/重复卸载/未知资产和失败注入测试通过；未知资产自动删除数为 0      | 每个平台插件/MCP 生命周期记录；S0–S4 独立验证结果和保护资产核对            |
+| `0.9` | 支持矩阵中的每个 provider/harness/profile 通过自动化兼容检查；长任务恢复和并发压测达到版本阈值          | macOS/Windows 正式发行候选的冷启动、运行、恢复、升级、卸载及脱敏报告       |
 
 以上是通过门槛，不是实现完成声明。每个版本计划必须把这些门槛实例化为具体测试名和证据文件；若某个能力依法或技术上不适用于该版本，必须在计划中明确标为 `not_in_scope` 并记录理由，不能留空。
 
@@ -1202,16 +1203,16 @@ status                 # pass | fail | blocked | not_run
 
 以下检查点必须顺序推进；一个检查点可以在三小时内完成，也可以在结束时拆成带序号的续项。任何检查点完成后立即报告，不等待整版结束。
 
-| 检查点 | 唯一目标 | 完成条件 |
-|---|---|---|
-| `CP-0.1-00` | 建立计划基线和差距清单 | SPEC、0.1 计划、总计划一致；代码缺口、证据缺口和风险有来源定位 |
-| `CP-0.1-01` | 复现 Runner 生命周期边界问题 | fake Codex fixture 覆盖 request 重放、旧终态、start/interrupt RPC 失败、启动后清理失败；测试至少能稳定复现当前问题 |
-| `CP-0.1-02` | 修复协议幂等和 turn 状态转换 | 同 requestId 重放返回同一结果；陈旧终态不影响当前 turn；不确定启动/中断状态不会被伪报为 idle/interrupted |
-| `CP-0.1-03` | 修复启动、错误和退出清理路径 | bind/manifest/update/shutdown 各失败注入后无未登记资源；稳定错误码可由 UI 分支处理 |
-| `CP-0.1-04` | 抽离 UI event reducer 并覆盖时序 | 事件按 ID/seq 去重；`turn.started` 早于 command result 时 UI 不丢状态；停止两段式状态有测试 |
-| `CP-0.1-05` | 固定本地质量门禁 | test、typecheck、build、lint/format、Rust check 均有根脚本；所有门禁可离线或明确依赖状态 |
-| `CP-0.1-06` | 执行真实 Codex 与 macOS Tauri 验收 | 同 thread 两轮、stream、stop、故障路径及退出清理按 `PLAN_0.1.md` 记录；没有秘密进入证据 |
-| `CP-0.1-07` | 关闭 0.1 发布门禁 | 20.2 所有适用行通过；更新版本/文档索引；列出未纳入本版的事项和后续入口 |
+| 检查点      | 唯一目标                           | 完成条件                                                                                                                                                                                            |
+| ----------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CP-0.1-00` | 建立计划基线和差距清单             | SPEC、0.1 计划、总计划一致；代码缺口、证据缺口和风险有来源定位                                                                                                                                      |
+| `CP-0.1-01` | 复现 Runner 生命周期边界问题       | fake Codex fixture 覆盖 request 重放、旧终态、start/interrupt RPC 失败、启动后清理失败；测试至少能稳定复现当前问题                                                                                  |
+| `CP-0.1-02` | 修复协议幂等和 turn 状态转换       | 同 requestId 重放返回同一结果；陈旧终态不影响当前 turn；不确定启动/中断状态不会被伪报为 idle/interrupted                                                                                            |
+| `CP-0.1-03` | 修复启动、错误和退出清理路径       | bind/manifest/update/shutdown 各失败注入后无未登记资源；稳定错误码可由 UI 分支处理                                                                                                                  |
+| `CP-0.1-04` | 抽离 UI event reducer 并覆盖时序   | 事件按 ID/seq 去重；`turn.started` 早于 command result 时 UI 不丢状态；停止两段式状态有测试                                                                                                         |
+| `CP-0.1-05` | 固定本地质量门禁                   | test、typecheck、build、lint/format、Rust check 均有根脚本；所有门禁可离线或明确依赖状态                                                                                                            |
+| `CP-0.1-06` | 执行真实 Codex 与 macOS Tauri 验收 | 按 `PLAN_0.1.md` 续项完成：`06-A` 负向安全与只读参数；`06-B` 原生 Tauri 窗口同 thread 两轮、stream、stop；`06-C` 进程组/listener/manifest 退出核验；`06-D` 故障路径和证据索引复核；没有秘密进入证据 |
+| `CP-0.1-07` | 关闭 0.1 发布门禁                  | 20.2 所有适用行通过；更新版本/文档索引；列出未纳入本版的事项和后续入口                                                                                                                              |
 
 由于真实 Codex、macOS 桌面窗口或进程树测试依赖本机状态，`CP-0.1-06` 可以部分标为 blocked；它不能因此跳过，也不能把 0.1 标记为已交付。每个检查点按相同模板复制编号并追加修订记录，保留曾失败的结果以便审计。
 
@@ -1220,4 +1221,3 @@ status                 # pass | fail | blocked | not_run
 后续阶段以第 15 节的依赖顺序为准。每次工作只从当前阶段选择一个边界闭合的 slice，并拆成不超过三小时的检查点：先明确领域状态/协议和失败语义，再做 adapter 或持久化，再做 UI，最后补真实平台证据。任何跨多个版本的“顺手实现”都必须暂停并改计划；未通过的前置门禁会阻止后续副作用能力进入主分支。
 
 一次三小时检查点至少要产出以下之一：可运行测试、领域/协议模块、经过验证的 UI 切片、平台 smoke 证据或已审阅的决策。纯目录预创建、空接口堆叠和无测试 prompt 调整不计为完成产物。
-

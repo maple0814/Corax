@@ -53,6 +53,7 @@ function result(
   values: Partial<CoraxCommandResultEnvelope> = {},
 ): CoraxCommandResultEnvelope {
   return {
+    version: 1,
     kind: "result",
     requestId: "request-1",
     ok,
@@ -238,4 +239,31 @@ test("deduplicates events and tolerates extra Codex payload fields", () => {
 
   assert.equal(state, once);
   assert.equal(state.messages.at(-1)?.text, "Hello");
+});
+
+test("auth rejection marks the optimistic message as failed and never renders raw diagnostics", () => {
+  const state = command(
+    beginTurn(),
+    "turn.send",
+    result(false, {
+      error: { code: "codex_auth_required", message: "private-auth-detail" },
+    }),
+  );
+  assert.equal(state.error, "authRequired");
+  assert.equal(state.messages.at(-1)?.delivery, "failed");
+  assert.equal(state.turnStatus, "idle");
+  assert.doesNotMatch(JSON.stringify(state), /private-auth-detail/);
+});
+
+test("a new Runner starts with an independent sequence, without replaying an uncertain turn", () => {
+  let state = conversationReducer(beginTurn(), {
+    type: "command_transport_failed",
+    commandType: "turn.send",
+    message: "sendUnknown",
+  });
+  assert.equal(state.messages.at(-1)?.delivery, "unknown");
+  state = conversationReducer(state, { type: "runner_changed" });
+  assert.equal(state.messages.length, 0);
+  assert.equal(state.sessionId, undefined);
+  assert.equal(state.lastSequence, 0);
 });

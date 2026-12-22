@@ -1,9 +1,11 @@
 import type { CoraxEvent } from "../protocol/envelope.js";
+import type { ContextSnapshot } from "../context/context-snapshot.js";
 
 export type Session = {
   id: string;
   threadId: string;
   workspace: string;
+  contextSnapshot: ContextSnapshot;
   status:
     | "idle"
     | "starting"
@@ -15,6 +17,7 @@ export type Session = {
     | "closed";
   activeTurnId?: string;
   lastTerminalTurnId?: string;
+  settledTurnIds?: Set<string>;
 };
 
 export type SessionEventContext = Pick<

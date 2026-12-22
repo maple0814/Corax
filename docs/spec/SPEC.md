@@ -4,7 +4,7 @@
 
 **状态：Normative / 强制规范**
 
-**规范修订版本：0.3**
+**规范修订版本：0.5**
 
 本文中的 `MUST`、`MUST NOT`、`SHOULD`、`SHOULD NOT` 和 `MAY` 具有规范含义。任何安装器、探针、Runner、编排器、Harness adapter、插件、桌面壳、更新器或未来的远程组件，都必须遵守本文。
 
@@ -107,6 +107,29 @@ Provider 和 Harness 是独立维度。API provider 不等于 CLI Harness，CLI 
 - 在第二个真实 Harness 接入前只维护满足 0.1 所需的窄 adapter seam，不得为了未来供应商预建无验证的万能接口。
 
 首版仅支持一个本地 Codex app-server Harness。Claude Code、Grok CLI、DeepSeek API worker 或其他 Harness 的支持必须进入后续版本计划；接口扩展不得改变既有 RunEvent、PlanRevision 或数据归属语义，除非有带迁移策略的决策记录。
+
+## 0.6 本地桌面到 Runner 的桥接
+
+Corax 0.1 的桌面验收形态是 macOS Tauri 开发窗口，不是裸浏览器、Tauri release binary 或可分发安装包。该窗口从项目内 Vite dev server 加载 UI；UI 通过 Vite 同源 `/corax` 代理获取 bootstrap，再通过 bootstrap 返回的 loopback port 直接建立 WebSocket。该开发代理属于桌面内部实现，不构成独立 Web 产品。
+
+Runner 的本地桥接必须满足：
+
+- TCP listener 只能绑定 IPv4 loopback `127.0.0.1`；不得绑定 `0.0.0.0`、局域网或公网接口。
+- bootstrap 只向精确配置的 UI Origin 返回短期随机 session token；缺失 Origin 和未登记 Origin 必须拒绝。
+- WebSocket 必须同时验证精确 Origin、Corax protocol subprotocol 和 token subprotocol。token 不得出现在 URL、日志、诊断包或持久化 manifest 中。
+- bootstrap 响应必须 `no-store`。不得返回 wildcard CORS header，也不得把校验错误静默降级成允许访问。
+- Vite 代理只在同源 bootstrap 请求没有 Origin 时补写固定开发 Origin `http://127.0.0.1:4173`；已有 Origin 必须原样交给 Runner 校验，不得把任意值覆盖成可信 Origin。
+- 自动化安全验收必须包含允许与拒绝两类用例：未登记 Origin、缺失 Origin、错误 token 均被拒绝；有效 Origin/token 能建立连接。
+- Codex `thread/start` 必须显式传入规范化 workspace、`sandbox: "read-only"` 和 `approvalPolicy: "on-request"`。测试必须断言这些实际请求参数，不能仅检查 UI 标签。
+
+0.1 不为静态资源/custom protocol 路径新增第二套认证入口，不将 bootstrap 改为任意来源可读，也不引入 native command 暴露 Runner token。若后续分发包需要不同的桥接方式，必须在 0.4 桌面交付计划中单独设计和验证。
+
+### 0.6.1 桌面验证与失败边界
+
+- 原生窗口探针只能在显式启用的 debug 测试构建、固定本机开发 Origin 和隔离空工作区中执行仓库内固定脚本。不得增加任意脚本、命令、凭据或文件访问入口。探针必须操作真实界面并独立核对事件，禁止直接代发业务命令或伪造终态。窗口外必须复查本次进程、端口和实例目录。
+- 0.1 的 command、result、error 与 event 都必须携带协议版本 1。未经解码、版本不匹配、无关联 ID 或过长的命令必须在 dispatch 前拒绝；不能关联的解析错误仅作协议诊断。bootstrap 和 WebSocket 路由不接受查询参数。
+- Codex 进程启动、初始化、认证、协议和运行失败必须通过稳定错误码传递；不得转发认证原文。入站服务端请求不得当作同 ID 的 RPC 响应，0.1 不批准任何工具请求。无法确认的执行结果继续阻止重放。
+- 在 spawn 后、初始化 RPC 前登记进程实际 identity。正常关窗优先通过父子管道 EOF 让 Runner 排空并关闭；重复关闭共享同一结果。进程组 identity 丢失或必须强杀时，即使随后观察到进程已消失，也必须保留清单和脱敏失败记录，不得报告正常退出。
 
 ## 1. 核心不变量
 
@@ -269,6 +292,10 @@ Corax 只能清理由自己创建且能证明归属的进程。manifest 至少�
 5. 已关闭且 owner/identity 校验通过的 socket、pipe、PID 和 lock 文件。
 
 协议退出优先，其次温和信号，最后才允许对 identity 已验证的 Corax 进程强制终止。活动 socket、监听器、未知 owner 或无法验证的孤儿进程不得盲删，相关项必须 `BLOCKED` 或 `PARTIAL`。
+
+Runner 正常退出只能在以下条件全部成立后标记实例清理成功：HTTP listener 与 WebSocket server 均已确认关闭；本次 manifest 登记的 Codex app-server 进程组已不存在；process/listener/token 资产状态已更新；受管理的 instance 目录已按 manifest 规则移除。仅观察到 Runner 主进程退出不等于整个 app-server 进程树已清理。
+
+停止 app-server 时，POSIX Runner 必须按启动时记录的 PID、进程组 ID、规范可执行文件路径、启动时间和父进程 identity 发送信号，并等待整个进程组消失；只等待直接子进程退出不够。Windows 的等效进程树监管属于 0.4 桌面交付，必须使用 Job Object 或经验证的等价机制。超时或 identity 无法确认时保留 manifest 和失败状态，不得猜测性地按进程名、端口或旧 PID 清理。Tauri 开发壳可以在限定宽限期后终止本次受管 Runner 进程组，但该回退不能被记录为 app-server 清理成功；退出证据仍须独立检查 manifest、listener 和 app-server 进程组。
 
 ## 7. 平台资产清理
 
