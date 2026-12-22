@@ -1,3 +1,11 @@
+import {
+  isGitBranch,
+  isModelSelection,
+  isModelCatalog,
+  type ModelOption,
+  type ModelSelection,
+} from "./composer.js";
+export * from "./composer.js";
 export const CORAX_PROTOCOL_VERSION = 1 as const;
 export const MAX_COMMAND_TEXT_BYTES = 64 * 1024;
 export const MAX_PROTOCOL_ID_LENGTH = 128;
@@ -33,7 +41,14 @@ export type CoraxEvent = {
 
 export type CoraxCommand =
   | { type: "session.create" }
-  | { type: "turn.send"; sessionId: string; text: string }
+  | { type: "workspace.status" }
+  | { type: "models.list" }
+  | {
+      type: "turn.send";
+      sessionId: string;
+      text: string;
+      selection?: ModelSelection;
+    }
   | { type: "turn.interrupt"; sessionId: string }
   | { type: "session.status"; sessionId: string }
   | { type: "session.close"; sessionId: string };
@@ -47,6 +62,8 @@ export type CoraxRequestEnvelope = {
 export type CoraxCommandResult = {
   ok: boolean;
   requestId?: string;
+  models?: ModelOption[];
+  gitBranch?: string;
   sessionId?: string;
   threadId?: string;
   turnId?: string;
@@ -95,20 +112,31 @@ function isWithinTextLimit(value: string): boolean {
 
 export function isCoraxCommand(value: unknown): value is CoraxCommand {
   if (!isRecord(value) || typeof value.type !== "string") return false;
-  if (value.type === "session.create") return true;
+  if (value.type === "session.create") return Object.keys(value).length === 1;
+  if (value.type === "workspace.status" || value.type === "models.list")
+    return Object.keys(value).length === 1;
   if (value.type === "turn.send") {
     return (
       isIdentifier(value.sessionId) &&
       typeof value.text === "string" &&
       value.text.trim().length > 0 &&
-      isWithinTextLimit(value.text)
+      isWithinTextLimit(value.text) &&
+      (value.selection === undefined || isModelSelection(value.selection)) &&
+      Object.keys(value).every(
+        (key) =>
+          key === "type" ||
+          key === "sessionId" ||
+          key === "text" ||
+          key === "selection",
+      )
     );
   }
   return (
     (value.type === "turn.interrupt" ||
       value.type === "session.status" ||
       value.type === "session.close") &&
-    isIdentifier(value.sessionId)
+    isIdentifier(value.sessionId) &&
+    Object.keys(value).length === 2
   );
 }
 
@@ -170,6 +198,9 @@ export function isCoraxCommandResultEnvelope(
   for (const key of ["threadId", "sessionId", "turnId"]) {
     if (value[key] !== undefined && !isIdentifier(value[key])) return false;
   }
+  if (value.gitBranch !== undefined && !isGitBranch(value.gitBranch))
+    return false;
+  if (value.models !== undefined && !isModelCatalog(value.models)) return false;
   if (value.ok) return value.error === undefined;
   return (
     isRecord(value.error) &&
@@ -202,6 +233,7 @@ export function isBootstrap(value: unknown): value is Bootstrap {
     typeof value.workspace === "string" &&
     value.workspace.length > 0 &&
     value.workspace.length <= 4096 &&
+    (value.gitBranch === undefined || isGitBranch(value.gitBranch)) &&
     isIdentifier(value.instanceId) &&
     typeof value.codexVersion === "string" &&
     /^(unknown|\d+\.\d+\.\d+)$/.test(value.codexVersion)

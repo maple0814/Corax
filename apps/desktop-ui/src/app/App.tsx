@@ -10,7 +10,7 @@ import { defaultLanguage, translate, type Language } from "../i18n/index.js";
 import { ActivityDrawer } from "../components/ActivityDrawer.js";
 import { ConversationView } from "../components/ConversationView.js";
 import { Icon } from "../components/Icon.js";
-import { PreferencesDialog } from "../components/PreferencesDialog.js";
+import { SettingsPage } from "../components/SettingsPage.js";
 import { Sidebar } from "../components/Sidebar.js";
 import { WorkspaceHeader } from "../components/WorkspaceHeader.js";
 import { connectionInfo, workspaceInfo, type Theme } from "./workbench.js";
@@ -29,7 +29,7 @@ function compactNavigation(): boolean {
 }
 
 function App(): ReactElement {
-  const [language, setLanguage] = useState<Language>(defaultLanguage);
+  const [language, setLanguageState] = useState<Language>(defaultLanguage);
   const [theme, setTheme] = useState<Theme>("system");
   const [systemAppearance, setSystemAppearance] = useState<"light" | "dark">(
     systemTheme,
@@ -40,6 +40,9 @@ function App(): ReactElement {
   const [promptOpen, setPromptOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const setLanguage = useCallback((value: Language): void => {
+    setLanguageState(value);
+  }, []);
   const t = useCallback(
     (key: Parameters<typeof translate>[1]) => translate(language, key),
     [language],
@@ -53,6 +56,10 @@ function App(): ReactElement {
     dismissFailure,
     dispatch,
     workspace: selectedWorkspace,
+    gitBranch,
+    models,
+    modelSelection,
+    setModelSelection,
     codexVersion,
     conversation,
     isBusy,
@@ -68,9 +75,9 @@ function App(): ReactElement {
   const workspace = useMemo(
     () =>
       selectedWorkspace
-        ? workspaceInfo(selectedWorkspace, codexVersion)
+        ? workspaceInfo(selectedWorkspace, codexVersion, gitBranch)
         : undefined,
-    [codexVersion, selectedWorkspace],
+    [codexVersion, gitBranch, selectedWorkspace],
   );
   const connection = connectionInfo(runnerState, conversation);
   const runnerReady = runnerState === "ready" && Boolean(workspace);
@@ -194,8 +201,6 @@ function App(): ReactElement {
           t,
           language,
           theme,
-          toggleLanguage: () =>
-            setLanguage((value) => (value === "zh-CN" ? "en-US" : "zh-CN")),
           setTheme: (value: Theme) => setTheme(value),
           workspace,
           conversation,
@@ -218,136 +223,141 @@ function App(): ReactElement {
           aria-label={t("closeNavigation")}
         />
       )}
-      <main className="corax-main" id="conversation" tabIndex={-1}>
-        <WorkspaceHeader
-          {...{
-            t,
-            language,
-            toggleLanguage: () =>
-              setLanguage((value) => (value === "zh-CN" ? "en-US" : "zh-CN")),
-            theme,
-            setTheme: (value: Theme) => setTheme(value),
-            workspace,
-            connection,
-            conversation,
-            sidebarOpen,
-            onReconnect: reconnect,
-            onMobileMenu: toggleSidebar,
-            onSearch: showSearch,
-          }}
-        />
-        {(conversation.error || workspaceFailure || (workspace && failure)) && (
-          <div className="error-banner" role="alert">
-            <Icon name="activity" size={16} />
-            <span>
-              {conversation.error
-                ? t(conversation.error)
-                : t(workspaceFailure ?? failure ?? "commandFailed")}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                dismissFailure();
-                dispatch({ type: "clear_error" });
+      <main
+        className={`corax-main ${settingsOpen ? "is-settings" : ""}`}
+        id="conversation"
+        tabIndex={-1}
+      >
+        {settingsOpen ? (
+          <SettingsPage
+            {...{
+              t,
+              language,
+              setLanguage,
+              theme,
+              setTheme,
+              onBack: () => setSettingsOpen(false),
+            }}
+          />
+        ) : (
+          <>
+            <WorkspaceHeader
+              {...{
+                t,
+                language,
+                theme,
+                setTheme: (value: Theme) => setTheme(value),
+                workspace,
+                connection,
+                conversation,
+                sidebarOpen,
+                onReconnect: reconnect,
+                onMobileMenu: toggleSidebar,
+                onSearch: showSearch,
               }}
-              aria-label={t("dismissError")}
-            >
-              <Icon name="close" size={15} />
-            </button>
-          </div>
-        )}
-        <ConversationView
-          {...{
-            t,
-            language,
-            theme,
-            setTheme: (value: Theme) => setTheme(value),
-            toggleLanguage: () =>
-              setLanguage((value) => (value === "zh-CN" ? "en-US" : "zh-CN")),
-            conversation,
-            workspace,
-            runnerReady,
-            busy: isBusy || workspaceSelecting,
-            canStop,
-            draft,
-            setDraft,
-            sendTurn,
-            stopTurn,
-            onPrompts: () => setPromptOpen((value) => !value),
-            promptsOpen: promptOpen,
-            onClearSearch: () => {
-              setSearchOpen(false);
-              setSearchQuery("");
-            },
-            searchQuery: searchOpen ? searchQuery : "",
-            searchOpen,
-            onSearchChange: setSearchQuery,
-            promptDisabled: !runnerReady || isBusy || workspaceSelecting,
-          }}
-        />
-        <ActivityDrawer
-          {...{
-            t,
-            language,
-            theme,
-            setTheme: (value: Theme) => setTheme(value),
-            toggleLanguage: () =>
-              setLanguage((value) => (value === "zh-CN" ? "en-US" : "zh-CN")),
-            conversation,
-          }}
-        />
-        {promptOpen && (
-          <div
-            className="prompt-popover"
-            id="quick-prompts"
-            role="dialog"
-            aria-label={t("prompts")}
-          >
-            <div className="prompt-popover-heading">
-              <span>{t("prompts")}</span>
-              <button
-                type="button"
-                onClick={() => setPromptOpen(false)}
-                aria-label={t("close")}
+            />
+            {(conversation.error ||
+              workspaceFailure ||
+              (workspace && failure)) && (
+              <div className="error-banner" role="alert">
+                <Icon name="activity" size={16} />
+                <span>
+                  {conversation.error
+                    ? t(conversation.error)
+                    : t(workspaceFailure ?? failure ?? "commandFailed")}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissFailure();
+                    dispatch({ type: "clear_error" });
+                  }}
+                  aria-label={t("dismissError")}
+                >
+                  <Icon name="close" size={15} />
+                </button>
+              </div>
+            )}
+            <ConversationView
+              {...{
+                t,
+                language,
+                theme,
+                setTheme: (value: Theme) => setTheme(value),
+                setLanguage,
+                conversation,
+                workspace,
+                runnerReady,
+                busy: isBusy || workspaceSelecting,
+                canStop,
+                draft,
+                setDraft,
+                sendTurn,
+                models,
+                modelSelection,
+                setModelSelection,
+                stopTurn,
+                onPrompts: () => setPromptOpen((value) => !value),
+                promptsOpen: promptOpen,
+                onClearSearch: () => {
+                  setSearchOpen(false);
+                  setSearchQuery("");
+                },
+                searchQuery: searchOpen ? searchQuery : "",
+                searchOpen,
+                onSearchChange: setSearchQuery,
+                promptDisabled: !runnerReady || isBusy || workspaceSelecting,
+              }}
+            />
+            <ActivityDrawer
+              {...{
+                t,
+                language,
+                conversation,
+              }}
+            />
+            {promptOpen && (
+              <div
+                className="prompt-popover"
+                id="quick-prompts"
+                role="dialog"
+                aria-label={t("prompts")}
               >
-                <Icon name="close" size={15} />
-              </button>
-            </div>
-            {(
-              [
-                "summarizeWorkspace",
-                "findImprovement",
-                "explainRunning",
-              ] as const
-            ).map((key) => (
-              <button
-                type="button"
-                key={key}
-                disabled={!runnerReady || isBusy || workspaceSelecting}
-                onClick={() => {
-                  setPromptOpen(false);
-                  void sendTurn(t(key));
-                }}
-              >
-                {t(key)}
-                <Icon name="right" size={14} />
-              </button>
-            ))}
-          </div>
+                <div className="prompt-popover-heading">
+                  <span>{t("prompts")}</span>
+                  <button
+                    type="button"
+                    onClick={() => setPromptOpen(false)}
+                    aria-label={t("close")}
+                  >
+                    <Icon name="close" size={15} />
+                  </button>
+                </div>
+                {(
+                  [
+                    "summarizeWorkspace",
+                    "findImprovement",
+                    "explainRunning",
+                  ] as const
+                ).map((key) => (
+                  <button
+                    type="button"
+                    key={key}
+                    disabled={!runnerReady || isBusy || workspaceSelecting}
+                    onClick={() => {
+                      setPromptOpen(false);
+                      void sendTurn(t(key));
+                    }}
+                  >
+                    {t(key)}
+                    <Icon name="right" size={14} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </main>
-      <PreferencesDialog
-        {...{
-          t,
-          language,
-          theme,
-          setTheme: (value: Theme) => setTheme(value),
-          toggleLanguage: () =>
-            setLanguage((value) => (value === "zh-CN" ? "en-US" : "zh-CN")),
-          open: settingsOpen,
-          onClose: () => setSettingsOpen(false),
-        }}
-      />
     </div>
   );
 }

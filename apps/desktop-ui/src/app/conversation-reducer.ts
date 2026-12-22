@@ -26,7 +26,7 @@ function withActivity(
   state: ConversationUiState,
   id: string,
   label: TranslationKey,
-  detail: TranslationKey,
+  detail: TranslationKey | undefined,
   occurredAt: string,
 ): ConversationUiState {
   return {
@@ -251,11 +251,16 @@ function applyEvent(
     event.type === "item.completed" ||
     event.type === "codex.notification"
   ) {
+    const label = {
+      "item.started": "itemStarted",
+      "item.completed": "itemCompleted",
+      "codex.notification": "codexNotification",
+    } as const;
     return withActivity(
       tracked,
       event.eventId,
-      "codexActivity",
-      "codexActivity",
+      label[event.type],
+      undefined,
       event.occurredAt,
     );
   }

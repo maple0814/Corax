@@ -6,6 +6,7 @@ import {
   type CodexNotification,
 } from "../codex/app-server.js";
 import { isAuthenticationError } from "../codex/rpc.js";
+import type { ModelSelection } from "../protocol/envelope.js";
 import { redactSensitiveText } from "../security/redaction.js";
 import type { Session, SessionEventSink } from "./session-state.js";
 
@@ -32,6 +33,7 @@ export class TurnService {
   async start(
     session: Session,
     text: string,
+    selection?: ModelSelection,
   ): Promise<Record<string, unknown>> {
     if (session.status === "start_unknown") {
       return resultError(
@@ -54,7 +56,11 @@ export class TurnService {
     const previousTerminalTurnId = session.lastTerminalTurnId;
     session.status = "starting";
     try {
-      const turn = await this.codex.startTurn(session.threadId, text);
+      const turn = await this.codex.startTurn(
+        session.threadId,
+        text,
+        selection,
+      );
       if (session.status === "starting") {
         session.activeTurnId = turn.id;
         session.status = "running";

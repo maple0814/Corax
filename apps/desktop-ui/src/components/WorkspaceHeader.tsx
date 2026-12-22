@@ -1,9 +1,9 @@
 import type { ReactElement } from "react";
 import type { ConversationUiState } from "../app/conversation-state.js";
-import type { Connection, Preferences, Workspace } from "../app/workbench.js";
+import type { Connection, LocalizedView, Workspace } from "../app/workbench.js";
 import { Icon } from "./Icon.js";
 
-type Props = Preferences & {
+type Props = LocalizedView & {
   workspace?: Workspace;
   connection: Connection;
   conversation: ConversationUiState;
@@ -14,8 +14,6 @@ type Props = Preferences & {
 };
 export function WorkspaceHeader({
   t,
-  language,
-  toggleLanguage,
   workspace,
   connection,
   sidebarOpen,
@@ -62,15 +60,6 @@ export function WorkspaceHeader({
             <Icon name="search" size={16} />
           </button>
           <button
-            className="language-button"
-            type="button"
-            onClick={toggleLanguage}
-            aria-label={t("switchLanguage")}
-            title={t("switchLanguage")}
-          >
-            {languageLabel(language)}
-          </button>
-          <button
             className="header-reconnect"
             type="button"
             onClick={onReconnect}
@@ -103,7 +92,4 @@ export function WorkspaceHeader({
       </div>
     </header>
   );
-}
-function languageLabel(language: "zh-CN" | "en-US"): string {
-  return language === "zh-CN" ? "中文" : "EN";
 }

@@ -6,7 +6,11 @@ import {
   useRef,
   useState,
 } from "react";
-import type { CoraxCommand } from "@corax/protocol";
+import type {
+  CoraxCommand,
+  ModelOption,
+  ModelSelection,
+} from "@corax/protocol";
 import {
   conversationReducer,
   initialConversationState,
@@ -29,6 +33,7 @@ export function useConversation() {
   const [workspaceSelecting, setWorkspaceSelecting] = useState(false);
   const workspaceSelectionInFlight = useRef(false);
   const [workspace, setWorkspace] = useState<string>();
+  const [gitBranch, setGitBranch] = useState<string>();
   const [codexVersion, setCodexVersion] = useState<string>();
   const instance = useRef<string | undefined>(undefined);
   const { sessionId, turnId } = conversation;
@@ -39,6 +44,35 @@ export function useConversation() {
     );
   const canStop = Boolean(turnId) && conversation.turnStatus === "running";
   const [draft, setDraft] = useState("");
+  const [models, setModels] = useState<ModelOption[]>([]);
+  const [modelSelection, setModelSelection] = useState<
+    ModelSelection | undefined
+  >();
+
+  const refreshComposerContext = useCallback(async (): Promise<void> => {
+    try {
+      const [workspaceResult, modelsResult] = await Promise.all([
+        runner.command({ type: "workspace.status" }),
+        runner.command({ type: "models.list" }),
+      ]);
+      if (workspaceResult.ok) setGitBranch(workspaceResult.gitBranch);
+      if (modelsResult.ok && modelsResult.models) {
+        setModels(modelsResult.models);
+        setModelSelection((current) =>
+          current &&
+          modelsResult.models?.some((model) => model.id === current.id)
+            ? current
+            : undefined,
+        );
+      } else {
+        setModels([]);
+        setModelSelection(undefined);
+      }
+    } catch {
+      setModels([]);
+      setModelSelection(undefined);
+    }
+  }, [runner]);
 
   const connect = useCallback(async () => {
     try {
@@ -76,6 +110,7 @@ export function useConversation() {
       setCodexVersion(runner.codexVersion);
       setFailure(undefined);
       setWorkspaceFailure(undefined);
+      void refreshComposerContext();
     });
     const startupFailure = () => {
       const code = document.documentElement.dataset.coraxFailure;
@@ -91,7 +126,7 @@ export function useConversation() {
       window.removeEventListener("corax-startup-failure", startupFailure);
       runner.disconnect();
     };
-  }, [runner, connect]);
+  }, [runner, connect, refreshComposerContext]);
 
   const reconnect = useCallback(() => {
     dispatch({ type: "clear_error" });
@@ -110,7 +145,10 @@ export function useConversation() {
       runner.disconnect();
       dispatch({ type: "runner_changed" });
       setWorkspace(undefined);
+      setGitBranch(undefined);
       setCodexVersion(undefined);
+      setModels([]);
+      setModelSelection(undefined);
       await connect();
       return true;
     } catch (error) {
@@ -165,7 +203,10 @@ export function useConversation() {
   }, [invokeCommand]);
 
   const sendTurn = useCallback(
-    async (text: string): Promise<void> => {
+    async (
+      text: string,
+      selection: ModelSelection | undefined = modelSelection,
+    ): Promise<void> => {
       if (
         !text.trim() ||
         !workspace ||
@@ -188,12 +229,21 @@ export function useConversation() {
           type: "turn.send",
           sessionId: activeSessionId,
           text: cleanText,
+          ...(selection ? { selection } : {}),
         });
       } finally {
         sendInFlightRef.current = false;
       }
     },
-    [createSession, invokeCommand, isBusy, runnerState, sessionId, workspace],
+    [
+      createSession,
+      invokeCommand,
+      isBusy,
+      modelSelection,
+      runnerState,
+      sessionId,
+      workspace,
+    ],
   );
 
   const stopTurn = useCallback(async (): Promise<void> => {
@@ -229,6 +279,10 @@ export function useConversation() {
       setWorkspaceFailure(undefined);
     },
     workspace,
+    gitBranch,
+    models,
+    modelSelection,
+    setModelSelection,
     codexVersion,
     conversation,
     dispatch,

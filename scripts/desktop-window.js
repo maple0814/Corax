@@ -5,8 +5,9 @@
   const wait = async (predicate, timeout = 12000, allowError = false) => {
     const deadline = Date.now() + timeout;
     while (!predicate()) {
-      if (Date.now() >= deadline || (!allowError && select(".error-banner")))
-        throw new Error();
+      if (Date.now() >= deadline) throw new Error("wait_timeout");
+      if (!allowError && select(".error-banner"))
+        throw new Error("error_banner");
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
   };
@@ -99,7 +100,11 @@
         await wait(() => window.innerWidth === width);
         await new Promise((resolve) => setTimeout(resolve, 300));
         check(document.documentElement.scrollWidth <= width);
-        for (const item of ["textarea", ".send-button", ".language-button"]) {
+        for (const item of [
+          "textarea",
+          ".send-button",
+          ".model-picker-button",
+        ]) {
           const box = select(item).getBoundingClientRect();
           check(
             box.width > 0 &&
@@ -203,16 +208,6 @@
         `Do not use any tools. Reply with ${marker} followed by the numbers 1 through 25 in order, separated by spaces. Nothing else.`,
       );
       await wait(() => select(".stop-button:enabled"));
-      if (i === 0) {
-        select(".language-button").click();
-        await wait(
-          () =>
-            document.documentElement.lang === "en-US" &&
-            select("textarea").getAttribute("aria-label") === "Message Codex",
-        );
-        select(".language-button").click();
-        await wait(() => document.documentElement.lang === "zh-CN");
-      }
       await wait(
         () =>
           ofType("turn.completed").length === i + 1 &&
@@ -270,14 +265,19 @@
       select("#quick-prompts .prompt-popover-heading button").click();
 
       select(".sidebar-brand").click();
-      await wait(() => all(".sidebar-bottom .sidebar-action").length === 2);
-      all(".sidebar-bottom .sidebar-action")[1].click();
+      await wait(() => select(".sidebar-settings-button"));
+      select(".sidebar-settings-button").click();
+      await wait(() => select(".settings-page"));
+      check(
+        select(".settings-navigation") && select(".settings-content"),
+        "settings_columns_missing",
+      );
+      const languageOptions = all(".language-option");
+      languageOptions[1].click();
       await wait(() => document.documentElement.lang === "en-US");
-      all(".sidebar-bottom .sidebar-action")[1].click();
+      languageOptions[0].click();
       await wait(() => document.documentElement.lang === "zh-CN");
-      all(".sidebar-bottom .sidebar-action")[0].click();
-      await wait(() => select(".preferences-dialog[open]"));
-      const themeOptions = all(".theme-option");
+      const themeOptions = all(".settings-theme-options .theme-option");
       themeOptions[1].click();
       await wait(() => document.documentElement.dataset.theme === "light");
       themeOptions[2].click();
@@ -290,8 +290,22 @@
             ? "light"
             : "dark"),
       );
-      select(".preferences-dialog .dialog-close").click();
-      await wait(() => !select(".preferences-dialog[open]"));
+      select(".settings-back-button").click();
+      await wait(() => !select(".settings-page"));
+
+      check(
+        select(".composer-mode")?.getAttribute("title") ===
+          "Codex 可以查看项目和回答问题，不能修改工作区文件。",
+        "permission_context_missing",
+      );
+      check(
+        select(".model-picker-button") && select(".workspace-branch"),
+        "composer_context_missing",
+      );
+      select(".model-picker-button").click();
+      await wait(() => select(".model-picker-menu"));
+      check(select(".model-picker-search"), "model_search_missing");
+      select(".model-picker-button").click();
 
       document.documentElement.dataset.coraxFailure = "runner_start_failed";
       window.dispatchEvent(new Event("corax-startup-failure"));
@@ -318,6 +332,7 @@
             "true" && all(".activity-entry").length > 0,
       );
       select(".activity-drawer-toggle").click();
+      await wait(() => !select(".activity-drawer.is-open"));
       await stage("stopping");
       await send(
         "Without using tools, write 300 numbered sentences about trees, one per line.",
@@ -358,12 +373,7 @@
   } catch (error) {
     const message =
       error instanceof Error && error.message ? error.message : "smoke_failed";
-    history.replaceState(
-      null,
-      "",
-      `/?smoke_error=${encodeURIComponent(message.slice(0, 100))}`,
-    );
-    location.hash = "failed";
+    location.hash = `failed:${encodeURIComponent(message.slice(0, 100))}`;
   } finally {
     observer?.disconnect();
     socket?.close();

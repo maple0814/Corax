@@ -5,6 +5,7 @@ import {
   isCoraxCommand,
   isCoraxEvent,
   MAX_COMMAND_TEXT_BYTES,
+  isModelCatalog,
 } from "../src/index.js";
 
 test("accepts the supported command shapes and rejects malformed identifiers", () => {
@@ -23,6 +24,14 @@ test("accepts the supported command shapes and rejects malformed identifiers", (
   );
   assert.equal(
     isCoraxCommand({ type: "turn.send", sessionId: "session-1", text: " \n " }),
+    false,
+  );
+  assert.equal(
+    isCoraxCommand({ type: "session.create", unexpected: true }),
+    false,
+  );
+  assert.equal(
+    isCoraxCommand({ type: "workspace.status", unexpected: true }),
     false,
   );
 });
@@ -91,4 +100,35 @@ test("accepts only versioned Corax events with bounded identifiers and sequence"
   assert.equal(isCoraxEvent({ ...event, version: 2 }), false);
   assert.equal(isCoraxEvent({ ...event, seq: 0 }), false);
   assert.equal(isCoraxEvent({ ...event, payload: [] }), false);
+});
+
+test("bounds model selection and keeps it inside the turn command", () => {
+  const catalog = [
+    {
+      id: "gpt-5-codex",
+      name: "GPT-5 Codex",
+      efforts: ["medium", "high"],
+      defaultEffort: "medium",
+      isDefault: true,
+    },
+  ] as const;
+  assert.equal(isModelCatalog(catalog), true);
+  assert.equal(
+    isCoraxCommand({
+      type: "turn.send",
+      sessionId: "session-1",
+      text: "hello",
+      selection: { id: "gpt-5-codex", effort: "high" },
+    }),
+    true,
+  );
+  assert.equal(
+    isCoraxCommand({
+      type: "turn.send",
+      sessionId: "session-1",
+      text: "hello",
+      selection: { id: "gpt-5-codex", effort: "unsafe" },
+    }),
+    false,
+  );
 });

@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import type { ConversationUiState } from "../app/conversation-state.js";
+import type { ModelOption, ModelSelection } from "@corax/protocol";
 import type { Localized, Preferences, Workspace } from "../app/workbench.js";
 import { Icon } from "./Icon.js";
 
@@ -19,7 +20,10 @@ type Props = Preferences & {
   canStop: boolean;
   draft: string;
   setDraft: (value: string) => void;
-  sendTurn: (text: string) => Promise<void>;
+  sendTurn: (text: string, selection?: ModelSelection) => Promise<void>;
+  models: ModelOption[];
+  modelSelection?: ModelSelection;
+  setModelSelection: (selection: ModelSelection | undefined) => void;
   stopTurn: () => Promise<void>;
   onPrompts: () => void;
   promptsOpen: boolean;
@@ -41,6 +45,9 @@ export function ConversationView({
   draft,
   setDraft,
   sendTurn,
+  models,
+  modelSelection,
+  setModelSelection,
   stopTurn,
   onPrompts,
   promptsOpen,
@@ -80,9 +87,13 @@ export function ConversationView({
       canStop={canStop}
       stopTurn={stopTurn}
       sendTurn={sendTurn}
+      models={models}
+      modelSelection={modelSelection}
+      setModelSelection={setModelSelection}
       onPrompts={onPrompts}
       promptsOpen={promptsOpen}
       promptDisabled={promptDisabled}
+      workspace={workspace}
       ref={composerRef}
       conversation={conversation}
     />
@@ -241,6 +252,9 @@ type ComposerProps = Localized & {
   setDraft: (value: string) => void;
   submit: (event: FormEvent<HTMLFormElement>) => void;
   sendTurn: (text: string) => Promise<void>;
+  models: ModelOption[];
+  modelSelection?: ModelSelection;
+  setModelSelection: (selection: ModelSelection | undefined) => void;
   runnerReady: boolean;
   busy: boolean;
   canStop: boolean;
@@ -248,6 +262,7 @@ type ComposerProps = Localized & {
   onPrompts: () => void;
   promptsOpen: boolean;
   conversation: ConversationUiState;
+  workspace?: Workspace;
   promptDisabled: boolean;
 };
 const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
@@ -258,6 +273,9 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
       setDraft,
       submit,
       sendTurn,
+      models,
+      modelSelection,
+      setModelSelection,
       runnerReady,
       busy,
       canStop,
@@ -266,9 +284,35 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
       promptsOpen,
       conversation,
       promptDisabled,
+      workspace,
     },
     ref,
   ): ReactElement {
+    const [modelOpen, setModelOpen] = useState(false);
+    const [modelQuery, setModelQuery] = useState("");
+    const selectedModel =
+      models.find((model) => model.id === modelSelection?.id) ??
+      models.find((model) => model.isDefault) ??
+      models[0];
+    const selectedEffort =
+      modelSelection?.effort ?? selectedModel?.defaultEffort;
+    const visibleModels = models.filter((model) =>
+      `${model.name} ${model.id}`
+        .toLocaleLowerCase()
+        .includes(modelQuery.trim().toLocaleLowerCase()),
+    );
+    const chooseModel = (model: ModelOption): void => {
+      const effort =
+        modelSelection?.id === model.id ? selectedEffort : model.defaultEffort;
+      setModelSelection({ id: model.id, ...(effort ? { effort } : {}) });
+      setModelOpen(false);
+    };
+    const chooseEffort = (
+      model: ModelOption,
+      effort: ModelOption["efforts"][number],
+    ): void => {
+      setModelSelection({ id: model.id, effort });
+    };
     return (
       <div className="composer-dock">
         <form
@@ -312,11 +356,93 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
               >
                 <Icon name="plus" size={17} />
               </button>
-              <span className="composer-mode">
+              <span className="composer-mode" title={t("permissionDetail")}>
                 <Icon name="shield" size={14} /> {t("readOnly")}
               </span>
             </div>
             <div className="composer-trailing">
+              <div className="model-picker">
+                <button
+                  className="model-picker-button"
+                  type="button"
+                  onClick={() => setModelOpen((value) => !value)}
+                  aria-expanded={modelOpen}
+                  aria-haspopup="listbox"
+                  aria-label={t("model")}
+                  title={t("model")}
+                >
+                  <Icon name="spark" size={15} />
+                  <span>{selectedModel?.name ?? t("codexModel")}</span>
+                  <Icon name="chevron" size={13} />
+                </button>
+                {modelOpen && (
+                  <div
+                    className="model-picker-menu"
+                    role="listbox"
+                    aria-label={t("model")}
+                  >
+                    <input
+                      className="model-picker-search"
+                      value={modelQuery}
+                      onChange={(event) => setModelQuery(event.target.value)}
+                      placeholder={t("searchModels")}
+                      aria-label={t("searchModels")}
+                    />
+                    {models.length === 0 ? (
+                      <div className="model-picker-empty">
+                        {t("modelsUnavailable")}
+                      </div>
+                    ) : visibleModels.length === 0 ? (
+                      <div className="model-picker-empty">
+                        {t("noModelsMatch")}
+                      </div>
+                    ) : (
+                      visibleModels.map((model) => (
+                        <div
+                          className={`model-picker-group ${model.id === modelSelection?.id ? "is-selected" : ""}`}
+                          key={model.id}
+                        >
+                          <button
+                            className="model-picker-option"
+                            type="button"
+                            role="option"
+                            aria-selected={model.id === modelSelection?.id}
+                            onClick={() => chooseModel(model)}
+                          >
+                            <span>{model.name}</span>
+                            <small>{model.id}</small>
+                            {model.id === modelSelection?.id && (
+                              <span className="theme-check">✓</span>
+                            )}
+                          </button>
+                          {model.id === modelSelection?.id &&
+                            model.efforts.length > 0 && (
+                              <div
+                                className="model-effort-options"
+                                aria-label={t("reasoningEffort")}
+                              >
+                                {model.efforts.map((effort) => (
+                                  <button
+                                    key={effort}
+                                    type="button"
+                                    className={
+                                      effort === selectedEffort
+                                        ? "is-selected"
+                                        : ""
+                                    }
+                                    onClick={() => chooseEffort(model, effort)}
+                                  >
+                                    {effort}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
               <span className="composer-shortcut">↵</span>
               {busy ? (
                 <button
@@ -351,6 +477,12 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
         <div className="composer-caption">
           <span>{t("composerHint")}</span>
           <span>{t("codexReadOnly")}</span>
+        </div>
+        <div className="composer-context-bar">
+          <span className="workspace-branch" title={workspace?.path}>
+            <Icon name="branch" size={14} />
+            <span>{workspace?.gitBranch ?? t("noGitBranch")}</span>
+          </span>
         </div>
       </div>
     );

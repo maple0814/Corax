@@ -54,6 +54,8 @@ function resultError(
 function commandFingerprint(command: CoraxCommand): string {
   let canonical: string;
   switch (command.type) {
+    case "workspace.status":
+    case "models.list":
     case "session.create":
       canonical = JSON.stringify([command.type]);
       break;
@@ -62,6 +64,8 @@ function commandFingerprint(command: CoraxCommand): string {
         command.type,
         command.sessionId,
         command.text,
+        command.selection?.id,
+        command.selection?.effort,
       ]);
       break;
     case "turn.interrupt":

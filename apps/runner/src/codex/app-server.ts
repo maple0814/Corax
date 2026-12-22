@@ -1,6 +1,8 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { EventEmitter, once } from "node:events";
 import { realpathSync } from "node:fs";
+import type { ModelOption, ModelSelection } from "@corax/protocol";
+import { decodeModels } from "./models.js";
 import { CORAX_VERSION } from "../config/index.js";
 import {
   captureGroup,
@@ -137,11 +139,23 @@ export class CodexAppServer extends EventEmitter {
     });
   }
 
-  async startTurn(threadId: string, text: string): Promise<Started> {
+  async listModels(): Promise<ModelOption[]> {
+    this.assertReady();
+    const response = await this.request("model/list", {});
+    return decodeModels(response.result?.data ?? response.result?.models);
+  }
+
+  async startTurn(
+    threadId: string,
+    text: string,
+    selection?: ModelSelection,
+  ): Promise<Started> {
     this.assertReady();
     return this.startEntity("turn", {
       threadId,
       input: [{ type: "text", text }],
+      model: selection?.id,
+      effort: selection?.effort,
     });
   }
 
@@ -297,6 +311,7 @@ export type CodexAppServerPort = Pick<EventEmitter, "on"> &
     CodexAppServer,
     | "start"
     | "startThread"
+    | "listModels"
     | "startTurn"
     | "interruptTurn"
     | "stop"

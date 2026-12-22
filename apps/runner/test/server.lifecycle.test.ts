@@ -12,6 +12,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import WebSocket from "ws";
+import type {
+  CoraxCommand,
+  ModelOption,
+  ModelSelection,
+} from "@corax/protocol";
 import {
   CodexRpcError,
   type CodexAppServerPort,
@@ -21,7 +26,7 @@ import { createDevInstance, updateAsset } from "../src/isolation/manifest.js";
 import type { AssetManifestWriter } from "../src/server/runner-assets.js";
 import { startRunnerServer } from "../src/server/index.js";
 
-type Command = { type: string; sessionId?: string; text?: string };
+type Command = CoraxCommand;
 type ResultMessage = {
   kind: "result";
   requestId: string;
@@ -48,6 +53,8 @@ class FakeCodex extends EventEmitter implements CodexAppServerPort {
   turnStarts = 0;
   interruptCalls = 0;
   stopCalls = 0;
+  models: ModelOption[] = [];
+  selections: (ModelSelection | undefined)[] = [];
   failStartTurn: "before_accept" | "after_accept" | "rpc_reject" | undefined;
   failInterrupt = false;
   threadStartGate: Promise<void> | undefined;
@@ -65,9 +72,16 @@ class FakeCodex extends EventEmitter implements CodexAppServerPort {
     return { id: `thread-${this.threadStarts}`, raw: {} };
   }
 
+  async listModels(): Promise<ModelOption[]> {
+    return this.models;
+  }
+
   async startTurn(
     threadId: string,
+    _text?: string,
+    selection?: ModelSelection,
   ): Promise<{ id: string; raw: Record<string, unknown> }> {
+    this.selections.push(selection);
     this.turnStarts += 1;
     const turnId = `turn-${this.turnStarts}`;
     if (this.failStartTurn === "after_accept") {
@@ -667,6 +681,49 @@ test("replaying turn.send returns the original turn without starting it twice", 
   }
 });
 
+test("model selection is validated, forwarded, and included in request replay identity", async () => {
+  const fixture = await openFixture();
+  try {
+    fixture.codex.models = [
+      {
+        id: "gpt-test",
+        name: "GPT test",
+        efforts: ["medium", "high"],
+        defaultEffort: "medium",
+        isDefault: true,
+      },
+    ];
+    const session = await sendCommand(fixture, "create", {
+      type: "session.create",
+    });
+    assert.ok(session.sessionId);
+    const catalog = await sendCommand(fixture, "catalog", {
+      type: "models.list",
+    });
+    assert.equal(catalog.ok, true);
+    const selected = await sendCommand(fixture, "selected-turn", {
+      type: "turn.send",
+      sessionId: session.sessionId,
+      text: "use selected model",
+      selection: { id: "gpt-test", effort: "high" },
+    });
+    assert.equal(selected.ok, true);
+    assert.deepEqual(fixture.codex.selections, [
+      { id: "gpt-test", effort: "high" },
+    ]);
+    const conflict = await sendCommand(fixture, "selected-turn", {
+      type: "turn.send",
+      sessionId: session.sessionId,
+      text: "use selected model",
+      selection: { id: "gpt-test", effort: "medium" },
+    });
+    assert.equal(conflict.ok, false);
+    assert.equal(conflict.error?.code, "request_id_conflict");
+  } finally {
+    await fixture.close();
+  }
+});
+
 test("stale terminal notification does not clear the current turn", async () => {
   const fixture = await openFixture();
   try {
@@ -963,6 +1020,7 @@ test("turn start, repeated stop and terminal events keep their wire order", asyn
     const session = await sendCommand(fixture, "session", {
       type: "session.create",
     });
+    if (!session.sessionId) throw new Error("missing session id");
     const events: string[] = [];
     fixture.socket.on("message", (data) => {
       const frame = JSON.parse(data.toString());
@@ -1011,6 +1069,7 @@ test("authentication terminal and crashed health expose only stable diagnostics"
     const session = await sendCommand(fixture, "session", {
       type: "session.create",
     });
+    if (!session.sessionId) throw new Error("missing session id");
     const turn = await sendCommand(fixture, "start", {
       type: "turn.send",
       sessionId: session.sessionId,

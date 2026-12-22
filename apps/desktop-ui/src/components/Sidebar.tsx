@@ -1,9 +1,9 @@
 import type { ReactElement } from "react";
 import type { ConversationUiState } from "../app/conversation-state.js";
-import type { Preferences, Workspace } from "../app/workbench.js";
+import type { LocalizedView, Workspace } from "../app/workbench.js";
 import { Icon, BrandMark } from "./Icon.js";
 
-type SidebarProps = Preferences & {
+type SidebarProps = LocalizedView & {
   workspace?: Workspace;
   conversation: ConversationUiState;
   open: boolean;
@@ -30,7 +30,6 @@ export function Sidebar({
   workspaceSelecting,
   busy,
   t,
-  toggleLanguage,
 }: SidebarProps): ReactElement {
   const hasMessages = conversation.messages.length > 0;
   const shortcutModifier = navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl";
@@ -144,25 +143,15 @@ export function Sidebar({
       )}
       <div className="sidebar-bottom">
         {open && (
-          <>
-            <button
-              className="sidebar-action"
-              type="button"
-              onClick={onSettings}
-            >
-              <Icon name="settings" size={15} />
-              <span>{t("settings")}</span>
-            </button>
-            <button
-              className="sidebar-action"
-              type="button"
-              onClick={toggleLanguage}
-              aria-label={t("switchLanguage")}
-            >
-              <Icon name="language" size={15} />
-              <span>{t("language")}</span>
-            </button>
-          </>
+          <button
+            className="sidebar-settings-button"
+            type="button"
+            onClick={onSettings}
+            aria-label={t("settings")}
+            title={t("settings")}
+          >
+            <Icon name="settings" size={17} />
+          </button>
         )}
       </div>
     </nav>

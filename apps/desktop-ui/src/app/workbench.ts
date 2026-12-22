@@ -5,16 +5,17 @@ import type { ConversationUiState } from "./conversation-state.js";
 export type Theme = "system" | "light" | "dark";
 export type Text = (key: TranslationKey) => string;
 export type Localized = { t: Text };
-export type Preferences = Localized & {
-  language: Language;
+export type LocalizedView = Localized & { language: Language };
+export type Preferences = LocalizedView & {
   theme: Theme;
-  toggleLanguage: () => void;
+  setLanguage: (value: Language) => void;
   setTheme: (value: Theme) => void;
 };
 export type Workspace = {
   path: string;
   name: string;
   version?: string;
+  gitBranch?: string;
 };
 export type Connection = {
   tone: "ready" | "working" | "connecting" | "error";
@@ -22,9 +23,18 @@ export type Connection = {
   detail: TranslationKey;
 };
 
-export function workspaceInfo(path: string, version?: string): Workspace {
+export function workspaceInfo(
+  path: string,
+  version?: string,
+  gitBranch?: string,
+): Workspace {
   const name = path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
-  return { path, name, version: version === "unknown" ? undefined : version };
+  return {
+    path,
+    name,
+    version: version === "unknown" ? undefined : version,
+    gitBranch,
+  };
 }
 
 export function connectionInfo(

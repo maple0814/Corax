@@ -8,7 +8,8 @@ import {
   type CodexNotification,
 } from "../codex/app-server.js";
 import { redactSensitiveText } from "../security/redaction.js";
-import type { CoraxCommand } from "../protocol/envelope.js";
+import type { CoraxCommand, ModelOption } from "../protocol/envelope.js";
+import { readGitBranch } from "../workspace/git-branch.js";
 import { TurnService } from "./turn-service.js";
 import type { Session, SessionEventSink } from "./session-state.js";
 
@@ -25,6 +26,20 @@ export class SessionService {
   private readonly turns: TurnService;
   private creating = false;
   private draining = false;
+  private catalog?: Promise<ModelOption[]>;
+  private models: ModelOption[] = [];
+
+  private async listModels() {
+    try {
+      this.catalog ??= this.codex.listModels();
+      this.models = await this.catalog;
+      if (this.models.length) return { ok: true, models: this.models };
+    } catch {
+      // The catalog is optional. Do not expose provider diagnostics to the UI.
+    }
+    this.catalog = undefined;
+    return resultError("models_unavailable", "Model catalog unavailable");
+  }
 
   async drain(timeoutMs: number): Promise<void> {
     this.draining = true;
@@ -63,6 +78,9 @@ export class SessionService {
   async execute(command: CoraxCommand): Promise<Record<string, unknown>> {
     if (this.draining)
       return resultError("runner_draining", "Runner is closing");
+    if (command.type === "workspace.status")
+      return { ok: true, gitBranch: await readGitBranch(this.workspace) };
+    if (command.type === "models.list") return this.listModels();
     if (command.type === "session.create") {
       if (this.creating || this.sessions.size)
         return resultError("session_active", "A session already exists");
@@ -80,8 +98,23 @@ export class SessionService {
       const session = this.sessions.get(command.sessionId);
       if (!session)
         return resultError("session_not_found", "Corax session not found");
-      if (command.type === "turn.send")
-        return await this.turns.start(session, command.text);
+      if (command.type === "turn.send") {
+        const { selection } = command;
+        if (selection) {
+          const model = this.models.find((item) => item.id === selection.id);
+          if (
+            !model ||
+            (selection.effort === undefined
+              ? model.efforts.length > 0
+              : !model.efforts.includes(selection.effort))
+          )
+            return resultError(
+              "model_not_available",
+              "Unsupported model or reasoning level",
+            );
+        }
+        return await this.turns.start(session, command.text, selection);
+      }
       if (command.type === "turn.interrupt")
         return await this.turns.interrupt(session);
       if (command.type === "session.status") {

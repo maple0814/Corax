@@ -4,7 +4,7 @@
 
 **状态：Normative / 强制规范**
 
-**规范修订版本：0.5**
+**规范修订版本：0.6**
 
 本文中的 `MUST`、`MUST NOT`、`SHOULD`、`SHOULD NOT` 和 `MAY` 具有规范含义。任何安装器、探针、Runner、编排器、Harness adapter、插件、桌面壳、更新器或未来的远程组件，都必须遵守本文。
 
@@ -54,6 +54,8 @@ Corax command 的 `requestId` 是逻辑命令的幂等键，客户端超时后�
 workspace、Git 工作树、项目文件和 Harness 生成的代码始终是用户数据。用户在 Corax 中选择 workspace，只表示在该目录内按当前版本权限开展工作，不转移资产所有权。
 
 0.1 MUST 使用显式 workspace 路径和只读 sandbox。不得允许 Runner、Planner 或 UI 通过 path、symlink、junction、工作目录切换或 fallback 参数越过已选择 workspace；无法规范化或验证 workspace 时必须拒绝启动。
+
+按 [决策 0009](../decisions/0009-desktop-composer.md)，桌面分支信息只允许 Runner 在所选工作区内有界读取 Git 指针与 HEAD；无法验证归属时省略分支。模型菜单只可选择当前 Codex app-server 返回并经 Runner 验证的模型及推理强度，不得借选择参数传入路径、权限、审批、Provider 或任意配置。选择不能提升权限，也不能改变用户的全局配置。
 
 后续允许写入的版本必须为每个 Run/Step 持久化：
 

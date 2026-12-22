@@ -22,7 +22,7 @@ export type ConversationMessage = {
 export type ConversationActivity = {
   id: string;
   label: TranslationKey;
-  detail: TranslationKey;
+  detail?: TranslationKey;
   occurredAt: string;
 };
 

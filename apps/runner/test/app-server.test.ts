@@ -47,6 +47,9 @@ while IFS= read -r line; do
     *'"method":"thread/start"'*)
       printf '%s\\n' '{"jsonrpc":"2.0","id":2,"result":{"thread":{"id":"fake-thread"}}}'
       ;;
+    *'"method":"model/list"'*)
+      printf '%s\\n' '{"jsonrpc":"2.0","id":2,"result":{"data":[{"id":"gpt-5-codex","model":"gpt-5-codex","displayName":"GPT-5 Codex","hidden":false,"supportedReasoningEfforts":[{"reasoningEffort":"medium"},{"reasoningEffort":"high"}],"defaultReasoningEffort":"medium"}]}}'
+      ;;
     *'"method":"initialized"'*)
       if [ "$CORAX_APP_SERVER_TEST_MODE" = "crash_after_initialize" ]; then
         exit 23
@@ -197,6 +200,26 @@ test("sends an explicit read-only workspace policy to Codex thread/start", async
       approvalPolicy: "on-request",
       sandbox: "read-only",
     });
+  } finally {
+    rmSync(fake.root, { recursive: true, force: true });
+  }
+});
+
+test("decodes the bounded Codex model catalog without exposing raw provider fields", async () => {
+  const fake = makeFakeCodex();
+  try {
+    const server = makeServer(fake.executable, "success");
+    await server.start();
+    assert.deepEqual(await server.listModels(), [
+      {
+        id: "gpt-5-codex",
+        name: "GPT-5 Codex",
+        efforts: ["medium", "high"],
+        defaultEffort: "medium",
+        isDefault: false,
+      },
+    ]);
+    assert.equal(await server.stop(), true);
   } finally {
     rmSync(fake.root, { recursive: true, force: true });
   }
