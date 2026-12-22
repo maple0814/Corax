@@ -91,8 +91,10 @@ export function useConversation() {
 
   const reconnect = useCallback(() => {
     dispatch({ type: "clear_error" });
+    setFailure(undefined);
+    runner.disconnect();
     void connect();
-  }, [connect]);
+  }, [connect, runner]);
   const invokeCommand = useCallback(
     async (commandType: RunnerCommandType, command: CoraxCommand) => {
       try {

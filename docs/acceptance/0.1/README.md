@@ -15,7 +15,7 @@
 | `CP-0.1-03` 启动/失败/退出清理  | `done`        | Runner composition file 现为 294 行；manifest、transport、SessionService、TurnService 各有清晰所有者。fake app-server 覆盖 bind failure、process/listener manifest failure、shutdown manifest failure、Codex stop failure、active turn 崩溃和正常清理。`npm run test` 32 项通过、`npm run typecheck` 通过。                                                                                |
 | `CP-0.1-04` UI reducer/事件时序 | `done`        | UI 事件归并已从 `App.tsx` 抽离；补齐 6 项 reducer 测试，覆盖去重、迟到旧 turn/旧 session、事件与 command result 乱序、停止请求态和未知 payload 字段。                                                                                                                                                                                                                                      |
 | `CP-0.1-05` 质量门禁            | `done`        | 根目录提供 `lint`、`format`、`format:check`；65 项测试、TypeScript 检查、UI build、ESLint、Prettier、Rust fmt/check 和 macOS Tauri release binary build 均通过。                                                                                                                                                                                                                           |
-| `CP-0.1-06` Codex + macOS Tauri | `done`        | [自动化与真实 Codex 验收](./checks-2026-12-22.md) 和 [原生窗口验收](./desktop-2026-12-22.md) 已覆盖真实 app-server 两轮对话、增量文本、停止顺序、三档窗口尺寸、中英文切换、关窗后的 PID/PGID、listener、manifest 和冷启动重启。                                                                                                                                                         |
+| `CP-0.1-06` Codex + macOS Tauri | `done`        | [自动化与真实 Codex 验收](./checks-2026-12-22.md) 和 [原生窗口验收](./desktop-2026-12-22.md) 覆盖两轮流式对话、停止顺序、三档窗口、空态居中、窄屏侧栏键盘关闭、长名称省略、消息搜索高亮、快捷提问、主题/语言切换、活动展开、IME Enter、就绪重连入口、关窗清理和冷启动重启。 |
 | `CP-0.1-07` 发布门禁            | `done`        | 所有 0.1 适用矩阵项均为 `pass`；本文件列明了 Windows 发布、安装器、完整卸载和后续编排能力等未纳入本版的范围。                                                                                                                                                                                                                                                                                 |
 
 ## 验收矩阵
@@ -32,7 +32,7 @@
 | `01-FAILURE`   | `pass` | fake executable、Codex adapter、Runner process 和 i18n 测试覆盖缺失 executable、initialize 超时/拒绝、认证失败、畸形协议、初始化前/后退出；错误码稳定且脱敏 | 隔离 fixture 注入，不读取或修改用户凭据；见 [检查](./checks-2026-12-22.md) |
 | `01-CLEANUP`   | `pass` | 正常 shutdown、EOF、重复信号、后代进程、篡改 manifest 和失败留证测试通过；原生窗口两次退出均核对 PID/PGID、listener、manifest、端口和实例目录 | 本次窗口运行两次均 `gone=true, portsClosed=true, removed=true`；见 [窗口](./desktop-2026-12-22.md) |
 | `01-SECURITY`  | `pass` | loopback、精确 Origin/token、query token 拒绝、协议版本/长度、只读 `thread/start` 参数、同号 provider request 拒绝和脱敏测试通过 | — |
-| `01-DESKTOP`   | `pass` | 原生 Tauri smoke 覆盖中文默认、英文切换、三档尺寸、同一 session/thread 两轮增量、停止和冷启动重启 | 真实窗口记录见 [原生窗口验收](./desktop-2026-12-22.md) |
+| `01-DESKTOP`   | `pass` | 原生 Tauri smoke 覆盖中文默认、英语切换、三档尺寸、空态居中、窄屏侧栏、长名称、IME、搜索高亮、提示词、主题、活动、就绪重连、同一 session/thread 两轮增量、停止和冷启动重启 | 真实窗口记录见 [原生窗口验收](./desktop-2026-12-22.md) |
 
 ## 已复现并关闭的生命周期问题
 
@@ -57,7 +57,7 @@
 | ------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------- |
 | `01-SECURITY` | 验证 loopback、Origin、token、read-only 和脱敏边界 | `npm run test`，读取 fake executable 实际 stdin；核对日志与证据 | macOS arm64；CLI `codex 0.177.4`；Node `v24.14.1`；Rust `1.93.1` | 有效 Origin/token 连接成功；缺失/未登记 Origin、错误 token 被拒；Codex 请求固定 read-only；秘密不进 URL/日志 | 正反向桥接、参数和脱敏测试全部通过 | [检查](./checks-2026-12-22.md) | `pass` |
 | `01-CLEANUP` | 验证真实 Tauri 窗口退出后本次进程树、listener、manifest 状态 | `npm run desktop:smoke`；记录关闭前后本次 PID/PGID、loopback listener 和 instance manifest | macOS 27.0.1 arm64；Codex `0.177.4` | Runner、Codex app-server 进程组和 listener 消失；成功路径 instance 清理；失败路径保留 manifest 和脱敏诊断 | 两次窗口运行均退出码 0，`gone=true`、`portsClosed=true`、`removed=true` | [原生窗口](./desktop-2026-12-22.md) | `pass` |
-| `01-DESKTOP` | 验证 Corax 原生 Tauri 窗口对话纵切 | `npm run desktop:smoke`；原生窗口输入两条 marker，验证增量渲染；第三轮点击停止并记录事件次序 | macOS 27.0.1 arm64；Codex `0.177.4` | 同一 thread 两轮增量回复；停止先出现请求态，再出现 Codex terminal 后的 interrupted 态 | 冷启动和重启窗口均通过；三档宽度、中英文、流式文本、停止和空会话重启通过 | [原生窗口](./desktop-2026-12-22.md) | `pass` |
+| `01-DESKTOP` | 验证 Corax 原生 Tauri 窗口对话与工作台交互 | `npm run desktop:smoke`；验证三档尺寸、窄屏导航、搜索/提示词/主题/活动、IME、两轮消息和停止 | macOS 27.0.1 arm64；Codex `0.177.4` | 同一 thread 两轮增量回复；设置与导航可用；停止先出现请求态，再出现 Codex terminal 后的 interrupted 态 | 冷启动和重启窗口均通过；三档宽度、空态居中、中英文、长名称、IME、查找高亮、提示词、主题、活动、就绪重连、流式文本及停止均通过 | [原生窗口](./desktop-2026-12-22.md) | `pass` |
 
 Runner bind、manifest、spawn、initialize、崩溃、非零退出、request ledger、UI reducer 和原生窗口均有回归证据；当前 65 项自动化测试和真实 Codex/Tauri smoke 通过。详细范围和门禁见 [检查点定义](../../DEVELOPMENT_PLAN.md#21-三小时检查点和进度报告) 与 [0.1 验收要求](../../PLAN_0.1.md#task-5-01-证据和发布检查)。
 

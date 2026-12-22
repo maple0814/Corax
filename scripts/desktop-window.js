@@ -2,15 +2,16 @@
 (async () => {
   const select = (selector) => document.querySelector(selector);
   const all = (selector) => [...document.querySelectorAll(selector)];
-  const wait = async (predicate, timeout = 12000) => {
+  const wait = async (predicate, timeout = 12000, allowError = false) => {
     const deadline = Date.now() + timeout;
     while (!predicate()) {
-      if (Date.now() >= deadline || select(".error-banner")) throw new Error();
+      if (Date.now() >= deadline || (!allowError && select(".error-banner")))
+        throw new Error();
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
   };
-  const check = (ok) => {
-    if (!ok) throw new Error();
+  const check = (ok, message = "assertion_failed") => {
+    if (!ok) throw new Error(message);
   };
   const stage = async (name) => {
     location.hash = name;
@@ -27,7 +28,38 @@
         select(".empty-state") &&
         !select(".message"),
     );
+    const emptyHero = select(".empty-conversation").getBoundingClientRect();
+    const emptyComposer = select(".composer-dock").getBoundingClientRect();
+    check(
+      emptyHero.bottom <= emptyComposer.top &&
+        Math.abs((emptyHero.top + emptyComposer.bottom) / 2 - innerHeight / 2) <
+          150,
+      "empty_prompt_not_centered",
+    );
     await stage("ready");
+    const editDraft = (text) => {
+      const box = select("textarea:enabled");
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      ).set.call(box, text);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      return box;
+    };
+    const composingBox = editDraft("CORAX_IME_MUST_NOT_SEND");
+    composingBox.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        isComposing: true,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    check(
+      !select(".stop-button:enabled") && !select(".message-user"),
+      "ime_enter_sent_message",
+    );
+    editDraft("");
     const response = await fetch("/corax/bootstrap", { cache: "no-store" });
     const data = await response.json();
     check(
@@ -76,7 +108,52 @@
               box.bottom <= innerHeight,
           );
         }
+        const sidebar = select("#thread-navigation");
+        if (width <= 899) {
+          const menu = select(".mobile-nav-button");
+          check(
+            menu.getBoundingClientRect().width > 0 &&
+              sidebar.inert &&
+              sidebar.getAttribute("aria-hidden") === "true" &&
+              !select(".sidebar-backdrop"),
+            "compact_navigation_closed",
+          );
+          menu.click();
+          await wait(() => {
+            const bounds = sidebar.getBoundingClientRect();
+            return (
+              menu.getAttribute("aria-expanded") === "true" &&
+              !sidebar.inert &&
+              select(".sidebar-backdrop") &&
+              Math.abs(bounds.left) < 1 &&
+              bounds.right <= width
+            );
+          });
+          window.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+          );
+          await wait(
+            () =>
+              menu.getAttribute("aria-expanded") === "false" && sidebar.inert,
+          );
+          menu.click();
+          await wait(() => select(".sidebar-backdrop"));
+          select(".sidebar-backdrop").click();
+          await wait(
+            () =>
+              menu.getAttribute("aria-expanded") === "false" && sidebar.inert,
+          );
+        }
       }
+      const heading = select(".workspace-breadcrumb strong");
+      const previous = heading.textContent;
+      heading.textContent = "a-long-workspace-name-that-needs-to-truncate";
+      check(
+        select(".workspace-titlebar").scrollWidth <=
+          select(".workspace-titlebar").clientWidth,
+        "long_workspace_overflow",
+      );
+      heading.textContent = previous;
     }
     const ofType = (type) => events.filter((event) => event.type === type);
     const replies = () => all(".message-assistant .message-body");
@@ -162,6 +239,85 @@
       );
     }
     if (!window.__coraxRestartSmoke) {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "f",
+          metaKey: true,
+          bubbles: true,
+        }),
+      );
+      await wait(() => select(".conversation-search input"));
+      editDraft("");
+      const search = select(".conversation-search input");
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      ).set.call(search, "CORAX_SECOND_OK");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait(
+        () =>
+          select(".conversation-search").textContent.includes("2 条匹配") &&
+          select(".message-content mark")?.textContent === "CORAX_SECOND_OK",
+      );
+      select(".conversation-search button").click();
+
+      select(".composer-icon-button").click();
+      await wait(() => select("#quick-prompts"));
+      check(
+        all("#quick-prompts > button").length === 3,
+        "quick_prompts_missing",
+      );
+      select("#quick-prompts .prompt-popover-heading button").click();
+
+      select(".sidebar-brand").click();
+      await wait(() => all(".sidebar-bottom .sidebar-action").length === 2);
+      all(".sidebar-bottom .sidebar-action")[1].click();
+      await wait(() => document.documentElement.lang === "en-US");
+      all(".sidebar-bottom .sidebar-action")[1].click();
+      await wait(() => document.documentElement.lang === "zh-CN");
+      all(".sidebar-bottom .sidebar-action")[0].click();
+      await wait(() => select(".preferences-dialog[open]"));
+      const themeOptions = all(".theme-option");
+      themeOptions[1].click();
+      await wait(() => document.documentElement.dataset.theme === "light");
+      themeOptions[2].click();
+      await wait(() => document.documentElement.dataset.theme === "dark");
+      themeOptions[0].click();
+      await wait(
+        () =>
+          document.documentElement.dataset.theme ===
+          (matchMedia("(prefers-color-scheme: light)").matches
+            ? "light"
+            : "dark"),
+      );
+      select(".preferences-dialog .dialog-close").click();
+      await wait(() => !select(".preferences-dialog[open]"));
+
+      document.documentElement.dataset.coraxFailure = "runner_start_failed";
+      window.dispatchEvent(new Event("corax-startup-failure"));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      check(
+        select(".connection-state.is-error") && select(".error-banner"),
+        "startup_failure_not_visible",
+      );
+      delete document.documentElement.dataset.coraxFailure;
+      select(".header-reconnect").click();
+      await wait(
+        () =>
+          select(".connection-state.is-ready") &&
+          select("textarea:enabled") &&
+          !select(".error-banner"),
+        12000,
+        true,
+      );
+
+      select(".activity-drawer-toggle").click();
+      await wait(
+        () =>
+          select(".activity-drawer-toggle").getAttribute("aria-expanded") ===
+            "true" && all(".activity-entry").length > 0,
+      );
+      select(".activity-drawer-toggle").click();
       await stage("stopping");
       await send(
         "Without using tools, write 300 numbered sentences about trees, one per line.",
@@ -199,7 +355,14 @@
         markers.length,
     );
     location.hash = "passed";
-  } catch {
+  } catch (error) {
+    const message =
+      error instanceof Error && error.message ? error.message : "smoke_failed";
+    history.replaceState(
+      null,
+      "",
+      `/?smoke_error=${encodeURIComponent(message.slice(0, 100))}`,
+    );
     location.hash = "failed";
   } finally {
     observer?.disconnect();
