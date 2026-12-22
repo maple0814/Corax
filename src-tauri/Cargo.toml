@@ -9,6 +9,7 @@ edition = "2021"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+rfd = "0.18"
 tauri = { version = "2", features = [] }
 
 [features]

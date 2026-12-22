@@ -7,6 +7,13 @@ const messages = {
   "zh-CN": {
     localVersion: "0.1 · 本地",
     localWorkspace: "本地工作区",
+    chooseWorkspace: "选择工作区",
+    chooseWorkspaceHero: "选择一个工作区开始对话",
+    chooseWorkspaceDescription: "选择目录后，Codex 会在这个目录上下文中工作。",
+    workspaceInvalid: "无法使用这个目录，请选择一个可访问的文件夹。",
+    workspaceSelectionFailed: "工作区启动失败，请重新选择目录。",
+    workspaceSelectionUnavailable: "当前桌面环境不支持工作区选择。",
+    runnerShutdownIncomplete: "旧工作区仍在关闭，请稍后重试。",
     switchLanguage: "Switch to English",
     authRequired: "Codex 登录已失效，请在 Codex 中重新登录后再试。",
     codexMissing: "找不到 Codex，请检查本机 CLI 安装后重启 Corax。",
@@ -103,6 +110,17 @@ const messages = {
   "en-US": {
     localVersion: "0.1 · local",
     localWorkspace: "Local workspace",
+    chooseWorkspace: "Choose workspace",
+    chooseWorkspaceHero: "Choose a workspace to start",
+    chooseWorkspaceDescription: "Codex will work in the directory you choose.",
+    workspaceInvalid:
+      "That directory is unavailable. Choose an accessible folder.",
+    workspaceSelectionFailed:
+      "The workspace could not start. Choose a directory again.",
+    workspaceSelectionUnavailable:
+      "Workspace selection is unavailable in this desktop environment.",
+    runnerShutdownIncomplete:
+      "The previous workspace is still closing. Try again shortly.",
     switchLanguage: "切换到中文",
     authRequired: "Sign in to Codex again, then retry.",
     codexMissing:

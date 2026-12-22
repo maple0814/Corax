@@ -40,6 +40,12 @@ pub fn publish(app: &AppHandle) {
     }
 }
 
+pub fn clear(app: &AppHandle) {
+    if let Ok(mut guard) = app.state::<StartupFailure>().0.lock() {
+        *guard = None;
+    }
+}
+
 pub fn watch(app: AppHandle, stderr: ChildStderr) {
     std::thread::spawn(move || {
         for line in BufReader::new(stderr).lines().map_while(Result::ok) {

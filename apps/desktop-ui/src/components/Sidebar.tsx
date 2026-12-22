@@ -4,7 +4,7 @@ import type { Preferences, Workspace } from "../app/workbench.js";
 import { Icon, BrandMark } from "./Icon.js";
 
 type SidebarProps = Preferences & {
-  workspace: Workspace;
+  workspace?: Workspace;
   conversation: ConversationUiState;
   open: boolean;
   compact: boolean;
@@ -12,6 +12,8 @@ type SidebarProps = Preferences & {
   onNew: () => void;
   onSearch: () => void;
   onSettings: () => void;
+  onSelectWorkspace: () => void;
+  workspaceSelecting: boolean;
   busy: boolean;
 };
 
@@ -24,6 +26,8 @@ export function Sidebar({
   onNew,
   onSearch,
   onSettings,
+  onSelectWorkspace,
+  workspaceSelecting,
   busy,
   t,
   toggleLanguage,
@@ -86,11 +90,32 @@ export function Sidebar({
             <div className="sidebar-section-heading">
               <span>{t("projects")}</span>
             </div>
-            <div className="project-row is-active">
-              <Icon name="folder" size={15} />
-              <span title={workspace.path}>{workspace.name}</span>
-              <i aria-hidden="true" />
-            </div>
+            {workspace ? (
+              <button
+                className="project-row is-active"
+                type="button"
+                onClick={onSelectWorkspace}
+                disabled={workspaceSelecting || busy}
+                title={workspace.path}
+              >
+                <Icon name="folder" size={15} />
+                <span>{workspace.name}</span>
+                <i aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                className="workspace-picker-button"
+                type="button"
+                onClick={onSelectWorkspace}
+                disabled={workspaceSelecting}
+              >
+                <Icon name="folder" size={15} />
+                <span>
+                  {workspaceSelecting ? t("connecting") : t("chooseWorkspace")}
+                </span>
+                <Icon name="right" size={14} />
+              </button>
+            )}
           </div>
           <div className="sidebar-section sidebar-threads">
             <div className="sidebar-section-heading">

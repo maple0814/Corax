@@ -13,7 +13,7 @@ import { Icon } from "./Icon.js";
 
 type Props = Preferences & {
   conversation: ConversationUiState;
-  workspace: Workspace;
+  workspace?: Workspace;
   runnerReady: boolean;
   busy: boolean;
   canStop: boolean;
@@ -213,7 +213,7 @@ function EmptyConversation({
   workspace,
 }: {
   t: Preferences["t"];
-  workspace: Workspace;
+  workspace?: Workspace;
 }): ReactElement {
   return (
     <div className="empty-conversation empty-state">
@@ -221,13 +221,17 @@ function EmptyConversation({
         <span className="empty-orb" aria-hidden="true" /> Corax · Codex
       </div>
       <h1>
-        {t("heroBefore")}
-        <span className="workspace-inline-name" title={workspace.path}>
-          {workspace.name}
-        </span>
-        {t("heroAfter")}
+        {workspace ? t("heroBefore") : t("chooseWorkspaceHero")}
+        {workspace && (
+          <span className="workspace-inline-name" title={workspace.path}>
+            {workspace.name}
+          </span>
+        )}
+        {workspace && t("heroAfter")}
       </h1>
-      <p>{t("emptyDescription")}</p>
+      <p>
+        {workspace ? t("emptyDescription") : t("chooseWorkspaceDescription")}
+      </p>
     </div>
   );
 }

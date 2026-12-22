@@ -191,6 +191,14 @@ runner.exited
 
 **验收**：320 / 768 / 1440px 下输入、语言、侧栏和发送操作可达；空会话与首轮后的布局位置正确，长工作区名不挤出控件。验证查找、提示词、主题切换、中英文、输入法、停止两阶段、错误重连、活动展开、两轮流式消息、关窗和重启。执行工程质量门禁并在 `docs/acceptance/0.1/` 单独记录本轮结果。
 
+### Task 4.2：工作区选择与目录绑定对话
+
+**范围**：参考 OmO 的项目入口，在左侧提供 macOS/Windows 原生目录选择器。选择目录后，以该目录重新启动 Corax-owned Runner，并只允许在对应 Codex workspace 中创建 thread 和发送消息。切换目录时关闭旧 session、清空未持久化 UI 状态并使用新 Runner，不复用旧 workspace 的 thread。
+
+**不做**：不保存最近目录、不实现项目历史和多 workspace 持久化、不读取目录内容、不把动态 cwd 做成未经验证的 Runner command、不增加 Web 或移动端目录选择器。`CORAX_WORKSPACE` 仅用于隔离原生 smoke，普通开发启动不再回退到项目根目录。
+
+**验收**：未选择目录时发送入口禁用；选择目录后 bootstrap、session.started 和 `thread/start.cwd` 均为规范化目录；切换第二个目录后旧会话不串线；取消、非法目录和 Runner 重启失败均 fail closed；目录选择和 Runner 进程清理在 macOS/Windows 共用同一 Tauri command 路径。决策记录见 [0008](./decisions/0008-workspace-selection-and-runner-restart.md)。
+
 ### Task 5：0.1 证据和发布检查
 
 必须为 20.2 的验收矩阵生成 `docs/acceptance/0.1/` 证据索引。每项记录采用 `check_id / requirement / command_or_manual_steps / environment_and_version / expected_result / observed_result / evidence_path_or_hash / status` 字段；状态只能是 `pass`、`fail`、`blocked` 或 `not_run`。不得把源码存在或命令未运行记为 `pass`。

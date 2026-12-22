@@ -25,6 +25,9 @@ export function useConversation() {
   );
   const [runnerState, setRunnerState] = useState<RunnerState>("connecting");
   const [failure, setFailure] = useState<TranslationKey>();
+  const [workspaceFailure, setWorkspaceFailure] = useState<TranslationKey>();
+  const [workspaceSelecting, setWorkspaceSelecting] = useState(false);
+  const workspaceSelectionInFlight = useRef(false);
   const [workspace, setWorkspace] = useState<string>();
   const [codexVersion, setCodexVersion] = useState<string>();
   const instance = useRef<string | undefined>(undefined);
@@ -72,6 +75,7 @@ export function useConversation() {
       setWorkspace(runner.workspace);
       setCodexVersion(runner.codexVersion);
       setFailure(undefined);
+      setWorkspaceFailure(undefined);
     });
     const startupFailure = () => {
       const code = document.documentElement.dataset.coraxFailure;
@@ -94,6 +98,43 @@ export function useConversation() {
     setFailure(undefined);
     runner.disconnect();
     void connect();
+  }, [connect, runner]);
+  const selectWorkspace = useCallback(async (): Promise<boolean> => {
+    if (workspaceSelectionInFlight.current) return false;
+    workspaceSelectionInFlight.current = true;
+    setWorkspaceSelecting(true);
+    setWorkspaceFailure(undefined);
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke<string>("choose_workspace");
+      runner.disconnect();
+      dispatch({ type: "runner_changed" });
+      setWorkspace(undefined);
+      setCodexVersion(undefined);
+      await connect();
+      return true;
+    } catch (error) {
+      const code =
+        typeof error === "string"
+          ? error
+          : error instanceof Error
+            ? error.message
+            : "";
+      if (code !== "workspace_selection_cancelled")
+        setWorkspaceFailure(
+          code === "workspace_invalid"
+            ? "workspaceInvalid"
+            : code === "runner_shutdown_incomplete"
+              ? "runnerShutdownIncomplete"
+              : code === "workspace_selection_unavailable"
+                ? "workspaceSelectionUnavailable"
+                : "workspaceSelectionFailed",
+        );
+      return false;
+    } finally {
+      workspaceSelectionInFlight.current = false;
+      setWorkspaceSelecting(false);
+    }
   }, [connect, runner]);
   const invokeCommand = useCallback(
     async (commandType: RunnerCommandType, command: CoraxCommand) => {
@@ -125,7 +166,14 @@ export function useConversation() {
 
   const sendTurn = useCallback(
     async (text: string): Promise<void> => {
-      if (!text.trim() || isBusy || sendInFlightRef.current) return;
+      if (
+        !text.trim() ||
+        !workspace ||
+        runnerState !== "ready" ||
+        isBusy ||
+        sendInFlightRef.current
+      )
+        return;
       sendInFlightRef.current = true;
       const cleanText = text.trim();
       dispatch({
@@ -145,7 +193,7 @@ export function useConversation() {
         sendInFlightRef.current = false;
       }
     },
-    [createSession, invokeCommand, isBusy, sessionId],
+    [createSession, invokeCommand, isBusy, runnerState, sessionId, workspace],
   );
 
   const stopTurn = useCallback(async (): Promise<void> => {
@@ -174,7 +222,12 @@ export function useConversation() {
   return {
     runnerState,
     failure,
-    dismissFailure: () => setFailure(undefined),
+    workspaceFailure,
+    workspaceSelecting,
+    dismissFailure: () => {
+      setFailure(undefined);
+      setWorkspaceFailure(undefined);
+    },
     workspace,
     codexVersion,
     conversation,
@@ -186,6 +239,7 @@ export function useConversation() {
     sendTurn,
     stopTurn,
     reconnect,
+    selectWorkspace,
     newConversation,
   };
 }

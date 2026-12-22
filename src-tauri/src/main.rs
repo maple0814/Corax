@@ -2,16 +2,17 @@
 mod desktop_smoke;
 #[cfg(debug_assertions)]
 mod runner_diagnostic;
+use rfd::FileDialog;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
-use tauri::{Manager, RunEvent};
+use tauri::{AppHandle, Manager, RunEvent, State};
 
 struct RunnerProcess(Mutex<Option<Child>>);
 
-fn stop_runner(state: &RunnerProcess) {
+fn stop_runner(state: &RunnerProcess) -> bool {
     let mut guard = match state.0.lock() {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
@@ -28,13 +29,17 @@ fn stop_runner(state: &RunnerProcess) {
                             "Corax Runner exited without confirming clean shutdown: {status}"
                         );
                     }
-                    return;
+                    return status.success();
                 }
                 Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(50)),
                 Ok(None) => break,
                 Err(error) => {
                     eprintln!("Could not verify Corax Runner exit: {error}");
-                    return;
+                    if matches!(child.try_wait(), Ok(None)) {
+                        let _ = child.kill();
+                    }
+                    let _ = child.wait();
+                    return false;
                 }
             }
         }
@@ -45,7 +50,86 @@ fn stop_runner(state: &RunnerProcess) {
             let _ = child.kill();
         }
         let _ = child.wait();
+        false
+    } else {
+        true
     }
+}
+
+fn project_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("Tauri crate must live under the Corax project root")
+        .to_path_buf()
+}
+
+fn start_runner(app: &AppHandle, state: &RunnerProcess, workspace: PathBuf) -> Result<(), String> {
+    #[cfg(not(debug_assertions))]
+    let _ = app;
+    let project_root = project_root();
+    let mut command = Command::new("node");
+    command
+        .arg("--import")
+        .arg(project_root.join("node_modules/tsx/dist/loader.mjs"))
+        .arg(project_root.join("apps/runner/src/main.ts"))
+        .args(["--serve", "--supervised", "--workspace"])
+        .arg(workspace)
+        .current_dir(&project_root)
+        .env("CORAX_MODE", "dev-isolated")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    #[cfg(all(debug_assertions, feature = "desktop-smoke"))]
+    command
+        .arg("--instance-id")
+        .arg(std::env::var("CORAX_SMOKE_INSTANCE").map_err(|_| "smoke instance required")?);
+    let mut child = command
+        .spawn()
+        .map_err(|_| "runner_start_failed".to_string())?;
+    #[cfg(debug_assertions)]
+    let stderr = child.stderr.take();
+    let mut guard = match state.0.lock() {
+        Ok(guard) => guard,
+        Err(_) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err("runner_state_poisoned".to_string());
+        }
+    };
+    *guard = Some(child);
+    drop(guard);
+    #[cfg(debug_assertions)]
+    if let Some(stderr) = stderr {
+        runner_diagnostic::clear(app);
+        runner_diagnostic::watch(app.clone(), stderr);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn choose_workspace(app: AppHandle, state: State<'_, RunnerProcess>) -> Result<String, String> {
+    if !cfg!(debug_assertions) {
+        return Err("workspace_selection_unavailable".to_string());
+    }
+    let Some(selected) = FileDialog::new().pick_folder() else {
+        return Err("workspace_selection_cancelled".to_string());
+    };
+    let workspace = selected
+        .canonicalize()
+        .map_err(|_| "workspace_invalid".to_string())?;
+    if !workspace.is_dir() {
+        return Err("workspace_invalid".to_string());
+    }
+    if !stop_runner(&state) {
+        return Err("runner_shutdown_incomplete".to_string());
+    }
+    start_runner(&app, &state, workspace.clone())?;
+    Ok(workspace.to_string_lossy().into_owned())
 }
 
 fn main() {
@@ -62,49 +146,23 @@ fn main() {
     let builder = desktop_smoke::install(builder);
     builder
         .manage(RunnerProcess(Mutex::new(None)))
+        .invoke_handler(tauri::generate_handler![choose_workspace])
         .setup(|app| {
-            if cfg!(debug_assertions) {
-                let project_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                    .parent()
-                    .expect("Tauri crate must live under the Corax project root")
-                    .to_path_buf();
-                let workspace = std::env::var("CORAX_WORKSPACE")
-                    .unwrap_or_else(|_| project_root.to_string_lossy().into_owned());
-                let mut command = Command::new("node");
-                command
-                    .arg("--import")
-                    .arg(project_root.join("node_modules/tsx/dist/loader.mjs"))
-                    .arg(project_root.join("apps/runner/src/main.ts"))
-                    .args(["--serve", "--supervised", "--workspace"])
-                    .arg(workspace)
-                    .current_dir(&project_root)
-                    .env("CORAX_MODE", "dev-isolated")
-                    .stdin(Stdio::piped())
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::piped());
-                #[cfg(unix)]
-                {
-                    use std::os::unix::process::CommandExt;
-                    command.process_group(0);
+            #[cfg(not(all(debug_assertions, feature = "desktop-smoke")))]
+            let _ = app;
+            #[cfg(all(debug_assertions, feature = "desktop-smoke"))]
+            {
+                let workspace = PathBuf::from(
+                    std::env::var("CORAX_WORKSPACE").map_err(|_| "smoke workspace required")?,
+                )
+                .canonicalize()
+                .map_err(|_| "smoke workspace missing")?;
+                if !workspace.is_dir() {
+                    return Err("smoke workspace missing".into());
                 }
-                #[cfg(all(debug_assertions, feature = "desktop-smoke"))]
-                command
-                    .arg("--instance-id")
-                    .arg(std::env::var("CORAX_SMOKE_INSTANCE").expect("smoke instance required"));
-                let child = command
-                    .spawn()
-                    .map_err(|error| Box::new(error) as Box<dyn std::error::Error>)?;
-                #[cfg(debug_assertions)]
-                let child = {
-                    let mut child = child;
-                    if let Some(stderr) = child.stderr.take() {
-                        runner_diagnostic::watch(app.handle().clone(), stderr);
-                    }
-                    child
-                };
                 let state = app.state::<RunnerProcess>();
-                let mut guard = state.0.lock().map_err(|error| error.to_string())?;
-                *guard = Some(child);
+                start_runner(app.handle(), &state, workspace)
+                    .map_err(|error| -> Box<dyn std::error::Error> { error.into() })?;
             }
             Ok(())
         })

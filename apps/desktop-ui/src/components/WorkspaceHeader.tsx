@@ -4,7 +4,7 @@ import type { Connection, Preferences, Workspace } from "../app/workbench.js";
 import { Icon } from "./Icon.js";
 
 type Props = Preferences & {
-  workspace: Workspace;
+  workspace?: Workspace;
   connection: Connection;
   conversation: ConversationUiState;
   sidebarOpen: boolean;
@@ -39,7 +39,7 @@ export function WorkspaceHeader({
         <div className="workspace-breadcrumb">
           <span>{t("conversation")}</span>
           <Icon name="right" size={13} />
-          <strong>{workspace.name}</strong>
+          <strong>{workspace?.name ?? t("chooseWorkspace")}</strong>
           <span className="breadcrumb-dot" aria-hidden="true" />
           <span className="breadcrumb-status">Codex</span>
         </div>
@@ -81,14 +81,18 @@ export function WorkspaceHeader({
         </div>
       </div>
       <div className="workspace-subbar">
-        <span className="workspace-path">
-          <Icon name="folder" size={14} /> <code>{workspace.path}</code>
-        </span>
+        {workspace ? (
+          <span className="workspace-path">
+            <Icon name="folder" size={14} /> <code>{workspace.path}</code>
+          </span>
+        ) : (
+          <span className="workspace-path">{t("chooseWorkspace")}</span>
+        )}
         <span className="subbar-separator" aria-hidden="true">
           ·
         </span>
         <span>{t("codexReadOnly")}</span>
-        {workspace.version && (
+        {workspace?.version && (
           <>
             <span className="subbar-separator" aria-hidden="true">
               ·

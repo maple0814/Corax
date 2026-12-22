@@ -25,10 +25,7 @@ function systemTheme(): "light" | "dark" {
 const compactNavigationQuery = "(max-width: 899px)";
 
 function compactNavigation(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    window.matchMedia(compactNavigationQuery).matches
-  );
+  return typeof window !== "undefined" && window.innerWidth <= 899;
 }
 
 function App(): ReactElement {
@@ -51,6 +48,8 @@ function App(): ReactElement {
   const {
     runnerState,
     failure,
+    workspaceFailure,
+    workspaceSelecting,
     dismissFailure,
     dispatch,
     workspace: selectedWorkspace,
@@ -63,13 +62,18 @@ function App(): ReactElement {
     sendTurn,
     stopTurn,
     reconnect,
+    selectWorkspace,
     newConversation,
   } = conversationApi;
   const workspace = useMemo(
-    () => workspaceInfo(selectedWorkspace ?? t("localWorkspace"), codexVersion),
-    [codexVersion, selectedWorkspace, t],
+    () =>
+      selectedWorkspace
+        ? workspaceInfo(selectedWorkspace, codexVersion)
+        : undefined,
+    [codexVersion, selectedWorkspace],
   );
   const connection = connectionInfo(runnerState, conversation);
+  const runnerReady = runnerState === "ready" && Boolean(workspace);
   const resolvedTheme = theme === "system" ? systemAppearance : theme;
   const closeSidebar = useCallback((): void => {
     setSidebarOpen(false);
@@ -109,8 +113,9 @@ function App(): ReactElement {
   useEffect(() => {
     const query = window.matchMedia(compactNavigationQuery);
     const updateCompactNavigation = (): void => {
-      setIsCompact(query.matches);
-      if (query.matches) {
+      const isCompactNavigation = window.innerWidth <= 899;
+      setIsCompact(isCompactNavigation);
+      if (isCompactNavigation) {
         setSidebarOpen(false);
         requestAnimationFrame(() =>
           document
@@ -121,7 +126,14 @@ function App(): ReactElement {
     };
     updateCompactNavigation();
     query.addEventListener("change", updateCompactNavigation);
-    return () => query.removeEventListener("change", updateCompactNavigation);
+    window.addEventListener("resize", updateCompactNavigation);
+    const resizeObserver = new ResizeObserver(updateCompactNavigation);
+    resizeObserver.observe(document.documentElement);
+    return () => {
+      query.removeEventListener("change", updateCompactNavigation);
+      window.removeEventListener("resize", updateCompactNavigation);
+      resizeObserver.disconnect();
+    };
   }, []);
   useEffect(() => {
     const query = window.matchMedia("(prefers-color-scheme: light)");
@@ -193,7 +205,9 @@ function App(): ReactElement {
           onSearch: showSearch,
           compact: isCompact,
           onSettings: () => setSettingsOpen(true),
-          busy: isBusy,
+          onSelectWorkspace: () => void selectWorkspace(),
+          workspaceSelecting,
+          busy: isBusy || workspaceSelecting,
         }}
       />
       {isCompact && sidebarOpen && (
@@ -222,13 +236,13 @@ function App(): ReactElement {
             onSearch: showSearch,
           }}
         />
-        {(conversation.error || failure) && (
+        {(conversation.error || workspaceFailure || (workspace && failure)) && (
           <div className="error-banner" role="alert">
             <Icon name="activity" size={16} />
             <span>
               {conversation.error
                 ? t(conversation.error)
-                : t(failure ?? "commandFailed")}
+                : t(workspaceFailure ?? failure ?? "commandFailed")}
             </span>
             <button
               type="button"
@@ -252,8 +266,8 @@ function App(): ReactElement {
               setLanguage((value) => (value === "zh-CN" ? "en-US" : "zh-CN")),
             conversation,
             workspace,
-            runnerReady: runnerState === "ready",
-            busy: isBusy,
+            runnerReady,
+            busy: isBusy || workspaceSelecting,
             canStop,
             draft,
             setDraft,
@@ -268,7 +282,7 @@ function App(): ReactElement {
             searchQuery: searchOpen ? searchQuery : "",
             searchOpen,
             onSearchChange: setSearchQuery,
-            promptDisabled: runnerState !== "ready" || isBusy,
+            promptDisabled: !runnerReady || isBusy || workspaceSelecting,
           }}
         />
         <ActivityDrawer
@@ -309,7 +323,7 @@ function App(): ReactElement {
               <button
                 type="button"
                 key={key}
-                disabled={runnerState !== "ready" || isBusy}
+                disabled={!runnerReady || isBusy || workspaceSelecting}
                 onClick={() => {
                   setPromptOpen(false);
                   void sendTurn(t(key));
