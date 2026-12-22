@@ -73,6 +73,14 @@ function commandFingerprint(command: CoraxCommand): string {
     case "session.close":
       canonical = JSON.stringify([command.type, command.sessionId]);
       break;
+    case "approval.respond":
+      canonical = JSON.stringify([
+        command.type,
+        command.sessionId,
+        command.approvalId,
+        command.decision,
+      ]);
+      break;
   }
   return createHash("sha256").update(canonical, "utf8").digest("hex");
 }

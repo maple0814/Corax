@@ -150,7 +150,7 @@ async function runWindow(
     const reason = /^CORAX_WINDOW_REASON (.+)$/.exec(line)?.[1];
     if (reason) console.log(scenario, "reason", reason);
     const stage =
-      /^CORAX_WINDOW (ready|width320|width768|width1440|first|second|stopping|restart|passed|failed|close_failed)$/.exec(
+      /^CORAX_WINDOW (ready|width320|width768|width1440|first|second|stopping|approval|restart|passed|failed|close_failed)$/.exec(
         line,
       )?.[1];
     if (stage) {

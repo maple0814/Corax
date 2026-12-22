@@ -68,6 +68,7 @@ function App(): ReactElement {
     setDraft,
     sendTurn,
     stopTurn,
+    respondToApproval,
     reconnect,
     selectWorkspace,
     newConversation,
@@ -297,6 +298,7 @@ function App(): ReactElement {
                 modelSelection,
                 setModelSelection,
                 stopTurn,
+                respondToApproval,
                 onPrompts: () => setPromptOpen((value) => !value),
                 promptsOpen: promptOpen,
                 onClearSearch: () => {

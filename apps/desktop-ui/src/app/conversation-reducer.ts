@@ -55,6 +55,25 @@ function remember(
   return [...values, value].slice(-limit);
 }
 
+function approvalIdFromEvent(event: CoraxEvent): string | undefined {
+  return typeof event.payload.approvalId === "string"
+    ? event.payload.approvalId
+    : undefined;
+}
+
+function upsertApproval(
+  approvals: ConversationUiState["approvals"],
+  approval: ConversationUiState["approvals"][number],
+): ConversationUiState["approvals"] {
+  const index = approvals.findIndex(
+    (candidate) => candidate.approvalId === approval.approvalId,
+  );
+  if (index < 0) return [approval, ...approvals].slice(0, 32);
+  return approvals.map((candidate, candidateIndex) =>
+    candidateIndex === index ? approval : candidate,
+  );
+}
+
 function resetConversation(
   state: ConversationUiState,
   retireSessionId = state.sessionId,
@@ -96,16 +115,35 @@ function applyEvent(
     event.type === "turn.completed" ||
     event.type === "turn.interrupted" ||
     event.type === "turn.failed";
-  if (event.turnId && state.settledTurnIds.includes(event.turnId))
+  const isApprovalEvent =
+    event.type === "approval.requested" || event.type === "approval.resolved";
+  const approvalId = isApprovalEvent ? approvalIdFromEvent(event) : undefined;
+  const knownApproval = approvalId
+    ? state.approvals.some((approval) => approval.approvalId === approvalId)
+    : false;
+  if (
+    event.turnId &&
+    state.settledTurnIds.includes(event.turnId) &&
+    !(isApprovalEvent && knownApproval)
+  )
+    return recorded;
+  if (
+    isApprovalEvent &&
+    !knownApproval &&
+    event.type === "approval.requested" &&
+    event.turnId !== state.turnId
+  )
     return recorded;
   if (
     event.turnId &&
     state.turnId &&
     event.turnId !== state.turnId &&
+    (!isApprovalEvent || !knownApproval || isTerminalEvent) &&
     (isTerminalEvent ||
       event.type === "turn.started" ||
       event.type === "turn.interrupt_requested" ||
-      event.type === "message.delta")
+      event.type === "message.delta" ||
+      isApprovalEvent)
   )
     return recorded;
 
@@ -113,7 +151,10 @@ function applyEvent(
     ...state,
     sessionId: state.sessionId ?? event.sessionId,
     threadId: event.threadId ?? state.threadId,
-    turnId: event.turnId ?? state.turnId,
+    turnId:
+      event.type === "approval.resolved"
+        ? state.turnId
+        : (event.turnId ?? state.turnId),
     lastSequence: recorded.lastSequence,
     seenEventIds: recorded.seenEventIds,
   };
@@ -230,6 +271,70 @@ function applyEvent(
       event.occurredAt,
     );
   }
+  if (event.type === "approval.requested") {
+    const payload = event.payload;
+    const approval = {
+      approvalId: String(payload.approvalId),
+      kind: payload.kind as ConversationUiState["approvals"][number]["kind"],
+      status: "requested" as const,
+      canAccept: payload.canAccept === true,
+      occurredAt: String(payload.occurredAt),
+      expiresAt: String(payload.expiresAt),
+      ...(typeof payload.command === "string"
+        ? { command: payload.command }
+        : {}),
+      ...(typeof payload.cwd === "string" ? { cwd: payload.cwd } : {}),
+      ...(typeof payload.target === "string" ? { target: payload.target } : {}),
+      ...(typeof payload.reason === "string" ? { reason: payload.reason } : {}),
+      responseState: "idle" as const,
+    };
+    return withActivity(
+      {
+        ...tracked,
+        approvals: upsertApproval(tracked.approvals, approval),
+      },
+      event.eventId,
+      "approvalRequested",
+      "approvalNeedsDecision",
+      event.occurredAt,
+    );
+  }
+  if (event.type === "approval.resolved") {
+    if (!approvalId || !knownApproval) return recorded;
+    const existing = tracked.approvals.find(
+      (candidate) => candidate.approvalId === approvalId,
+    );
+    if (!existing) return recorded;
+    const decision =
+      payloadDecision(event.payload.decision) ?? existing.decision;
+    const status = event.payload
+      .status as ConversationUiState["approvals"][number]["status"];
+    const label =
+      decision === "cancel" ? "approvalCancelled" : "approvalResolved";
+    const detail =
+      decision === "accept"
+        ? "approvalAccepted"
+        : decision === "decline"
+          ? "approvalDeclined"
+          : decision === "cancel"
+            ? "approvalCancelledDetail"
+            : "approvalFinalized";
+    return withActivity(
+      {
+        ...tracked,
+        approvals: upsertApproval(tracked.approvals, {
+          ...existing,
+          status,
+          ...(decision ? { decision } : {}),
+          responseState: "idle",
+        }),
+      },
+      event.eventId,
+      label,
+      detail,
+      event.occurredAt,
+    );
+  }
   if (event.type === "runner.error" || event.type === "runner.exited") {
     const active = ACTIVE_TURN_STATUSES.has(tracked.turnStatus);
     return withActivity(
@@ -280,6 +385,42 @@ function reduceConversation(
       messages: [...state.messages, action.message],
       turnStatus: "starting",
       error: undefined,
+    };
+  }
+  if (action.type === "approval_response_requested") {
+    return {
+      ...state,
+      approvals: state.approvals.map((approval) =>
+        approval.approvalId === action.approvalId &&
+        approval.status === "requested"
+          ? { ...approval, responseState: "sending", decision: action.decision }
+          : approval,
+      ),
+    };
+  }
+  if (action.type === "approval_response_result") {
+    if (action.result.ok) return state;
+    return {
+      ...state,
+      approvals: state.approvals.map((approval) =>
+        approval.approvalId === action.approvalId &&
+        approval.status === "requested"
+          ? { ...approval, responseState: "failed" }
+          : approval,
+      ),
+      error: failureKey(action.result.error?.code),
+    };
+  }
+  if (action.type === "approval_response_transport_failed") {
+    return {
+      ...state,
+      approvals: state.approvals.map((approval) =>
+        approval.approvalId === action.approvalId &&
+        approval.status === "requested"
+          ? { ...approval, responseState: "unknown" }
+          : approval,
+      ),
+      error: action.message,
     };
   }
   if (action.type === "runner_event") return applyEvent(state, action.event);
@@ -414,11 +555,21 @@ function reduceConversation(
     };
   }
 
+  if (commandType === "approval.respond") return state;
+
   if (commandType === "session.close" && result.ok)
     return resetConversation(state, result.sessionId ?? state.sessionId);
 
   if (!result.ok) return { ...state, error: failureKey(result.error?.code) };
   return state;
+}
+
+function payloadDecision(
+  value: unknown,
+): "accept" | "decline" | "cancel" | undefined {
+  return value === "accept" || value === "decline" || value === "cancel"
+    ? value
+    : undefined;
 }
 
 export function conversationReducer(

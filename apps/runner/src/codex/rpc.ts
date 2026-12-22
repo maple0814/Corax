@@ -46,6 +46,11 @@ export type CodexNotification = {
   method: string;
   params: Record<string, unknown>;
 };
+export type CodexServerRequest = {
+  id: number | string;
+  method: string;
+  params: Record<string, unknown>;
+};
 export type RpcResponse = {
   id: number;
   result?: Record<string, unknown>;
@@ -54,7 +59,7 @@ export type RpcResponse = {
 type RpcFrame =
   | { kind: "response"; value: RpcResponse }
   | { kind: "notification"; value: CodexNotification }
-  | { kind: "request"; id: number | string };
+  | { kind: "request"; value: CodexServerRequest };
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -84,8 +89,13 @@ export function decodeRpc(line: string): RpcFrame | undefined {
       return undefined;
     if (id !== undefined)
       return (typeof id === "number" && Number.isSafeInteger(id)) ||
-        (typeof id === "string" && id.length <= 128)
-        ? { kind: "request", id }
+        (typeof id === "string" && id.length > 0 && id.length <= 128)
+        ? params !== undefined && !isRecord(params)
+          ? undefined
+          : {
+              kind: "request",
+              value: { id, method, params: params ?? {} },
+            }
         : undefined;
     if (params != null && !isRecord(params)) return undefined;
     return { kind: "notification", value: { method, params: params ?? {} } };

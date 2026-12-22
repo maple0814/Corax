@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import type {
+  ApprovalDecision,
   CoraxCommand,
   ModelOption,
   ModelSelection,
@@ -256,6 +257,31 @@ export function useConversation() {
     stopInFlight.current = false;
   }, [canStop, invokeCommand, sessionId, turnId]);
 
+  const respondToApproval = useCallback(
+    async (approvalId: string, decision: ApprovalDecision): Promise<void> => {
+      if (!sessionId) return;
+      dispatch({ type: "approval_response_requested", approvalId, decision });
+      try {
+        const result = await runner.command({
+          type: "approval.respond",
+          sessionId,
+          approvalId,
+          decision,
+        });
+        dispatch({ type: "approval_response_result", approvalId, result });
+      } catch {
+        // A response may have reached Codex before the socket failed. Keep the
+        // approval unresolved until the authoritative approval event arrives.
+        dispatch({
+          type: "approval_response_transport_failed",
+          approvalId,
+          message: "approvalResponseUnknown",
+        });
+      }
+    },
+    [runner, sessionId],
+  );
+
   const newConversation = useCallback(async (): Promise<void> => {
     if (isBusy) return;
     if (sessionId) {
@@ -291,6 +317,7 @@ export function useConversation() {
     draft,
     setDraft,
     sendTurn,
+    respondToApproval,
     stopTurn,
     reconnect,
     selectWorkspace,

@@ -94,6 +94,27 @@ const messages = {
     itemCompleted: "任务项已完成",
     codexNotification: "收到 Codex 通知",
     activityEmpty: "还没有运行记录",
+    approvalRequested: "需要审批",
+    approvalNeedsDecision: "Codex 正在等待你的决定",
+    approvalResolved: "审批已处理",
+    approvalAccepted: "已允许这一次请求",
+    approvalDeclined: "已拒绝这一次请求",
+    approvalCancelled: "审批已取消",
+    approvalCancelledDetail: "回合将以中断状态结束",
+    approvalFinalized: "请求已进入终态",
+    approvalCommand: "命令请求",
+    approvalFileChange: "文件变更请求",
+    approvalTarget: "目标",
+    approvalCommandText: "命令",
+    approvalWorkingDirectory: "工作目录",
+    approvalReason: "原因",
+    approvalAllow: "允许一次",
+    approvalDecline: "拒绝",
+    approvalCancel: "取消回合",
+    approvalSending: "正在发送决定…",
+    approvalResponseUnknown: "决定发送状态待确认，请勿重复点击",
+    approvalResponseFailed: "决定未能送达，请重试",
+    approvalExpired: "审批已过期",
     you: "你",
     codex: "Codex",
     corax: "Corax",
@@ -220,6 +241,28 @@ const messages = {
     itemCompleted: "Item completed",
     codexNotification: "Received a Codex notification",
     activityEmpty: "No activity yet",
+    approvalRequested: "Approval required",
+    approvalNeedsDecision: "Codex is waiting for your decision",
+    approvalResolved: "Approval handled",
+    approvalAccepted: "Allowed for this request",
+    approvalDeclined: "Declined for this request",
+    approvalCancelled: "Approval cancelled",
+    approvalCancelledDetail: "The turn will finish as interrupted",
+    approvalFinalized: "The request reached a terminal state",
+    approvalCommand: "Command request",
+    approvalFileChange: "File change request",
+    approvalTarget: "Target",
+    approvalCommandText: "Command",
+    approvalWorkingDirectory: "Working directory",
+    approvalReason: "Reason",
+    approvalAllow: "Allow once",
+    approvalDecline: "Decline",
+    approvalCancel: "Cancel turn",
+    approvalSending: "Sending decision…",
+    approvalResponseUnknown:
+      "Decision delivery is unconfirmed. Do not click again",
+    approvalResponseFailed: "The decision was not delivered. Retry",
+    approvalExpired: "Approval expired",
     you: "You",
     codex: "Codex",
     corax: "Corax",
@@ -285,6 +328,10 @@ export function failureKey(code: unknown): TranslationKey {
     case "session_create_uncertain":
     case "turn_state_unknown":
       return "sendUnknown";
+    case "approval_response_failed":
+      return "approvalResponseFailed";
+    case "approval_already_resolved":
+      return "approvalFinalized";
     default:
       return "commandFailed";
   }

@@ -36,6 +36,13 @@ while IFS= read -r line; do
       elif [ "$CORAX_APP_SERVER_TEST_MODE" = "collision" ]; then
         printf '%s\\n' '{"id":1,"method":"item/commandExecution/requestApproval","params":{}}'
         printf '%s\\n' '{"id":1,"result":{"userAgent":"codex/0.177.4"}}'
+      elif [ "$CORAX_APP_SERVER_TEST_MODE" = "request" ]; then
+        printf '%s\\n' '{"jsonrpc":"2.0","id":42,"method":"item/fileChange/requestApproval","params":{"threadId":"probe-thread","turnId":"probe-turn","itemId":"probe-item","startedAtMs":1}}'
+        printf '%s\\n' '{"jsonrpc":"2.0","id":1,"result":{"userAgent":"codex/0.177.4"}}'
+      elif [ "$CORAX_APP_SERVER_TEST_MODE" = "duplicate_request" ]; then
+        printf '%s\\n' '{"jsonrpc":"2.0","id":42,"method":"item/fileChange/requestApproval","params":{"threadId":"probe-thread","turnId":"probe-turn","itemId":"probe-item","startedAtMs":1}}'
+        printf '%s\\n' '{"jsonrpc":"2.0","id":42,"method":"item/fileChange/requestApproval","params":{"threadId":"probe-thread","turnId":"probe-turn","itemId":"probe-item","startedAtMs":1}}'
+        printf '%s\\n' '{"jsonrpc":"2.0","id":1,"result":{"userAgent":"codex/0.177.4"}}'
       elif [ "$CORAX_APP_SERVER_TEST_MODE" = "auth" ]; then
         printf '%s\\n' '{"id":1,"error":{"code":401,"message":"unauthorized fixture-private-detail"}}'
       elif [ "$CORAX_APP_SERVER_TEST_MODE" = "initialize_error" ]; then
@@ -281,6 +288,64 @@ test("server request with a colliding ID is rejected without accepting an approv
     await codex.startThread(fake.root);
     assert.equal(codex.identity?.version, "0.177.4");
     assert.match(readFileSync(capture, "utf8"), /"error":\{"code":-32601/);
+  } finally {
+    await codex.stop();
+    rmSync(fake.root, { recursive: true, force: true });
+  }
+});
+
+test("preserves a server request method, params, and ID for the matching response", async () => {
+  const fake = makeFakeCodex();
+  const codex = new CodexAppServer({
+    cwd: fake.root,
+    executable: fake.executable,
+    env: { PATH: process.env.PATH, CORAX_APP_SERVER_TEST_MODE: "request" },
+  });
+  let request:
+    | { id: number | string; method: string; params: Record<string, unknown> }
+    | undefined;
+  codex.on("request", (value) => {
+    request = value;
+    codex.respondToServerRequest(value.id, { decision: "decline" });
+  });
+  try {
+    await codex.start();
+    await codex.startThread(fake.root);
+    assert.deepEqual(request, {
+      id: 42,
+      method: "item/fileChange/requestApproval",
+      params: {
+        threadId: "probe-thread",
+        turnId: "probe-turn",
+        itemId: "probe-item",
+        startedAtMs: 1,
+      },
+    });
+  } finally {
+    await codex.stop();
+    rmSync(fake.root, { recursive: true, force: true });
+  }
+});
+
+test("rejects a duplicate unresolved server request ID without emitting it twice", async () => {
+  const fake = makeFakeCodex();
+  const capture = join(fake.root, "capture");
+  const codex = new CodexAppServer({
+    cwd: fake.root,
+    executable: fake.executable,
+    env: {
+      PATH: process.env.PATH,
+      CORAX_APP_SERVER_TEST_MODE: "duplicate_request",
+      CORAX_CAPTURE_PATH: capture,
+    },
+  });
+  let requests = 0;
+  codex.on("request", () => {
+    requests += 1;
+  });
+  try {
+    await codex.start();
+    assert.equal(requests, 1);
   } finally {
     await codex.stop();
     rmSync(fake.root, { recursive: true, force: true });

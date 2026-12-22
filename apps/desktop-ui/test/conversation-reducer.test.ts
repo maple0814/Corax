@@ -267,3 +267,93 @@ test("a new Runner starts with an independent sequence, without replaying an unc
   assert.equal(state.sessionId, undefined);
   assert.equal(state.lastSequence, 0);
 });
+
+test("keeps a Codex approval pending until the authoritative resolved event", () => {
+  let state = beginTurn();
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(1, "turn.started", { turnId: "turn-1" }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(2, "approval.requested", {
+      turnId: "turn-1",
+      itemId: "item-1",
+      payload: {
+        approvalId: "approval-1",
+        kind: "command",
+        status: "requested",
+        canAccept: true,
+        occurredAt,
+        expiresAt: "2026-12-21T02:05:00.000Z",
+        command: "printf safe",
+        cwd: "/workspace",
+      },
+    }),
+  });
+  assert.equal(state.approvals[0]?.status, "requested");
+
+  state = conversationReducer(state, {
+    type: "approval_response_requested",
+    approvalId: "approval-1",
+    decision: "accept",
+  });
+  assert.equal(state.approvals[0]?.responseState, "sending");
+  assert.equal(state.approvals[0]?.status, "requested");
+
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(3, "approval.resolved", {
+      turnId: "turn-1",
+      itemId: "item-1",
+      payload: {
+        approvalId: "approval-1",
+        kind: "command",
+        status: "responded",
+        canAccept: true,
+        occurredAt,
+        expiresAt: "2026-12-21T02:05:00.000Z",
+        decision: "accept",
+      },
+    }),
+  });
+  assert.equal(state.approvals[0]?.status, "responded");
+  assert.equal(state.approvals[0]?.decision, "accept");
+  assert.equal(state.approvals[0]?.responseState, "idle");
+});
+
+test("does not turn an approval transport failure into a decline", () => {
+  let state = beginTurn();
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(1, "turn.started", { turnId: "turn-1" }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(2, "approval.requested", {
+      turnId: "turn-1",
+      itemId: "item-1",
+      payload: {
+        approvalId: "approval-1",
+        kind: "file_change",
+        status: "requested",
+        canAccept: false,
+        occurredAt,
+        expiresAt: "2026-12-21T02:05:00.000Z",
+      },
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "approval_response_requested",
+    approvalId: "approval-1",
+    decision: "decline",
+  });
+  state = conversationReducer(state, {
+    type: "approval_response_transport_failed",
+    approvalId: "approval-1",
+    message: "approvalResponseUnknown",
+  });
+  assert.equal(state.approvals[0]?.status, "requested");
+  assert.equal(state.approvals[0]?.decision, "decline");
+  assert.equal(state.approvals[0]?.responseState, "unknown");
+});

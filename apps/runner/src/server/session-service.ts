@@ -6,12 +6,14 @@ import {
   extractString,
   type CodexAppServerPort,
   type CodexNotification,
+  type CodexServerRequest,
 } from "../codex/app-server.js";
 import { redactSensitiveText } from "../security/redaction.js";
 import type { CoraxCommand, ModelOption } from "../protocol/envelope.js";
 import { readGitBranch } from "../workspace/git-branch.js";
 import { TurnService } from "./turn-service.js";
 import type { Session, SessionEventSink } from "./session-state.js";
+import { ApprovalService } from "./approval-service.js";
 
 function resultError(
   code: string,
@@ -24,6 +26,7 @@ export class SessionService {
   private readonly sessions = new Map<string, Session>();
   private readonly queues = new Map<string, Promise<void>>();
   private readonly turns: TurnService;
+  private readonly approvals: ApprovalService;
   private creating = false;
   private draining = false;
   private catalog?: Promise<ModelOption[]>;
@@ -56,11 +59,16 @@ export class SessionService {
       for (const session of active) {
         if (
           session.activeTurnId &&
-          session.status === "running" &&
+          (session.status === "running" ||
+            session.status === "interrupt_requested") &&
           !attempted.has(session.activeTurnId)
         ) {
           attempted.add(session.activeTurnId);
-          void this.turns.interrupt(session);
+          const approvalCancelled = this.approvals.cancelPendingForTurn(
+            session,
+            session.activeTurnId,
+          );
+          if (!approvalCancelled) void this.turns.interrupt(session);
         }
       }
       await new Promise((resolve) => setTimeout(resolve, 25));
@@ -73,6 +81,7 @@ export class SessionService {
     private readonly emit: SessionEventSink,
   ) {
     this.turns = new TurnService(codex, emit);
+    this.approvals = new ApprovalService(codex, emit);
   }
 
   async execute(command: CoraxCommand): Promise<Record<string, unknown>> {
@@ -115,8 +124,24 @@ export class SessionService {
         }
         return await this.turns.start(session, command.text, selection);
       }
-      if (command.type === "turn.interrupt")
+      if (command.type === "approval.respond")
+        return this.approvals.respond(
+          session,
+          command.approvalId,
+          command.decision,
+        );
+      if (command.type === "turn.interrupt") {
+        if (
+          session.activeTurnId &&
+          this.approvals.cancelPendingForTurn(session, session.activeTurnId)
+        )
+          return {
+            ok: true,
+            sessionId: session.id,
+            turnId: session.activeTurnId,
+          };
         return await this.turns.interrupt(session);
+      }
       if (command.type === "session.status") {
         return {
           ok: true,
@@ -139,6 +164,7 @@ export class SessionService {
         );
       }
       session.status = "closed";
+      this.approvals.clearForSession(session.id);
       this.sessions.delete(session.id);
       return { ok: true, sessionId: session.id };
     });
@@ -151,7 +177,24 @@ export class SessionService {
     const session = [...this.sessions.values()].find(
       (candidate) => candidate.threadId === threadId,
     );
-    if (session) this.turns.handleNotification(session, notification);
+    if (session) {
+      if (notification.method === "turn/completed") {
+        const turn = extractRecord(notification.params, "turn");
+        const turnId =
+          extractString(notification.params, ["turnId"]) ??
+          extractString(turn, ["id"]);
+        if (turnId) this.approvals.settleTurn(session.id, turnId);
+      }
+      this.turns.handleNotification(session, notification);
+    }
+  }
+
+  handleServerRequest(request: CodexServerRequest): void {
+    const threadId = extractString(request.params, ["threadId"]);
+    const session = [...this.sessions.values()].find(
+      (candidate) => candidate.threadId === threadId,
+    );
+    this.approvals.handleRequest(session, request);
   }
 
   handleDiagnostic(diagnostic: Record<string, unknown>): void {
@@ -163,6 +206,7 @@ export class SessionService {
   }
 
   handleExit(exit: Record<string, unknown>, stderrPresent: boolean): void {
+    this.approvals.clearAll();
     const exitDetails = {
       exitCode: typeof exit.code === "number" ? exit.code : null,
       signal: typeof exit.signal === "string" ? exit.signal : null,

@@ -9,6 +9,25 @@ export * from "./composer.js";
 export const CORAX_PROTOCOL_VERSION = 1 as const;
 export const MAX_COMMAND_TEXT_BYTES = 64 * 1024;
 export const MAX_PROTOCOL_ID_LENGTH = 128;
+export const MAX_APPROVAL_TEXT_LENGTH = 8_192;
+
+export type ApprovalKind = "command" | "file_change";
+export type ApprovalDecision = "accept" | "decline" | "cancel";
+export type ApprovalStatus =
+  "requested" | "responded" | "expired" | "cancelled" | "failed";
+export type ApprovalEventPayload = {
+  approvalId: string;
+  kind: ApprovalKind;
+  status: ApprovalStatus;
+  canAccept: boolean;
+  occurredAt: string;
+  expiresAt: string;
+  decision?: ApprovalDecision;
+  command?: string;
+  cwd?: string;
+  target?: string;
+  reason?: string;
+};
 
 export type CoraxEventType =
   | "runner.ready"
@@ -24,7 +43,9 @@ export type CoraxEventType =
   | "message.delta"
   | "item.started"
   | "item.completed"
-  | "codex.notification";
+  | "codex.notification"
+  | "approval.requested"
+  | "approval.resolved";
 
 export type CoraxEvent = {
   version: typeof CORAX_PROTOCOL_VERSION;
@@ -50,6 +71,12 @@ export type CoraxCommand =
       selection?: ModelSelection;
     }
   | { type: "turn.interrupt"; sessionId: string }
+  | {
+      type: "approval.respond";
+      sessionId: string;
+      approvalId: string;
+      decision: ApprovalDecision;
+    }
   | { type: "session.status"; sessionId: string }
   | { type: "session.close"; sessionId: string };
 
@@ -91,6 +118,8 @@ const EVENT_TYPES = new Set<CoraxEventType>([
   "item.started",
   "item.completed",
   "codex.notification",
+  "approval.requested",
+  "approval.resolved",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -129,6 +158,16 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
           key === "text" ||
           key === "selection",
       )
+    );
+  }
+  if (value.type === "approval.respond") {
+    return (
+      isIdentifier(value.sessionId) &&
+      isIdentifier(value.approvalId) &&
+      (value.decision === "accept" ||
+        value.decision === "decline" ||
+        value.decision === "cancel") &&
+      Object.keys(value).length === 4
     );
   }
   return (
@@ -181,7 +220,74 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
     return false;
   if (value.turnId !== undefined && !isIdentifier(value.turnId)) return false;
   if (value.itemId !== undefined && !isIdentifier(value.itemId)) return false;
-  return isRecord(value.payload);
+  if (!isRecord(value.payload)) return false;
+  if (
+    value.type === "approval.requested" ||
+    value.type === "approval.resolved"
+  ) {
+    return isApprovalEventPayload(value.payload, value.type);
+  }
+  return true;
+}
+
+export function isApprovalEventPayload(
+  value: unknown,
+  eventType?: "approval.requested" | "approval.resolved",
+): value is ApprovalEventPayload {
+  if (
+    !isRecord(value) ||
+    !isIdentifier(value.approvalId) ||
+    (value.kind !== "command" && value.kind !== "file_change") ||
+    (value.status !== "requested" &&
+      value.status !== "responded" &&
+      value.status !== "expired" &&
+      value.status !== "cancelled" &&
+      value.status !== "failed") ||
+    typeof value.canAccept !== "boolean" ||
+    typeof value.occurredAt !== "string" ||
+    Number.isNaN(Date.parse(value.occurredAt)) ||
+    typeof value.expiresAt !== "string" ||
+    Number.isNaN(Date.parse(value.expiresAt))
+  )
+    return false;
+  if (
+    value.decision !== undefined &&
+    value.decision !== "accept" &&
+    value.decision !== "decline" &&
+    value.decision !== "cancel"
+  )
+    return false;
+  for (const field of ["command", "cwd", "target", "reason"]) {
+    if (
+      value[field] !== undefined &&
+      (typeof value[field] !== "string" ||
+        value[field].length > MAX_APPROVAL_TEXT_LENGTH)
+    )
+      return false;
+  }
+  if (eventType === "approval.requested" && value.status !== "requested")
+    return false;
+  if (
+    eventType === "approval.resolved" &&
+    (value.status === "requested" ||
+      (value.status === "responded" && value.decision === undefined))
+  )
+    return false;
+  return Object.keys(value).every((key) =>
+    [
+      "approvalId",
+      "kind",
+      "status",
+      "canAccept",
+      "occurredAt",
+      "expiresAt",
+      "decision",
+      "command",
+      "cwd",
+      "target",
+      "reason",
+    ].includes(key),
+  );
 }
 
 export function isCoraxCommandResultEnvelope(

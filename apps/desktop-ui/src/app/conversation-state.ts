@@ -1,4 +1,10 @@
-import type { CoraxCommandResultEnvelope, CoraxEvent } from "@corax/protocol";
+import type {
+  ApprovalDecision,
+  ApprovalKind,
+  ApprovalStatus,
+  CoraxCommandResultEnvelope,
+  CoraxEvent,
+} from "@corax/protocol";
 import type { TranslationKey } from "../i18n/index.js";
 
 export type TurnUiStatus =
@@ -26,6 +32,23 @@ export type ConversationActivity = {
   occurredAt: string;
 };
 
+export type ApprovalResponseState = "idle" | "sending" | "unknown" | "failed";
+
+export type ConversationApproval = {
+  approvalId: string;
+  kind: ApprovalKind;
+  status: ApprovalStatus;
+  canAccept: boolean;
+  occurredAt: string;
+  expiresAt: string;
+  decision?: ApprovalDecision;
+  command?: string;
+  cwd?: string;
+  target?: string;
+  reason?: string;
+  responseState: ApprovalResponseState;
+};
+
 export type ConversationUiState = {
   sessionId?: string;
   threadId?: string;
@@ -34,6 +57,7 @@ export type ConversationUiState = {
   sessionCreationUnknown: boolean;
   messages: ConversationMessage[];
   activities: ConversationActivity[];
+  approvals: ConversationApproval[];
   error?: TranslationKey;
   lastSequence: number;
   seenEventIds: string[];
@@ -42,7 +66,11 @@ export type ConversationUiState = {
 };
 
 export type RunnerCommandType =
-  "session.create" | "turn.send" | "turn.interrupt" | "session.close";
+  | "session.create"
+  | "turn.send"
+  | "turn.interrupt"
+  | "approval.respond"
+  | "session.close";
 
 export type ConversationAction =
   | { type: "send_requested"; message: ConversationMessage }
@@ -57,6 +85,21 @@ export type ConversationAction =
       commandType: RunnerCommandType;
       message: TranslationKey;
     }
+  | {
+      type: "approval_response_requested";
+      approvalId: string;
+      decision: ApprovalDecision;
+    }
+  | {
+      type: "approval_response_result";
+      approvalId: string;
+      result: CoraxCommandResultEnvelope;
+    }
+  | {
+      type: "approval_response_transport_failed";
+      approvalId: string;
+      message: TranslationKey;
+    }
   | { type: "runner_changed" }
   | { type: "clear_error" }
   | { type: "reset" };
@@ -66,6 +109,7 @@ export const initialConversationState: ConversationUiState = {
   sessionCreationUnknown: false,
   messages: [],
   activities: [],
+  approvals: [],
   lastSequence: 0,
   seenEventIds: [],
   retiredSessionIds: [],

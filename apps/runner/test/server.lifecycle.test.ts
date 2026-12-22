@@ -21,6 +21,7 @@ import {
   CodexRpcError,
   type CodexAppServerPort,
   type CodexNotification,
+  type CodexServerRequest,
 } from "../src/codex/app-server.js";
 import { createDevInstance, updateAsset } from "../src/isolation/manifest.js";
 import type { AssetManifestWriter } from "../src/server/runner-assets.js";
@@ -53,6 +54,15 @@ class FakeCodex extends EventEmitter implements CodexAppServerPort {
   turnStarts = 0;
   interruptCalls = 0;
   stopCalls = 0;
+  serverResponses: Array<{
+    id: number | string;
+    result: Record<string, unknown>;
+  }> = [];
+  serverRejections: Array<{
+    id: number | string;
+    code: number;
+    message: string;
+  }> = [];
   models: ModelOption[] = [];
   selections: (ModelSelection | undefined)[] = [];
   failStartTurn: "before_accept" | "after_accept" | "rpc_reject" | undefined;
@@ -105,6 +115,21 @@ class FakeCodex extends EventEmitter implements CodexAppServerPort {
     if (this.failInterrupt) throw new Error("fake interrupt request failed");
   }
 
+  respondToServerRequest(
+    id: number | string,
+    result: Record<string, unknown>,
+  ): void {
+    this.serverResponses.push({ id, result });
+  }
+
+  rejectServerRequest(
+    id: number | string,
+    code = -32601,
+    message = "Unsupported request",
+  ): void {
+    this.serverRejections.push({ id, code, message });
+  }
+
   async stop(): Promise<boolean> {
     this.stopCalls += 1;
     return this.stopResult;
@@ -112,6 +137,10 @@ class FakeCodex extends EventEmitter implements CodexAppServerPort {
 
   emitNotification(method: string, params: Record<string, unknown>): void {
     this.emit("notification", { method, params } satisfies CodexNotification);
+  }
+
+  emitServerRequest(request: CodexServerRequest): void {
+    this.emit("request", request);
   }
 }
 
@@ -314,6 +343,203 @@ test("session.started records only the selected workspace and current conversati
     assert.equal(snapshot?.conversation?.sessionId, session.sessionId);
     assert.equal(snapshot?.conversation?.threadId, session.threadId);
     assert.equal(snapshot?.conversation?.provenance, "corax-session-thread");
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("approval responses are bound to the active thread, turn, and item", async () => {
+  const fixture = await openFixture();
+  try {
+    const session = await sendCommand(fixture, "approval-session", {
+      type: "session.create",
+    });
+    const turn = await sendCommand(fixture, "approval-turn", {
+      type: "turn.send",
+      sessionId: session.sessionId!,
+      text: "perform the isolated approved operation",
+    });
+    const approvalEventPromise = waitForMessage(
+      fixture.socket,
+      (message) =>
+        message.kind === "event" &&
+        (message.event as { type?: string } | undefined)?.type ===
+          "approval.requested",
+    );
+    fixture.codex.emitServerRequest({
+      id: 41,
+      method: "item/commandExecution/requestApproval",
+      params: {
+        threadId: session.threadId,
+        turnId: turn.turnId,
+        itemId: "item-approval-1",
+        startedAtMs: Date.now(),
+        kind: "command",
+        command: "printf CORAX_APPROVAL_PROBE > corax-approval-probe.txt",
+        cwd: fixture.workspace,
+        environmentId: "local",
+        availableDecisions: ["accept", "decline", "cancel"],
+        proposedExecpolicyAmendment: ["not-applied-by-one-time-accept"],
+      },
+    });
+    const approvalEvent = await approvalEventPromise;
+    const approval = (
+      approvalEvent.event as { payload: Record<string, unknown> }
+    ).payload;
+    assert.equal(approval.kind, "command");
+    assert.equal(approval.canAccept, true);
+    assert.equal(
+      approval.command,
+      "printf CORAX_APPROVAL_PROBE > corax-approval-probe.txt",
+    );
+    assert.equal(approval.cwd, fixture.workspace);
+
+    const resolvedPromise = waitForMessage(
+      fixture.socket,
+      (message) =>
+        message.kind === "event" &&
+        (message.event as { type?: string } | undefined)?.type ===
+          "approval.resolved",
+    );
+    const response = await sendCommand(fixture, "approval-accept", {
+      type: "approval.respond",
+      sessionId: session.sessionId!,
+      approvalId: approval.approvalId as string,
+      decision: "accept",
+    });
+    assert.equal(response.ok, true);
+    assert.deepEqual(fixture.codex.serverResponses, [
+      { id: 41, result: { decision: "accept" } },
+    ]);
+    const resolved = await resolvedPromise;
+    assert.equal(
+      (resolved.event as { payload: Record<string, unknown> }).payload.decision,
+      "accept",
+    );
+
+    const replay = await sendCommand(fixture, "approval-second-decision", {
+      type: "approval.respond",
+      sessionId: session.sessionId!,
+      approvalId: approval.approvalId as string,
+      decision: "decline",
+    });
+    assert.equal(replay.error?.code, "approval_already_resolved");
+    assert.equal(fixture.codex.serverResponses.length, 1);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("terminal turns expire unresolved approvals without sending a late RPC response", async () => {
+  const fixture = await openFixture();
+  try {
+    const session = await sendCommand(fixture, "approval-terminal-session", {
+      type: "session.create",
+    });
+    const turn = await sendCommand(fixture, "approval-terminal-turn", {
+      type: "turn.send",
+      sessionId: session.sessionId!,
+      text: "wait for a terminal approval race",
+    });
+    const requested = waitForMessage(
+      fixture.socket,
+      (message) =>
+        message.kind === "event" &&
+        (message.event as { type?: string } | undefined)?.type ===
+          "approval.requested",
+    );
+    fixture.codex.emitServerRequest({
+      id: 77,
+      method: "item/fileChange/requestApproval",
+      params: {
+        threadId: session.threadId,
+        turnId: turn.turnId,
+        itemId: "item-terminal-race",
+        startedAtMs: Date.now(),
+        grantRoot: null,
+      },
+    });
+    await requested;
+    const resolved = waitForMessage(
+      fixture.socket,
+      (message) =>
+        message.kind === "event" &&
+        (message.event as { type?: string } | undefined)?.type ===
+          "approval.resolved",
+    );
+    fixture.codex.emitNotification("turn/completed", {
+      threadId: session.threadId,
+      turnId: turn.turnId,
+      turn: { id: turn.turnId, status: "completed" },
+    });
+    const terminalApproval = await resolved;
+    const payload = (
+      terminalApproval.event as { payload: Record<string, unknown> }
+    ).payload;
+    assert.equal(payload.status, "expired");
+    assert.equal(fixture.codex.serverResponses.length, 0);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test("approvals outside the active turn and unsupported roots fail closed", async () => {
+  const fixture = await openFixture();
+  try {
+    const session = await sendCommand(fixture, "approval-invalid-session", {
+      type: "session.create",
+    });
+    const turn = await sendCommand(fixture, "approval-invalid-turn", {
+      type: "turn.send",
+      sessionId: session.sessionId!,
+      text: "wait for an approval",
+    });
+    fixture.codex.emitServerRequest({
+      id: "approval-root",
+      method: "item/fileChange/requestApproval",
+      params: {
+        threadId: session.threadId,
+        turnId: turn.turnId,
+        itemId: "item-file-1",
+        startedAtMs: Date.now(),
+        grantRoot: "/outside/workspace",
+      },
+    });
+    const event = await waitForMessage(
+      fixture.socket,
+      (message) =>
+        message.kind === "event" &&
+        (message.event as { type?: string } | undefined)?.type ===
+          "approval.requested",
+    );
+    const payload = (event.event as { payload: Record<string, unknown> })
+      .payload;
+    assert.equal(payload.canAccept, false);
+    const denied = await sendCommand(fixture, "approval-root-accept", {
+      type: "approval.respond",
+      sessionId: session.sessionId!,
+      approvalId: payload.approvalId as string,
+      decision: "accept",
+    });
+    assert.equal(denied.error?.code, "approval_scope_not_supported");
+    assert.equal(fixture.codex.serverResponses.length, 0);
+
+    fixture.codex.emitServerRequest({
+      id: 43,
+      method: "item/fileChange/requestApproval",
+      params: {
+        threadId: "other-thread",
+        turnId: turn.turnId,
+        itemId: "item-file-2",
+        startedAtMs: Date.now(),
+      },
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.deepEqual(fixture.codex.serverRejections.at(-1), {
+      id: 43,
+      code: -32600,
+      message: "Approval does not belong to an active session",
+    });
   } finally {
     await fixture.close();
   }

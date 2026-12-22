@@ -8,9 +8,14 @@ import {
   type ReactNode,
 } from "react";
 import type { ConversationUiState } from "../app/conversation-state.js";
-import type { ModelOption, ModelSelection } from "@corax/protocol";
+import type {
+  ApprovalDecision,
+  ModelOption,
+  ModelSelection,
+} from "@corax/protocol";
 import type { Localized, Preferences, Workspace } from "../app/workbench.js";
 import { Icon } from "./Icon.js";
+import { ApprovalCard } from "./ApprovalCard.js";
 
 type Props = Preferences & {
   conversation: ConversationUiState;
@@ -25,6 +30,10 @@ type Props = Preferences & {
   modelSelection?: ModelSelection;
   setModelSelection: (selection: ModelSelection | undefined) => void;
   stopTurn: () => Promise<void>;
+  respondToApproval: (
+    approvalId: string,
+    decision: ApprovalDecision,
+  ) => Promise<void>;
   onPrompts: () => void;
   promptsOpen: boolean;
   onClearSearch: () => void;
@@ -49,6 +58,7 @@ export function ConversationView({
   modelSelection,
   setModelSelection,
   stopTurn,
+  respondToApproval,
   onPrompts,
   promptsOpen,
   onClearSearch,
@@ -98,6 +108,22 @@ export function ConversationView({
       conversation={conversation}
     />
   );
+  const approvals = conversation.approvals.slice(0, 4);
+  const approvalStack = approvals.length > 0 && (
+    <div className="approval-stack" aria-label={t("approvalRequested")}>
+      {approvals.map((approval) => (
+        <ApprovalCard
+          key={approval.approvalId}
+          t={t}
+          language={language}
+          approval={approval}
+          onDecision={(decision) =>
+            respondToApproval(approval.approvalId, decision)
+          }
+        />
+      ))}
+    </div>
+  );
   return (
     <div className="conversation-pane">
       {searchOpen && (
@@ -121,6 +147,7 @@ export function ConversationView({
       {empty && !query ? (
         <div className="empty-stage">
           <EmptyConversation t={t} workspace={workspace} />
+          {approvalStack}
           {composer}
         </div>
       ) : (
@@ -212,6 +239,7 @@ export function ConversationView({
               {t("jumpToLatest")}
             </button>
           )}
+          {approvalStack}
           {composer}
         </>
       )}

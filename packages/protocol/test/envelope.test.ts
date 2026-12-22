@@ -132,3 +132,71 @@ test("bounds model selection and keeps it inside the turn command", () => {
     false,
   );
 });
+
+test("accepts only bounded approval response commands and approval events", () => {
+  assert.equal(
+    isCoraxCommand({
+      type: "approval.respond",
+      sessionId: "session-1",
+      approvalId: "approval-1",
+      decision: "decline",
+    }),
+    true,
+  );
+  assert.equal(
+    isCoraxCommand({
+      type: "approval.respond",
+      sessionId: "session-1",
+      approvalId: "approval-1",
+      decision: "acceptForSession",
+    }),
+    false,
+  );
+  assert.equal(
+    isCoraxCommand({
+      type: "approval.respond",
+      sessionId: "session-1",
+      approvalId: "approval-1",
+      decision: "accept",
+      extra: true,
+    }),
+    false,
+  );
+  const event = {
+    version: 1,
+    eventId: "event-approval",
+    seq: 1,
+    type: "approval.requested",
+    sessionId: "session-1",
+    threadId: "thread-1",
+    turnId: "turn-1",
+    itemId: "item-1",
+    occurredAt: "2026-12-22T00:00:00.000Z",
+    payload: {
+      approvalId: "approval-1",
+      kind: "command",
+      status: "requested",
+      canAccept: true,
+      occurredAt: "2026-12-22T00:00:00.000Z",
+      expiresAt: "2026-12-22T00:05:00.000Z",
+      command: "printf safe",
+      cwd: "/workspace",
+    },
+  };
+  assert.equal(isCoraxEvent(event), true);
+  assert.equal(
+    isCoraxEvent({
+      ...event,
+      payload: { ...event.payload, command: "x".repeat(9_000) },
+    }),
+    false,
+  );
+  assert.equal(
+    isCoraxEvent({
+      ...event,
+      type: "approval.resolved",
+      payload: { ...event.payload, status: "responded", decision: "accept" },
+    }),
+    true,
+  );
+});

@@ -16,6 +16,7 @@ import {
   CodexRpcError,
   decodeRpc,
   extractRecord,
+  type CodexServerRequest,
   type RpcResponse,
 } from "./rpc.js";
 export {
@@ -24,8 +25,13 @@ export {
   extractRecord,
   extractString,
   type CodexNotification,
+  type CodexServerRequest,
 } from "./rpc.js";
 export type { AppServerIdentity } from "./process-tree.js";
+
+function serverRequestKey(id: number | string): string {
+  return `${typeof id}:${String(id)}`;
+}
 
 type Pending = {
   resolve: (result: RpcResponse) => void;
@@ -40,6 +46,7 @@ export class CodexAppServer extends EventEmitter {
   private group: Member[] = [];
   private nextRequestId = 1;
   private readonly pending = new Map<number, Pending>();
+  private readonly serverRequests = new Map<string, CodexServerRequest>();
   private hasStderr = false;
   private initialized = false;
   private stopPromise?: Promise<boolean>;
@@ -180,6 +187,27 @@ export class CodexAppServer extends EventEmitter {
     await this.request("turn/interrupt", { threadId, turnId });
   }
 
+  respondToServerRequest(
+    id: number | string,
+    result: Record<string, unknown>,
+  ): void {
+    const key = serverRequestKey(id);
+    if (!this.serverRequests.delete(key))
+      throw new CodexFailure("codex_protocol_error");
+    this.write({ jsonrpc: "2.0", id, result });
+  }
+
+  rejectServerRequest(
+    id: number | string,
+    code = -32601,
+    message = "Unsupported request",
+  ): void {
+    const key = serverRequestKey(id);
+    if (!this.serverRequests.delete(key))
+      throw new CodexFailure("codex_protocol_error");
+    this.write({ jsonrpc: "2.0", id, error: { code, message } });
+  }
+
   stop(): Promise<boolean> {
     this.initialized = false;
     this.stopPromise ??=
@@ -218,6 +246,7 @@ export class CodexAppServer extends EventEmitter {
     child.on("error", disconnected);
     child.on("exit", (code, signal) => {
       this.initialized = false;
+      this.serverRequests.clear();
       disconnected();
       child.stdout.destroy();
       child.stderr.destroy();
@@ -239,11 +268,24 @@ export class CodexAppServer extends EventEmitter {
     }
     if (frame.kind === "request") {
       try {
-        this.write({
-          jsonrpc: "2.0",
-          id: frame.id,
-          error: { code: -32601, message: "Unsupported request" },
-        });
+        const key = serverRequestKey(frame.value.id);
+        if (this.serverRequests.has(key) || this.serverRequests.size >= 64) {
+          this.write({
+            jsonrpc: "2.0",
+            id: frame.value.id,
+            error: {
+              code: -32600,
+              message: "Invalid or duplicate server request",
+            },
+          });
+          return;
+        }
+        this.serverRequests.set(key, frame.value);
+        if (this.listenerCount("request") === 0) {
+          this.rejectServerRequest(frame.value.id);
+          return;
+        }
+        this.emit("request", frame.value);
       } catch {
         this.protocolFailure();
       }
@@ -317,6 +359,8 @@ export type CodexAppServerPort = Pick<EventEmitter, "on"> &
     | "stop"
     | "identity"
     | "stderrText"
+    | "respondToServerRequest"
+    | "rejectServerRequest"
   >;
 
 export { safeEnvironment } from "./environment.js";

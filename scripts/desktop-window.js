@@ -351,6 +351,31 @@
         request.turnId === stopped.turnId &&
           request.seq < stopped.seq &&
           ofType("turn.failed").length === 0,
+        "stop_order_invalid",
+      );
+
+      await stage("approval");
+      await send(
+        "Create corax-approval-ui-smoke.txt in the current workspace with exactly CORAX_APPROVAL_UI_SMOKE, then stop. Do not run commands or read outside this workspace.",
+      );
+      await wait(() => select(".approval-card.is-pending"), 50000);
+      check(
+        select(".approval-action-decline:enabled") &&
+          select(".approval-action-cancel:enabled"),
+        "approval_actions_missing",
+      );
+      select(".approval-action-decline").click();
+      await wait(
+        () =>
+          ofType("approval.resolved").length === 1 &&
+          select(".approval-card.is-resolved") &&
+          ofType("turn.completed").length === 3 &&
+          select("textarea:enabled"),
+        50000,
+      );
+      check(
+        select(".approval-card").textContent.includes("已拒绝这一次请求"),
+        "approval_decline_not_visible",
       );
     }
     const [session] = ofType("session.started");
@@ -358,16 +383,19 @@
       ofType("session.started").length === 1 &&
         session.threadId &&
         session.sessionId,
+      "session_identity_invalid",
     );
     check(
       events.every(
         (e) =>
           e.sessionId === session.sessionId && e.threadId === session.threadId,
       ),
+      "event_binding_invalid",
     );
     check(
       new Set(ofType("turn.completed").map((e) => e.turnId)).size ===
-        markers.length,
+        (window.__coraxRestartSmoke ? markers.length : markers.length + 1),
+      "terminal_turn_count_invalid",
     );
     location.hash = "passed";
   } catch (error) {

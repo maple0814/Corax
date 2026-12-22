@@ -44,6 +44,7 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
                     "first",
                     "second",
                     "stopping",
+                    "approval",
                     "passed",
                 ]
             };
@@ -93,7 +94,8 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
                             break;
                         }
                     }
-                    "ready" | "layout" | "first" | "second" | "stopping" | "restart" => (),
+                    "ready" | "layout" | "first" | "second" | "stopping" | "approval"
+                    | "restart" => (),
                     "passed" => {
                         passed = true;
                         break;

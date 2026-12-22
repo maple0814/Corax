@@ -85,6 +85,7 @@ export async function startRunnerServer(options: {
   codex.on("notification", (notification) =>
     sessions.handleNotification(notification),
   );
+  codex.on("request", (request) => sessions.handleServerRequest(request));
   codex.on("diagnostic", (diagnostic: Record<string, unknown>) =>
     sessions.handleDiagnostic(diagnostic),
   );
