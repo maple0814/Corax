@@ -52,9 +52,9 @@ test("approval sent before a failed terminal write recovers once as unknown, nev
       type: "approval.respond",
       sessionId,
       approvalId,
-      decision: "accept",
+      decision: "decline",
     } as const;
-    const result = await sendCommand(fixture, "accept", command);
+    const result = await sendCommand(fixture, "decline", command);
     assert.equal(result.ok, false);
     assert.equal(
       (await sendCommand(fixture, "retry", command)).error?.code,
@@ -75,7 +75,7 @@ test("approval sent before a failed terminal write recovers once as unknown, nev
       assert.equal(resolved[0].payload.status, "unknown");
       assert.equal(resolved[0].payload.decision, undefined);
       assert.deepEqual(fixture.codex.serverResponses, [
-        { id: 18, result: { decision: "accept" } },
+        { id: 18, result: { decision: "decline" } },
       ]);
     } finally {
       db.close();

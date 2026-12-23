@@ -1,0 +1,128 @@
+import { useState } from "react";
+import type { PlanView, ReviewDecision } from "@corax/protocol";
+import type { Localized } from "../../app/workbench.js";
+import "./plan.css";
+export type ReviewAction = (
+  plan: PlanView,
+  decision: ReviewDecision,
+) => Promise<boolean>;
+export function PlanReview({
+  t,
+  view,
+  disabled,
+  onReview,
+}: Localized & { view: PlanView; disabled: boolean; onReview: ReviewAction }) {
+  const [saving, setSaving] = useState(false),
+    [failed, setFailed] = useState(false);
+  const { revision: r, review } = view;
+  async function decide(decision: ReviewDecision) {
+    if (saving || disabled) return;
+    setSaving(true);
+    try {
+      setFailed(!(await onReview(view, decision)));
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <section className="plan-sheet" aria-label={t("reviewPlan")}>
+      <header>
+        <b>{t("reviewPlan")}</b>
+        <span>{review ? t(review.decision) : t("awaitingReview")}</span>
+      </header>
+      <h3>{r.draft.summary}</h3>
+      {r.draft.risks.length > 0 && (
+        <p className="plan-risk">
+          {t("planRisks")} · {r.draft.risks.join(" · ")}
+        </p>
+      )}
+      <ol>
+        {r.draft.steps.map((step) => (
+          <li key={step.stepId}>
+            <strong>{step.title}</strong>
+            <small>
+              {step.stepId} · {step.executorProfileId} ·{" "}
+              {step.allowedCapabilities
+                .map((cap) => t(cap === "create" ? "createFiles" : "readOnly"))
+                .join(" + ")}
+            </small>
+            <p>{step.description}</p>
+            {step.dependsOn.length > 0 && (
+              <p>
+                {t("planRequires")} · {step.dependsOn.join(", ")}
+              </p>
+            )}
+            <p>
+              {t("planCriteria")} · {step.acceptanceCriteria.join(" · ")}
+            </p>
+            {step.workspaceScope.length > 0 && (
+              <p>
+                {t("planScope")} · <code>{step.workspaceScope.join(", ")}</code>
+              </p>
+            )}
+            {step.expectedArtifacts.length > 0 && (
+              <p>
+                {t("planArtifacts")} ·{" "}
+                <code>{step.expectedArtifacts.join(", ")}</code>
+              </p>
+            )}
+            <small>
+              {t("planTimeout")} {step.timeout}
+              {t("secondsUnit")} · {t("planRetry")}{" "}
+              {step.retryPolicy.maxRetries}
+            </small>
+          </li>
+        ))}
+      </ol>
+      <details>
+        <summary>
+          {t("planRevision")} · {r.hash.slice(0, 12)} · {r.author}
+        </summary>
+        <p>
+          {new Date(r.createdAt).toLocaleString()} · {r.workspace}
+        </p>
+        <code>
+          {r.revisionId}
+          <br />
+          {r.hash}
+        </code>
+        {r.parentId && (
+          <p>
+            {t("planChanges")} · {r.parentId}
+            <br />
+            {r.changes.join(" · ") || "—"}
+          </p>
+        )}
+        {review && (
+          <p>
+            {t("reviewedBy")} · {new Date(review.at).toLocaleString()}
+          </p>
+        )}
+      </details>
+      {!review && !disabled && (
+        <footer>
+          {(["approved", "revision_requested", "rejected"] as const).map(
+            (decision) => (
+              <button
+                key={decision}
+                type="button"
+                disabled={saving}
+                onClick={() => void decide(decision)}
+              >
+                {t(
+                  decision === "approved"
+                    ? "approvePlan"
+                    : decision === "rejected"
+                      ? "rejectPlan"
+                      : "revisePlan",
+                )}
+              </button>
+            ),
+          )}
+        </footer>
+      )}
+      {review?.decision === "revision_requested" && <p>{t("revisionHint")}</p>}
+      {failed && <p role="alert">{t("staleReview")}</p>}
+    </section>
+  );
+}

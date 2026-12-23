@@ -92,13 +92,27 @@ export class CodexAppServer extends EventEmitter {
       throw new CodexFailure("codex_not_found");
     }
     try {
-      const child = spawn(executable, ["app-server", "--listen", "stdio://"], {
-        cwd,
-        env,
-        stdio: ["pipe", "pipe", "pipe"],
-        detached: process.platform !== "win32",
-        shell: false,
-      });
+      const child = spawn(
+        executable,
+        [
+          "app-server",
+          "--listen",
+          "stdio://",
+          "--disable",
+          "plugins",
+          "--disable",
+          "apps",
+          "--disable",
+          "skill_mcp_dependency_install",
+        ],
+        {
+          cwd,
+          env,
+          stdio: ["pipe", "pipe", "pipe"],
+          detached: process.platform !== "win32",
+          shell: false,
+        },
+      );
       this.child = child;
       this.attachStreams(child);
       if (!child.pid) await once(child, "spawn");

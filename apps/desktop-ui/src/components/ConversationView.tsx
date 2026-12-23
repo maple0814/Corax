@@ -1,3 +1,4 @@
+import { PlanReview, type ReviewAction } from "../features/plan/PlanReview.js";
 import {
   forwardRef,
   useEffect,
@@ -18,6 +19,7 @@ import { Icon } from "./Icon.js";
 import { ApprovalCard } from "./ApprovalCard.js";
 
 type Props = Preferences & {
+  reviewPlan: ReviewAction;
   conversation: ConversationUiState;
   workspace?: Workspace;
   runnerReady: boolean;
@@ -44,6 +46,7 @@ type Props = Preferences & {
 };
 
 export function ConversationView({
+  reviewPlan,
   t,
   language,
   conversation,
@@ -73,7 +76,7 @@ export function ConversationView({
   useEffect(() => {
     const node = transcriptRef.current;
     if (node && isPinned) node.scrollTop = node.scrollHeight;
-  }, [conversation.messages, isPinned]);
+  }, [conversation.messages, conversation.plans, isPinned]);
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     void sendTurn(draft);
@@ -220,6 +223,24 @@ export function ConversationView({
                     </div>
                   </article>
                 ))}
+                {!query &&
+                  conversation.plans?.map((view) => (
+                    <PlanReview
+                      key={view.revision.revisionId}
+                      t={t}
+                      view={view}
+                      disabled={
+                        busy ||
+                        !runnerReady ||
+                        !!conversation.invalidPlan ||
+                        view !== conversation.plans?.at(-1)
+                      }
+                      onReview={reviewPlan}
+                    />
+                  ))}
+                {conversation.invalidPlan && (
+                  <p role="alert">{t("invalidPlan")}</p>
+                )}
               </div>
             )}
           </div>
@@ -386,6 +407,22 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
               >
                 <Icon name="plus" size={17} />
               </button>
+              <button
+                type="button"
+                className="plan-trigger"
+                disabled={!runnerReady || busy}
+                aria-pressed={draft.startsWith("/plan ")}
+                onClick={() => {
+                  setDraft(
+                    draft.startsWith("/plan ")
+                      ? draft.slice(6)
+                      : "/plan " + draft,
+                  );
+                  if (ref && typeof ref !== "function") ref.current?.focus();
+                }}
+              >
+                {t("planMode")}
+              </button>
               <span className="composer-mode" title={t("permissionDetail")}>
                 <Icon name="shield" size={14} /> {t("readOnly")}
               </span>
@@ -496,7 +533,9 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                 <button
                   className="composer-send send-button"
                   type="submit"
-                  disabled={!runnerReady || !draft.trim()}
+                  disabled={
+                    !runnerReady || !draft.trim() || draft.trim() === "/plan"
+                  }
                 >
                   <Icon name="up" size={15} />
                   <span>{t("send")}</span>

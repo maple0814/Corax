@@ -247,7 +247,7 @@ test("a delayed deadline callback cannot let an expired approval through", () =>
     }),
   );
   now += 300_000;
-  assert.equal(service.respond(session(), id, "accept").ok, false);
+  assert.equal(service.respond(session(), id, "decline").ok, false);
   assert.deepEqual(codex.responses, [
     { id: 7, result: { decision: "decline" } },
   ]);
@@ -278,7 +278,7 @@ test("an unavailable intent prevents an approval RPC and a later retry", () => {
     }),
   );
   for (let attempt = 0; attempt < 2; attempt++)
-    assert.equal(service.respond(session(), id, "accept").ok, false);
+    assert.equal(service.respond(session(), id, "decline").ok, false);
   assert.deepEqual(codex.responses, []);
   assert.equal(codex.rejections.length, 1);
 });

@@ -1,0 +1,84 @@
+.plan-sheet {
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  padding: clamp(12px, 3vw, 22px);
+  color: var(--color-ink-soft);
+  background: var(--color-surface);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  margin: 14px 0;
+}
+.plan-sheet header,
+.plan-sheet footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.plan-sheet header {
+  justify-content: space-between;
+  color: var(--color-accent);
+}
+.plan-sheet h3,
+.plan-sheet strong {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.plan-sheet ol {
+  padding-inline-start: 22px;
+}
+.plan-sheet li {
+  border-inline-start: 1px solid var(--color-border-strong);
+  padding: 6px 0 14px 14px;
+}
+.plan-sheet li::marker {
+  font-family: var(--font-mono);
+  color: var(--color-accent);
+}
+.plan-sheet small,
+.plan-sheet details {
+  display: block;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.plan-sheet summary {
+  cursor: pointer;
+}
+.plan-sheet p {
+  margin: 5px 0;
+}
+.plan-sheet .plan-risk {
+  color: var(--color-warning);
+}
+.plan-sheet footer {
+  margin-top: 16px;
+}
+.plan-sheet button,
+.plan-trigger {
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  padding: 6px 12px;
+  background: var(--color-surface-active);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+.plan-sheet button:first-child,
+.plan-trigger[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.plan-trigger {
+  font-size: 12px;
+  padding: 3px 7px;
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .composer-leading .composer-mode {
+    font-size: 0;
+    gap: 0;
+  }
+  .composer-leading .plan-trigger {
+    padding: 3px 5px;
+  }
+}

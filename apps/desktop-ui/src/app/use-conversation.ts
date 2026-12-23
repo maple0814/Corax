@@ -296,6 +296,7 @@ export function useConversation() {
     ): Promise<void> => {
       if (
         !text.trim() ||
+        text.trim() === "/plan" ||
         !workspace ||
         conversation.historyReadOnly ||
         runnerState !== "ready" ||
@@ -404,6 +405,32 @@ export function useConversation() {
   ]);
 
   return {
+    reviewPlan: async (
+      view: import("@corax/protocol").PlanView,
+      decision: import("@corax/protocol").ReviewDecision,
+    ) => {
+      if (
+        isBusy ||
+        !sessionId ||
+        sessionId !== view.revision.sessionId ||
+        conversation.historyReadOnly
+      )
+        return false;
+      try {
+        const result = await runner.command({
+          type: "plan.review",
+          sessionId,
+          decision,
+          hash: view.revision.hash,
+          revisionId: view.revision.revisionId,
+        });
+        if (result.ok && decision === "revision_requested")
+          setDraft((previous) => previous || "/plan ");
+        return result.ok;
+      } catch {
+        return false;
+      }
+    },
     backupHistory: async () => {
       const result = await runner.command({ type: "history.backup" });
       if (!result.ok || !result.backupName) throw new Error("backup_failed");

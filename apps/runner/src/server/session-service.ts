@@ -1,3 +1,4 @@
+import { Planner } from "../orchestration/planner.js";
 import { randomUUID } from "node:crypto";
 import { loadTurnContext } from "../context/workspace-context.js";
 import { createContextSnapshot } from "../context/context-snapshot.js";
@@ -33,6 +34,7 @@ export class SessionService {
   private readonly sessions = new Map<string, Session>();
   private readonly queues = new Map<string, Promise<void>>();
   private readonly history: HistoryService;
+  private readonly planner: Planner;
   private readonly turns: TurnService;
   private readonly approvals: ApprovalService;
   private creating = false;
@@ -103,7 +105,8 @@ export class SessionService {
     private readonly store?: PersistenceStore,
   ) {
     this.history = new HistoryService(workspace, this.sessions, codex, store);
-    this.turns = new TurnService(codex, emit, state);
+    this.planner = new Planner(workspace, store, emit);
+    this.turns = new TurnService(codex, this.planner.publish, state);
     this.approvals = new ApprovalService(codex, emit, { store });
   }
 
@@ -150,6 +153,8 @@ export class SessionService {
       const session = this.sessions.get(command.sessionId);
       if (!session)
         return resultError("session_not_found", "Corax session not found");
+      if (command.type === "plan.review")
+        return this.planner.review(session, command);
       if (command.type === "turn.send") {
         const { selection } = command;
         if (selection) {
@@ -172,12 +177,32 @@ export class SessionService {
         );
         const stopped = commandUnavailable(this.state(), command.type);
         if (stopped) return stopped;
-        return this.turns.start(
+        if (
+          session.activeTurnId ||
+          session.status === "starting" ||
+          session.status === "start_unknown"
+        )
+          return this.turns.start(
+            session,
+            command.messageId ?? randomUUID(),
+            context,
+            selection,
+          );
+        this.planner.release(session.id);
+        const prepared = this.planner.prepare(session, context, selection?.id);
+        const result = await this.turns.start(
           session,
           command.messageId ?? randomUUID(),
-          context,
+          prepared,
           selection,
         );
+        if (
+          !result.ok &&
+          !session.activeTurnId &&
+          String(session.status) !== "start_unknown"
+        )
+          this.planner.release(session.id);
+        return result;
       }
       if (command.type === "approval.respond")
         return this.approvals.respond(
@@ -265,6 +290,10 @@ export class SessionService {
     const session = [...this.sessions.values()].find(
       (candidate) => candidate.threadId === threadId,
     );
+    if (session && this.planner.active(session.id)) {
+      this.codex.rejectServerRequest(request.id);
+      return;
+    }
     this.approvals.handleRequest(session, request);
   }
 

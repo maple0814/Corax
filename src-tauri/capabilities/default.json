@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Corax 0.4 desktop window permissions",
+  "description": "Corax 0.5 desktop window permissions",
   "windows": ["main"],
   "permissions": ["core:default"]
 }

@@ -1,3 +1,10 @@
+import {
+  isPlanView,
+  isReviewDecision,
+  planId,
+  digestText,
+  type ReviewDecision,
+} from "./plan.js";
 export * from "./plan.js";
 import { isContextAudit } from "./context.js";
 import { isActivityItem } from "./activity.js";
@@ -11,7 +18,7 @@ import {
   type ModelSelection,
 } from "./composer.js";
 export * from "./composer.js";
-export const CORAX_VERSION = "0.4.0" as const;
+export const CORAX_VERSION = "0.5.0" as const;
 export const CORAX_PROTOCOL_VERSION = 1 as const;
 export const MAX_COMMAND_TEXT_BYTES = 64 * 1024;
 export const MAX_PROTOCOL_ID_LENGTH = 128;
@@ -55,6 +62,9 @@ export type ApprovalEventPayload = {
 };
 
 export type CoraxEventType =
+  | "plan.revised"
+  | "plan.reviewed"
+  | "plan.invalid"
   | "runner.ready"
   | "runner.error"
   | "runner.exited"
@@ -89,6 +99,13 @@ export type CoraxEvent = {
 };
 
 export type CoraxCommand =
+  | {
+      type: "plan.review";
+      sessionId: string;
+      revisionId: string;
+      hash: string;
+      decision: ReviewDecision;
+    }
   | { type: "session.create" }
   | { type: "session.list" }
   | { type: "session.open"; sessionId: string }
@@ -147,6 +164,9 @@ export type CoraxCommandResultEnvelope = CoraxCommandResult & {
 };
 
 const EVENT_TYPES = new Set<CoraxEventType>([
+  "plan.revised",
+  "plan.reviewed",
+  "plan.invalid",
   "runner.ready",
   "runner.error",
   "runner.exited",
@@ -198,6 +218,14 @@ function isWithinTextLimit(value: string): boolean {
 
 export function isCoraxCommand(value: unknown): value is CoraxCommand {
   if (!isRecord(value) || typeof value.type !== "string") return false;
+  if (value.type === "plan.review")
+    return (
+      Object.keys(value).length === 5 &&
+      planId(value.sessionId) &&
+      planId(value.revisionId) &&
+      digestText(value.hash) &&
+      isReviewDecision(value.decision)
+    );
   if (value.type === "session.create" || value.type === "session.list")
     return Object.keys(value).length === 1;
   if (value.type === "session.open")
@@ -222,6 +250,7 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
       (value.messageId === undefined || isIdentifier(value.messageId)) &&
       typeof value.text === "string" &&
       value.text.trim().length > 0 &&
+      value.text.trim() !== "/plan" &&
       isWithinTextLimit(value.text) &&
       (value.selection === undefined || isModelSelection(value.selection)) &&
       Object.keys(value).every(
@@ -295,6 +324,14 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
   if (value.turnId !== undefined && !isIdentifier(value.turnId)) return false;
   if (value.itemId !== undefined && !isIdentifier(value.itemId)) return false;
   if (!isRecord(value.payload)) return false;
+  if (value.type === "plan.revised" || value.type === "plan.reviewed")
+    return (
+      isPlanView(value.payload) &&
+      value.payload.revision.sessionId === value.sessionId &&
+      (value.type === "plan.reviewed") === (value.payload.review !== undefined)
+    );
+  if (value.type === "plan.invalid")
+    return value.payload.code === "invalid_plan";
   if (value.type === "activity.updated")
     return (
       !!value.threadId &&

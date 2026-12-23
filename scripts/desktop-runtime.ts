@@ -21,6 +21,7 @@ import {
   CORAX_VERSION,
   CORAX_PROTOCOL_VERSION,
   isRunnerReady,
+  isPlanView,
   isCoraxCommandResultEnvelope,
   isCoraxEvent,
   type CoraxCommand,
@@ -227,6 +228,40 @@ async function check() {
         events.some((e) => e.turnId === turnId && e.type === "message.delta"),
       );
     }
+    const planned = await command({
+      type: "turn.send",
+      sessionId: id,
+      text: "/plan Create one new greeting.txt containing HELLO. Use exactly one create step followed by one dependent verification step reading greeting.txt. No tools.",
+    });
+    await until(
+      () =>
+        events.find(
+          (e) => e.turnId === planned.turnId && e.type === "turn.completed",
+        ),
+      90000,
+    );
+    const view = events.find(
+      (e) => e.turnId === planned.turnId && e.type === "plan.revised",
+    )?.payload;
+    assert(isPlanView(view));
+    assert.deepEqual(readdirSync(a), []);
+    const { revisionId, hash } = view.revision;
+    await command({
+      type: "plan.review",
+      sessionId: id,
+      revisionId,
+      hash,
+      decision: "approved",
+    });
+    assert(
+      events.some(
+        (e) =>
+          e.type === "plan.reviewed" &&
+          isPlanView(e.payload) &&
+          e.payload.review?.hash === hash,
+      ),
+    );
+    assert.deepEqual(readdirSync(a), []);
     const name = (await command({ type: "history.backup" })).backupName!;
     assert.match(name, /^backup-[a-f0-9-]+\.sqlite$/);
     const path = join(dirname(workspaceDatabasePath(projectRoot, a)), name);
@@ -271,7 +306,8 @@ async function check() {
     JSON.stringify({
       check: "desktop-runtime",
       version: CORAX_VERSION,
-      turns: 2,
+      turns: 3,
+      planReview: true,
       backup: true,
       workspaceIsolation: true,
       crashRecovery: true,

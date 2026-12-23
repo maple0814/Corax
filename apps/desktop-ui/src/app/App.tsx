@@ -292,6 +292,7 @@ function App(): ReactElement {
               </div>
             )}
             <ConversationView
+              reviewPlan={conversationApi.reviewPlan}
               {...{
                 t,
                 language,

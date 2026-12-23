@@ -1,4 +1,4 @@
-import { isContextAudit, type CoraxEvent } from "@corax/protocol";
+import { isPlanView, isContextAudit, type CoraxEvent } from "@corax/protocol";
 import { failureKey, type TranslationKey } from "../i18n/index.js";
 import {
   closeUnconfirmed,
@@ -116,6 +116,23 @@ function applyEvent(
     return state;
   if (event.seq <= state.lastSequence) return state;
   const recorded = recordEvent(state, event);
+  if (event.type === "plan.invalid") return { ...recorded, invalidPlan: true };
+  if (
+    (event.type === "plan.revised" || event.type === "plan.reviewed") &&
+    isPlanView(event.payload)
+  ) {
+    const view = event.payload;
+    return {
+      ...recorded,
+      invalidPlan: false,
+      plans: [
+        ...(state.plans ?? []).filter(
+          (p) => p.revision.revisionId !== view.revision.revisionId,
+        ),
+        view,
+      ].slice(-16),
+    };
+  }
   if (event.type === "activity.updated")
     return { ...recorded, activities: projectActivity(state, event) };
 

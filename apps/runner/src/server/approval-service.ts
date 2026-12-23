@@ -127,7 +127,7 @@ export class ApprovalService {
     const entry = {
       sessionId: session.id,
       itemKey,
-      approval: { ...decoded.value, expiresAt: now + ttl },
+      approval: { ...decoded.value, canAccept: false, expiresAt: now + ttl },
       timer: setTimeout(() => {
         try {
           this.expire(entry);

@@ -123,6 +123,8 @@ export function isPlanView(v: unknown): v is PlanView {
   const r = v.revision,
     d = v.review;
   return (
+    Object.keys(v).length === (d === undefined ? 1 : 2) &&
+    Object.keys(r).length === 9 &&
     planId(r.revisionId) &&
     (r.parentId === null || planId(r.parentId)) &&
     planId(r.sessionId) &&
@@ -135,6 +137,7 @@ export function isPlanView(v: unknown): v is PlanView {
     digestText(r.hash) &&
     (d === undefined ||
       (record(d) &&
+        Object.keys(d).length === 8 &&
         d.revisionId === r.revisionId &&
         d.sessionId === r.sessionId &&
         d.workspace === r.workspace &&

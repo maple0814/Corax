@@ -302,7 +302,7 @@ test("approval responses are bound to the active thread, turn, and item", async 
       approvalEvent.event as { payload: Record<string, unknown> }
     ).payload;
     assert.equal(approval.kind, "command");
-    assert.equal(approval.canAccept, true);
+    assert.equal(approval.canAccept, false);
     assert.equal(
       approval.command,
       "printf CORAX_APPROVAL_PROBE > corax-approval-probe.txt",
@@ -322,14 +322,26 @@ test("approval responses are bound to the active thread, turn, and item", async 
       approvalId: approval.approvalId as string,
       decision: "accept",
     });
-    assert.equal(response.ok, true);
+    assert.equal(response.error?.code, "approval_scope_not_supported");
+    assert.equal(fixture.codex.serverResponses.length, 0);
+    assert.equal(
+      (
+        await sendCommand(fixture, "decline", {
+          type: "approval.respond",
+          sessionId: session.sessionId!,
+          approvalId: approval.approvalId as string,
+          decision: "decline",
+        })
+      ).ok,
+      true,
+    );
     assert.deepEqual(fixture.codex.serverResponses, [
-      { id: 41, result: { decision: "accept" } },
+      { id: 41, result: { decision: "decline" } },
     ]);
     const resolved = await resolvedPromise;
     assert.equal(
       (resolved.event as { payload: Record<string, unknown> }).payload.decision,
-      "accept",
+      "decline",
     );
 
     const replay = await sendCommand(fixture, "approval-second-decision", {
