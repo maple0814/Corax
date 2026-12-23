@@ -1,21 +1,27 @@
 import { useState } from "react";
-import type { PlanView, ReviewDecision } from "@corax/protocol";
+import type { PlanView, ReviewDecision, RunFact } from "@corax/protocol";
 import type { Localized } from "../../app/workbench.js";
 import "./plan.css";
 export type ReviewAction = (
   plan: PlanView,
-  decision: ReviewDecision,
+  decision: ReviewDecision | "start",
 ) => Promise<boolean>;
 export function PlanReview({
   t,
   view,
   disabled,
   onReview,
-}: Localized & { view: PlanView; disabled: boolean; onReview: ReviewAction }) {
+  facts = [],
+}: Localized & {
+  facts?: RunFact[];
+  view: PlanView;
+  disabled: boolean;
+  onReview: ReviewAction;
+}) {
   const [saving, setSaving] = useState(false),
     [failed, setFailed] = useState(false);
   const { revision: r, review } = view;
-  async function decide(decision: ReviewDecision) {
+  async function decide(decision: ReviewDecision | "start") {
     if (saving || disabled) return;
     setSaving(true);
     try {
@@ -122,7 +128,33 @@ export function PlanReview({
         </footer>
       )}
       {review?.decision === "revision_requested" && <p>{t("revisionHint")}</p>}
-      {failed && <p role="alert">{t("staleReview")}</p>}
+      {review?.decision === "approved" && !disabled && !facts.length && (
+        <footer>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void decide("start")}
+          >
+            {t("runStart")}
+          </button>
+        </footer>
+      )}
+      {facts.length > 0 && (
+        <details open>
+          <summary aria-live="polite">
+            {t("runLog")} · {t(`run_${facts.at(-1)!.state}`)}
+          </summary>
+          {facts.map((f) => (
+            <p key={f.index}>
+              <code>
+                {f.index} {f.stepId} {f.model}
+              </code>{" "}
+              · {t(`run_${f.state}`)} {f.file} {f.sha256} {f.detail}
+            </p>
+          ))}
+        </details>
+      )}
+      {failed && <p role="alert">{t(review ? "runRefused" : "staleReview")}</p>}
     </section>
   );
 }

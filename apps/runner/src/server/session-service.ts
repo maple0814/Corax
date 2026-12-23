@@ -1,3 +1,5 @@
+import { Execution } from "../orchestration/execution.js";
+import { registry } from "../harness/registry.js";
 import { Planner } from "../orchestration/planner.js";
 import { randomUUID } from "node:crypto";
 import { loadTurnContext } from "../context/workspace-context.js";
@@ -35,6 +37,7 @@ export class SessionService {
   private readonly queues = new Map<string, Promise<void>>();
   private readonly history: HistoryService;
   private readonly planner: Planner;
+  private readonly execution: Execution;
   private readonly turns: TurnService;
   private readonly approvals: ApprovalService;
   private creating = false;
@@ -56,6 +59,7 @@ export class SessionService {
 
   async drain(timeoutMs: number): Promise<void> {
     this.draining = true;
+    await this.execution.stop();
     const deadline = Date.now() + timeoutMs;
     const attempted = new Set<string>();
     let interruptFailed = false;
@@ -105,7 +109,18 @@ export class SessionService {
     private readonly store?: PersistenceStore,
   ) {
     this.history = new HistoryService(workspace, this.sessions, codex, store);
-    this.planner = new Planner(workspace, store, emit);
+    const bindings = () =>
+      registry(
+        workspace,
+        codex,
+        codex.threadModel ??
+          (this.models.find((m) => m.isDefault) ?? this.models[0])?.id ??
+          "",
+      );
+    this.execution = new Execution(store, emit, bindings);
+    this.planner = new Planner(workspace, store, emit, () =>
+      bindings().map((b) => b.profile),
+    );
     this.turns = new TurnService(codex, this.planner.publish, state);
     this.approvals = new ApprovalService(codex, emit, { store });
   }
@@ -153,9 +168,15 @@ export class SessionService {
       const session = this.sessions.get(command.sessionId);
       if (!session)
         return resultError("session_not_found", "Corax session not found");
+      if (command.type === "run.start" || command.type === "run.cancel")
+        return this.execution.command(session, command);
+      if (this.execution.busy(session.id) && command.type !== "session.status")
+        return resultError("run_active", "Run is active");
       if (command.type === "plan.review")
         return this.planner.review(session, command);
       if (command.type === "turn.send") {
+        if (/^\/plan\s/.test(command.text.trim()) && !this.models.length)
+          await this.listModels();
         const { selection } = command;
         if (selection) {
           const model = this.models.find((item) => item.id === selection.id);
@@ -306,6 +327,7 @@ export class SessionService {
   }
 
   handleExit(exit: Record<string, unknown>, stderrPresent: boolean): void {
+    void this.execution.stop();
     for (const session of this.sessions.values()) this.turns.release(session);
     this.approvals.clearAll();
     if (this.draining) return;

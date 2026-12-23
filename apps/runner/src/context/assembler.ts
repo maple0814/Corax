@@ -57,7 +57,10 @@ export function assembleContext(input: ContextInput): AssembledContext {
     } else if (present) {
       const max = source === "workspace" ? 512 : 12 * 1024;
       reference[source] = "";
-      const available = contextBudget - Buffer.byteLength(render());
+      const available =
+        contextBudget -
+        (/^\/plan\s/.test(request.trim()) ? 4096 : 0) -
+        Buffer.byteLength(render());
       if ("rounds" in raw) {
         ({ content, redacted, truncated } = fitHistory(raw, max, available));
       } else {

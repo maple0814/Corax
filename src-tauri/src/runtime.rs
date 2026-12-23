@@ -89,6 +89,7 @@ pub fn command(app: &AppHandle, workspace: &Path) -> Result<(Command, Value), St
         "LANG",
         "LC_ALL",
         "CODEX_HOME",
+        "DEEPSEEK_API_KEY",
         "XDG_CONFIG_HOME",
         "XDG_DATA_HOME",
         "XDG_CACHE_HOME",

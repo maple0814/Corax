@@ -1,6 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
-import { type CoraxEvent, isCoraxEvent } from "@corax/protocol";
+import {
+  isRunFact,
+  runEnded,
+  type CoraxEvent,
+  isCoraxEvent,
+} from "@corax/protocol";
 import {
   boundedJson,
   isProcessAlive,
@@ -162,6 +167,32 @@ export class RunnerRecovery {
       lastSeqBySession.set(sessionId, event.seq);
     }
 
+    const unfinished = this.db
+      .prepare(
+        `SELECT session_id,thread_id,payload_json FROM event WHERE type='run.fact' AND seq IN (SELECT MAX(seq) FROM event WHERE type='run.fact' GROUP BY session_id,json_extract(payload_json,'$.runId'))`,
+      )
+      .all();
+    for (const row of unfinished) {
+      const fact: unknown = JSON.parse(text(row, "payload_json"));
+      if (!isRunFact(fact)) throw new Error("invalid_run_fact");
+      if (runEnded(fact)) continue;
+      const { runId, revisionId, hash, index } = fact;
+      const event = this.makeRecoveryEvent({
+        sessionId: text(row, "session_id"),
+        threadId: text(row, "thread_id"),
+        occurredAt: now,
+        type: "run.fact",
+        payload: {
+          runId,
+          revisionId,
+          hash,
+          index: index + 1,
+          state: "interrupted",
+          detail: "runner_restart",
+        },
+      });
+      this.insertRecoveryEvent(event);
+    }
     const pendingApprovals = this.db
       .prepare(
         `SELECT approval_id, session_id, thread_id, turn_id, item_id, expires_at, status

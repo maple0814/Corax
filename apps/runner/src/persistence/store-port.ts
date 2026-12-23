@@ -50,6 +50,7 @@ export type RecentHistory = {
 export type PersistenceStore = {
   readonly path: string;
   backup?(): string;
+  hasRun?(sessionId: string, revisionId: string): boolean;
   latestPlan?(
     sessionId: string,
   ): import("@corax/protocol").PlanView | undefined;

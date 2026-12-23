@@ -15,6 +15,11 @@ export type Profile = {
   harness: string;
   capabilities: readonly Capability[];
   concurrency: number;
+  provider?: string;
+  version?: string;
+  workspacePolicy?: string;
+  approvalPolicy?: string;
+  rootIdentity?: string;
 };
 export type Scope = {
   sessionId: string;
@@ -62,6 +67,13 @@ export function compilePlan(
       (!s.allowedCapabilities.includes("read") &&
         s.workspaceScope.some((path) => !s.expectedArtifacts.includes(path)))
     )
+      throw new Error("invalid_scope");
+    if (
+      profile.workspacePolicy === "exclusive-root" &&
+      s.workspaceScope.some((file) => file.includes("/"))
+    )
+      throw new Error("invalid_scope");
+    if (profile.harness === "checksum" && !s.workspaceScope.length)
       throw new Error("invalid_scope");
     for (const path of s.expectedArtifacts) {
       const key = path.normalize("NFC").toLowerCase();

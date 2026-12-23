@@ -76,7 +76,7 @@ export function ConversationView({
   useEffect(() => {
     const node = transcriptRef.current;
     if (node && isPinned) node.scrollTop = node.scrollHeight;
-  }, [conversation.messages, conversation.plans, isPinned]);
+  }, [conversation.messages, conversation.plans, conversation.facts, isPinned]);
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     void sendTurn(draft);
@@ -235,6 +235,11 @@ export function ConversationView({
                         !!conversation.invalidPlan ||
                         view !== conversation.plans?.at(-1)
                       }
+                      facts={conversation.facts?.filter(
+                        (f) =>
+                          f.revisionId === view.revision.revisionId &&
+                          f.hash === view.revision.hash,
+                      )}
                       onReview={reviewPlan}
                     />
                   ))}

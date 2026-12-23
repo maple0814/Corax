@@ -66,6 +66,13 @@ export class SqliteStore implements PersistenceStore {
       throw new Error("persistence_database_limit_invalid");
   }
 
+  hasRun(sessionId: string, revisionId: string) {
+    return !!this.db
+      .prepare(
+        "SELECT 1 FROM event WHERE session_id=? AND type='run.fact' AND json_extract(payload_json,'$.revisionId')=? LIMIT 1",
+      )
+      .get(sessionId, revisionId);
+  }
   latestPlan(sessionId: string) {
     const row = this.db
       .prepare(

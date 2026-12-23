@@ -1,3 +1,5 @@
+import { candidate } from "./candidate.js";
+import { tmpdir } from "node:os";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { EventEmitter, once } from "node:events";
 import { realpathSync } from "node:fs";
@@ -42,6 +44,10 @@ type Started = { id: string; raw: Record<string, unknown> };
 
 export class CodexAppServer extends EventEmitter {
   private child?: ChildProcessWithoutNullStreams;
+  private effectiveModel?: string;
+  get threadModel() {
+    return this.effectiveModel;
+  }
   private spawned?: AppServerIdentity;
   private group: Member[] = [];
   private nextRequestId = 1;
@@ -164,6 +170,56 @@ export class CodexAppServer extends EventEmitter {
     });
   }
 
+  async generateCandidate(prompt: string, model: string, signal: AbortSignal) {
+    this.assertReady();
+    signal.throwIfAborted();
+    const cwd = realpathSync(tmpdir());
+    if (cwd === this.spawned?.cwd) throw new Error("executor_cwd");
+    const { result } = await this.request("thread/start", {
+      cwd,
+      ephemeral: true,
+      model,
+      sandbox: "read-only",
+      approvalPolicy: "never",
+      baseInstructions:
+        "You return JSON candidate text only. Never call tools or read files.",
+      config: {
+        features: {
+          shell_tool: false,
+          apps: false,
+          plugins: false,
+          skip_host_skill_discovery: true,
+          skill_mcp_dependency_install: false,
+          multi_agent: false,
+        },
+        mcp_servers: {},
+        web_search: "disabled",
+        project_doc_max_bytes: 0,
+      },
+    });
+    const thread = extractRecord(result, "thread");
+    if (
+      !thread ||
+      typeof thread.id !== "string" ||
+      !thread.id ||
+      thread.id.length > 128
+    )
+      throw new Error("executor_thread");
+    try {
+      if (
+        result?.model !== model ||
+        result.approvalPolicy !== "never" ||
+        extractRecord(result, "sandbox")?.type !== "readOnly" ||
+        result.cwd !== cwd
+      )
+        throw new Error("executor_policy");
+      return await candidate(this, thread.id, model, prompt, signal);
+    } finally {
+      await this.request("thread/unsubscribe", { threadId: thread.id }).catch(
+        () => {},
+      );
+    }
+  }
   async matchesThreadWorkspace(
     threadId: string,
     workspace: string,
@@ -214,6 +270,13 @@ export class CodexAppServer extends EventEmitter {
   ): Promise<Started> {
     const response = await this.request(`${kind}/start`, params);
     const raw = extractRecord(response.result, kind);
+    const model = response.result?.model;
+    if (
+      kind === "thread" &&
+      typeof model === "string" &&
+      /^[a-zA-Z0-9_./:[\]-]{1,128}$/.test(model)
+    )
+      this.effectiveModel = model;
     if (
       !raw ||
       typeof raw.id !== "string" ||
@@ -391,6 +454,7 @@ export class CodexAppServer extends EventEmitter {
 }
 
 export type CodexAppServerPort = Pick<EventEmitter, "on"> &
+  Partial<Pick<CodexAppServer, "generateCandidate" | "threadModel">> &
   Pick<
     CodexAppServer,
     | "start"

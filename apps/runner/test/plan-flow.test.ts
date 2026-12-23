@@ -15,6 +15,7 @@ test("review binds the latest immutable proposal; retries and malformed planner 
     store = s;
   });
   t.after(() => f.close());
+  f.codex.models = [{ id: "mock", name: "Mock", efforts: [], isDefault: true }];
   const { sessionId: id, threadId } = await sendCommand(f, "new", {
     type: "session.create",
   });

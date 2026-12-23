@@ -231,7 +231,7 @@ async function check() {
     const planned = await command({
       type: "turn.send",
       sessionId: id,
-      text: "/plan Create one new greeting.txt containing HELLO. Use exactly one create step followed by one dependent verification step reading greeting.txt. No tools.",
+      text: "/plan Create one new greeting.txt containing HELLO. Use exactly one codex create step followed by one dependent checksum verification step reading greeting.txt. Explicitly use executorProfileId checksum for the second step. No tools.",
     });
     await until(
       () =>
@@ -262,6 +262,49 @@ async function check() {
       ),
     );
     assert.deepEqual(readdirSync(a), []);
+    const start = {
+      type: "run.start",
+      sessionId: id,
+      revisionId,
+      hash,
+    } as const;
+    await command(start);
+    const final = await until(
+      () =>
+        events.find(
+          (e) =>
+            e.type === "run.fact" &&
+            !e.payload.stepId &&
+            e.payload.state !== "started",
+        ),
+      120000,
+    );
+    assert.equal(
+      final.payload.state,
+      "completed",
+      JSON.stringify(
+        events
+          .filter((e) => e.type === "run.fact")
+          .map((e) => [
+            e.payload.state,
+            e.payload.state === "failed" ? e.payload.detail : "",
+          ]),
+      ),
+    );
+    assert.equal(readFileSync(join(a, "greeting.txt"), "utf8").trim(), "HELLO");
+    assert(
+      events.some(
+        (e) =>
+          e.type === "run.fact" &&
+          e.payload.harness === "checksum" &&
+          e.payload.state === "verified" &&
+          e.payload.sha256 ===
+            createHash("sha256")
+              .update(readFileSync(join(a, "greeting.txt")))
+              .digest("hex"),
+      ),
+    );
+    await assert.rejects(command(start), /run_refused/);
     const name = (await command({ type: "history.backup" })).backupName!;
     assert.match(name, /^backup-[a-f0-9-]+\.sqlite$/);
     const path = join(dirname(workspaceDatabasePath(projectRoot, a)), name);
@@ -300,7 +343,7 @@ async function check() {
       id,
     );
   });
-  assert.deepEqual(readdirSync(a), []);
+  assert.deepEqual(readdirSync(a), ["greeting.txt"]);
   assert.deepEqual(readdirSync(b), []);
   console.log(
     JSON.stringify({
@@ -308,6 +351,8 @@ async function check() {
       version: CORAX_VERSION,
       turns: 3,
       planReview: true,
+      execution: true,
+      checksum: true,
       backup: true,
       workspaceIsolation: true,
       crashRecovery: true,

@@ -1,3 +1,5 @@
+import { isRunFact, isRunCommand, type RunCommand } from "./execution.js";
+export * from "./execution.js";
 import {
   isPlanView,
   isReviewDecision,
@@ -18,7 +20,7 @@ import {
   type ModelSelection,
 } from "./composer.js";
 export * from "./composer.js";
-export const CORAX_VERSION = "0.5.0" as const;
+export const CORAX_VERSION = "0.6.0" as const;
 export const CORAX_PROTOCOL_VERSION = 1 as const;
 export const MAX_COMMAND_TEXT_BYTES = 64 * 1024;
 export const MAX_PROTOCOL_ID_LENGTH = 128;
@@ -62,6 +64,7 @@ export type ApprovalEventPayload = {
 };
 
 export type CoraxEventType =
+  | "run.fact"
   | "plan.revised"
   | "plan.reviewed"
   | "plan.invalid"
@@ -99,6 +102,7 @@ export type CoraxEvent = {
 };
 
 export type CoraxCommand =
+  | RunCommand
   | {
       type: "plan.review";
       sessionId: string;
@@ -164,6 +168,7 @@ export type CoraxCommandResultEnvelope = CoraxCommandResult & {
 };
 
 const EVENT_TYPES = new Set<CoraxEventType>([
+  "run.fact",
   "plan.revised",
   "plan.reviewed",
   "plan.invalid",
@@ -218,6 +223,7 @@ function isWithinTextLimit(value: string): boolean {
 
 export function isCoraxCommand(value: unknown): value is CoraxCommand {
   if (!isRecord(value) || typeof value.type !== "string") return false;
+  if (isRunCommand(value)) return true;
   if (value.type === "plan.review")
     return (
       Object.keys(value).length === 5 &&
@@ -324,6 +330,7 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
   if (value.turnId !== undefined && !isIdentifier(value.turnId)) return false;
   if (value.itemId !== undefined && !isIdentifier(value.itemId)) return false;
   if (!isRecord(value.payload)) return false;
+  if (value.type === "run.fact") return isRunFact(value.payload);
   if (value.type === "plan.revised" || value.type === "plan.reviewed")
     return (
       isPlanView(value.payload) &&

@@ -59,6 +59,7 @@ export type ConversationApproval = {
 };
 
 export type ConversationUiState = {
+  facts?: import("@corax/protocol").RunFact[];
   plans?: import("@corax/protocol").PlanView[];
   invalidPlan?: boolean;
   sessionId?: string;

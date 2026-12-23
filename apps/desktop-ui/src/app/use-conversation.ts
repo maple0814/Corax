@@ -1,3 +1,4 @@
+import { runEnded } from "@corax/protocol";
 import { invoke } from "@tauri-apps/api/core";
 import {
   useCallback,
@@ -60,12 +61,17 @@ export function useConversation() {
     setFailure,
   );
   const { sessionId, turnId } = conversation;
+  const lastFact = conversation.facts?.at(-1);
+  const running =
+    !!lastFact && !runEnded(lastFact) && !conversation.historyReadOnly;
   const isBusy =
+    running ||
     conversation.sessionCreationUnknown ||
     ["starting", "running", "interrupt_requested", "start_unknown"].includes(
       conversation.turnStatus,
     );
-  const canStop = Boolean(turnId) && conversation.turnStatus === "running";
+  const canStop =
+    running || (Boolean(turnId) && conversation.turnStatus === "running");
   const [draft, setDraft] = useState("");
   const [models, setModels] = useState<ModelOption[]>([]);
   const [modelSelection, setModelSelection] = useState<
@@ -339,6 +345,20 @@ export function useConversation() {
   );
 
   const stopTurn = useCallback(async (): Promise<void> => {
+    if (sessionId && running && lastFact) {
+      try {
+        const result = await runner.command({
+          type: "run.cancel",
+          sessionId,
+          revisionId: lastFact.revisionId,
+          hash: lastFact.hash,
+        });
+        if (!result.ok) setFailure("runRefused");
+      } catch {
+        setFailure("runRefused");
+      }
+      return;
+    }
     if (!sessionId || !turnId || !canStop || stopInFlight.current) return;
     stopInFlight.current = true;
     await invokeCommand("turn.interrupt", {
@@ -346,7 +366,7 @@ export function useConversation() {
       sessionId,
     });
     stopInFlight.current = false;
-  }, [canStop, invokeCommand, sessionId, turnId]);
+  }, [canStop, invokeCommand, sessionId, turnId, running, lastFact, runner]);
 
   const respondToApproval = useCallback(
     async (approvalId: string, decision: ApprovalDecision): Promise<void> => {
@@ -407,7 +427,7 @@ export function useConversation() {
   return {
     reviewPlan: async (
       view: import("@corax/protocol").PlanView,
-      decision: import("@corax/protocol").ReviewDecision,
+      decision: import("@corax/protocol").ReviewDecision | "start",
     ) => {
       if (
         isBusy ||
@@ -417,6 +437,15 @@ export function useConversation() {
       )
         return false;
       try {
+        if (decision === "start")
+          return (
+            await runner.command({
+              type: "run.start",
+              sessionId,
+              hash: view.revision.hash,
+              revisionId: view.revision.revisionId,
+            })
+          ).ok;
         const result = await runner.command({
           type: "plan.review",
           sessionId,

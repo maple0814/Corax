@@ -59,6 +59,10 @@ export class FakeCodex extends EventEmitter implements CodexAppServerPort {
     message: string;
   }> = [];
   models: ModelOption[] = [];
+  generateCandidate: NonNullable<CodexAppServerPort["generateCandidate"]> =
+    async () => {
+      throw new Error("unexpected_dispatch");
+    };
   selections: (ModelSelection | undefined)[] = [];
   failStartTurn: "before_accept" | "after_accept" | "rpc_reject" | undefined;
   failInterrupt = false;
