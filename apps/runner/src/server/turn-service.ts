@@ -1,4 +1,6 @@
 import type { AssembledContext } from "../context/assembler.js";
+import { decodeActivity, isToolNotification } from "../codex/activity.js";
+import { TurnActivity } from "../domain/activity/turn-activity.js";
 import {
   CodexRpcError,
   extractRecord,
@@ -32,6 +34,12 @@ function commandMessage(error: unknown): string {
 
 export class TurnService {
   private readonly streams = new WeakMap<Session, StreamRedaction>();
+  private readonly activity = new WeakMap<Session, TurnActivity>();
+
+  release(session: Session): void {
+    this.streams.delete(session);
+    this.activity.delete(session);
+  }
   constructor(
     private readonly codex: CodexAppServerPort,
     private readonly emit: SessionEventSink,
@@ -42,6 +50,12 @@ export class TurnService {
     this.emit("turn.started", session, { status: "running" }, { turnId });
     session.activeTurnId = turnId;
     session.status = "running";
+    this.activity.set(
+      session,
+      new TurnActivity((itemId, payload) =>
+        this.emit("activity.updated", session, payload, { turnId, itemId }),
+      ),
+    );
   }
 
   async start(
@@ -203,6 +217,17 @@ export class TurnService {
       extractString(params, ["itemId"]) ?? extractString(item, ["id"]);
 
     if (explicitTurnId && session.settledTurnIds?.has(explicitTurnId)) return;
+    if (isToolNotification(notification)) {
+      if (
+        params.threadId !== session.threadId ||
+        !session.activeTurnId ||
+        params.turnId !== session.activeTurnId
+      )
+        return;
+      const input = decodeActivity(notification, session.workspace);
+      if (input) this.activity.get(session)?.accept(input);
+      return;
+    }
     if (notification.method === "turn/started") {
       if (!explicitTurnId) {
         this.emit("codex.notification", session, {
@@ -311,7 +336,8 @@ export class TurnService {
     }
 
     this.streams.get(session)?.finishAll();
-    this.streams.delete(session);
+    this.activity.get(session)?.finish();
+    this.release(session);
     const status =
       extractString(turn, ["status"]) ?? extractString(params, ["status"]);
     const outcome =

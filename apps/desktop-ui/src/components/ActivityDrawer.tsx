@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from "react";
 import type { ConversationUiState } from "../app/conversation-state.js";
 import type { LocalizedView } from "../app/workbench.js";
+import { ActivityEntry } from "../features/activity/ActivityEntry.js";
 import { HistoryDetails } from "./HistoryDetails.js";
 import { Icon } from "./Icon.js";
 
@@ -79,19 +80,12 @@ export function ActivityDrawer({
           </div>
         ) : (
           conversation.activities.map((activity) => (
-            <div className="activity-entry" key={activity.id}>
-              <span className="activity-entry-dot" />
-              <div>
-                <strong>{t(activity.label)}</strong>
-                {activity.detail && <small>{t(activity.detail)}</small>}
-                <time dateTime={activity.occurredAt}>
-                  {new Intl.DateTimeFormat(language, {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  }).format(new Date(activity.occurredAt))}
-                </time>
-              </div>
-            </div>
+            <ActivityEntry
+              key={activity.id}
+              activity={activity}
+              t={t}
+              language={language}
+            />
           ))
         )}
       </div>

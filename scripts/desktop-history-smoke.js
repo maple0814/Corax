@@ -1,5 +1,22 @@
 // Only loaded by the debug WebView smoke feature. Never touch the system clipboard.
 window.__coraxHistoryChecks = ({ check, select, wait }) => ({
+  async commandPreview() {
+    select(".activity-drawer-toggle").click();
+    const row = '.execution-preview[data-kind="command"]';
+    await wait(() => select(".activity-drawer.is-open") && select(row));
+    select(`${row} summary`).click();
+    await wait(() => select(`${row}[open] .execution-output`));
+    const drawer = select(".activity-drawer-body");
+    check(
+      select(`${row} summary`).textContent.includes("退出码 0") &&
+        select(`${row} .execution-output`).textContent.trim() ===
+          "CORAX_ACTIVITY_OK" &&
+        drawer.scrollWidth <= drawer.clientWidth,
+      "command_projection_invalid",
+    );
+    select(".activity-drawer-close").click();
+    await wait(() => !select(".activity-drawer.is-open"));
+  },
   async summary(readOnly) {
     const previous = Object.getOwnPropertyDescriptor(navigator, "clipboard");
     let json;

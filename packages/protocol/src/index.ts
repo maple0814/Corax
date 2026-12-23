@@ -1,4 +1,6 @@
 import { isContextAudit } from "./context.js";
+import { isActivityItem } from "./activity.js";
+export * from "./activity.js";
 export * from "./context.js";
 import {
   isGitBranch,
@@ -66,6 +68,7 @@ export type CoraxEventType =
   | "message.delta"
   | "item.started"
   | "item.completed"
+  | "activity.updated"
   | "codex.notification"
   | "approval.requested"
   | "approval.resolved";
@@ -155,6 +158,7 @@ const EVENT_TYPES = new Set<CoraxEventType>([
   "message.delta",
   "item.started",
   "item.completed",
+  "activity.updated",
   "codex.notification",
   "approval.requested",
   "approval.resolved",
@@ -283,6 +287,13 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
   if (value.turnId !== undefined && !isIdentifier(value.turnId)) return false;
   if (value.itemId !== undefined && !isIdentifier(value.itemId)) return false;
   if (!isRecord(value.payload)) return false;
+  if (value.type === "activity.updated")
+    return (
+      !!value.threadId &&
+      !!value.turnId &&
+      !!value.itemId &&
+      isActivityItem(value.payload)
+    );
   if (
     value.type === "approval.requested" ||
     value.type === "approval.resolved"

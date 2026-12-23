@@ -1,4 +1,5 @@
 import type {
+  ActivityItem,
   ApprovalDecision,
   ApprovalKind,
   ApprovalStatus,
@@ -31,6 +32,13 @@ export type ConversationActivity = {
   label: TranslationKey;
   detail?: TranslationKey;
   occurredAt: string;
+  execution?: {
+    turnId: string;
+    itemId: string;
+    tool: Extract<ActivityItem, { kind: "command" | "file" }>;
+    output: string;
+    truncated: boolean;
+  };
 };
 
 export type ApprovalResponseState = "idle" | "sending" | "unknown" | "failed";

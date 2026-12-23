@@ -91,6 +91,7 @@ export class SessionService {
 
   dispose(): void {
     this.draining = true;
+    for (const session of this.sessions.values()) this.turns.release(session);
     this.approvals.dispose();
   }
 
@@ -214,6 +215,7 @@ export class SessionService {
         );
       }
       session.status = "closed";
+      this.turns.release(session);
       this.approvals.clearForSession(session.id);
       this.emit("session.status", session, { status: "closed" });
       this.sessions.delete(session.id);
@@ -222,6 +224,13 @@ export class SessionService {
   }
 
   handleNotification(notification: CodexNotification): void {
+    const { params } = notification;
+    // Reject conflicting aliases before settling approvals or changing the active turn.
+    for (const key of ["thread", "turn", "item"]) {
+      const flat = params[`${key}Id`];
+      const nested = extractRecord(params, key)?.id;
+      if (flat !== undefined && nested !== undefined && flat !== nested) return;
+    }
     const threadId =
       extractString(notification.params, ["threadId"]) ??
       extractString(extractRecord(notification.params, "thread"), ["id"]);
@@ -259,6 +268,7 @@ export class SessionService {
   }
 
   handleExit(exit: Record<string, unknown>, stderrPresent: boolean): void {
+    for (const session of this.sessions.values()) this.turns.release(session);
     this.approvals.clearAll();
     if (this.draining) return;
     const exitDetails = {

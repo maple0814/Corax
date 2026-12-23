@@ -50,3 +50,14 @@
 macOS arm64，Codex CLI 0.177.4。`npm run desktop:smoke` 在真实待审批期间注入窗口错误提示并点击重连，验证仍只有一个待处理请求、一个卡片、零提前决定，切换英语与中文后点击拒绝，收到唯一终态。另一个对话实际关闭 WebSocket 后补齐离线回复。重复 RPC ID、重复决定、错配及发送失败由 stdio fixture 和 Runner 测试覆盖。
 
 `npm run desktop:smoke -- --expiry` 使用默认五分钟截止时间，核对 session/thread/turn/item/approval 对应、到期后 `expired` + `decline`、无可操作按钮、同一审批只解决一次。测试工作区退出时为空，进程组、端口、临时实例均释放。命令、历史失败、日志摘要与 SHA-256 见 [0.3 验收索引](../0.3/README.md)。以上为真实窗口自动化，不代表人工安装或 Windows 验证。
+
+### CP-0.2-03A：命令、文件及受限输出（2026-12-23 UTC）
+
+`done`（macOS 开发态）。基于 `ba325b5` 的活动修复工作树，macOS arm64 / Node 24.14.1 / Codex 0.177.4。范围和限额见[决策 0013](../../decisions/0013-activity-projection.md)。
+
+- `npm run quality:check`：137/137，0 跳过，lint、格式、类型、UI build、敏感扫描和 audit 通过。`apps/runner/test/activity.test.ts` 使用模拟 Codex + 真实 WebSocket/SQLite，覆盖交错输出、凭据跨块、拒绝的文件变更、越界路径、缺尾、冲突 ID、非零退出、旧记录与限额；桌面 reducer 用例覆盖重放、异常中断、泛通知洪峰和导出排除正文。
+- `apps/runner/test/activity-backpressure.test.ts`：暂停一条真实 WebSocket 的读取并向两个客户端广播约 8 MiB 模拟助手增量；慢连接收到 1013，另一条连接可以拒绝审批。重连后从增量结束位置读回的审批请求、决定及回合终态与健康连接一致；只发出一次决定。
+- `caffeinate -di npm run desktop:smoke`：真实 Tauri 320/768/1440、双语、停止、拒绝文件审批、三会话、断线补齐、冷重启均通过。在第二会话执行固定只读 `printf CORAX_ACTIVITY_OK`，独立观察者核对命令与输出的归属；重启前后展开预览均为退出码 0、完整单份输出，其他会话未出现此预览。两次退出均为 `gone/portsClosed/removed=true`。文件变更明细使用 fixture 验证，不将真实审批拒绝视为写入成功。
+- `npm run codex:smoke -- --workspace .` 两轮 stdio 增量均通过；`npm run rust:check` 和 `npm run desktop:native -- macos` 通过。未打包二进制 SHA-256 `1b9986a6411da80d22893f190801424da8f51a4e1834f1d85a22d337e4d8fe7f`。本地 `.corax/evidence/0.2/2026-12-23/activity/` 的 `quality-final.log`、`desktop.log` SHA-256 分别为 `f43a95501f6e130338554fb260f1b3e9eac61f625d6425796645f8bb066dd8ea`、`65e5827470c6c574a95b919c32a26527a39a526abcb38b725a57a2f136bd20c0`。
+
+本次未改变审批 TTL 或沙箱。Windows 和安装、升级验收仍 `blocked`。

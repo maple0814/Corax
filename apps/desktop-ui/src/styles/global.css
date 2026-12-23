@@ -1071,8 +1071,40 @@ button:active:not(:disabled) {
 }
 .activity-entry > div {
   display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 2px;
+}
+.activity-entry[data-status="failed"] .activity-entry-dot {
+  background: var(--color-danger);
+}
+.execution-preview summary {
+  cursor: pointer;
+  font-size: 11px;
+}
+.execution-preview summary small {
+  margin-inline-start: 8px;
+}
+.execution-preview pre,
+.execution-change {
+  margin: 6px 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--color-surface);
+  font: 11px/1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.execution-output {
+  max-height: 160px;
+  overflow: auto;
+  user-select: text;
+}
+.execution-change {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
 }
 .activity-entry strong {
   font-size: 11px;
@@ -1609,6 +1641,7 @@ button:active:not(:disabled) {
 }
 .activity-drawer.is-open .activity-drawer-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .activity-drawer-heading {
   display: flex;

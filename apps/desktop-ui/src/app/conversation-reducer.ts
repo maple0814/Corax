@@ -1,5 +1,10 @@
 import { isContextAudit, type CoraxEvent } from "@corax/protocol";
 import { failureKey, type TranslationKey } from "../i18n/index.js";
+import {
+  closeUnconfirmed,
+  prependActivity,
+  projectActivity,
+} from "../features/activity/projection.js";
 
 import {
   initialConversationState,
@@ -31,10 +36,12 @@ function withActivity(
 ): ConversationUiState {
   return {
     ...state,
-    activities: [{ id, label, detail, occurredAt }, ...state.activities].slice(
-      0,
-      8,
-    ),
+    activities: prependActivity(state.activities, {
+      id,
+      label,
+      detail,
+      occurredAt,
+    }),
   };
 }
 
@@ -107,6 +114,8 @@ function applyEvent(
   if (state.sessionId && event.sessionId !== state.sessionId) return state;
   if (event.seq <= state.lastSequence) return state;
   const recorded = recordEvent(state, event);
+  if (event.type === "activity.updated")
+    return { ...recorded, activities: projectActivity(state, event) };
 
   const isTerminalEvent =
     event.type === "turn.completed" ||
@@ -163,6 +172,7 @@ function applyEvent(
       event.payload.status === "interrupted" &&
       event.payload.reason === "runner_restart")
   ) {
+    tracked.activities = closeUnconfirmed(tracked.activities);
     tracked.runs = [
       {
         sequence: event.seq,

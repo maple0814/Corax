@@ -82,7 +82,7 @@
         check(
           !select(".model-picker-button:enabled") &&
             all(".context-sources > div").length === 5 &&
-            all(".history-details time").length === (index === 2 ? 4 : 1),
+            all(".history-details time").length === [1, 2, 4][index],
           "restored_run_context_missing",
         );
         check(
@@ -90,10 +90,19 @@
             ? select(".approval-card.is-resolved")?.textContent.includes(
                 "已拒绝这一次请求",
               )
-            : all(".message-user").length === 1 && !select(".approval-card"),
+            : all(".message-user").length === index + 1 &&
+                !select(".approval-card"),
           "history_crossed_threads",
         );
         if (index === 0) await historyChecks.summary(true);
+        if (index === 1) await historyChecks.commandPreview();
+        else
+          check(
+            !select(".execution-output")?.textContent.includes(
+              "CORAX_ACTIVITY_OK",
+            ),
+            "activity_crossed_sessions",
+          );
       }
       await newThread();
     } else await wait(() => select("textarea:enabled"));
@@ -161,6 +170,7 @@
           sessionId,
           threadId,
           itemId,
+          activityKind: type === "activity.updated" ? payload.kind : undefined,
           seq,
           approvalId,
           expiresAt,
@@ -642,7 +652,40 @@
             !select(".approval-card"),
           "thread_not_isolated",
         );
-        if (marker === "CORAX_THIRD_THREAD") await historyChecks.summary(false);
+        if (marker === "CORAX_THIRD_THREAD") {
+          check(!select(".execution-preview"), "activity_crossed_sessions");
+          await historyChecks.summary(false);
+        } else {
+          const count = ofType("turn.completed").length;
+          await send(
+            "Run exactly the read-only shell command `printf CORAX_ACTIVITY_OK` once in this workspace. Do not read or change any files. Then reply with DONE.",
+          );
+          await wait(
+            () =>
+              select("textarea:enabled") &&
+              ofType("turn.completed").length === count + 1,
+            50000,
+          );
+          const terminal = ofType("turn.completed").at(-1);
+          const tool = ofType("activity.updated").find(
+            (e) =>
+              e.turnId === terminal.turnId &&
+              e.activityKind === "command" &&
+              e.status === "completed",
+          );
+          check(
+            tool?.itemId &&
+              ofType("activity.updated").some(
+                (e) =>
+                  e.turnId === terminal.turnId &&
+                  e.itemId === tool.itemId &&
+                  e.activityKind === "output" &&
+                  e.seq < terminal.seq,
+              ),
+            "command_event_missing",
+          );
+          await historyChecks.commandPreview();
+        }
       }
       const starts = ofType("session.started");
       check(
