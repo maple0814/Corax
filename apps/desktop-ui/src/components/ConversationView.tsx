@@ -19,6 +19,7 @@ import { Icon } from "./Icon.js";
 import { ApprovalCard } from "./ApprovalCard.js";
 
 type Props = Preferences & {
+  exportReport?: (runId: string) => Promise<string>;
   reviewPlan: ReviewAction;
   conversation: ConversationUiState;
   workspace?: Workspace;
@@ -46,6 +47,7 @@ type Props = Preferences & {
 };
 
 export function ConversationView({
+  exportReport,
   reviewPlan,
   t,
   language,
@@ -76,7 +78,14 @@ export function ConversationView({
   useEffect(() => {
     const node = transcriptRef.current;
     if (node && isPinned) node.scrollTop = node.scrollHeight;
-  }, [conversation.messages, conversation.plans, conversation.facts, isPinned]);
+  }, [
+    conversation.messages,
+    conversation.plans,
+    conversation.facts,
+    conversation.workflows,
+    conversation.assessments,
+    isPinned,
+  ]);
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     void sendTurn(draft);
@@ -240,6 +249,23 @@ export function ConversationView({
                           f.revisionId === view.revision.revisionId &&
                           f.hash === view.revision.hash,
                       )}
+                      issue={conversation.workflowIssues?.find(
+                        (g) =>
+                          g.revisionId === view.revision.revisionId &&
+                          g.hash === view.revision.hash,
+                      )}
+                      assessment={conversation.assessments?.find(
+                        (a) =>
+                          a.revisionId === view.revision.revisionId &&
+                          a.hash === view.revision.hash &&
+                          a.model === view.revision.author,
+                      )}
+                      graph={conversation.workflows?.find(
+                        (g) =>
+                          g.revisionId === view.revision.revisionId &&
+                          g.hash === view.revision.hash,
+                      )}
+                      exportReport={exportReport}
                       onReview={reviewPlan}
                     />
                   ))}

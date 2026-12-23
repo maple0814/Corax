@@ -48,6 +48,8 @@ export function compilePlan(
 ): CompiledPlan {
   if (!isPlanDraft(input)) throw new Error("invalid_plan");
   const { steps } = structuredClone(input);
+  if (steps.reduce((n, s) => n + s.workspaceScope.length, 0) > 128)
+    throw new Error("scope_limit");
   const ids = new Set(steps.map((s) => s.stepId));
   if (ids.size !== steps.length) throw new Error("duplicate_step");
   const targets = new Set<string>();
@@ -133,11 +135,26 @@ export function revise(
     sessionId: scope.sessionId,
     workspace: scope.workspace,
     author,
+    executors: scope.profiles
+      .filter((p) => input.steps.some((s) => s.executorProfileId === p.id))
+      .map(({ id, provider, model, harness, version }) => ({
+        id,
+        provider: provider ?? harness,
+        model,
+        harness,
+        version: version ?? "unknown",
+      })),
     createdAt: new Date().toISOString(),
     draft: structuredClone(input),
     changes,
   };
   return { ...revision, hash: digest({ revision, bindings }) };
+}
+export function revisionExecutor(view: PlanView) {
+  const profile = view.revision.executors?.find(
+    (x) => x.harness !== "checksum",
+  );
+  return profile?.harness === "api" ? "api:deepseek" : profile?.model;
 }
 export function verifyRevision(view: PlanView, scope: Scope) {
   if (

@@ -1,4 +1,10 @@
 import {
+  isWorkflowAssessment,
+  isWorkflowGraph,
+  isWorkflowIssue,
+} from "./workflow.js";
+export * from "./workflow.js";
+import {
   isExtensionCommand,
   isExtensionReport,
   type ExtensionCommand,
@@ -34,7 +40,7 @@ import {
   type ModelSelection,
 } from "./composer.js";
 export * from "./composer.js";
-export const CORAX_VERSION = "0.8.0" as const;
+export const CORAX_VERSION = "0.9.0" as const;
 export const CORAX_PROTOCOL_VERSION = 1 as const;
 export const MAX_COMMAND_TEXT_BYTES = 64 * 1024;
 export const MAX_PROTOCOL_ID_LENGTH = 128;
@@ -78,6 +84,9 @@ export type ApprovalEventPayload = {
 };
 
 export type CoraxEventType =
+  | "workflow.assessed"
+  | "workflow.unavailable"
+  | "workflow.graph"
   | "run.fact"
   | "plan.revised"
   | "plan.reviewed"
@@ -116,6 +125,7 @@ export type CoraxEvent = {
 };
 
 export type CoraxCommand =
+  | { type: "report.export"; sessionId: string; runId: string }
   | ExtensionCommand
   | MemoryCommand
   | RunCommand
@@ -143,6 +153,7 @@ export type CoraxCommand =
       messageId?: string;
       text: string;
       selection?: ModelSelection;
+      executor?: string;
     }
   | { type: "turn.interrupt"; sessionId: string }
   | {
@@ -163,6 +174,8 @@ export type CoraxRequestEnvelope = {
 export type CoraxCommandResult = {
   ok: boolean;
   requestId?: string;
+  reportName?: string;
+  apiEnabled?: boolean;
   extension?: ExtensionReport;
   memories?: MemoryRecord[];
   models?: ModelOption[];
@@ -186,6 +199,9 @@ export type CoraxCommandResultEnvelope = CoraxCommandResult & {
 };
 
 const EVENT_TYPES = new Set<CoraxEventType>([
+  "workflow.assessed",
+  "workflow.unavailable",
+  "workflow.graph",
   "run.fact",
   "plan.revised",
   "plan.reviewed",
@@ -241,6 +257,12 @@ function isWithinTextLimit(value: string): boolean {
 
 export function isCoraxCommand(value: unknown): value is CoraxCommand {
   if (!isRecord(value) || typeof value.type !== "string") return false;
+  if (value.type === "report.export")
+    return (
+      Object.keys(value).length === 3 &&
+      planId(value.sessionId) &&
+      planId(value.runId)
+    );
   if (isExtensionCommand(value)) return true;
   if (isMemoryCommand(value)) return true;
   if (isRunCommand(value)) return true;
@@ -278,6 +300,9 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
       value.text.trim().length > 0 &&
       value.text.trim() !== "/plan" &&
       isWithinTextLimit(value.text) &&
+      (value.executor === undefined ||
+        (/^\/plan\s/.test(value.text.trim()) &&
+          isModelSelection({ id: value.executor }))) &&
       (value.selection === undefined || isModelSelection(value.selection)) &&
       Object.keys(value).every(
         (key) =>
@@ -285,6 +310,7 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
           key === "sessionId" ||
           key === "messageId" ||
           key === "text" ||
+          key === "executor" ||
           key === "selection",
       )
     );
@@ -350,6 +376,11 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
   if (value.turnId !== undefined && !isIdentifier(value.turnId)) return false;
   if (value.itemId !== undefined && !isIdentifier(value.itemId)) return false;
   if (!isRecord(value.payload)) return false;
+  if (value.type === "workflow.assessed")
+    return isWorkflowAssessment(value.payload);
+  if (value.type === "workflow.unavailable")
+    return isWorkflowIssue(value.payload);
+  if (value.type === "workflow.graph") return isWorkflowGraph(value.payload);
   if (value.type === "run.fact") return isRunFact(value.payload);
   if (value.type === "plan.revised" || value.type === "plan.reviewed")
     return (
@@ -487,6 +518,18 @@ export function isCoraxCommandResultEnvelope(
       !Array.isArray(value.memories) ||
       value.memories.length > 128 ||
       !value.memories.every(isMemoryRecord))
+  )
+    return false;
+  if (
+    value.apiEnabled !== undefined &&
+    (!value.ok || typeof value.apiEnabled !== "boolean")
+  )
+    return false;
+  if (
+    value.reportName !== undefined &&
+    (!value.ok ||
+      typeof value.reportName !== "string" ||
+      !/^report-[a-f0-9-]{36}\.json$/.test(value.reportName))
   )
     return false;
   if (value.models !== undefined && !isModelCatalog(value.models)) return false;

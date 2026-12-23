@@ -13,6 +13,10 @@ import type { Preferences, Theme } from "../app/workbench.js";
 import { Icon } from "./Icon.js";
 
 type Props = Preferences & {
+  models?: import("@corax/protocol").ModelOption[];
+  executor?: string;
+  setExecutor?: (id: string) => void;
+  apiEnabled?: boolean;
   onBack: () => void;
   extension?: ExtensionApi;
   memory?: MemoryApi;
@@ -27,6 +31,10 @@ export function SettingsPage({
   setLanguage,
   theme,
   setTheme,
+  models,
+  executor,
+  setExecutor,
+  apiEnabled,
   onBack,
   backup,
   extension,
@@ -75,6 +83,9 @@ export function SettingsPage({
             </a>
             <a className="settings-section-link" href="#appearance">
               {t("appearance")}
+            </a>
+            <a className="settings-section-link" href="#executor">
+              {t("executorTitle")}
             </a>
             <a className="settings-section-link" href="#history">
               {t("localHistory")}
@@ -156,6 +167,32 @@ export function SettingsPage({
             </div>
           </section>
 
+          <section
+            className="settings-section-panel memory-panel"
+            id="executor"
+          >
+            <h2>{t("executorTitle")}</h2>
+            <p>{t("executorHint")}</p>
+            <select
+              value={executor}
+              aria-label={t("executorTitle")}
+              onChange={(e) => setExecutor?.(e.target.value)}
+            >
+              <option value="">{t("executorAuto")}</option>
+              {models?.map((m) => (
+                <option value={m.id} key={m.id}>
+                  Codex · {m.id}
+                </option>
+              ))}
+              <option value="api:deepseek" disabled={!apiEnabled}>
+                DeepSeek API · deepseek-v4-pro{" "}
+                {apiEnabled ? "" : t("apiDisabled")}
+              </option>
+            </select>
+            <p>
+              Codex {codexVersion ?? "—"} · {t("readOnly")} + {t("createFiles")}
+            </p>
+          </section>
           <section className="settings-section-panel" id="history">
             <div className="settings-section-title">
               <span className="title-kicker">03</span>
@@ -182,7 +219,12 @@ export function SettingsPage({
             </p>
           </section>
           {memory && (
-            <MemoryInspector api={memory} t={t} sessionId={sessionId} />
+            <MemoryInspector
+              key={executor}
+              api={memory}
+              t={t}
+              sessionId={sessionId}
+            />
           )}
           {extension && <ExtensionPanel api={extension} t={t} />}
           <div className="settings-note">

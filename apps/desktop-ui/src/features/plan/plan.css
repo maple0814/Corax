@@ -82,3 +82,46 @@
     padding: 3px 5px;
   }
 }
+
+.workflow {
+  margin: 18px 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--color-border-strong);
+}
+.workflow-node {
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: var(--color-surface-active);
+  border-inline-start: 3px solid var(--color-accent);
+}
+.workflow-node.failed,
+.workflow-node.interrupted {
+  border-inline-start-color: var(--color-warning);
+}
+.workflow-node.skipped {
+  opacity: 0.72;
+}
+.workflow-node summary b {
+  color: var(--color-ink);
+  margin-inline-end: 10px;
+}
+.workflow-item {
+  margin: 8px 0;
+}
+.workflow-edge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 12px 5px;
+  font: 12px var(--font-mono);
+}
+.workflow-edge a {
+  color: var(--color-accent);
+}
+.workflow-node:target {
+  outline: 2px solid var(--color-accent);
+}
+.workflow h4 {
+  margin: 16px 0 6px;
+}

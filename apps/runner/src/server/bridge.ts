@@ -58,6 +58,7 @@ function resultError(
 function commandFingerprint(command: CoraxCommand): string {
   let canonical: string;
   switch (command.type) {
+    case "report.export":
     case "extension.manage":
     case "memory.list":
     case "memory.propose":
@@ -110,6 +111,7 @@ function commandFingerprint(command: CoraxCommand): string {
         command.text,
         command.selection?.id,
         command.selection?.effort,
+        command.executor,
       ]);
       break;
     case "turn.interrupt":

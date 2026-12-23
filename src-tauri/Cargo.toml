@@ -1,7 +1,7 @@
 [package]
 name = "corax-desktop"
-version = "0.8.0"
-description = "Corax 0.8 desktop shell"
+version = "0.9.0"
+description = "Corax 0.9 desktop shell"
 authors = ["Corax"]
 edition = "2021"
 

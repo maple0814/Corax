@@ -201,6 +201,8 @@ async function check() {
   cpSync(source, runtime, { recursive: true });
   for (const dir of [a, b, projectRoot]) mkdirSync(dir);
   let id = "";
+  let snapshot = "";
+  let assessmentSnapshot = "";
   await scenario(a, async (command, events, retained) => {
     assert.equal(retained, 0);
     id = (await command({ type: "session.create" })).sessionId!;
@@ -289,7 +291,15 @@ async function check() {
     } finally {
       audit.close();
     }
+    const requested = process.env.CORAX_TEST_EXECUTOR;
+    if (requested)
+      assert(
+        (await command({ type: "models.list" })).models?.some(
+          (x) => x.id === requested,
+        ),
+      );
     const planned = await command({
+      ...(requested ? { executor: requested } : {}),
       type: "turn.send",
       sessionId: id,
       text: "/plan Create one new greeting.txt containing HELLO. Use exactly one codex create step followed by one dependent checksum verification step reading greeting.txt. Explicitly use executorProfileId checksum for the second step. No tools.",
@@ -365,6 +375,65 @@ async function check() {
               .digest("hex"),
       ),
     );
+    const graph = (
+      await until(() =>
+        events.find(
+          (e) =>
+            e.type === "workflow.graph" &&
+            e.payload.runId === final.payload.runId,
+        ),
+      )
+    ).payload;
+    assert.equal(graph.status, "completed");
+    snapshot = JSON.stringify(graph);
+    const assessment = (
+      await until(
+        () =>
+          events.find(
+            (e) =>
+              e.type === "workflow.assessed" && e.payload.runId === graph.runId,
+          ),
+        60000,
+      )
+    ).payload;
+    assert.equal(assessment.model, view.revision.author);
+    assert.equal(assessment.hash, hash);
+    assert(assessment.summary && assessment.result !== "unavailable");
+    assessmentSnapshot = JSON.stringify(assessment);
+    if (requested) {
+      assert(view.revision.executors?.some((x) => x.model === requested));
+      assert.notEqual(view.revision.author, requested);
+      assert(
+        events.some(
+          (e) =>
+            e.type === "run.fact" &&
+            e.payload.state === "created" &&
+            e.payload.model === requested,
+        ),
+      );
+    }
+    const exported = await command({
+      type: "report.export",
+      sessionId: id,
+      runId: String(graph.runId),
+    });
+    const report = readFileSync(
+      join(
+        dirname(workspaceDatabasePath(projectRoot, a)),
+        exported.reportName!,
+      ),
+      "utf8",
+    );
+    assert.equal(JSON.parse(report).artifacts.length, 2);
+    assert(!report.includes(String(assessment.summary)));
+    assert(!report.includes("greeting.txt") && !report.includes(a));
+    console.log(
+      JSON.stringify({
+        planner: view.revision.author,
+        executor: view.revision.executors?.map((x) => x.model),
+        report: true,
+      }),
+    );
     await assert.rejects(command(start), /run_refused/);
     const proof = (await command({ type: "memory.extract", sessionId: id }))
       .memories![0]!;
@@ -412,8 +481,30 @@ async function check() {
     const name = (await command({ type: "history.backup" })).backupName!;
     assert.match(name, /^backup-[a-f0-9-]+\.sqlite$/);
     const path = join(dirname(workspaceDatabasePath(projectRoot, a)), name);
-    const db = new DatabaseSync(path, { readOnly: true });
+    const restored = join(base, "restored.sqlite");
+    cpSync(path, restored, { force: false, errorOnExist: true });
+    const db = new DatabaseSync(restored, { readOnly: true });
     try {
+      assert.equal(
+        db.prepare("PRAGMA integrity_check").get()?.integrity_check,
+        "ok",
+      );
+      assert.equal(
+        db
+          .prepare(
+            "SELECT payload_json FROM event WHERE type='workflow.graph' AND session_id=?",
+          )
+          .get(id)?.payload_json,
+        snapshot,
+      );
+      assert.equal(
+        db
+          .prepare(
+            "SELECT COUNT(*) AS total FROM event WHERE type='workflow.graph'",
+          )
+          .get()?.total,
+        1,
+      );
       assert.equal(
         db
           .prepare(
@@ -450,6 +541,28 @@ async function check() {
         (x) => x.id === id,
       ),
     );
+    let lastSeq = 0;
+    const replayed: string[] = [];
+    const assessments: string[] = [];
+    for (;;) {
+      const page = await command({
+        type: "session.replay",
+        sessionId: id,
+        lastSeq,
+      });
+      assert(page.events);
+      for (const e of page.events)
+        if (e.type === "workflow.assessed")
+          assessments.push(JSON.stringify(e.payload));
+      for (const event of page.events)
+        if (event.type === "workflow.graph")
+          replayed.push(JSON.stringify(event.payload));
+      if (page.replayComplete) break;
+      assert(page.nextSeq && page.nextSeq > lastSeq);
+      lastSeq = page.nextSeq;
+    }
+    assert.deepEqual(replayed, [snapshot]);
+    assert.deepEqual(assessments, [assessmentSnapshot]);
   });
   assert.deepEqual(readdirSync(a), ["greeting.txt"]);
   assert.deepEqual(readdirSync(b), []);
@@ -464,6 +577,9 @@ async function check() {
       execution: true,
       checksum: true,
       backup: true,
+      isolatedRestore: true,
+      replayMatchesSnapshot: true,
+      plannerAssessment: true,
       workspaceIsolation: true,
       crashRecovery: true,
       unknownRetained: true,

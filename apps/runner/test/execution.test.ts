@@ -56,6 +56,7 @@ for (const mode of [
     t.after(() => f.close());
     f.codex.models = [
       { id: "test", name: "Test", efforts: [], isDefault: true },
+      { id: "another", name: "Another", efforts: [], isDefault: false },
     ];
     let calls = 0;
     f.codex.generateCandidate = async (prompt, model, signal) => {
@@ -71,6 +72,17 @@ for (const mode of [
       type: "session.create",
     });
     assert(sessionId && threadId);
+    if (mode === "success") {
+      const unknown = await sendCommand(f, "missing", {
+        type: "turn.send",
+        sessionId,
+        text: "/plan task",
+        executor: "not-registered",
+      });
+      assert.equal(unknown.error?.code, "model_not_available");
+      assert.equal(f.codex.turnStarts, 0);
+      assert.equal(calls, 0);
+    }
     const { turnId } = await sendCommand(f, "send", {
       type: "turn.send",
       sessionId,
@@ -123,6 +135,21 @@ for (const mode of [
       !(await sendCommand(f, "wrong", { ...cmd, hash: "0".repeat(64) })).ok,
     );
     assert.equal(calls, 0);
+    if (mode === "success") {
+      f.codex.failStartTurn = "rpc_reject";
+      const refused = await sendCommand(f, "new-plan", {
+        type: "turn.send",
+        sessionId,
+        text: "/plan new",
+        executor: "another",
+      });
+      assert(!refused.ok);
+      f.codex.failStartTurn = undefined;
+      assert.equal(
+        store.latestPlan(sessionId)?.revision.revisionId,
+        revisionId,
+      );
+    }
     const file = join(f.workspace, "greeting.txt");
     if (mode === "exists") writeFileSync(file, "original");
     const facts = () =>
@@ -150,6 +177,13 @@ for (const mode of [
       });
       store.recoverInterrupted();
       store.recoverInterrupted();
+      assert.equal(
+        store
+          .listEvents(sessionId, 0)
+          .events.filter((e) => e.type === "workflow.graph").length,
+        1,
+      );
+      assert.equal(store.workflow(sessionId, "crashed").status, "interrupted");
       assert.deepEqual(
         facts().map((x) => x.state),
         ["started", "interrupted"],
@@ -177,6 +211,15 @@ for (const mode of [
       if (last && !last.stepId && last.state !== "started") break;
       await wait(10);
     }
+    const graphs = () =>
+      store
+        .listEvents(sessionId, 0)
+        .events.filter((e) => e.type === "workflow.graph");
+    assert.equal(graphs().length, 1);
+    const graph = store.workflow(sessionId, String(graphs()[0].payload.runId));
+    assert.deepEqual(graphs()[0].payload, graph);
+    assert.equal(graph.nodes.length, 2);
+    assert.deepEqual(graph.nodes[1].dependsOn, ["write"]);
     const list = facts();
     assert.deepEqual(
       list.map((f) => f.index),
@@ -207,6 +250,16 @@ for (const mode of [
           "completed",
         ],
       );
+      assert.equal(graph.artifacts.length, 2);
+      assert.deepEqual(graph.nodes[0].retries, [3]);
+      const name = store.exportReport(sessionId, graph.runId);
+      const report = readFileSync(join(store.path, "..", name), "utf8");
+      assert(
+        !report.includes("greeting.txt") &&
+          !report.includes("SECRET_HISTORY") &&
+          !report.includes(f.workspace),
+      );
+      assert.throws(() => store.exportReport("other", graph.runId));
       assert.equal(readFileSync(file, "utf8"), "hello");
       assert.equal(list[5].sha256, list[8].sha256);
     }
@@ -226,7 +279,7 @@ test("parallel scheduler respects profile, run and shared limits across dependen
     capabilities: [],
   }));
   await Promise.all(
-    Array.from({ length: 6 }, async (_, i) => {
+    Array.from({ length: 32 }, async (_, i) => {
       let count = 0;
       const done = new Set<string>();
       const steps = Array.from({ length: 8 }, (_, n) => ({

@@ -6,7 +6,6 @@ export class Memories {
   constructor(
     private readonly history: PersistenceStore | undefined,
     private readonly workspace: string,
-    private readonly model: () => string,
   ) {}
   close() {
     this.db?.close();
@@ -42,10 +41,10 @@ export class Memories {
     }
     return completed ? proof : undefined;
   }
-  command(command: MemoryCommand, sessionId?: string) {
+  command(command: MemoryCommand, model: string, sessionId?: string) {
     try {
       const proof = this.latest(sessionId);
-      const owners = memoryOwners(this.workspace, this.model(), proof?.runId);
+      const owners = memoryOwners(this.workspace, model, proof?.runId);
       return {
         ok: true,
         memories: this.open().command(command, owners, proof),
@@ -60,12 +59,12 @@ export class Memories {
       };
     }
   }
-  context(sessionId: string) {
+  context(sessionId: string, model: string) {
     if (!this.history) return;
     try {
       const proof = this.latest(sessionId);
       const entries = this.open().context(
-        memoryOwners(this.workspace, this.model(), proof?.runId),
+        memoryOwners(this.workspace, model, proof?.runId),
       );
       return entries.length ? { text: JSON.stringify(entries) } : undefined;
     } catch {

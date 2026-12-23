@@ -49,6 +49,11 @@ export type RecentHistory = {
 
 export type PersistenceStore = {
   readonly path: string;
+  workflow?(
+    session: string,
+    run: string,
+  ): import("@corax/protocol").WorkflowGraph;
+  exportReport?(session: string, run: string): string;
   backup?(): string;
   recentRunEvents?(
     sessionId: string,

@@ -59,6 +59,9 @@ export type ConversationApproval = {
 };
 
 export type ConversationUiState = {
+  assessments?: import("@corax/protocol").WorkflowAssessment[];
+  workflowIssues?: import("@corax/protocol").WorkflowIssue[];
+  workflows?: import("@corax/protocol").WorkflowGraph[];
   facts?: import("@corax/protocol").RunFact[];
   plans?: import("@corax/protocol").PlanView[];
   invalidPlan?: boolean;

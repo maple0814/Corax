@@ -1,3 +1,4 @@
+import { terminal, workflowEvent } from "../persistence/workflows.js";
 import { randomUUID } from "node:crypto";
 import type { CodexAppServerPort } from "../codex/app-server.js";
 import { retainFailure } from "../isolation/manifest.js";
@@ -123,6 +124,19 @@ export async function openRunnerHistory(options: {
       throw new Error("persistence_event_append_failed", { cause: error });
     }
     options.broadcast(event);
+    if (type === "run.fact" && terminal(payload) && store.workflow) {
+      let result;
+      try {
+        result = workflowEvent(payload, () =>
+          store.workflow!(session.id, payload.runId),
+        );
+      } catch (error) {
+        failed = true;
+        options.fail();
+        throw new Error("persistence_workflow_failed", { cause: error });
+      }
+      emit(result.type, session, result.payload);
+    }
   };
   return { store, emit, releaseStore };
 }

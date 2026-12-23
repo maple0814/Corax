@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
-import type { RunCommand, RunFact, PlanStep } from "@corax/protocol";
-import { admit } from "../domain/plan/admission.js";
+import type {
+  RunCommand,
+  RunFact,
+  PlanStep,
+  PlanRevision,
+  WorkflowGraph,
+} from "@corax/protocol";
+import { admit, revisionExecutor } from "../domain/plan/admission.js";
 import { Retryable, type Binding } from "../harness/worker.js";
 import { decodeOutput } from "../harness/text.js";
 import { ApprovedFiles, checksum } from "../workspace/approved-files.js";
@@ -22,7 +28,12 @@ export class Execution {
   constructor(
     private readonly store: PersistenceStore | undefined,
     private readonly emit: SessionEventSink,
-    private readonly bindings: () => Binding[],
+    private readonly bindings: (executor?: string) => Binding[],
+    private readonly assess?: (
+      session: Session,
+      plan: PlanRevision,
+      graph: WorkflowGraph,
+    ) => void,
   ) {}
   busy(id: string) {
     return this.active.has(id);
@@ -55,8 +66,8 @@ export class Execution {
       this.store.hasRun(sessionId, revisionId)
     )
       return denied;
-    const bindings = this.bindings();
-    const profiles = bindings.map((b) => b.profile);
+    let bindings: Binding[];
+    let approved: PlanRevision;
     const files = new ApprovedFiles(session.workspace);
     const check = () => {
       files.check();
@@ -67,10 +78,13 @@ export class Execution {
         view.revision.hash !== hash
       )
         throw new Error("stale_review");
+      const currentBindings = this.bindings(revisionExecutor(view));
+      bindings ??= currentBindings;
+      approved ??= view.revision;
       return admit(view, {
         sessionId,
         workspace: session.workspace,
-        profiles: this.bindings().map((x) => x.profile),
+        profiles: currentBindings.map((x) => x.profile),
       });
     };
     let steps: PlanStep[];
@@ -79,6 +93,7 @@ export class Execution {
     } catch {
       return denied;
     }
+    const profiles = bindings!.map((b) => b.profile);
     const runId = randomUUID();
     let index = 0;
     const report: Report = (fact) =>
@@ -112,6 +127,15 @@ export class Execution {
                 ? "completed"
                 : "failed",
         });
+        if (
+          this.assess &&
+          this.store?.workflow &&
+          reason !== "cancelled" &&
+          reason !== "interrupted"
+        ) {
+          const graph = this.store.workflow(sessionId, runId);
+          this.assess(session, approved, graph);
+        }
       })
       .catch(() => {
         control.abort("failed");

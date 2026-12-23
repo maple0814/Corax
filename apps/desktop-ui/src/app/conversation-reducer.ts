@@ -1,4 +1,7 @@
 import {
+  isWorkflowAssessment,
+  isWorkflowGraph,
+  isWorkflowIssue,
   isRunFact,
   isPlanView,
   isContextAudit,
@@ -121,6 +124,23 @@ function applyEvent(
     return state;
   if (event.seq <= state.lastSequence) return state;
   const recorded = recordEvent(state, event);
+  if (event.type === "workflow.assessed" && isWorkflowAssessment(event.payload))
+    return {
+      ...recorded,
+      assessments: [...(state.assessments ?? []), event.payload].slice(-16),
+    };
+  if (event.type === "workflow.unavailable" && isWorkflowIssue(event.payload))
+    return {
+      ...recorded,
+      workflowIssues: [...(state.workflowIssues ?? []), event.payload].slice(
+        -16,
+      ),
+    };
+  if (event.type === "workflow.graph" && isWorkflowGraph(event.payload))
+    return {
+      ...recorded,
+      workflows: [...(state.workflows ?? []), event.payload].slice(-16),
+    };
   if (event.type === "run.fact" && isRunFact(event.payload))
     return {
       ...recorded,

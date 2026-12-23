@@ -2,9 +2,11 @@
 
 **状态：Active / 执行基线**  
 **适用版本：Corax 0.1 及后续 0.x 版本**  
-**当前应用版本：0.4.0**
+**当前应用版本：0.9.0（桌面开发版）**
 
-执行进度（2026-12-23）：[0.1](./acceptance/0.1/README.md) macOS 开发态通过；[0.2](./acceptance/0.2/README.md) 已实现审批、命令和文件活动反馈；[0.3](./PLAN_0.3.md) 已实现本地持久化、逐轮上下文和历史恢复，见[验收索引](./acceptance/0.3/README.md)。Windows 原生构建和清理仍缺证据。已进入 [0.4 桌面交付](PLAN_0.4.md)。按 [0015](decisions/0015-desktop-release-gates.md) 在 macOS 连续开发至 0.9，Windows 原生门禁须在正式发布前补齐。
+开发进度（2026-12-23）：[0.1 工作区对话](acceptance/0.1/README.md)、[0.2 审批反馈](acceptance/0.2/README.md)、[0.3 历史与上下文](acceptance/0.3/README.md)、[0.4 桌面打包](acceptance/0.4/README.md)、[0.5 计划审阅](acceptance/0.5/README.md)、[0.6 受控执行](acceptance/0.6/README.md)、[0.7 记忆](acceptance/0.7/README.md)、[0.8 受控扩展](acceptance/0.8/README.md) 已分版本提交。[0.9](PLAN_0.9.md) 已通过 [macOS 开发态验收](acceptance/0.9/README.md)，实现规划和执行分选、按模型隔离记忆、持久化流程图、相邻运行比较、规划模型只读验收意见与脱敏导出。
+
+[兼容矩阵](COMPATIBILITY.md) 区分真实模型、模拟合约和未验证项。当前只开放批准范围内的读取和根目录独占新建文件，不开放覆盖、删除与命令执行。根据 [0015](decisions/0015-desktop-release-gates.md)，Windows 原生验证、正式签名、两平台安装升级、卸载、回滚和进程清理证据仍为正式发布前置条件。
 
 本文把 Corax 的产品目标、核心架构、模块边界、状态模型、开发阶段、验收门禁和发布顺序整理为一份可执行计划。它建立在 [ENGINEERING_STANDARDS.md](./ENGINEERING_STANDARDS.md)、[spec/SPEC.md](./spec/SPEC.md)、[PHASE_PLAN.md](./PHASE_PLAN.md)、[PLAN_0.1.md](./PLAN_0.1.md) 和 [PLAN_0.2.md](./PLAN_0.2.md) 之上。
 

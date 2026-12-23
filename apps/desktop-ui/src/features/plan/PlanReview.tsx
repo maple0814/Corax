@@ -1,3 +1,4 @@
+import { Workflow } from "./Workflow.js";
 import { useState } from "react";
 import type { PlanView, ReviewDecision, RunFact } from "@corax/protocol";
 import type { Localized } from "../../app/workbench.js";
@@ -11,8 +12,16 @@ export function PlanReview({
   view,
   disabled,
   onReview,
+  graph,
+  issue,
+  assessment,
+  exportReport,
   facts = [],
 }: Localized & {
+  assessment?: import("@corax/protocol").WorkflowAssessment;
+  issue?: import("@corax/protocol").WorkflowIssue;
+  graph?: import("@corax/protocol").WorkflowGraph;
+  exportReport?: (id: string) => Promise<string>;
   facts?: RunFact[];
   view: PlanView;
   disabled: boolean;
@@ -42,6 +51,14 @@ export function PlanReview({
           {t("planRisks")} · {r.draft.risks.join(" · ")}
         </p>
       )}
+      <p>
+        {t("plannerLabel")} · {r.author}
+      </p>
+      {r.executors?.map((x) => (
+        <small key={x.id}>
+          {x.id} · {x.provider} / {x.model} · {x.harness} {x.version}
+        </small>
+      ))}
       <ol>
         {r.draft.steps.map((step) => (
           <li key={step.stepId}>
@@ -128,19 +145,38 @@ export function PlanReview({
         </footer>
       )}
       {review?.decision === "revision_requested" && <p>{t("revisionHint")}</p>}
-      {review?.decision === "approved" && !disabled && !facts.length && (
-        <footer>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => void decide("start")}
-          >
-            {t("runStart")}
-          </button>
-        </footer>
+      {review?.decision === "approved" &&
+        !disabled &&
+        !graph &&
+        !issue &&
+        !facts.length && (
+          <footer>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void decide("start")}
+            >
+              {t("runStart")}
+            </button>
+          </footer>
+        )}
+      {issue && (
+        <p role="alert">
+          {t(issue.code === "legacy_plan" ? "flowLegacy" : "flowInconsistent")}
+        </p>
+      )}
+      {graph && (
+        <Workflow
+          t={t}
+          graph={graph}
+          assessment={
+            assessment?.runId === graph.runId ? assessment : undefined
+          }
+          exportReport={exportReport}
+        />
       )}
       {facts.length > 0 && (
-        <details open>
+        <details open={!graph}>
           <summary aria-live="polite">
             {t("runLog")} · {t(`run_${facts.at(-1)!.state}`)}
           </summary>

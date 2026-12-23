@@ -37,7 +37,9 @@ export function registry(
       profile: {
         ...common,
         id: "codex",
-        provider: "openai",
+        provider: model.includes("/")
+          ? model.split("/")[0] || "codex"
+          : "codex",
         model,
         harness: "codex",
         version: codex.identity?.version,

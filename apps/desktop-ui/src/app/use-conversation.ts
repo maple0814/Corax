@@ -73,6 +73,11 @@ export function useConversation() {
   const canStop =
     running || (Boolean(turnId) && conversation.turnStatus === "running");
   const [draft, setDraft] = useState("");
+  const [executor, setExecutor] = useState("");
+  const [apiEnabled, setApiEnabled] = useState(false);
+  useEffect(() => {
+    setExecutor("");
+  }, [workspace]);
   const [models, setModels] = useState<ModelOption[]>([]);
   const [modelSelection, setModelSelection] = useState<
     ModelSelection | undefined
@@ -86,6 +91,7 @@ export function useConversation() {
       ]);
       if (workspaceResult.ok) setGitBranch(workspaceResult.gitBranch);
       if (modelsResult.ok && modelsResult.models) {
+        setApiEnabled(!!modelsResult.apiEnabled);
         setModels(modelsResult.models);
         setModelSelection((current) =>
           current &&
@@ -326,6 +332,7 @@ export function useConversation() {
           sessionId: activeSessionId,
           messageId,
           text: cleanText,
+          ...(executor && /^\/plan\s/.test(cleanText) ? { executor } : {}),
           ...(selection ? { selection } : {}),
         });
       } finally {
@@ -334,6 +341,7 @@ export function useConversation() {
     },
     [
       createSession,
+      executor,
       invokeCommand,
       isBusy,
       modelSelection,
@@ -425,6 +433,19 @@ export function useConversation() {
   ]);
 
   return {
+    executor,
+    setExecutor,
+    apiEnabled,
+    exportReport: async (runId: string) => {
+      if (!sessionId) throw new Error("missing_session");
+      const result = await runner.command({
+        type: "report.export",
+        sessionId,
+        runId,
+      });
+      if (!result.ok || !result.reportName) throw new Error("report_failed");
+      return result.reportName;
+    },
     reviewPlan: async (
       view: import("@corax/protocol").PlanView,
       decision: import("@corax/protocol").ReviewDecision | "start",
@@ -468,6 +489,7 @@ export function useConversation() {
     memory: async (input: import("@corax/protocol").MemoryCommand) => {
       const result = await runner.command({
         ...input,
+        ...(executor ? { executor } : {}),
         ...(sessionId ? { sessionId } : {}),
       });
       if (!result.ok || !result.memories) throw new Error("memory_refused");

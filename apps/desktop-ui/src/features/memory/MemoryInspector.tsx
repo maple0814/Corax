@@ -15,7 +15,7 @@ export function MemoryInspector({
 }: Localized & { api: MemoryApi; sessionId?: string }) {
   const [records, setRecords] = useState<MemoryRecord[]>([]);
   const [error, setError] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [scope, setScope] = useState<MemoryScope>("project");
   const [key, setKey] = useState("");
   const [value, setValue] = useState("");
@@ -52,6 +52,7 @@ export function MemoryInspector({
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          if (busy) return;
           void act({ type: "memory.propose", scope, key, value, days });
         }}
       >

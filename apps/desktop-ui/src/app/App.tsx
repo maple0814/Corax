@@ -243,6 +243,10 @@ function App(): ReactElement {
               theme,
               setTheme,
               onBack: () => setSettingsOpen(false),
+              models,
+              executor: conversationApi.executor,
+              setExecutor: conversationApi.setExecutor,
+              apiEnabled: conversationApi.apiEnabled,
               extension: runnerReady ? conversationApi.extension : undefined,
               memory: runnerReady ? conversationApi.memory : undefined,
               sessionId: conversation.sessionId,
@@ -295,6 +299,7 @@ function App(): ReactElement {
               </div>
             )}
             <ConversationView
+              exportReport={conversationApi.exportReport}
               reviewPlan={conversationApi.reviewPlan}
               {...{
                 t,

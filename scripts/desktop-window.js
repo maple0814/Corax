@@ -2,10 +2,11 @@
 (async () => {
   const select = (selector) => document.querySelector(selector);
   const all = (selector) => [...document.querySelectorAll(selector)];
+  let checkpoint = "startup";
   const wait = async (predicate, timeout = 12000, allowError = false) => {
     const deadline = Date.now() + timeout;
     while (!predicate()) {
-      if (Date.now() >= deadline) throw new Error("wait_timeout");
+      if (Date.now() >= deadline) throw new Error("wait_timeout_" + checkpoint);
       if (!allowError && select(".error-banner"))
         throw new Error("error_banner");
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -15,6 +16,7 @@
     if (!ok) throw new Error(message);
   };
   const stage = async (name) => {
+    checkpoint = name;
     location.hash = name;
     await wait(() => location.hash === `#ack-${name}`, 4000);
   };
@@ -423,6 +425,7 @@
       );
     }
     if (!window.__coraxRestartSmoke) {
+      checkpoint = "search";
       window.dispatchEvent(
         new KeyboardEvent("keydown", {
           key: "f",
@@ -461,6 +464,24 @@
         select(".settings-navigation") && select(".settings-content"),
         "settings_columns_missing",
       );
+      checkpoint = "executor";
+      const executor = select("#executor select");
+      check(
+        executor && executor.value === "" && executor.options.length >= 3,
+        "executor_options_missing",
+      );
+      for (const value of [executor.options[1].value, ""]) {
+        const previousForm = select("#memory form");
+        executor.value = value;
+        executor.dispatchEvent(new Event("change", { bubbles: true }));
+        await wait(
+          () =>
+            executor.value === value &&
+            previousForm !== select("#memory form") &&
+            select("#memory form button:enabled"),
+        );
+      }
+      checkpoint = "memory";
       await wait(() => select("#memory form button:enabled"));
       for (const [input, value] of [
         [select("#memory form > input"), "language"],
@@ -472,20 +493,26 @@
         ).set.call(input, value);
         input.dispatchEvent(new Event("input", { bubbles: true }));
       }
+      checkpoint = "memory_propose";
+      await wait(() => select("#memory form button:enabled"));
       select("#memory form button").click();
       await wait(() =>
         select("#memory article small")?.textContent.includes("用户输入"),
       );
+      checkpoint = "memory_confirm";
       select("#memory article button").click();
       await wait(() =>
         select("#memory article")?.textContent.includes("生效中"),
       );
+      checkpoint = "memory_revoke";
       select("#memory article button").click();
       await wait(() =>
         select("#memory article")?.textContent.includes("已撤销"),
       );
+      checkpoint = "memory_delete";
       select("#memory article button").click();
       await wait(() => !select("#memory article"));
+      checkpoint = "extensions";
       for (const [label, status] of [
         ["启用", "已启用"],
         ["停用", "已停用"],
@@ -502,6 +529,7 @@
           select("#extensions [role=status]")?.textContent.includes(status),
         );
       }
+      checkpoint = "preferences";
       const languageOptions = all(".language-option");
       languageOptions[1].click();
       await wait(() => document.documentElement.lang === "en-US");
@@ -521,6 +549,7 @@
             : "dark"),
       );
       select(".settings-back-button").click();
+      checkpoint = "drawer";
       await wait(() => !select(".settings-page"));
 
       check(

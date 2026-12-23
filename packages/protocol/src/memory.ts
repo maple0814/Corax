@@ -1,3 +1,4 @@
+import { isModelSelection } from "./composer.js";
 import { record, shortText, planId } from "./plan.js";
 export const memoryScopes = [
   "global",
@@ -7,7 +8,7 @@ export const memoryScopes = [
   "execution",
 ] as const;
 export type MemoryScope = (typeof memoryScopes)[number];
-export type MemoryCommand = { sessionId?: string } & (
+export type MemoryCommand = { sessionId?: string; executor?: string } & (
   | { type: "memory.list" }
   | {
       type: "memory.propose";
@@ -39,7 +40,12 @@ const scope = (v: unknown): v is MemoryScope =>
 export function isMemoryCommand(v: unknown): v is MemoryCommand {
   if (!record(v)) return false;
   if (v.sessionId !== undefined && !planId(v.sessionId)) return false;
-  const n = Object.keys(v).length - (v.sessionId === undefined ? 0 : 1);
+  if (v.executor !== undefined && !isModelSelection({ id: v.executor }))
+    return false;
+  const n =
+    Object.keys(v).length -
+    (v.sessionId === undefined ? 0 : 1) -
+    (v.executor === undefined ? 0 : 1);
   switch (v.type) {
     case "memory.list":
       return n === 1;

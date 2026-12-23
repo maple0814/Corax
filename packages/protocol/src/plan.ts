@@ -1,3 +1,22 @@
+export type ExecutorInfo = {
+  id: string;
+  model: string;
+  harness: string;
+  provider: string;
+  version: string;
+};
+export function isExecutorInfo(x: unknown): x is ExecutorInfo {
+  return (
+    record(x) &&
+    Object.keys(x).length === 5 &&
+    planId(x.id) &&
+    shortText(x.model, 128) &&
+    planId(x.harness) &&
+    shortText(x.provider, 128) &&
+    shortText(x.version, 128)
+  );
+}
+
 export type Capability = "read" | "create";
 export type PlanStep = {
   stepId: string;
@@ -19,6 +38,7 @@ export type PlanRevision = {
   sessionId: string;
   workspace: string;
   author: string;
+  executors?: ExecutorInfo[];
   createdAt: string;
   draft: PlanDraft;
   changes: string[];
@@ -118,13 +138,22 @@ export function isReviewDecision(v: unknown): v is ReviewDecision {
 export function digestText(v: unknown): v is string {
   return typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
 }
+function matchesExecutors(steps: PlanStep[], executors: ExecutorInfo[]) {
+  const ids = new Set(steps.map((s) => s.executorProfileId));
+  return ids.size === executors.length && executors.every((x) => ids.has(x.id));
+}
 export function isPlanView(v: unknown): v is PlanView {
   if (!record(v) || !record(v.revision)) return false;
   const r = v.revision,
     d = v.review;
   return (
     Object.keys(v).length === (d === undefined ? 1 : 2) &&
-    Object.keys(r).length === 9 &&
+    Object.keys(r).length === (r.executors === undefined ? 9 : 10) &&
+    (r.executors === undefined ||
+      (Array.isArray(r.executors) &&
+        r.executors.length <= 32 &&
+        r.executors.every(isExecutorInfo) &&
+        new Set(r.executors.map((x) => x.id)).size === r.executors.length)) &&
     planId(r.revisionId) &&
     (r.parentId === null || planId(r.parentId)) &&
     planId(r.sessionId) &&
@@ -133,6 +162,8 @@ export function isPlanView(v: unknown): v is PlanView {
     shortText(r.createdAt, 40) &&
     Number.isFinite(Date.parse(r.createdAt)) &&
     isPlanDraft(r.draft) &&
+    (r.executors === undefined ||
+      matchesExecutors(r.draft.steps, r.executors)) &&
     list(r.changes, 0, 128, 66) &&
     digestText(r.hash) &&
     (d === undefined ||

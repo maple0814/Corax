@@ -1,3 +1,4 @@
+import { Assessments } from "../orchestration/assessment.js";
 import { Extensions } from "../extensions/service.js";
 import { Memories } from "../memory/service.js";
 import { isMemoryCommand } from "@corax/protocol";
@@ -43,18 +44,43 @@ export class SessionService {
   private readonly memories: Memories;
   private readonly planner: Planner;
   private readonly execution: Execution;
+  private readonly assessments: Assessments;
   private readonly turns: TurnService;
   private readonly approvals: ApprovalService;
   private creating = false;
   private draining = false;
   private catalog?: Promise<ModelOption[]>;
   private models: ModelOption[] = [];
+  private defaultModel() {
+    return (
+      this.codex.threadModel ??
+      (this.models.find((m) => m.isDefault) ?? this.models[0])?.id ??
+      ""
+    );
+  }
+  private knownExecutor(selected?: string) {
+    if (!selected) return true;
+    return selected === "api:deepseek"
+      ? !!process.env.DEEPSEEK_API_KEY?.trim()
+      : selected === this.codex.threadModel ||
+          this.models.some((m) => m.id === selected);
+  }
+  private memoryModel(executor?: string) {
+    return executor === "api:deepseek"
+      ? "api:deepseek-v4-pro"
+      : `codex:${executor ?? this.defaultModel()}`;
+  }
 
   private async listModels() {
     try {
       this.catalog ??= this.codex.listModels();
       this.models = await this.catalog;
-      if (this.models.length) return { ok: true, models: this.models };
+      if (this.models.length)
+        return {
+          ok: true,
+          models: this.models,
+          apiEnabled: !!process.env.DEEPSEEK_API_KEY?.trim(),
+        };
     } catch {
       // The catalog is optional. Do not expose provider diagnostics to the UI.
     }
@@ -64,6 +90,7 @@ export class SessionService {
 
   async drain(timeoutMs: number): Promise<void> {
     this.draining = true;
+    await this.assessments.stop();
     await this.extensions.drain();
     await this.execution.stop();
     const deadline = Date.now() + timeoutMs;
@@ -104,6 +131,7 @@ export class SessionService {
   dispose(): void {
     this.draining = true;
     for (const session of this.sessions.values()) this.turns.release(session);
+    void this.assessments.stop();
     this.extensions.close();
     this.memories.close();
     this.approvals.dispose();
@@ -117,23 +145,25 @@ export class SessionService {
     private readonly store?: PersistenceStore,
   ) {
     this.extensions = new Extensions(store?.path);
-    this.memories = new Memories(
-      store,
-      workspace,
-      () => codex.threadModel ?? this.models[0]?.id ?? "",
-    );
+    this.memories = new Memories(store, workspace);
     this.history = new HistoryService(workspace, this.sessions, codex, store);
-    const bindings = () =>
-      registry(
-        workspace,
-        codex,
-        codex.threadModel ??
-          (this.models.find((m) => m.isDefault) ?? this.models[0])?.id ??
-          "",
+    const bindings = (selected?: string) =>
+      registry(workspace, codex, selected ?? this.defaultModel()).filter(
+        (b) =>
+          b.profile.id === "checksum" ||
+          (b.profile.id ===
+            (selected === "api:deepseek" ? "deepseek" : "codex") &&
+            this.knownExecutor(selected)),
       );
-    this.execution = new Execution(store, emit, bindings);
-    this.planner = new Planner(workspace, store, emit, () =>
-      bindings().map((b) => b.profile),
+    this.assessments = new Assessments(codex, emit);
+    this.execution = new Execution(
+      store,
+      emit,
+      bindings,
+      (session, view, graph) => this.assessments.review(session, view, graph),
+    );
+    this.planner = new Planner(workspace, store, emit, (id) =>
+      bindings(id).map((b) => b.profile),
     );
     this.turns = new TurnService(codex, this.planner.publish, state);
     this.approvals = new ApprovalService(codex, emit, { store });
@@ -142,10 +172,32 @@ export class SessionService {
   async execute(command: CoraxCommand): Promise<Record<string, unknown>> {
     const unavailable = commandUnavailable(this.state(), command.type);
     if (unavailable) return unavailable;
+    if (command.type === "report.export") {
+      try {
+        if (this.store?.exportReport)
+          return {
+            ok: true,
+            reportName: this.store.exportReport(
+              command.sessionId,
+              command.runId,
+            ),
+          };
+      } catch {
+        /* no raw file paths */
+      }
+      return resultError("report_failed", "Report unavailable");
+    }
     if (command.type === "extension.manage")
       return { ok: true, extension: await this.extensions.manage(command) };
-    if (isMemoryCommand(command))
-      return this.memories.command(command, command.sessionId);
+    if (isMemoryCommand(command)) {
+      if (!this.knownExecutor(command.executor))
+        return resultError("model_not_available", "Unknown executor");
+      return this.memories.command(
+        command,
+        this.memoryModel(command.executor),
+        command.sessionId,
+      );
+    }
     if (command.type === "history.backup") {
       try {
         if (this.store?.backup)
@@ -195,7 +247,9 @@ export class SessionService {
       if (command.type === "turn.send") {
         if (/^\/plan\s/.test(command.text.trim()) && !this.models.length)
           await this.listModels();
-        const { selection } = command;
+        const { selection, executor } = command;
+        if (!this.knownExecutor(executor))
+          return resultError("model_not_available", "Unknown executor");
         if (selection) {
           const model = this.models.find((item) => item.id === selection.id);
           if (
@@ -219,7 +273,12 @@ export class SessionService {
           session,
           command.text,
           this.store,
-          this.memories.context(session.id),
+          this.memories.context(
+            session.id,
+            this.memoryModel(
+              /^\/plan\s/.test(command.text.trim()) ? executor : selection?.id,
+            ),
+          ),
           skill,
         );
         const stopped = commandUnavailable(this.state(), command.type);
@@ -236,7 +295,12 @@ export class SessionService {
             selection,
           );
         this.planner.release(session.id);
-        const prepared = this.planner.prepare(session, context, selection?.id);
+        const prepared = this.planner.prepare(
+          session,
+          context,
+          selection?.id ?? this.codex.threadModel,
+          executor,
+        );
         const result = await this.turns.start(
           session,
           command.messageId ?? randomUUID(),
@@ -295,6 +359,7 @@ export class SessionService {
           "A running turn must reach a terminal state before the session can close",
         );
       }
+      await this.assessments.stop(session.id);
       await this.extensions.disconnect(session.id);
       session.status = "closed";
       this.turns.release(session);

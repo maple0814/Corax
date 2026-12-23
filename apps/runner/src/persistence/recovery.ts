@@ -1,3 +1,4 @@
+import { projectWorkflow, workflowEvent } from "./workflows.js";
 import type { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import {
@@ -192,6 +193,27 @@ export class RunnerRecovery {
         },
       });
       this.insertRecoveryEvent(event);
+    }
+    const missing = this.db
+      .prepare(
+        `SELECT e.session_id,e.thread_id,e.payload_json FROM event e WHERE e.type='run.fact' AND json_extract(e.payload_json,'$.stepId') IS NULL AND json_extract(e.payload_json,'$.state') IN ('completed','failed','cancelled','interrupted') AND NOT EXISTS (SELECT 1 FROM event g WHERE g.type IN ('workflow.graph','workflow.unavailable') AND g.session_id=e.session_id AND json_extract(g.payload_json,'$.runId')=json_extract(e.payload_json,'$.runId'))`,
+      )
+      .all();
+    for (const row of missing) {
+      const sessionId = text(row, "session_id");
+      const fact: unknown = JSON.parse(text(row, "payload_json"));
+      if (!isRunFact(fact)) throw new Error("invalid_run_fact");
+      const result = workflowEvent(fact, () =>
+        projectWorkflow(this.db, sessionId, fact.runId),
+      );
+      this.insertRecoveryEvent(
+        this.makeRecoveryEvent({
+          sessionId,
+          threadId: text(row, "thread_id"),
+          occurredAt: now,
+          ...result,
+        }),
+      );
     }
     const pendingApprovals = this.db
       .prepare(

@@ -1,6 +1,8 @@
+import { projectWorkflow, exportReport } from "./workflows.js";
 import { backupHistory } from "./backup.js";
 import { DatabaseSync } from "node:sqlite";
-import { type CoraxEvent, isCoraxEvent, isPlanView } from "@corax/protocol";
+import { readPlanBefore } from "./plan-history.js";
+import { type CoraxEvent, isCoraxEvent } from "@corax/protocol";
 import type {
   PersistenceStore,
   PersistedEventPage,
@@ -89,33 +91,13 @@ export class SqliteStore implements PersistenceStore {
       .get(sessionId, revisionId);
   }
   latestPlan(sessionId: string) {
-    const row = this.db
-      .prepare(
-        "SELECT type,payload_json FROM event WHERE session_id=? AND type IN ('plan.revised','plan.reviewed','plan.invalid') ORDER BY seq DESC LIMIT 1",
-      )
-      .get(sessionId);
-    if (!row || row.type === "plan.invalid") return;
-    const value: unknown = JSON.parse(text(row, "payload_json"));
-    if (
-      !isPlanView(value) ||
-      value.revision.sessionId !== sessionId ||
-      (row.type === "plan.reviewed") !== !!value.review
-    )
-      throw new Error("invalid_persisted_plan");
-    if (value.review) {
-      const proposed = this.db
-        .prepare(
-          "SELECT payload_json FROM event WHERE session_id=? AND type='plan.revised' ORDER BY seq DESC LIMIT 1",
-        )
-        .get(sessionId);
-      if (
-        !proposed ||
-        text(proposed, "payload_json") !==
-          JSON.stringify({ revision: value.revision })
-      )
-        throw new Error("invalid_persisted_plan");
-    }
-    return value;
+    return readPlanBefore(this.db, sessionId);
+  }
+  workflow(session: string, run: string) {
+    return projectWorkflow(this.db, session, run);
+  }
+  exportReport(session: string, run: string) {
+    return exportReport(this.db, this.path, session, run);
   }
   backup(): string {
     this.assertOpen();
