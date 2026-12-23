@@ -11,6 +11,7 @@ import { DatabaseAssets } from "./database-assets.js";
 import { EventProjectionWriter } from "./event-projection.js";
 import { SessionRepository } from "./session-repository.js";
 import { RunnerRecovery } from "./recovery.js";
+import { readRecentHistory } from "./recent-history.js";
 export { workspaceDatabasePath } from "./session-repository.js";
 const MAX_REPLAY_EVENTS = 256;
 const MAX_REPLAY_BYTES = 512 * 1024;
@@ -138,34 +139,7 @@ export class SqliteStore implements PersistenceStore {
 
   recentHistory(sessionId: string, threadId: string) {
     this.assertOpen();
-    const rows = this.db
-      .prepare(
-        `SELECT seq, type, payload_json FROM event WHERE session_id = ? AND thread_id = ? AND type IN ('message.created','message.delta') ORDER BY seq DESC LIMIT 65`,
-      )
-      .all(sessionId, threadId);
-    const throughSeq = rows[0] ? integer(rows[0], "seq") : 0;
-    const parts: string[] = [];
-    let bytes = 0;
-    for (const row of rows.slice(0, 64)) {
-      const data: unknown = JSON.parse(text(row, "payload_json"));
-      if (!data || typeof data !== "object")
-        throw new Error("persistence_invalid_message");
-      const user = row.type === "message.created";
-      const content = (data as Record<string, unknown>)[
-        user ? "text" : "delta"
-      ];
-      if (typeof content !== "string")
-        throw new Error("persistence_invalid_message");
-      const part = user ? `\nUser: ${content}\nAssistant: ` : content;
-      bytes += Buffer.byteLength(part);
-      if (bytes > 12 * 1024) break;
-      parts.push(part);
-    }
-    return {
-      text: parts.reverse().join(""),
-      throughSeq,
-      truncated: parts.length !== rows.length,
-    };
+    return readRecentHistory(this.db, sessionId, threadId);
   }
 
   listEvents(sessionId: string, lastSeq: number): PersistedEventPage {

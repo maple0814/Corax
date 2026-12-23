@@ -38,7 +38,7 @@ export type ContextFragment = (typeof contextSources)[ContextSource] & {
   bytes: number;
   redacted: boolean;
   truncated: boolean;
-  state: "included" | "missing" | "unavailable" | "empty";
+  state: "included" | "missing" | "unavailable" | "empty" | "omitted";
   persistBody: false;
 };
 export type ContextAudit = {
@@ -82,7 +82,9 @@ export function isContextAudit(value: unknown): value is ContextAudit {
       typeof fragment.redacted !== "boolean" ||
       typeof fragment.truncated !== "boolean" ||
       fragment.persistBody !== false ||
-      !["included", "missing", "unavailable", "empty"].some(
+      (fragment.state === "included") !== fragment.bytes > 0 ||
+      (fragment.state === "omitted" && !fragment.truncated) ||
+      !["included", "missing", "unavailable", "empty", "omitted"].some(
         (state) => state === fragment.state,
       )
     )

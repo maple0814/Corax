@@ -61,6 +61,7 @@ UI 内部按 `app/`、`components/`、`i18n/`、`runner/`、`styles/` 组织。R
 | [本地历史决策](./decisions/0011-local-sqlite-runtime.md)             | SQLite、数据归属、审批发送意图及恢复                                      |
 | [Runner 迟到响应决策](./decisions/0012-runner-late-results.md)       | 进程退出、正常关窗和写入失败期间的回合状态与启动回滚                      |
 | [执行活动投影](./decisions/0013-activity-projection.md)              | 命令、文件与增量输出的归属、脱敏、截断和历史兼容                          |
+| [上下文预算与逐轮来源](./decisions/0014-context-budget.md)           | 历史配对、JSON 字节预算和逐轮审计                                         |
 
 ## 启动桌面工作台
 

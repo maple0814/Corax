@@ -78,14 +78,11 @@ export async function loadTurnContext(
     readRule(root, "standards"),
   ]);
   const history = store?.recentHistory(session.id, session.threadId);
-  return assembleContext(
-    {
-      request: { text: request },
-      agents,
-      standards,
-      workspace: { text: basename(root) },
-      history: history ?? { text: "", state: "unavailable" },
-    },
-    history?.throughSeq ?? 0,
-  );
+  return assembleContext({
+    request: { text: request },
+    agents,
+    standards,
+    workspace: { text: basename(root) },
+    history: history ?? { text: "", state: "unavailable" },
+  });
 }

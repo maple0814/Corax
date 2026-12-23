@@ -1,5 +1,36 @@
 // Only loaded by the debug WebView smoke feature. Never touch the system clipboard.
 window.__coraxHistoryChecks = ({ check, select, wait }) => ({
+  async runContexts(expectedThrough) {
+    const question = select(".message-user .message-body").textContent;
+    const answer = select(".message-assistant .message-body").textContent;
+    const bytes = new TextEncoder().encode(
+      `User: ${question}\nAssistant: ${answer}`,
+    ).length;
+    const runs = select(".recent-runs");
+    runs.querySelector("summary").click();
+    await wait(() => runs.open);
+    const rows = [...runs.querySelectorAll(".run-context")].reverse();
+    check(rows.length >= 2, "run_context_count");
+    for (const [index, row] of rows.slice(0, 2).entries()) {
+      row.querySelector("summary").click();
+      await wait(() => row.open);
+      const history = row.querySelector(".history-through");
+      const sources = row.querySelectorAll(":scope > div");
+      check(
+        sources.length === 5 &&
+          (index === 0
+            ? !history && sources[4].textContent.includes("无内容")
+            : /^历史截至事件 #[1-9]\d*$/.test(history?.textContent) &&
+              (!expectedThrough ||
+                history.textContent === `历史截至事件 #${expectedThrough}`) &&
+              sources[4].querySelector("small").textContent ===
+                `${bytes} 字节`),
+        "run_context_crossed_turns",
+      );
+      row.querySelector("summary").click();
+    }
+    runs.querySelector("summary").click();
+  },
   async commandPreview() {
     select(".activity-drawer-toggle").click();
     const row = '.execution-preview[data-kind="command"]';

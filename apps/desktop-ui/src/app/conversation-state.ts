@@ -63,10 +63,12 @@ export type ConversationUiState = {
   threadId?: string;
   historyReadOnly: boolean;
   context?: ContextAudit;
+  activeContext?: ContextAudit;
   runs: {
     status: "completed" | "interrupted" | "failed";
     sequence: number;
     occurredAt: string;
+    context?: ContextAudit;
   }[];
   turnId?: string;
   turnStatus: TurnUiStatus;

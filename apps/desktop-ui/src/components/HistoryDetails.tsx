@@ -3,20 +3,8 @@ import type { ConversationUiState } from "../app/conversation-state.js";
 import { historySummary } from "../app/history-summary.js";
 import type { LocalizedView } from "../app/workbench.js";
 import type { TranslationKey } from "../i18n/index.js";
+import { ContextSources } from "./ContextSources.js";
 
-const sources = {
-  request: "contextRequest",
-  workspace: "localWorkspace",
-  history: "contextHistory",
-  agents: "contextAgents",
-  standards: "contextStandards",
-} as const;
-const states = {
-  missing: "contextMissing",
-  unavailable: "contextUnreadable",
-  empty: "contextEmpty",
-  included: "contextIncluded",
-} as const;
 const results = {
   completed: "turnComplete",
   interrupted: "turnStopped",
@@ -41,40 +29,28 @@ export function HistoryDetails({
   return (
     <div className="history-details">
       {context && (
-        <details className="context-sources">
-          <summary>
-            {t("contextSources")} ·{" "}
-            {t("estimatedTokens").replace(
-              "{count}",
-              context.tokenEstimate.toLocaleString(language),
-            )}
-          </summary>
-          {context.fragments.map((fragment) => (
-            <div key={fragment.source}>
-              <span>{t(sources[fragment.source])}</span>
-              <small>
-                {fragment.state === "included"
-                  ? t("contextBytes").replace("{count}", String(fragment.bytes))
-                  : t(states[fragment.state])}
-                {fragment.truncated && ` · ${t("contextTruncated")}`}
-                {fragment.redacted && ` · ${t("contextRedacted")}`}
-              </small>
-            </div>
-          ))}
-        </details>
+        <ContextSources context={context} t={t} language={language} />
       )}
       {!!conversation.runs.length && (
-        <details>
+        <details className="recent-runs">
           <summary>
             {t("recentRuns")} · {conversation.runs.length}
           </summary>
           {conversation.runs.map((run) => (
-            <div key={run.sequence}>
-              <span>{t(results[run.status])}</span>
-              <time dateTime={run.occurredAt}>
-                {new Date(run.occurredAt).toLocaleString(language)}
-              </time>
-            </div>
+            <ContextSources
+              key={run.sequence}
+              context={run.context}
+              t={t}
+              language={language}
+              heading={
+                <>
+                  {t(results[run.status])}{" "}
+                  <time dateTime={run.occurredAt}>
+                    {new Date(run.occurredAt).toLocaleString(language)}
+                  </time>
+                </>
+              }
+            />
           ))}
         </details>
       )}

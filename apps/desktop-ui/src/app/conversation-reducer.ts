@@ -112,6 +112,8 @@ function applyEvent(
   if (state.seenEventIds.includes(event.eventId)) return state;
   if (state.retiredSessionIds.includes(event.sessionId)) return state;
   if (state.sessionId && event.sessionId !== state.sessionId) return state;
+  if (state.threadId && event.threadId && event.threadId !== state.threadId)
+    return state;
   if (event.seq <= state.lastSequence) return state;
   const recorded = recordEvent(state, event);
   if (event.type === "activity.updated")
@@ -173,10 +175,13 @@ function applyEvent(
       event.payload.reason === "runner_restart")
   ) {
     tracked.activities = closeUnconfirmed(tracked.activities);
+    tracked.activeContext = undefined;
+    tracked.context = state.activeContext;
     tracked.runs = [
       {
         sequence: event.seq,
         occurredAt: event.occurredAt,
+        context: state.activeContext,
         status:
           event.type === "turn.completed"
             ? ("completed" as const)
@@ -222,6 +227,7 @@ function applyEvent(
     if (status === "failed" || status === "closed")
       return {
         ...tracked,
+        activeContext: undefined,
         historyReadOnly: status === "closed" || state.historyReadOnly,
         turnStatus: status === "failed" ? "failed" : "idle",
         turnId: undefined,
@@ -237,16 +243,20 @@ function applyEvent(
       return {
         ...tracked,
         turnStatus: status,
-        ...(status === "idle" ? { turnId: undefined } : {}),
+        ...(status === "idle"
+          ? { turnId: undefined, activeContext: undefined }
+          : {}),
       };
   }
   if (event.type === "turn.starting") {
+    const context = isContextAudit(event.payload.context)
+      ? event.payload.context
+      : undefined;
     return withActivity(
       {
         ...tracked,
-        context: isContextAudit(event.payload.context)
-          ? event.payload.context
-          : undefined,
+        context,
+        activeContext: context,
         turnStatus: "starting",
         sessionCreationUnknown: false,
       },
@@ -258,7 +268,12 @@ function applyEvent(
   }
   if (event.type === "turn.started") {
     return withActivity(
-      { ...tracked, turnStatus: "running", sessionCreationUnknown: false },
+      {
+        ...tracked,
+        context: state.activeContext,
+        turnStatus: "running",
+        sessionCreationUnknown: false,
+      },
       event.eventId,
       "turnStarted",
       "workingInWorkspace",
@@ -278,6 +293,8 @@ function applyEvent(
     };
     return {
       ...tracked,
+      context: undefined,
+      activeContext: undefined,
       messages:
         existing < 0
           ? [...tracked.messages, message]
@@ -289,8 +306,7 @@ function applyEvent(
   if (event.type === "message.delta") {
     const delta =
       typeof event.payload.delta === "string" ? event.payload.delta : "";
-    const messageId =
-      event.itemId ?? `assistant-${event.turnId ?? event.sessionId}`;
+    const messageId = JSON.stringify(["assistant", event.turnId, event.itemId]);
     const messageIndex = tracked.messages.findIndex(
       (message) => message.id === messageId && message.role === "assistant",
     );

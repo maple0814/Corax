@@ -83,6 +83,24 @@ M 的二进制 SHA-256 为 `58cd80afe7244d2d074938f5eb6a7b71c967ba5d203d65b7cf91
 | D | 冷启动与重启通过，退出码均为 0，进程、端口和实例清理均通过 | `04e-desktop-final.log` | `3a5560dd64629753e612ba2bcb9a09d407453d7e1230be9ae821a1e53d2e9c6b` |
 | M | macOS 原生构建通过，提交前 `dirty:true`；独立核对二进制 SHA-256 与上文 M 一致 | `04e-native.log` | `c061b9c0f0417fe590316e0389e3a72163aa46eab5570f9d4eef186533b712e6` |
 
+## CP-0.3-04F
+
+2026-12-23 UTC，基于 `e2ec17c` 的 [Context 修复](../../decisions/0014-context-budget.md)。初测 3 项失败：两份各 12 KiB 的制表符规则会误丢第二份；长流只剩最后 64 段；超长问题返回空文本。
+
+- `recent-history.test.ts` 使用临时真实 SQLite：8 轮、512 个相关事件和 12 KiB 历史正文预算；80 段交错流、同名 item、超长中文与 emoji、脱敏和错回合覆盖。旧轮先整体移除，最新轮裁剪时为助手保留空间。缺少可信回合归属时拒绝拼接。
+- `context.test.ts` 验证 64 KiB 请求优先、96 KiB 封装总预算和 JSON 转义。上述高转义规则仍能纳入超过 3,800 字节的第二份；无空间的非空来源显示 `omitted`，保留旧版 `empty` 兼容性。
+- `run-context.test.ts` 核对终态、重启中断、无审计旧记录、跨线程和导出白名单。真实桌面在冷启动及重启后分别展开不同会话首两轮，首轮无历史，次轮字节数与该会话首轮问答相符；首次运行额外核对独立观察连接的最后一条回复事件序号。
+
+日志前缀 `.corax/evidence/0.3/2026-12-23/context/`。命令同前表，未更改审批 TTL。
+
+| 编号 | 本轮结果 | 日志 | SHA-256 |
+| --- | --- | --- | --- |
+| Q | 144 项通过，零失败和跳过；格式、lint、类型、UI 构建通过，167 个文件扫描零发现，依赖审计零漏洞 | `quality.log` | `a40b6ae6c6cc09a330b78100d929e5e2130002a6f8dd92eb5e770a1a66b985a9` |
+| C | 真实 Codex 两轮各 6 个 delta，文本通过，stderr 空 | `codex.log` | `f937ee837c912fd18af4799125a914ebdc33ec34e8688d4f1b6003ea157252d2` |
+| R | 离线 Rust 检查通过 | `rust.log` | `526f05a70ee1a95bd516737bdb07d2b39f0947d5668b1ab19ff84c6fb1dab31f` |
+| D | macOS 三种宽度、审批、断线、三会话重启通过；两次退出码均为 0，进程、端口和实例已清理 | `desktop.log` | `c386754395b5f8b21c6fa248bf592b4697b91980cdf78e7e91112587111ff385` |
+| M | macOS 原生构建提交前 `dirty:true`；独立复核可执行文件 SHA-256 为 `8697e8f913c23183e86f2b42facbd3df4939bba774b55ac590c55c50814f642b` | `native.log` | `82b27af045797c937be1a3afb13c680237fb8ab52c711d1c287f3a488f84bd6c` |
+
 ## 下一检查点：Windows 原生门禁
 
 需要 Windows x64 或 arm64 桌面、同架构 Node 24 与 Rust MSVC、Visual Studio C++ Build Tools 与 Windows SDK、WebView2 和 Git。GUI 复测还需可认证的原生 `codex.exe`；文件符号链接测试需具备创建权限。仅从干净修订构建，不复制 Mac 的 `node_modules`、`.corax` 或 `target`。如使用本地 Git bundle，在其所在目录运行前两行；已有同一提交的干净检出可直接从第三行开始。

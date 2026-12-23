@@ -40,13 +40,17 @@ export type PersistedEventPage = {
   hasMore: boolean;
 };
 
+export type RecentHistory = {
+  throughSeq: number;
+  truncated: boolean;
+  // Oldest first. Boundaries are recorded by the reader, never parsed from user text.
+  rounds: { question: string; answers: string[] }[];
+};
+
 export type PersistenceStore = {
   readonly path: string;
   latestSequence(): number;
-  recentHistory(
-    sessionId: string,
-    threadId: string,
-  ): { text: string; throughSeq: number; truncated: boolean };
+  recentHistory(sessionId: string, threadId: string): RecentHistory;
   appendEvent(event: CoraxEvent, projection?: EventProjection): void;
   listEvents(sessionId: string, lastSeq: number): PersistedEventPage;
   saveSession(session: PersistedSession): void;

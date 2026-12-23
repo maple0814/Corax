@@ -27,7 +27,11 @@ function sources(): ContextInput {
     agents: { text: "private-project-guidance" },
     standards: { text: "project rules" },
     workspace: { text: "project-name" },
-    history: { text: "private-history" },
+    history: {
+      rounds: [{ question: "private-history", answers: [] }],
+      throughSeq: 52,
+      truncated: false,
+    },
   };
 }
 
@@ -36,8 +40,12 @@ test("request priority and UTF-8 reference budgets survive escaping and truncati
   input.request.text = "x".repeat(MAX_COMMAND_TEXT_BYTES);
   input.agents.text = "前".repeat(6_000);
   input.standards.text = "🌲".repeat(4_000);
-  input.history.text = '"'.repeat(16_384);
-  const { prompt, audit } = assembleContext(input, 92);
+  input.history = {
+    rounds: [{ question: '"'.repeat(16_384), answers: [] }],
+    throughSeq: 92,
+    truncated: false,
+  };
+  const { prompt, audit } = assembleContext(input);
   assert.ok(prompt.endsWith(input.request.text));
   assert.ok(!prompt.includes("\uFFFD"));
   assert.equal(Buffer.byteLength(prompt), audit.bytes);
@@ -67,7 +75,53 @@ test("request priority and UTF-8 reference budgets survive escaping and truncati
     }),
   );
   input.request.text += "x";
-  assert.throws(() => assembleContext(input, 0), /context_request_invalid/);
+  assert.throws(() => assembleContext(input), /context_request_invalid/);
+});
+
+test("escaped rules use all remaining space and omitted sources are not empty", () => {
+  const input = sources();
+  input.request.text = "x".repeat(MAX_COMMAND_TEXT_BYTES);
+  input.agents.text = input.standards.text = "\t".repeat(12 * 1024);
+  const { audit, prompt } = assembleContext(input);
+  assert.equal(Buffer.byteLength(prompt), audit.bytes);
+  assert.ok(contextBudget - audit.bytes < 2);
+  assert.ok(audit.fragments[2]!.bytes > 3800);
+  assert.equal(audit.fragments[2]!.truncated, true);
+  const history = audit.fragments[4]!;
+  assert.equal(history.state, "omitted");
+  assert.equal(history.bytes, 0);
+  assert.equal(history.truncated, true);
+  assert.ok(isContextAudit(audit));
+  for (const patch of [{ bytes: 1 }, { truncated: false }]) {
+    assert.ok(
+      !isContextAudit({
+        ...audit,
+        fragments: [...audit.fragments.slice(0, 4), { ...history, ...patch }],
+      }),
+    );
+  }
+  history.state = "empty";
+  assert.ok(
+    isContextAudit(audit),
+    "legacy empty/truncated history remains readable",
+  );
+  input.history = { rounds: [], throughSeq: 0, truncated: false };
+  assert.equal(assembleContext(input).audit.fragments[4]?.state, "empty");
+});
+
+test("under a tight JSON budget the newest question survives before older rounds", () => {
+  const input = sources();
+  input.request.text = "x".repeat(MAX_COMMAND_TEXT_BYTES);
+  input.agents.text = input.standards.text = "x".repeat(12 * 1024);
+  const rounds = [
+    { question: "old?", answers: ["x".repeat(9000)] },
+    { question: "latest?", answers: ["你好"] },
+  ];
+  input.history = { throughSeq: 78, truncated: false, rounds };
+  const { prompt, audit } = assembleContext(input);
+  assert.ok(prompt.includes("latest?") && !prompt.includes("old?"));
+  assert.equal(audit.fragments[4]?.truncated, true);
+  assert.equal(audit.fragments[4]?.redacted, false);
 });
 
 test("workspace context uses only local, bounded rules and the bound conversation", async () => {
@@ -108,7 +162,7 @@ test("workspace context uses only local, bounded rules and the bound conversatio
     const missing = await loadTurnContext(session, "request", store);
     assert.equal(missing.audit.fragments[1]?.state, "missing");
     assert.equal(missing.audit.fragments[2]?.state, "missing");
-    assert.equal(store.recentHistory(session.id, "thread-2").text, "");
+    assert.deepEqual(store.recentHistory(session.id, "thread-2").rounds, []);
     mkdirSync(join(workspace, "docs"));
     writeFileSync(
       join(workspace, "docs", "ENGINEERING_STANDARDS.md"),

@@ -95,6 +95,13 @@
           "history_crossed_threads",
         );
         if (index === 0) await historyChecks.summary(true);
+        if (index === 1) {
+          select(".activity-drawer-toggle").click();
+          await wait(() => select(".activity-drawer.is-open"));
+          await historyChecks.runContexts();
+          select(".activity-drawer-close").click();
+          await wait(() => !select(".activity-drawer.is-open"));
+        }
         if (index === 1) await historyChecks.commandPreview();
         else
           check(
@@ -519,6 +526,11 @@
           select(".copy-history-summary"),
         "run_context_missing",
       );
+      const firstTurn = ofType("turn.completed")[0].turnId;
+      const lastReply = ofType("message.delta")
+        .filter((event) => event.turnId === firstTurn)
+        .at(-1);
+      await historyChecks.runContexts(lastReply.seq);
       select(".activity-drawer-toggle").click();
       await wait(() => !select(".activity-drawer.is-open"));
       await stage("stopping");

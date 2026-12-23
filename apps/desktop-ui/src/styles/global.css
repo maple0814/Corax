@@ -1897,6 +1897,18 @@ button:active:not(:disabled) {
 .history-details summary {
   cursor: pointer;
 }
+.history-details .run-context {
+  margin: 8px 0 0 10px;
+  padding: 4px 0;
+}
+.history-details details > small {
+  display: block;
+  margin-top: 6px;
+}
+.history-details details > div small {
+  text-align: end;
+  overflow-wrap: anywhere;
+}
 .history-details details > div {
   display: flex;
   gap: 12px;
