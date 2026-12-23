@@ -1,6 +1,6 @@
 {
   "name": "corax",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -23,7 +23,8 @@
     "desktop:native": "node --import tsx scripts/native-build.ts",
     "desktop-ui:dev": "npm --workspace @corax/desktop-ui run dev",
     "tauri:dev": "tauri dev --config src-tauri/tauri.conf.json",
-    "tauri:build": "tauri build --config src-tauri/tauri.conf.json",
+    "runtime:build": "tsx scripts/build-runtime.ts",
+    "tauri:build": "tsx scripts/package-desktop.ts",
     "rust:check": "cargo check --offline --manifest-path src-tauri/Cargo.toml",
     "test": "tsx --test apps/runner/test/*.test.ts apps/desktop-ui/test/*.test.ts packages/protocol/test/*.test.ts",
     "lint": "eslint .",
@@ -35,13 +36,15 @@
     "typecheck": "npm run typecheck:runner && npm run typecheck:desktop-ui",
     "typecheck:runner": "tsc --noEmit -p apps/runner/tsconfig.json",
     "typecheck:desktop-ui": "tsc --noEmit -p apps/desktop-ui/tsconfig.json",
-    "build": "npm run build --workspace @corax/desktop-ui"
+    "build": "npm run build --workspace @corax/desktop-ui",
+    "desktop:runtime": "tsx scripts/desktop-runtime.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^22.15.0",
     "@types/ws": "^8.5.13",
+    "esbuild": "0.28.2",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
     "prettier": "^3.10.3",

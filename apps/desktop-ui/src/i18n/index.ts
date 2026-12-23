@@ -28,7 +28,13 @@ const messages = {
     historyInputDisabled: "历史对话只读，请新建对话继续。",
     filterHistory: "按编号、状态或日期筛选",
     noMatchingSessions: "没有匹配的对话",
-    localVersion: "0.1 · 本地",
+    localHistory: "本地历史与版本",
+    backupHint: "快照保存在当前工作区的 Corax 历史库旁，包含会话内容。",
+    saveBackup: "备份历史",
+    backupFailed: "备份失败，请检查磁盘空间和权限。",
+    retainedReceipts: "上次运行的部分资源无法确认归属，已保留清单。",
+    localVersion: "0.4 · 本地",
+    runtimeInvalid: "Corax 运行文件缺失或损坏，请重新安装完整应用包。",
     localWorkspace: "本地工作区",
     chooseWorkspace: "选择工作区",
     chooseWorkspaceHero: "选择一个工作区开始对话",
@@ -109,7 +115,7 @@ const messages = {
     messageCodex: "给 Codex 发消息",
     model: "模型",
     codexModel: "Codex",
-    codexOnly: "0.1 仅支持 Codex",
+    codexOnly: "0.4 仅支持 Codex",
     searchModels: "搜索模型…",
     modelsUnavailable: "暂时无法读取 Codex 模型目录",
     noModelsMatch: "没有匹配的模型",
@@ -217,7 +223,16 @@ const messages = {
       "Read-only history. Start a new conversation to continue.",
     filterHistory: "Filter by number, status or date",
     noMatchingSessions: "No matching conversations",
-    localVersion: "0.1 · local",
+    localHistory: "Local history and versions",
+    backupHint:
+      "Snapshots include conversations and are saved beside this workspace’s Corax database.",
+    saveBackup: "Back up history",
+    backupFailed: "Backup failed. Check disk space and permissions.",
+    retainedReceipts:
+      "Some previous resources could not be verified. Their receipts were retained.",
+    localVersion: "0.4 · local",
+    runtimeInvalid:
+      "Corax runtime files are missing or damaged. Reinstall the complete app.",
     localWorkspace: "Local workspace",
     chooseWorkspace: "Choose workspace",
     chooseWorkspaceHero: "Choose a workspace to start",
@@ -306,7 +321,7 @@ const messages = {
     messageCodex: "Message Codex",
     model: "Model",
     codexModel: "Codex",
-    codexOnly: "Codex only in 0.1",
+    codexOnly: "Codex only in 0.4",
     searchModels: "Search models…",
     modelsUnavailable: "Codex model catalog is unavailable",
     noModelsMatch: "No matching models",
@@ -415,6 +430,8 @@ export function failureKey(code: unknown): TranslationKey {
     case "codex_initialize_failed":
     case "codex_spawn_failed":
       return "codexStartup";
+    case "runtime_invalid":
+      return "runtimeInvalid";
     case "unsupported_protocol_version":
       return "protocolMismatch";
     case "interrupt_failed":

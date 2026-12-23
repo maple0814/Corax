@@ -1,0 +1,8 @@
+{
+  "build": { "beforeBuildCommand": "npm run build && npm run runtime:build" },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "resources": { "target/runtime/": "runtime/" }
+  }
+}

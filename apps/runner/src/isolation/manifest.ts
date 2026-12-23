@@ -40,7 +40,7 @@ export type InstanceManifest = {
   schemaVersion: 1;
   instanceId: string;
   coraxVersion: string;
-  mode: "dev-isolated";
+  mode: "dev-isolated" | "desktop";
   workspace: string;
   instanceDir: string;
   createdAt: string;
@@ -101,14 +101,20 @@ export function createDevInstance(options: {
   workspace: string;
   coraxVersion: string;
   instanceId?: string;
+  mode?: InstanceManifest["mode"];
 }): DevInstance {
   const projectRoot = realpathSync(options.projectRoot);
   if (!statSync(projectRoot).isDirectory())
     throw new Error("project root must be a directory");
   const coraxDir = join(projectRoot, ".corax");
-  const devDir = join(coraxDir, "dev");
+  const desktop = options.mode === "desktop";
+  const devDir = join(coraxDir, desktop ? "instances" : "dev");
   const instanceId = options.instanceId ?? newInstanceId();
-  if (!isValidInstanceId(instanceId))
+  if (
+    desktop
+      ? !/^app-[a-f0-9]{32}$/.test(instanceId)
+      : !isValidInstanceId(instanceId)
+  )
     throw new Error("invalid Corax instance id");
   const instanceDir = join(devDir, instanceId);
   if (
@@ -145,7 +151,7 @@ export function createDevInstance(options: {
     schemaVersion: 1,
     instanceId,
     coraxVersion: options.coraxVersion,
-    mode: "dev-isolated",
+    mode: options.mode ?? "dev-isolated",
     workspace: options.workspace,
     instanceDir,
     createdAt: new Date().toISOString(),
@@ -167,6 +173,28 @@ export function createDevInstance(options: {
       },
     ],
   };
+  if (desktop)
+    manifest.assets.push({
+      assetId: `${instanceId}:runner`,
+      assetType: "runner_process",
+      scope: "app",
+      locator: `pid:${process.pid}`,
+      createdBy: `corax/${options.coraxVersion}`,
+      createdAt: manifest.createdAt,
+      owner: "corax_owned",
+      creationIntentId: `${instanceId}:bootstrap`,
+      expectedIdentity: {
+        pid: process.pid,
+        executable: process.execPath,
+        parentPid: process.ppid,
+        startedAt: manifest.createdAt,
+      },
+      dependencies: [`${instanceId}:instance-dir`],
+      cleanupPolicy: "supervisor_pipe_eof",
+      userData: false,
+      secretBearing: false,
+      status: "created",
+    });
   const manifestPath = join(instanceDir, "manifest.json");
   try {
     atomicWriteJson(manifestPath, manifest);

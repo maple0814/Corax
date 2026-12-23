@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { isAbsolute, resolve } from "node:path";
 import { existsSync, realpathSync, statSync } from "node:fs";
 
-export const CORAX_VERSION = "0.1.0";
+export { CORAX_VERSION } from "@corax/protocol";
 export const CORAX_MODE = "dev-isolated" as const;
 
 export type RunnerConfig = {

@@ -1,3 +1,6 @@
+import { reconcileDesktop } from "./isolation/reconcile.js";
+import { CORAX_PROTOCOL_VERSION } from "@corax/protocol";
+import { readDesktopLaunch } from "./config/desktop.js";
 import { existsSync } from "node:fs";
 import { cleanupDevInstance } from "./isolation/cleanup.js";
 import { CORAX_VERSION, parseRunnerConfig } from "./config/index.js";
@@ -9,10 +12,15 @@ import {
 } from "./codex/app-server.js";
 import { startRunnerServer } from "./server/index.js";
 
+declare const CORAX_PACKAGED: boolean;
+const packaged = typeof CORAX_PACKAGED !== "undefined" && CORAX_PACKAGED;
+
 async function main(): Promise<void> {
-  const config = parseRunnerConfig();
-  const serve = process.argv.includes("--serve");
+  const config = packaged ? await readDesktopLaunch() : parseRunnerConfig();
+  const serve = packaged || process.argv.includes("--serve");
+  const retained = packaged ? reconcileDesktop(config.projectRoot) : 0;
   const instance = createDevInstance({
+    mode: config.mode,
     projectRoot: config.projectRoot,
     workspace: config.workspace,
     coraxVersion: CORAX_VERSION,
@@ -22,7 +30,7 @@ async function main(): Promise<void> {
   if (serve) {
     const codex = new CodexAppServer({
       cwd: config.workspace,
-      env: safeEnvironment(),
+      env: safeEnvironment(config.mode),
     });
     let server: Awaited<ReturnType<typeof startRunnerServer>> | undefined;
     let shutdownRequested = false;
@@ -47,10 +55,11 @@ async function main(): Promise<void> {
       );
       requestShutdown();
     });
-    const watchInput = process.argv.includes("--supervised");
+    const watchInput = packaged || process.argv.includes("--supervised");
     if (watchInput) {
       process.stdin.once("end", requestShutdown);
       process.stdin.resume();
+      if (process.stdin.readableEnded) requestShutdown();
     }
     const supervisorPid = process.ppid;
     const orphanWatch = setInterval(() => {
@@ -63,7 +72,10 @@ async function main(): Promise<void> {
       server = await startRunnerServer({
         instance,
         workspace: config.workspace,
-        requestedPort: Number(process.env.CORAX_RUNNER_PORT ?? 4310),
+        requestedPort: packaged
+          ? 4310
+          : Number(process.env.CORAX_RUNNER_PORT ?? 4310),
+        desktopToken: config.mode === "desktop" ? config.token : undefined,
         codex,
       });
       if (!codex.isRunning && !shutdownRequested)
@@ -78,6 +90,10 @@ async function main(): Promise<void> {
           mode: config.mode,
           instanceId: instance.manifest.instanceId,
           port: server.port,
+          protocolVersion: CORAX_PROTOCOL_VERSION,
+          pid: process.pid,
+          retained,
+          codexVersion: codex.identity?.version ?? "unknown",
           status: "runner_ready",
         })}\n`,
       );

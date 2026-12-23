@@ -2,7 +2,7 @@
 
 Corax 的远期愿景是成为独立的 AI 集成中心。Corax 只发布 macOS 和 Windows 桌面版本，不提供独立 Web 产品。移动端不属于当前或已排期范围，未来如果需要移动端，只考虑作为远程调用入口。Corax 0.1 提供 macOS 开发态桌面 GUI，以对话工作台接管本机 Codex CLI；参考 OMO 的交互方向，但运行时、协议、配置和清理边界都由 Corax 自己实现。
 
-当前应用标识仍为 `0.1.0`。0.1 的 macOS 开发态验收已完成；0.2 审批反馈和 0.3 本地历史已实现开发态功能，尚缺 Windows 原生证据。详见 [0.3 验收记录](./acceptance/0.3/README.md)、[完整开发计划](./DEVELOPMENT_PLAN.md) 和 [阶段路线](./PHASE_PLAN.md)。后续开发必须遵守 [工程规范](./ENGINEERING_STANDARDS.md) 和根目录 [AGENTS.md](../AGENTS.md) 中的工程入口规则。
+当前开发版本 `0.4.0`。见 [桌面交付](./PLAN_0.4.md) 与 [0.4 验收](./acceptance/0.4/README.md)。0.1 的 macOS 开发态验收已完成；0.2 审批反馈和 0.3 本地历史已实现开发态功能，尚缺 Windows 原生证据。详见 [0.3 验收记录](./acceptance/0.3/README.md)、[完整开发计划](./DEVELOPMENT_PLAN.md) 和 [阶段路线](./PHASE_PLAN.md)。后续开发必须遵守 [工程规范](./ENGINEERING_STANDARDS.md) 和根目录 [AGENTS.md](../AGENTS.md) 中的工程入口规则。
 
 当前界面支持按目录对话、模型选择、增量回复、停止运行、活动与审批、历史筛选、上下文来源和诊断摘要。Codex 仍使用临时 thread、`read-only` sandbox 与 `on-request` 审批策略。Runner 通过 `codex app-server` 的 stdio JSON-RPC 通信，不解析 TUI 文本，也不安装 OMO 或其他全局插件。
 
@@ -28,6 +28,7 @@ Corax/
 │   ├── PLAN_0.1.md
 │   ├── PLAN_0.2.md
 │   ├── PLAN_0.3.md
+│   ├── PLAN_0.4.md
 │   ├── spec/            # 严格规范
 │   ├── decisions/       # 决策记录
 │   ├── acceptance/      # 各版本脱敏验收证据索引
@@ -78,7 +79,7 @@ npm run tauri:dev
 
 Tauri 开发窗口由 Rust shell 启动并监督本次 Runner；关闭桌面应用时会向 Runner 发出终止信号并等待其清理 Codex app-server。桌面 UI 的 Vite 服务器只服务 Tauri 开发窗口，不构成独立 Web 产品。Runner 默认监听 `127.0.0.1:4310`，启动时生成随机会话 token，只接受固定 UI/Tauri origin，并仅绑定 loopback。
 
-Runner 把历史存放在 Corax 工程的 `.corax/data/workspace-<sha256-prefix>/`，按工作区隔离。正常退出保留这些用户数据及其资产清单。`npm run tauri:build` 只编译未打包的桌面二进制，当前目录选择和 Runner 启动需要开发态；自包含运行时、安装器和升级属于 0.4。
+Runner 把历史存放在 Corax 工程的 `.corax/data/workspace-<sha256-prefix>/`，按工作区隔离。正常退出保留这些用户数据及其资产清单。`npm run tauri:build` 生成 macOS `src-tauri/target/release/bundle/macos/Corax.app` 或 Windows 便携目录，内含 Node 和 Runner；Codex CLI 由用户管理。打包版历史保存在应用本地数据目录 `ai.corax.desktop/.corax/data/workspace-<sha256-prefix>/`。在设置中创建备份，退出后可替换应用包，保留本地数据；禁止用旧版直接打开更高版本数据库。用 `npm run desktop:runtime` 验收包内运行时，Windows 需在 `--` 后指定便携包 runtime 目录。
 
 ## 检查
 

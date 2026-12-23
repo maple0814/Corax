@@ -49,6 +49,7 @@ export type RecentHistory = {
 
 export type PersistenceStore = {
   readonly path: string;
+  backup?(): string;
   latestSequence(): number;
   recentHistory(sessionId: string, threadId: string): RecentHistory;
   appendEvent(event: CoraxEvent, projection?: EventProjection): void;

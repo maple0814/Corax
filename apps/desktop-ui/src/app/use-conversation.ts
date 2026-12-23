@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import {
   useCallback,
   useEffect,
@@ -17,7 +18,11 @@ import {
   initialConversationState,
   type RunnerCommandType,
 } from "./conversation-reducer.js";
-import { CoraxRunnerClient, type RunnerState } from "../runner/client.js";
+import {
+  CoraxRunnerClient,
+  packaged,
+  type RunnerState,
+} from "../runner/client.js";
 import { useSessionHistory } from "./use-session-history.js";
 import { failureKey, type TranslationKey } from "../i18n/index.js";
 
@@ -95,12 +100,14 @@ export function useConversation() {
   const connect = useCallback(async () => {
     try {
       await runner.connect();
+      return true;
     } catch (error) {
       if (
         error instanceof Error &&
         error.message === "unsupported_protocol_version"
       )
         setFailure("protocolMismatch");
+      return false;
     }
   }, [runner]);
 
@@ -157,7 +164,7 @@ export function useConversation() {
       const connectedId = runner.instanceId;
       setWorkspace(runner.workspace);
       setCodexVersion(runner.codexVersion);
-      setFailure(undefined);
+      setFailure(runner.retained ? "retainedReceipts" : undefined);
       setWorkspaceFailure(undefined);
       void refreshComposerContext();
       void restore({ cold }).then((ready) => {
@@ -173,6 +180,7 @@ export function useConversation() {
     };
     window.addEventListener("corax-startup-failure", startupFailure);
     if (document.documentElement.dataset.coraxFailure) startupFailure();
+    else if (packaged) setRunnerState("disconnected");
     else void connect();
     return () => {
       window.removeEventListener("corax-startup-failure", startupFailure);
@@ -199,19 +207,26 @@ export function useConversation() {
     workspaceSelectionInFlight.current = true;
     setWorkspaceSelecting(true);
     setWorkspaceFailure(undefined);
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke<string>("choose_workspace");
+    const clearWorkspace = () => {
+      invalidate();
       runner.disconnect();
+      instance.current = undefined;
       dispatch({ type: "runner_changed" });
+      conversationRef.current = initialConversationState;
+      setDraft("");
       setSessions([]);
       setWorkspace(undefined);
       setGitBranch(undefined);
       setCodexVersion(undefined);
       setModels([]);
       setModelSelection(undefined);
-      await connect();
-      return true;
+      setFailure(undefined);
+      setRunnerState("disconnected");
+    };
+    try {
+      await invoke<string>("choose_workspace");
+      clearWorkspace();
+      return await connect();
     } catch (error) {
       const code =
         typeof error === "string"
@@ -219,6 +234,15 @@ export function useConversation() {
           : error instanceof Error
             ? error.message
             : "";
+      if (
+        ![
+          "workspace_selection_cancelled",
+          "workspace_invalid",
+          "workspace_selection_unavailable",
+          "workspace_selection_busy",
+        ].includes(code)
+      )
+        clearWorkspace();
       if (code !== "workspace_selection_cancelled")
         setWorkspaceFailure(
           code === "workspace_invalid"
@@ -227,14 +251,16 @@ export function useConversation() {
               ? "runnerShutdownIncomplete"
               : code === "workspace_selection_unavailable"
                 ? "workspaceSelectionUnavailable"
-                : "workspaceSelectionFailed",
+                : failureKey(code) === "commandFailed"
+                  ? "workspaceSelectionFailed"
+                  : failureKey(code),
         );
       return false;
     } finally {
       workspaceSelectionInFlight.current = false;
       setWorkspaceSelecting(false);
     }
-  }, [connect, runner, setSessions]);
+  }, [connect, runner, setSessions, invalidate]);
   const invokeCommand = useCallback(
     async (commandType: RunnerCommandType, command: CoraxCommand) => {
       try {
@@ -378,6 +404,11 @@ export function useConversation() {
   ]);
 
   return {
+    backupHistory: async () => {
+      const result = await runner.command({ type: "history.backup" });
+      if (!result.ok || !result.backupName) throw new Error("backup_failed");
+      return result.backupName;
+    },
     runnerState,
     failure,
     workspaceFailure,

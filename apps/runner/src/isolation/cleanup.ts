@@ -43,6 +43,13 @@ function readOwnedManifest(instance: DevInstance): ManifestCheck {
     const unresolved = manifest.assets.filter(
       (asset) =>
         asset.assetId !== instanceDirectoryId &&
+        !(
+          manifest.mode === "desktop" &&
+          asset.assetId === `${manifest.instanceId}:runner` &&
+          asset.assetType === "runner_process" &&
+          asset.expectedIdentity?.pid === process.pid &&
+          asset.expectedIdentity.executable === process.execPath
+        ) &&
         asset.owner !== "user_data" &&
         (asset.status === "created" || asset.status === "failed"),
     );
@@ -87,7 +94,7 @@ export function cleanupDevInstance(instance: DevInstance): {
   const expectedDir = join(
     instance.projectRoot,
     ".corax",
-    "dev",
+    instance.manifest.mode === "desktop" ? "instances" : "dev",
     instance.manifest.instanceId,
   );
   const expectedManifest = join(expectedDir, "manifest.json");
@@ -108,7 +115,10 @@ export function cleanupDevInstance(instance: DevInstance): {
 
   try {
     const coraxDir = join(instance.projectRoot, ".corax");
-    const devDir = join(coraxDir, "dev");
+    const devDir = join(
+      coraxDir,
+      instance.manifest.mode === "desktop" ? "instances" : "dev",
+    );
     if (
       !validateDirectory(coraxDir) ||
       !validateDirectory(devDir) ||

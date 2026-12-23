@@ -2,9 +2,9 @@
 
 **状态：Active / 执行基线**  
 **适用版本：Corax 0.1 及后续 0.x 版本**  
-**当前应用版本：0.1.0**
+**当前应用版本：0.4.0**
 
-执行进度（2026-12-23）：[0.1](./acceptance/0.1/README.md) macOS 开发态通过；[0.2](./acceptance/0.2/README.md) 已实现审批、命令和文件活动反馈；[0.3](./PLAN_0.3.md) 已实现本地持久化、逐轮上下文和历史恢复，见[验收索引](./acceptance/0.3/README.md)。Windows 原生构建和清理仍缺证据。0.4–0.9 尚未进入实施，以下各版目标和通过条件保持有效。
+执行进度（2026-12-23）：[0.1](./acceptance/0.1/README.md) macOS 开发态通过；[0.2](./acceptance/0.2/README.md) 已实现审批、命令和文件活动反馈；[0.3](./PLAN_0.3.md) 已实现本地持久化、逐轮上下文和历史恢复，见[验收索引](./acceptance/0.3/README.md)。Windows 原生构建和清理仍缺证据。已进入 [0.4 桌面交付](PLAN_0.4.md)。按 [0015](decisions/0015-desktop-release-gates.md) 在 macOS 连续开发至 0.9，Windows 原生门禁须在正式发布前补齐。
 
 本文把 Corax 的产品目标、核心架构、模块边界、状态模型、开发阶段、验收门禁和发布顺序整理为一份可执行计划。它建立在 [ENGINEERING_STANDARDS.md](./ENGINEERING_STANDARDS.md)、[spec/SPEC.md](./spec/SPEC.md)、[PHASE_PLAN.md](./PHASE_PLAN.md)、[PLAN_0.1.md](./PLAN_0.1.md) 和 [PLAN_0.2.md](./PLAN_0.2.md) 之上。
 
@@ -1084,7 +1084,7 @@ cargo check --offline --manifest-path src-tauri/Cargo.toml
 npm run tauri:build
 ```
 
-进入 0.2 前补齐 lint、测试脚本和协议 fixture；进入 0.3 前补齐 persistence/recovery 测试；进入 0.4 前补齐 macOS/Windows 原生构建；进入 0.5 前补齐 plan gate 和 DAG domain 测试。
+进入 0.2 前补齐 lint、测试脚本和协议 fixture；进入 0.3 前补齐 persistence/recovery 测试；0.4 开发验收 macOS 原生构建，Windows 原生构建及生命周期实测在正式发布前补齐；进入 0.5 前补齐 plan gate 和 DAG domain 测试。
 
 ## 18. 主要风险和处理方式
 

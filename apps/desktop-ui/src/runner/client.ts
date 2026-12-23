@@ -1,8 +1,10 @@
 export type RunnerState = "connecting" | "ready" | "disconnected" | "error";
 
+import { invoke } from "@tauri-apps/api/core";
 import {
   CORAX_PROTOCOL_VERSION,
   isBootstrap,
+  isRunnerReady,
   isCoraxCommandResultEnvelope,
   isCoraxEvent,
   type CoraxCommand,
@@ -20,8 +22,10 @@ type PendingCommand = {
 function runnerBaseUrl(): string {
   return "/corax";
 }
+export const packaged = Boolean(import.meta.env?.PROD);
 
 export class CoraxRunnerClient {
+  retained = 0;
   private socket: WebSocket | undefined;
   private bootstrap:
     { workspace: string; codexVersion: string; instanceId: string } | undefined;
@@ -52,8 +56,8 @@ export class CoraxRunnerClient {
     return this.bootstrap?.instanceId;
   }
   async connect(): Promise<void> {
-    if (this.socket?.readyState === WebSocket.OPEN) return;
     if (this.connectPromise) return this.connectPromise;
+    if (this.socket?.readyState === WebSocket.OPEN && this.bootstrap) return;
     const generation = ++this.connectGeneration;
     this.connectAbort?.abort();
     const abort = new AbortController();
@@ -82,6 +86,13 @@ export class CoraxRunnerClient {
     const deadline = Date.now() + 8_000;
     let response: Response | undefined;
     let lastError: Error | undefined;
+    if (packaged) {
+      const bootstrap = await invoke<unknown>("runner_bootstrap");
+      if (!isBootstrap(bootstrap))
+        throw new Error("unsupported_protocol_version");
+      await this.openWebSocket(generation, signal, bootstrap);
+      return;
+    }
     while (!response && Date.now() < deadline) {
       if (signal.aborted || generation !== this.connectGeneration)
         throw new Error("Runner connection was superseded");
@@ -118,11 +129,17 @@ export class CoraxRunnerClient {
       throw new Error("unsupported_protocol_version");
     if (signal.aborted || generation !== this.connectGeneration)
       throw new Error("connection_superseded");
-    this.bootstrap = {
-      workspace: bootstrap.workspace,
-      codexVersion: bootstrap.codexVersion,
-      instanceId: bootstrap.instanceId,
-    };
+    await this.openWebSocket(generation, signal, bootstrap);
+  }
+
+  private async openWebSocket(
+    generation: number,
+    signal: AbortSignal,
+    bootstrap: import("@corax/protocol").Bootstrap,
+  ): Promise<void> {
+    if (signal.aborted || generation !== this.connectGeneration)
+      throw new Error("connection_superseded");
+    this.bootstrap = undefined;
     const wsUrl = `ws://127.0.0.1:${bootstrap.port}/ws`;
 
     await new Promise<void>((resolve, reject) => {
@@ -141,26 +158,43 @@ export class CoraxRunnerClient {
         reject(new Error("Runner connection was superseded"));
       };
       signal.addEventListener("abort", abortConnection, { once: true });
-      socket.onopen = () => {
+      let verified = false;
+      socket.onmessage = (message) => {
+        if (
+          this.socket !== socket ||
+          generation !== this.connectGeneration ||
+          signal.aborted
+        )
+          return;
+        if (verified) return this.handleMessage(message.data);
         window.clearTimeout(timer);
-        if (socket.protocol !== "corax.v1") {
+        let ready: unknown;
+        try {
+          ready = JSON.parse(message.data);
+        } catch {
+          ready = undefined;
+        }
+        if (socket.protocol !== "corax.v1" || !isRunnerReady(ready)) {
+          this.socket = undefined;
           socket.close();
-          reject(new Error("Runner did not negotiate the Corax protocol"));
+          reject(new Error("unsupported_protocol_version"));
           return;
         }
-        if (generation !== this.connectGeneration || this.socket !== socket)
-          return;
+        verified = true;
+        this.retained = bootstrap.retained ?? 0;
+        this.bootstrap = {
+          workspace: bootstrap.workspace,
+          codexVersion: bootstrap.codexVersion,
+          instanceId: bootstrap.instanceId,
+        };
         this.replay = { queue: [], overflow: false };
         this.stateListener?.("ready");
         resolve();
       };
-      socket.onmessage = (message) => {
-        if (this.socket === socket && generation === this.connectGeneration)
-          this.handleMessage(message.data);
-      };
       socket.onerror = () => {
         window.clearTimeout(timer);
-        this.stateListener?.("error", "Runner socket error");
+        if (this.socket === socket)
+          this.stateListener?.("error", "Runner socket error");
         reject(new Error("Runner socket error"));
       };
       socket.onclose = () => {
@@ -168,6 +202,8 @@ export class CoraxRunnerClient {
         reject(new Error("Runner disconnected"));
         if (this.socket === socket) {
           this.socket = undefined;
+          this.bootstrap = undefined;
+          this.retained = 0;
           this.stateListener?.("disconnected");
           this.replay = undefined;
           for (const pending of this.pending.values()) {
@@ -181,6 +217,8 @@ export class CoraxRunnerClient {
   }
 
   disconnect(): void {
+    this.retained = 0;
+    this.bootstrap = undefined;
     this.connectGeneration += 1;
     this.connectAbort?.abort();
     this.connectAbort = undefined;
@@ -196,7 +234,11 @@ export class CoraxRunnerClient {
   }
 
   async command(command: CoraxCommand): Promise<Result> {
-    if (!this.socket || this.socket.readyState !== WebSocket.OPEN)
+    if (
+      !this.bootstrap ||
+      !this.socket ||
+      this.socket.readyState !== WebSocket.OPEN
+    )
       throw new Error("Runner is not connected");
     const requestId = crypto.randomUUID();
     const result = new Promise<Result>((resolve, reject) => {

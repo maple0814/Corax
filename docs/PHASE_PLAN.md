@@ -6,7 +6,7 @@ Corax 的远期愿景是成为独立的 AI 集成中心。它参考 OMO (`oh-my-
 
 所有探针、插件、Runner、桌面组件和未来的远程组件必须遵守 [严格安装、探针、插件与卸载规范](./spec/SPEC.md)。任何侵入性实现都必须先有资产清单、卸载计划、独立验证器和 fail-closed 失败语义。
 
-本文是 Corax 的总体路线图。0.1 的 macOS 开发态验收已完成。当前核验 [0.2 审批反馈](./acceptance/0.2/README.md) 和 [0.3 本地历史](./acceptance/0.3/README.md) 的平台门禁，尚未进入 0.4 桌面交付。
+本文是 Corax 的总体路线图。0.1 的 macOS 开发态验收已完成。当前核验 [0.2 审批反馈](./acceptance/0.2/README.md) 和 [0.3 本地历史](./acceptance/0.3/README.md) 的平台门禁，按 [0015](decisions/0015-desktop-release-gates.md) 进入 [0.4](PLAN_0.4.md)；Windows 原生门禁在正式发布前补齐。
 
 产品内核、Context/Memory/Harness 的目标边界、各 0.x 阶段任务与验收门禁见 [完整开发计划](./DEVELOPMENT_PLAN.md)。本路线图用于快速查看阶段关系；出现阶段细节差异时，以当前版本计划和完整开发计划共同约束，不得跳过其门禁。
 

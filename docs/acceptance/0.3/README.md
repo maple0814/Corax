@@ -117,4 +117,4 @@ npm.cmd run desktop:native -- windows
 
 逐步检查退出码，任一失败停止并保留脱敏错误码。通过时保存最后一行 JSON，要求 `status=pass`、`platform=windows`、`dirty=false`、修订与交接提交一致、host 为对应的 MSVC 三元组。核对 `Get-FileHash .\src-tauri\target\release\corax-desktop.exe -Algorithm SHA256` 与 JSON 一致。回传该 JSON 和系统版本即可核对构建，无需提供用户目录、会话库或环境变量。
 
-接着运行 `npm.cmd run quality:check`、`npm.cmd run rust:check` 和 `npm.cmd run tauri:dev`。使用独立空目录验证含空格和中文的路径、同一目录下三会话、审批拒绝与重启后的只读恢复；核验退出时本次 Runner、Codex、所创建的子进程、监听和临时实例消失，外部进程及用户历史保留。记录通过、失败及跳过项，不能使用 macOS 专用 `desktop:smoke` 或跳过的 POSIX 测试替代 Windows 进程证据。跨平台原生构建是[总计划第 17 节](../../DEVELOPMENT_PLAN.md)的 0.4 入口条件；Job Object、自包含运行时、安装、升级及卸载仍须单独验收。
+接着运行 `npm.cmd run quality:check`、`npm.cmd run rust:check` 和 `npm.cmd run tauri:dev`。使用独立空目录验证含空格和中文的路径、同一目录下三会话、审批拒绝与重启后的只读恢复；核验退出时本次 Runner、Codex、所创建的子进程、监听和临时实例消失，外部进程及用户历史保留。记录通过、失败及跳过项，不能使用 macOS 专用 `desktop:smoke` 或跳过的 POSIX 测试替代 Windows 进程证据。跨平台原生构建是[总计划第 17 节](../../DEVELOPMENT_PLAN.md)的正式发布前置条件（[0015](../../decisions/0015-desktop-release-gates.md)）；Job Object、自包含运行时、安装、升级及卸载仍须单独验收。

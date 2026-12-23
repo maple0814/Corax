@@ -58,6 +58,7 @@ function resultError(
 function commandFingerprint(command: CoraxCommand): string {
   let canonical: string;
   switch (command.type) {
+    case "history.backup":
     case "workspace.status":
     case "models.list":
     case "session.create":
@@ -102,6 +103,7 @@ function commandFingerprint(command: CoraxCommand): string {
 }
 
 export function createBridge(options: {
+  desktop: boolean;
   clients: Set<Client>;
   token: string;
   sessions: SessionService;
@@ -127,7 +129,11 @@ export function createBridge(options: {
       });
       return;
     }
-    if (request.url === "/bootstrap" && request.method === "GET") {
+    if (
+      !options.desktop &&
+      request.url === "/bootstrap" &&
+      request.method === "GET"
+    ) {
       if (!originAllowed(origin)) {
         writeJson(
           response,
@@ -179,7 +185,12 @@ export function createBridge(options: {
       clients.size >= 8 ||
       !offeredProtocols.has("corax.v1") ||
       !offeredProtocols.has(`corax.auth.${token}`) ||
-      !originAllowed(request.headers.origin)
+      (options.desktop
+        ? request.headers.origin !==
+          (process.platform === "win32"
+            ? "http://tauri.localhost"
+            : "tauri://localhost")
+        : !originAllowed(request.headers.origin))
     ) {
       socket.destroy();
       return;

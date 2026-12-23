@@ -1,14 +1,20 @@
 [package]
 name = "corax-desktop"
-version = "0.1.0"
-description = "Corax 0.1 desktop shell"
+version = "0.4.0"
+description = "Corax 0.4 desktop shell"
 authors = ["Corax"]
 edition = "2021"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+
 [dependencies]
+serde_json = "1"
+getrandom = "0.3"
+sha2 = "0.10"
 rfd = "0.18"
 tauri = { version = "2", features = [] }
 

@@ -1,3 +1,4 @@
+import { CORAX_VERSION } from "@corax/protocol";
 import {
   chmodSync,
   closeSync,
@@ -115,7 +116,7 @@ export class DatabaseAssets {
     const receipt = {
       schemaVersion: 1,
       workspaceId,
-      createdBy: "corax/0.3",
+      createdBy: `corax/${CORAX_VERSION}`,
       owner: "user_data",
       userData: true,
       secretBearing: false,

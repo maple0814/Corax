@@ -110,6 +110,15 @@ export class SessionService {
   async execute(command: CoraxCommand): Promise<Record<string, unknown>> {
     const unavailable = commandUnavailable(this.state(), command.type);
     if (unavailable) return unavailable;
+    if (command.type === "history.backup") {
+      try {
+        if (this.store?.backup)
+          return { ok: true, backupName: this.store.backup() };
+      } catch {
+        /* Only a stable error crosses the local bridge. */
+      }
+      return resultError("backup_failed", "History backup failed");
+    }
     if (command.type === "workspace.status")
       return { ok: true, gitBranch: await readGitBranch(this.workspace) };
     if (command.type === "models.list") return this.listModels();

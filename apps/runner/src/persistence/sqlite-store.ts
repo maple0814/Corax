@@ -1,3 +1,4 @@
+import { backupHistory } from "./backup.js";
 import { DatabaseSync } from "node:sqlite";
 import { type CoraxEvent, isCoraxEvent } from "@corax/protocol";
 import type {
@@ -63,6 +64,11 @@ export class SqliteStore implements PersistenceStore {
       .get();
     if (!limit || limit.max_page_count !== maxPageCount)
       throw new Error("persistence_database_limit_invalid");
+  }
+
+  backup(): string {
+    this.assertOpen();
+    return backupHistory(this.db, this.path);
   }
 
   latestSequence(): number {

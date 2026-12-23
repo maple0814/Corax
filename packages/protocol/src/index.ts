@@ -1,3 +1,4 @@
+export * from "./plan.js";
 import { isContextAudit } from "./context.js";
 import { isActivityItem } from "./activity.js";
 export * from "./activity.js";
@@ -10,6 +11,7 @@ import {
   type ModelSelection,
 } from "./composer.js";
 export * from "./composer.js";
+export const CORAX_VERSION = "0.4.0" as const;
 export const CORAX_PROTOCOL_VERSION = 1 as const;
 export const MAX_COMMAND_TEXT_BYTES = 64 * 1024;
 export const MAX_PROTOCOL_ID_LENGTH = 128;
@@ -95,6 +97,7 @@ export type CoraxCommand =
       sessionId: string;
       lastSeq: number;
     }
+  | { type: "history.backup" }
   | { type: "workspace.status" }
   | { type: "models.list" }
   | {
@@ -124,6 +127,7 @@ export type CoraxCommandResult = {
   ok: boolean;
   requestId?: string;
   models?: ModelOption[];
+  backupName?: string;
   gitBranch?: string;
   sessionId?: string;
   threadId?: string;
@@ -206,7 +210,11 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
       Object.keys(value).length === 3
     );
   }
-  if (value.type === "workspace.status" || value.type === "models.list")
+  if (
+    value.type === "history.backup" ||
+    value.type === "workspace.status" ||
+    value.type === "models.list"
+  )
     return Object.keys(value).length === 1;
   if (value.type === "turn.send") {
     return (
@@ -393,6 +401,13 @@ export function isCoraxCommandResultEnvelope(
   for (const key of ["threadId", "sessionId", "turnId"]) {
     if (value[key] !== undefined && !isIdentifier(value[key])) return false;
   }
+  if (
+    value.backupName !== undefined &&
+    (!value.ok ||
+      typeof value.backupName !== "string" ||
+      !/^backup-[a-f0-9-]{36}\.sqlite$/.test(value.backupName))
+  )
+    return false;
   if (value.readOnly !== undefined && typeof value.readOnly !== "boolean")
     return false;
   if (value.gitBranch !== undefined && !isGitBranch(value.gitBranch))
@@ -493,8 +508,19 @@ export function isCoraxCommandResultEnvelope(
   );
 }
 
+export function isRunnerReady(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    value.kind === "ready" &&
+    value.version === CORAX_VERSION &&
+    value.protocolVersion === CORAX_PROTOCOL_VERSION
+  );
+}
+
 export type Bootstrap = {
+  version: typeof CORAX_VERSION;
   protocolVersion: typeof CORAX_PROTOCOL_VERSION;
+  retained?: number;
   secretBearing: true;
   token: string;
   port: number;
@@ -506,6 +532,9 @@ export function isBootstrap(value: unknown): value is Bootstrap {
   return (
     isRecord(value) &&
     value.protocolVersion === CORAX_PROTOCOL_VERSION &&
+    value.version === CORAX_VERSION &&
+    (value.retained === undefined ||
+      (Number.isSafeInteger(value.retained) && Number(value.retained) >= 0)) &&
     value.secretBearing === true &&
     typeof value.port === "number" &&
     Number.isInteger(value.port) &&

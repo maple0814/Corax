@@ -104,7 +104,7 @@ domain、SessionService 和 TurnService 只能依赖 store port，不能直接 i
 - `CP-0.3-04B`、`04C`、`04D`：`done`。来源预算、脱敏、审批发送意图、未知与过期分流、流式过滤和关闭故障均有测试，真实窗口核验来源及运行详情。
 - `CP-0.3-04E`：`done`。迟到响应不覆盖退出或写入失败；已发送但未落库的审批重启后只恢复一次未知。正常关窗收尾期仍能中断已确认的回合。新增 12 项回归，合计 130 项通过，[证据与复现](./acceptance/0.3/README.md#cp-03-04e)。
 - `CP-0.3-04F`：`done`。流式分项按轮聚合，按实际编码预算和消息边界脱敏；桌面逐轮查看历史位置和来源。144 项通过，真实 macOS 冷启动与重启通过，[证据与复现](./acceptance/0.3/README.md#cp-03-04f)。
-- `CP-0.3-05`：`blocked`。macOS 原生构建、真实五分钟过期和退出清理通过；Windows 构建/清理未运行。下一项为 Windows 原生复测，详见 [0.3 验收证据](./acceptance/0.3/README.md)。
+- `CP-0.3-05`：`blocked`。macOS 原生构建、真实五分钟过期和退出清理通过；Windows 构建/清理未运行。按 [0015](decisions/0015-desktop-release-gates.md) 移到正式发布前复测，详见 [0.3 验收证据](./acceptance/0.3/README.md)。
 - `CP-0.3-05A`：`done`。第三会话实际断开 WebSocket，离线期间的完整回复重连后只出现一次；冷重启前后复制按钮生成的诊断摘要均通过白名单核验，未触及系统剪贴板。
 
 ## 7. 0.3 验收条件
@@ -115,7 +115,7 @@ domain、SessionService 和 TurnService 只能依赖 store port，不能直接 i
 - 客户端按 `lastSeq` 补齐事件，重复 `eventId` 不重复渲染；
 - migration、WAL、磁盘满、数据库损坏和写入失败均 fail closed；
 - 诊断包和历史导出不包含 token、cookie、私钥、完整认证环境或未脱敏路径/命令输出；
-- macOS/Windows 对应桌面构建、退出和进程清理证据与 0.4 交付前置条件一致；
+- macOS/Windows 对应桌面构建、退出和进程清理证据作为正式发布前置条件；
 - `npm run typecheck`、`npm run build`、`npm test`、`npm run codex:smoke -- --workspace .`、`npm run rust:check` 和适用的 Tauri smoke 全部通过。
 
 ### CP-0.3-04C：恢复时区分未发送和结果未知

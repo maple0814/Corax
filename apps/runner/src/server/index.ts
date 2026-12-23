@@ -55,10 +55,18 @@ export async function startRunnerServer(options: {
   instance: DevInstance;
   workspace: string;
   requestedPort?: number;
+  desktopToken?: string;
   codex?: CodexAppServerPort;
   assetWriter?: AssetManifestWriter;
   persistence?: PersistenceStore;
 }): Promise<RunnerServer> {
+  const desktop = options.instance.manifest.mode === "desktop";
+  if (
+    desktop
+      ? !/^[a-f0-9]{48}$/.test(options.desktopToken ?? "")
+      : options.desktopToken !== undefined
+  )
+    throw new Error("invalid_launch");
   const clients = new Set<Client>();
   let phase: "open" | "settling" | "closed" = "open";
   let exited = false;
@@ -71,7 +79,7 @@ export async function startRunnerServer(options: {
     CORAX_VERSION,
     options.assetWriter,
   );
-  const token = randomBytes(24).toString("hex");
+  const token = options.desktopToken ?? randomBytes(24).toString("hex");
   let persistenceFailed = false;
   const { store, emit, releaseStore } = await openRunnerHistory({
     assets,
@@ -148,6 +156,7 @@ export async function startRunnerServer(options: {
   }
 
   const { server, websocket } = createBridge({
+    desktop,
     token,
     clients,
     sessions,

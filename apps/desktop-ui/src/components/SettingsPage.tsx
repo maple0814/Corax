@@ -1,8 +1,14 @@
+import { useState } from "react";
+import { CORAX_VERSION } from "@corax/protocol";
 import type { ReactElement } from "react";
 import type { Preferences, Theme } from "../app/workbench.js";
 import { Icon } from "./Icon.js";
 
-type Props = Preferences & { onBack: () => void };
+type Props = Preferences & {
+  onBack: () => void;
+  backup?: () => Promise<string>;
+  codexVersion?: string;
+};
 
 export function SettingsPage({
   t,
@@ -11,7 +17,22 @@ export function SettingsPage({
   theme,
   setTheme,
   onBack,
+  backup,
+  codexVersion,
 }: Props): ReactElement {
+  const [snapshot, setSnapshot] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (!backup || saving) return;
+    setSaving(true);
+    try {
+      setSnapshot(await backup());
+    } catch {
+      setSnapshot("failed");
+    } finally {
+      setSaving(false);
+    }
+  };
   const themes: [Theme, string][] = [
     ["system", t("system")],
     ["light", t("light")],
@@ -108,6 +129,31 @@ export function SettingsPage({
             </div>
           </section>
 
+          <section className="settings-section-panel" id="history">
+            <div className="settings-section-title">
+              <span className="title-kicker">03</span>
+              <div>
+                <h2>{t("localHistory")}</h2>
+                <p>
+                  Corax {CORAX_VERSION} · Codex {codexVersion ?? "—"}
+                </p>
+              </div>
+            </div>
+            <div className="settings-field">
+              <span>{t("backupHint")}</span>
+              <button
+                type="button"
+                className="language-option"
+                disabled={!backup || saving}
+                onClick={() => void save()}
+              >
+                {t("saveBackup")}
+              </button>
+            </div>
+            <p role="status">
+              {snapshot === "failed" ? t("backupFailed") : snapshot}
+            </p>
+          </section>
           <div className="settings-note">
             <Icon name="shield" size={15} />
             <span>{t("permissionDetail")}</span>

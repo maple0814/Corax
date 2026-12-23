@@ -1,4 +1,8 @@
-export function safeEnvironment(): NodeJS.ProcessEnv {
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+export function safeEnvironment(
+  mode: "dev-isolated" | "desktop" = "dev-isolated",
+): NodeJS.ProcessEnv {
   const allowed = [
     "PATH",
     "HOME",
@@ -24,6 +28,27 @@ export function safeEnvironment(): NodeJS.ProcessEnv {
     const value = process.env[key];
     if (value !== undefined) environment[key] = value;
   }
-  environment.CORAX_MODE = "dev-isolated";
+  environment.CORAX_MODE = mode;
+  if (mode === "desktop" && process.platform === "darwin") {
+    const paths = [
+      dirname(process.execPath),
+      "/opt/homebrew/bin",
+      "/usr/local/bin",
+    ];
+    if (environment.HOME) {
+      const nvmd = join(environment.HOME, ".nvmd");
+      try {
+        const version = readFileSync(join(nvmd, "default"), "utf8").trim();
+        if (/^\d+\.\d+\.\d+$/.test(version))
+          paths.push(join(nvmd, "versions", version, "bin"));
+      } catch {
+        /* Optional user-managed CLI. */
+      }
+      paths.push(join(environment.HOME, ".local/bin"));
+    }
+    environment.PATH = [...paths, environment.PATH || "/usr/bin:/bin"].join(
+      ":",
+    );
+  }
   return environment;
 }
