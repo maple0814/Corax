@@ -1,6 +1,6 @@
 {
   "name": "@corax/runner",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@corax/protocol": "0.7.0",
+    "@corax/protocol": "0.8.0",
     "ws": "^8.18.0"
   }
 }

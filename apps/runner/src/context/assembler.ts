@@ -17,9 +17,10 @@ export type SourceText = {
   truncated?: boolean;
 };
 export type ContextInput = Record<
-  Exclude<ContextSource, "history" | "memory">,
+  Exclude<ContextSource, "history" | "memory" | "skill">,
   SourceText
 > & {
+  skill?: SourceText;
   memory?: SourceText;
   history: { text: ""; state: "unavailable" } | RecentHistory;
 };

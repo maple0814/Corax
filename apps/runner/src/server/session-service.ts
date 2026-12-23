@@ -1,3 +1,4 @@
+import { Extensions } from "../extensions/service.js";
 import { Memories } from "../memory/service.js";
 import { isMemoryCommand } from "@corax/protocol";
 import { Execution } from "../orchestration/execution.js";
@@ -38,6 +39,7 @@ export class SessionService {
   private readonly sessions = new Map<string, Session>();
   private readonly queues = new Map<string, Promise<void>>();
   private readonly history: HistoryService;
+  private readonly extensions: Extensions;
   private readonly memories: Memories;
   private readonly planner: Planner;
   private readonly execution: Execution;
@@ -62,6 +64,7 @@ export class SessionService {
 
   async drain(timeoutMs: number): Promise<void> {
     this.draining = true;
+    await this.extensions.drain();
     await this.execution.stop();
     const deadline = Date.now() + timeoutMs;
     const attempted = new Set<string>();
@@ -101,6 +104,7 @@ export class SessionService {
   dispose(): void {
     this.draining = true;
     for (const session of this.sessions.values()) this.turns.release(session);
+    this.extensions.close();
     this.memories.close();
     this.approvals.dispose();
   }
@@ -112,6 +116,7 @@ export class SessionService {
     private readonly state: RunnerStateReader,
     private readonly store?: PersistenceStore,
   ) {
+    this.extensions = new Extensions(store?.path);
     this.memories = new Memories(
       store,
       workspace,
@@ -137,6 +142,8 @@ export class SessionService {
   async execute(command: CoraxCommand): Promise<Record<string, unknown>> {
     const unavailable = commandUnavailable(this.state(), command.type);
     if (unavailable) return unavailable;
+    if (command.type === "extension.manage")
+      return { ok: true, extension: await this.extensions.manage(command) };
     if (isMemoryCommand(command))
       return this.memories.command(command, command.sessionId);
     if (command.type === "history.backup") {
@@ -202,11 +209,18 @@ export class SessionService {
               "Unsupported model or reasoning level",
             );
         }
+        let skill;
+        try {
+          skill = await this.extensions.context(session.id, command.text);
+        } catch {
+          return resultError("skill_unavailable", "Skill unavailable");
+        }
         const context = await loadTurnContext(
           session,
           command.text,
           this.store,
           this.memories.context(session.id),
+          skill,
         );
         const stopped = commandUnavailable(this.state(), command.type);
         if (stopped) return stopped;
@@ -281,6 +295,7 @@ export class SessionService {
           "A running turn must reach a terminal state before the session can close",
         );
       }
+      await this.extensions.disconnect(session.id);
       session.status = "closed";
       this.turns.release(session);
       this.approvals.clearForSession(session.id);

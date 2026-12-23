@@ -1,4 +1,11 @@
 import {
+  isExtensionCommand,
+  isExtensionReport,
+  type ExtensionCommand,
+  type ExtensionReport,
+} from "./extensions.js";
+export * from "./extensions.js";
+import {
   isMemoryCommand,
   isMemoryRecord,
   type MemoryCommand,
@@ -27,7 +34,7 @@ import {
   type ModelSelection,
 } from "./composer.js";
 export * from "./composer.js";
-export const CORAX_VERSION = "0.7.0" as const;
+export const CORAX_VERSION = "0.8.0" as const;
 export const CORAX_PROTOCOL_VERSION = 1 as const;
 export const MAX_COMMAND_TEXT_BYTES = 64 * 1024;
 export const MAX_PROTOCOL_ID_LENGTH = 128;
@@ -109,6 +116,7 @@ export type CoraxEvent = {
 };
 
 export type CoraxCommand =
+  | ExtensionCommand
   | MemoryCommand
   | RunCommand
   | {
@@ -155,6 +163,7 @@ export type CoraxRequestEnvelope = {
 export type CoraxCommandResult = {
   ok: boolean;
   requestId?: string;
+  extension?: ExtensionReport;
   memories?: MemoryRecord[];
   models?: ModelOption[];
   backupName?: string;
@@ -232,6 +241,7 @@ function isWithinTextLimit(value: string): boolean {
 
 export function isCoraxCommand(value: unknown): value is CoraxCommand {
   if (!isRecord(value) || typeof value.type !== "string") return false;
+  if (isExtensionCommand(value)) return true;
   if (isMemoryCommand(value)) return true;
   if (isRunCommand(value)) return true;
   if (value.type === "plan.review")
@@ -465,6 +475,11 @@ export function isCoraxCommandResultEnvelope(
   if (value.readOnly !== undefined && typeof value.readOnly !== "boolean")
     return false;
   if (value.gitBranch !== undefined && !isGitBranch(value.gitBranch))
+    return false;
+  if (
+    value.extension !== undefined &&
+    (!value.ok || !isExtensionReport(value.extension))
+  )
     return false;
   if (
     value.memories !== undefined &&

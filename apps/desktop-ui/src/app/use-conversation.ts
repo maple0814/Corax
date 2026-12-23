@@ -460,6 +460,11 @@ export function useConversation() {
         return false;
       }
     },
+    extension: async (input: import("@corax/protocol").ExtensionCommand) => {
+      const result = await runner.command(input);
+      if (!result.ok || !result.extension) throw new Error("extension_failed");
+      return result.extension;
+    },
     memory: async (input: import("@corax/protocol").MemoryCommand) => {
       const result = await runner.command({
         ...input,

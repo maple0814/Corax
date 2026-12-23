@@ -228,6 +228,67 @@ async function check() {
         events.some((e) => e.turnId === turnId && e.type === "message.delta"),
       );
     }
+    const ext = async (
+      action: import("@corax/protocol").ExtensionAction,
+      ticket?: string,
+    ) =>
+      (
+        await command({
+          type: "extension.manage",
+          action,
+          ...(ticket ? { ticket } : {}),
+        })
+      ).extension!;
+    assert.equal((await ext("enable")).state, "active");
+    const beforeReview = events.length;
+    const review = await command({
+      type: "turn.send",
+      sessionId: id,
+      text: "/skill review Review only this sentence: hello. No tools.",
+    });
+    await until(
+      () =>
+        events.find(
+          (e) => e.type === "turn.completed" && e.turnId === review.turnId,
+        ),
+      90000,
+    );
+    assert(
+      events
+        .slice(beforeReview)
+        .some(
+          (e) =>
+            e.sessionId === id &&
+            e.type === "turn.starting" &&
+            JSON.stringify(e.payload).includes("review:resources/read"),
+        ),
+    );
+    const plan = await ext("plan");
+    assert.equal((await ext("uninstall", plan.ticket)).result, "removed");
+    const audit = new DatabaseSync(
+      join(
+        dirname(workspaceDatabasePath(projectRoot, a)),
+        "extensions",
+        "registry.sqlite",
+      ),
+      { readOnly: true },
+    );
+    try {
+      const proc = audit
+        .prepare(
+          "SELECT pid FROM manifest WHERE kind='stdio' ORDER BY rowid DESC LIMIT 1",
+        )
+        .get();
+      assert(
+        proc && typeof proc.pid === "number" && proc.pid > 1 && gone(proc.pid),
+      );
+      assert(
+        !audit.prepare("SELECT 1 FROM manifest WHERE phase!='removed'").get(),
+      );
+      assert(!audit.prepare("SELECT 1 FROM config WHERE name='review'").get());
+    } finally {
+      audit.close();
+    }
     const planned = await command({
       type: "turn.send",
       sessionId: id,
@@ -396,7 +457,8 @@ async function check() {
     JSON.stringify({
       check: "desktop-runtime",
       version: CORAX_VERSION,
-      turns: 4,
+      turns: 5,
+      extensions: true,
       memoryReuse: true,
       planReview: true,
       execution: true,

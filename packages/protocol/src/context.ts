@@ -18,6 +18,12 @@ export const contextSources = {
     priority: 70,
     provenance: "docs/ENGINEERING_STANDARDS.md",
   },
+  skill: {
+    scope: "project",
+    trust: "external",
+    priority: 66,
+    provenance: "review:resources/read",
+  },
   memory: {
     scope: "project",
     trust: "user",
@@ -71,16 +77,18 @@ export function isContextAudit(value: unknown): value is ContextAudit {
     !count(value.historyThroughSeq) ||
     value.tokenEstimate !== Math.ceil(value.bytes / 4) ||
     !Array.isArray(value.fragments) ||
-    ![5, 6].includes(value.fragments.length)
+    value.fragments.length < 5 ||
+    value.fragments.length > 7
   )
     return false;
+  const names = value.fragments.map((x) => (object(x) ? x.source : undefined));
+  const expected = contextOrder.filter(
+    (x) => (x !== "skill" && x !== "memory") || names.includes(x),
+  );
+  if (expected.length !== names.length) return false;
   let total = 0;
   for (const [i, fragment] of value.fragments.entries()) {
-    const source = (
-      value.fragments.length === 5
-        ? contextOrder.filter((x) => x !== "memory")
-        : contextOrder
-    )[i]!;
+    const source = expected[i]!;
     if (
       !object(fragment) ||
       fragment.source !== source ||

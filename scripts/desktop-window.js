@@ -486,6 +486,22 @@
       );
       select("#memory article button").click();
       await wait(() => !select("#memory article"));
+      for (const [label, status] of [
+        ["启用", "已启用"],
+        ["停用", "已停用"],
+        ["预览卸载", "保留历史"],
+        ["确认卸载", "已核验移除"],
+      ]) {
+        const find = () =>
+          all("#extensions button:enabled").find(
+            (x) => x.textContent === label,
+          );
+        await wait(find);
+        find().click();
+        await wait(() =>
+          select("#extensions [role=status]")?.textContent.includes(status),
+        );
+      }
       const languageOptions = all(".language-option");
       languageOptions[1].click();
       await wait(() => document.documentElement.lang === "en-US");

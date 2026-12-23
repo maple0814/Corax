@@ -3,6 +3,7 @@ import type { ContextAudit } from "@corax/protocol";
 import type { LocalizedView } from "../app/workbench.js";
 
 const sources = {
+  skill: "extensionTitle",
   memory: "memoryTitle",
   request: "contextRequest",
   workspace: "localWorkspace",

@@ -26,6 +26,7 @@ export function commandUnavailable(
     case "session.list":
     case "session.open":
     case "session.replay":
+    case "extension.manage":
     case "workspace.status":
       return;
     default:

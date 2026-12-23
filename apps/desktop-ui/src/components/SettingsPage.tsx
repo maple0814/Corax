@@ -1,4 +1,8 @@
 import {
+  ExtensionPanel,
+  type ExtensionApi,
+} from "../features/extensions/ExtensionPanel.js";
+import {
   MemoryInspector,
   type MemoryApi,
 } from "../features/memory/MemoryInspector.js";
@@ -10,6 +14,7 @@ import { Icon } from "./Icon.js";
 
 type Props = Preferences & {
   onBack: () => void;
+  extension?: ExtensionApi;
   memory?: MemoryApi;
   sessionId?: string;
   backup?: () => Promise<string>;
@@ -24,6 +29,7 @@ export function SettingsPage({
   setTheme,
   onBack,
   backup,
+  extension,
   memory,
   sessionId,
   codexVersion,
@@ -76,6 +82,11 @@ export function SettingsPage({
             {memory && (
               <a className="settings-section-link" href="#memory">
                 {t("memoryTitle")}
+              </a>
+            )}
+            {extension && (
+              <a className="settings-section-link" href="#extensions">
+                {t("extensionTitle")}
               </a>
             )}
           </nav>
@@ -173,6 +184,7 @@ export function SettingsPage({
           {memory && (
             <MemoryInspector api={memory} t={t} sessionId={sessionId} />
           )}
+          {extension && <ExtensionPanel api={extension} t={t} />}
           <div className="settings-note">
             <Icon name="shield" size={15} />
             <span>{t("permissionDetail")}</span>
