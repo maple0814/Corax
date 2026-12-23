@@ -58,6 +58,14 @@ function resultError(
 function commandFingerprint(command: CoraxCommand): string {
   let canonical: string;
   switch (command.type) {
+    case "memory.list":
+    case "memory.propose":
+    case "memory.confirm":
+    case "memory.revoke":
+    case "memory.delete":
+    case "memory.extract":
+      canonical = JSON.stringify(command, Object.keys(command).sort());
+      break;
     case "run.start":
     case "run.cancel":
       canonical = JSON.stringify([

@@ -71,6 +71,7 @@ export async function loadTurnContext(
   session: { id: string; threadId: string; workspace: string },
   request: string,
   store?: PersistenceStore,
+  memory?: SourceText,
 ): Promise<AssembledContext> {
   const root = await realpath(session.workspace);
   const [agents, standards] = await Promise.all([
@@ -79,6 +80,7 @@ export async function loadTurnContext(
   ]);
   const history = store?.recentHistory(session.id, session.threadId);
   return assembleContext({
+    memory,
     request: { text: request },
     agents,
     standards,

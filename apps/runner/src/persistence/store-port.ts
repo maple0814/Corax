@@ -50,6 +50,9 @@ export type RecentHistory = {
 export type PersistenceStore = {
   readonly path: string;
   backup?(): string;
+  recentRunEvents?(
+    sessionId: string,
+  ): Pick<CoraxEvent, "eventId" | "payload">[];
   hasRun?(sessionId: string, revisionId: string): boolean;
   latestPlan?(
     sessionId: string,

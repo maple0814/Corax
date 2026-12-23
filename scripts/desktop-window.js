@@ -461,6 +461,31 @@
         select(".settings-navigation") && select(".settings-content"),
         "settings_columns_missing",
       );
+      await wait(() => select("#memory form button:enabled"));
+      for (const [input, value] of [
+        [select("#memory form > input"), "language"],
+        [select("#memory .memory-value"), "中文"],
+      ]) {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        ).set.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      select("#memory form button").click();
+      await wait(() =>
+        select("#memory article small")?.textContent.includes("用户输入"),
+      );
+      select("#memory article button").click();
+      await wait(() =>
+        select("#memory article")?.textContent.includes("生效中"),
+      );
+      select("#memory article button").click();
+      await wait(() =>
+        select("#memory article")?.textContent.includes("已撤销"),
+      );
+      select("#memory article button").click();
+      await wait(() => !select("#memory article"));
       const languageOptions = all(".language-option");
       languageOptions[1].click();
       await wait(() => document.documentElement.lang === "en-US");

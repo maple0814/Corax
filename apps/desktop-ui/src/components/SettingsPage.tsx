@@ -1,3 +1,7 @@
+import {
+  MemoryInspector,
+  type MemoryApi,
+} from "../features/memory/MemoryInspector.js";
 import { useState } from "react";
 import { CORAX_VERSION } from "@corax/protocol";
 import type { ReactElement } from "react";
@@ -6,6 +10,8 @@ import { Icon } from "./Icon.js";
 
 type Props = Preferences & {
   onBack: () => void;
+  memory?: MemoryApi;
+  sessionId?: string;
   backup?: () => Promise<string>;
   codexVersion?: string;
 };
@@ -18,6 +24,8 @@ export function SettingsPage({
   setTheme,
   onBack,
   backup,
+  memory,
+  sessionId,
   codexVersion,
 }: Props): ReactElement {
   const [snapshot, setSnapshot] = useState<string>();
@@ -62,6 +70,14 @@ export function SettingsPage({
             <a className="settings-section-link" href="#appearance">
               {t("appearance")}
             </a>
+            <a className="settings-section-link" href="#history">
+              {t("localHistory")}
+            </a>
+            {memory && (
+              <a className="settings-section-link" href="#memory">
+                {t("memoryTitle")}
+              </a>
+            )}
           </nav>
         </aside>
 
@@ -154,6 +170,9 @@ export function SettingsPage({
               {snapshot === "failed" ? t("backupFailed") : snapshot}
             </p>
           </section>
+          {memory && (
+            <MemoryInspector api={memory} t={t} sessionId={sessionId} />
+          )}
           <div className="settings-note">
             <Icon name="shield" size={15} />
             <span>{t("permissionDetail")}</span>

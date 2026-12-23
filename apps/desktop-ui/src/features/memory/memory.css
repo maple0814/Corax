@@ -1,0 +1,48 @@
+.memory-panel {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  color: var(--color-ink-soft);
+}
+.memory-panel h2 {
+  font-size: 16px;
+  color: var(--color-ink);
+}
+.memory-panel form,
+.memory-panel article div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.memory-panel input,
+.memory-panel select,
+.memory-panel button {
+  border: 1px solid var(--color-border-strong);
+  border-radius: 7px;
+  padding: 7px 10px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  max-width: 100%;
+}
+.memory-panel button {
+  cursor: pointer;
+}
+.memory-panel button:hover {
+  border-color: var(--color-accent);
+}
+.memory-panel input[type="number"] {
+  width: 68px;
+  margin-inline-start: 6px;
+}
+.memory-panel .memory-value {
+  flex: 1 1 100%;
+}
+.memory-panel article {
+  padding: 12px 0;
+  border-top: 1px solid var(--color-border-strong);
+}
+.memory-panel small {
+  color: var(--color-muted);
+}

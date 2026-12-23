@@ -1,3 +1,5 @@
+import { Memories } from "../memory/service.js";
+import { isMemoryCommand } from "@corax/protocol";
 import { Execution } from "../orchestration/execution.js";
 import { registry } from "../harness/registry.js";
 import { Planner } from "../orchestration/planner.js";
@@ -36,6 +38,7 @@ export class SessionService {
   private readonly sessions = new Map<string, Session>();
   private readonly queues = new Map<string, Promise<void>>();
   private readonly history: HistoryService;
+  private readonly memories: Memories;
   private readonly planner: Planner;
   private readonly execution: Execution;
   private readonly turns: TurnService;
@@ -98,6 +101,7 @@ export class SessionService {
   dispose(): void {
     this.draining = true;
     for (const session of this.sessions.values()) this.turns.release(session);
+    this.memories.close();
     this.approvals.dispose();
   }
 
@@ -108,6 +112,11 @@ export class SessionService {
     private readonly state: RunnerStateReader,
     private readonly store?: PersistenceStore,
   ) {
+    this.memories = new Memories(
+      store,
+      workspace,
+      () => codex.threadModel ?? this.models[0]?.id ?? "",
+    );
     this.history = new HistoryService(workspace, this.sessions, codex, store);
     const bindings = () =>
       registry(
@@ -128,6 +137,8 @@ export class SessionService {
   async execute(command: CoraxCommand): Promise<Record<string, unknown>> {
     const unavailable = commandUnavailable(this.state(), command.type);
     if (unavailable) return unavailable;
+    if (isMemoryCommand(command))
+      return this.memories.command(command, command.sessionId);
     if (command.type === "history.backup") {
       try {
         if (this.store?.backup)
@@ -195,6 +206,7 @@ export class SessionService {
           session,
           command.text,
           this.store,
+          this.memories.context(session.id),
         );
         const stopped = commandUnavailable(this.state(), command.type);
         if (stopped) return stopped;

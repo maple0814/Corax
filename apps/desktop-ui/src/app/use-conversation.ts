@@ -460,6 +460,14 @@ export function useConversation() {
         return false;
       }
     },
+    memory: async (input: import("@corax/protocol").MemoryCommand) => {
+      const result = await runner.command({
+        ...input,
+        ...(sessionId ? { sessionId } : {}),
+      });
+      if (!result.ok || !result.memories) throw new Error("memory_refused");
+      return result.memories;
+    },
     backupHistory: async () => {
       const result = await runner.command({ type: "history.backup" });
       if (!result.ok || !result.backupName) throw new Error("backup_failed");

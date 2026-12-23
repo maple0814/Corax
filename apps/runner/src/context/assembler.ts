@@ -17,9 +17,10 @@ export type SourceText = {
   truncated?: boolean;
 };
 export type ContextInput = Record<
-  Exclude<ContextSource, "history">,
+  Exclude<ContextSource, "history" | "memory">,
   SourceText
 > & {
+  memory?: SourceText;
   history: { text: ""; state: "unavailable" } | RecentHistory;
 };
 export type AssembledContext = {
@@ -42,6 +43,7 @@ export function assembleContext(input: ContextInput): AssembledContext {
       : request;
   for (const source of contextOrder) {
     const raw = input[source];
+    if (!raw) continue;
     const original = "text" in raw ? raw.text : "";
     let content = redactSensitiveText(original, Number.MAX_SAFE_INTEGER);
     let redacted = content !== original;

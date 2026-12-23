@@ -243,6 +243,8 @@ function App(): ReactElement {
               theme,
               setTheme,
               onBack: () => setSettingsOpen(false),
+              memory: runnerReady ? conversationApi.memory : undefined,
+              sessionId: conversation.sessionId,
               backup: runnerReady ? conversationApi.backupHistory : undefined,
               codexVersion,
             }}

@@ -305,14 +305,60 @@ async function check() {
       ),
     );
     await assert.rejects(command(start), /run_refused/);
+    const proof = (await command({ type: "memory.extract", sessionId: id }))
+      .memories![0]!;
+    assert.equal(proof.source, "verification");
+    assert.equal(proof.state, "candidate");
+    await command({ type: "memory.delete", sessionId: id, id: proof.id });
+    const memory = (
+      await command({
+        type: "memory.propose",
+        scope: "project",
+        key: "greeting",
+        value: "CORAX_MEMORY_OK",
+        days: 1,
+      })
+    ).memories![0]!;
+    assert.equal(memory.state, "candidate");
+    await command({ type: "memory.confirm", id: memory.id });
+    const next = (await command({ type: "session.create" })).sessionId!;
+    const remembered = await command({
+      type: "turn.send",
+      sessionId: next,
+      text: "Reply only with the value of the confirmed memory named greeting. No tools.",
+    });
+    await until(
+      () =>
+        events.find(
+          (e) => e.type === "turn.completed" && e.turnId === remembered.turnId,
+        ),
+      90000,
+    );
+    assert(
+      events
+        .filter(
+          (e) => e.turnId === remembered.turnId && e.type === "message.delta",
+        )
+        .map((e) => e.payload.delta)
+        .join("")
+        .includes("CORAX_MEMORY_OK"),
+    );
+    assert.equal(
+      (await command({ type: "memory.revoke", id: memory.id })).memories![0]
+        ?.state,
+      "revoked",
+    );
     const name = (await command({ type: "history.backup" })).backupName!;
     assert.match(name, /^backup-[a-f0-9-]+\.sqlite$/);
     const path = join(dirname(workspaceDatabasePath(projectRoot, a)), name);
     const db = new DatabaseSync(path, { readOnly: true });
     try {
       assert.equal(
-        db.prepare("SELECT conversation_id FROM conversation").get()
-          ?.conversation_id,
+        db
+          .prepare(
+            "SELECT conversation_id FROM conversation WHERE conversation_id=?",
+          )
+          .get(id)?.conversation_id,
         id,
       );
     } finally {
@@ -338,9 +384,10 @@ async function check() {
     assert.equal(retained, 1);
     assert(!existsSync(instanceDir(stale)));
     assert.equal(readFileSync(join(other, "unknown"), "utf8"), "preserve");
-    assert.equal(
-      (await command({ type: "session.list" })).sessions?.[0].id,
-      id,
+    assert(
+      (await command({ type: "session.list" })).sessions?.some(
+        (x) => x.id === id,
+      ),
     );
   });
   assert.deepEqual(readdirSync(a), ["greeting.txt"]);
@@ -349,7 +396,8 @@ async function check() {
     JSON.stringify({
       check: "desktop-runtime",
       version: CORAX_VERSION,
-      turns: 3,
+      turns: 4,
+      memoryReuse: true,
       planReview: true,
       execution: true,
       checksum: true,
