@@ -1,5 +1,9 @@
 # Corax 1.0 验收计划与证据索引
 
+2026-12-29 · CP10-1 [真实桌面 F1 完整复验](CP10-1/desktop-f1-real-persistent-carrier-rerun.txt)：真实 Codex 0.177.4 / 本机第三方 Provider 下命令退出 0。首窗口完成 A/B/A 同组续聊、停止后追问、换模、Runner 重启和 workspace 隔离，发出 `CORAX_F1_RPC first 3`、`second 1`、`return 0`；reopen 窗口完成 Corax History 冷恢复、唯一只读 `sleep 2` 工具轮和 `CORAX_F1_RPC reopen 1`。最终 `events=128`、`eventCount=133`、`turns=5`、`carriers=3`、`nativeHistory=0`、`realCodex=true`，两个窗口和资源清理均通过。该项关闭 CP10-1 的真实 F1 子项，但不关闭 CP10-1 整行或发行门禁。
+
+2026-12-29 · CP10-8 [F1 修复后全仓质量门禁复验](CP10-8/quality-f1-rerun.txt)：F1 定向 15/15、lint、格式、类型、Vite build、Rust check、敏感扫描和 npm audit 通过；完整 `quality:check` 在 `dispatch-recovery.test.ts` 超时及多项既有集成/生命周期测试失败后阻塞，中止前未进入后续阶段。CP10-0 至 CP10-8 继续 **0/9**，未正式发行。
+
 2026-12-28 · CP10-1 [F1 低频诊断复验](CP10-1/desktop-f1-diagnostic-followup.txt)：最新真实命令在第一窗口 `timeout_before_ready`，Runner observer 计数 `threads=0, turns=0`，工具阶段未开始；外层 exit 1，`gone=false, portsClosed=true, removed=true`。命令退出后的只读检查看到进程最终退出、端口已关闭，但这不把缺失的 shutdown 回执改成通过。此前走到 reopen 的批次仍因没有 `CORAX_F1_RPC reopen 1` 失败。真实整场继续 blocked，下一步先查 readiness 和 Runner 关闭回执；无需用户登录 Codex。
 
 随后执行的 [synthetic F1](CP10-1/desktop-f1-diagnostic-followup.txt) 退出 0，两个窗口及 reopen RPC/工具清理标记完整。此对照仅证明合成启动通路正常，不改变真实 F1 状态。
