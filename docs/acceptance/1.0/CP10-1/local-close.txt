@@ -1,0 +1,28 @@
+2026-12-25 · 01-A/C/D/F、02-C、08-B · 退出本地选择、草稿与五条上限
+
+macOS 27.0.1 arm64，Node 24.14.1，工作树 0.9.0、协议 v1、SQLite v3。边界见 0036、0037。仅使用受管隔离项目，不访问个人原生对话，不发送真实模型请求，不接受审批。
+
+缺陷复现：原 session.open 仅回放本地事件，没有运行实例。首次三项 Runner 定向全部失败：冷开后 session.close 找不到实例（session_not_found），直调错线程未拒绝，回环旧解码器返回 invalid_command_envelope。旧版关闭命令仍要求在线实例。改用显式本地来源和逻辑线程，按项目核验组、逻辑线程、持久及在线状态；无实例退出只确认目标，在线实例仍走串行关闭和释放路径。
+
+初次 Runner、协议和桌面通信定向修复后 18/18。补验第 145 条后，执行 node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/{local-close,local-conversation,local-cold-processes}.test.ts apps/desktop-ui/test/{runner-wire,restore-selection,window-selection}.test.ts packages/protocol/test/local-history.test.ts，38/38，失败、取消、跳过和 todo 均为零。覆盖真实 SQLite、回环 WebSocket、重启回放、旧消息与事件不变、重复退出不多写事件、同请求冲突、错线程和跨项目拒绝、运行/未知拒绝、关闭串行化和超过 128 条时精确查找。冷开退出测试中原生历史查询、读写或恢复调用为零。类型检查通过。
+
+首次 npm run desktop:smoke -- --local-history 退出 0。在实际 Tauri WebView 内，两个桌面客户端连接同一个 Runner，第一个创建并关闭组，第二个通过生产 useRunnerConversation 从本地打开已无实例的该组。第一条拒绝由夹具注入，核对原组和草稿仍在；第二次真实 WebSocket 请求退出，回到空白输入框，迟到回调不派发。重开后原草稿、事件游标与列表摘要不变。这一项调用窗口中的生产动作，未模拟用户点击新建按钮，未切换 Runner 进程。独立只读核对隔离窗口 0a1c1ec9-d060-493c-89ad-7f98a8724f64：1 个 closed 组、1 条逻辑线程、0 轮发送，事件仅 session.started 和 session.status。运行实例已清理，用户历史保留。
+
+侧栏最小复现：六组均运行时，旧逻辑收起仍显示 5、4、3、2、1、0 共六条。修复后一次脚本遍历长度 0 至 9、所有活动位组合及当前选择或无选择共 9,217 种，核对数量、选择、剩余动态数量、排序及展开完整性。实际窗口新增六组活动中最旧组被选中、另一组待确认的情况，折叠时保留当前与最近四条、提示一条隐藏动态，展开恢复六条及准确的待确认状态，零重复请求。
+
+加入活动溢出检查后第一次窗口运行超时 timeout_before_ready，退出 1，未进入列表断言；原因未确定。默认主 Agent 测试由旧的原生 select 修改为打开 Base UI 菜单、选择真实选项并核对禁用和 Escape 关闭；没有删减原草稿、在途和失效模型的断言。随后的运行退出 0，中文和英文各 320/768/1440 通过。数据库 5255e56b-9678-4be0-a2a1-d45e3b959913 只读汇总与首次完全一致。两次成功及超时的进程、端口、短期实例清理均为 true。列表、模型与 API 展示使用合成业务数据；不等价于完整真实桌面走查或 Windows 实测。
+
+日志 SHA-256（本机临时日志不作为永久归档）：
+7766487aab13185f6e0229d2edc8afe54b6e715546664468e533f4e652ccafa5  /tmp/corax-close-0035-window.log
+96d206bb33256fea183bb46d23f87003f73b4f0cd39e18c8faeb8d6158e280e6  /tmp/corax-0036-sidebar-window.log
+ce44ba52aa8db1d4e10d5f365d8f7411c3a3f1f589dab20caf17962280e4299e  /tmp/corax-0036-base-window.log
+6c27c95419e611b326fd3269e231c9bf8406fd98efe4bf3c2383be6550a7ad50  /tmp/corax-0037-targeted.log
+d435a8c8965b0382963b88d2509043d6217e22217915a16dc82dc49bb3e4254e  /tmp/corax-0037-types.log
+
+0037 验证：原本第 145 条能打开正文，但回执中缺少列表摘要，新增的精确查询对照先复现 undefined。改为本地打开成功时附一条同项目、同 ID、同逻辑线程和状态的公开摘要，桌面在派发和回放前核验项目，回放后只补缺失行。旧回执仍兼容。协议拒绝错组、错线程、状态冲突、私有附带字段及与列表或事件混合的回执。
+
+补充 A → B → A 的窗口断言后有两次启动阶段 url_unavailable，均退出 1，未进入业务断言；进程、端口和短期实例均回收，原因未确认。只给调试窗口加入启动阶段记录、脚本未启动和标记丢失诊断，未增加超时、自动重试或重放。随后 npm run desktop:smoke -- --local-history 退出 0，waiting_for_app → ready → first → 两轮 320/768/1440 → passed。合成列表客户端在 A 选择第 145 条，切 B 再回 A，初次恢复只有 5 条首页请求和一次指定旧组的 Corax 打开请求。收起时 5 行且当前行选中，展开后 26 行（首页、下一页和已选旧组），末页合计 145 个不同 ID，当前行仍为原组。用例使用生产列表和恢复逻辑，回放传输为替身，不表示通过完整真实跨进程项目切换。窗口中另一路真实本地关闭专项使用 1dc77b07-6bca-4293-8894-bba445d9b247，独立只读核对仍为一组、一线程、零轮、两条事件。gone、portsClosed、removed 均为 true。
+
+8a578905870283256c0950e2149b479aa8a257a2a91ec68e47334189edb5a47e /tmp/corax-0037-window.log
+f6998ad24126fa86133c513bf90512d4b761afbad10e91bfc21402908a92dd0f /tmp/corax-0037-window-isolated.log
+e84b4b1a85571ae527052aea36ad0e7af543af098f73a23256f84a1836680d96 /tmp/corax-0037-window-start.log

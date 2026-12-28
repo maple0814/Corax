@@ -1,0 +1,371 @@
+import {
+  detachedChatGuard,
+  dispatchGuard,
+  nativeSelection,
+} from "./resume-binding.js";
+import { prepareLocalCarrier } from "./local-conversation.js";
+import { AnalysisProposal } from "../codex/analysis-proposal.js";
+import { compactRequest, compactSelection } from "./native-compact.js";
+import { randomUUID } from "node:crypto";
+import {
+  defaultPolicy,
+  allowsHandoffTool,
+  nativePlanTask,
+  routePrompt,
+  selectableModel,
+  supports,
+  type CoraxCommand,
+  type ModelOption,
+} from "@corax/protocol";
+import type { CodexAppServerPort } from "../codex/app-server.js";
+import { codexProfile } from "../codex/profile.js";
+import { isNativeModel } from "../codex/models.js";
+import type { Session } from "./session-state.js";
+import type { Providers } from "../providers/service.js";
+import type { Memories } from "../memory/service.js";
+import type { Extensions } from "../extensions/service.js";
+import type { PersistenceStore } from "../persistence/store-port.js";
+import type { Planner } from "../orchestration/planner.js";
+import type { TurnService } from "./turn-service.js";
+import {
+  commandUnavailable,
+  type RunnerStateReader,
+} from "./runner-availability.js";
+import { delegationIntent, executionChoice } from "../orchestration/policy.js";
+import { reporterAvailable } from "../orchestration/independent-reporter.js";
+import { checkHandoff, handoffContext } from "./handoff.js";
+import { remoteTurn } from "./remote-turn.js";
+import { loadTurnContext } from "../context/workspace-context.js";
+type Dependencies = {
+  store?: PersistenceStore;
+  turns: TurnService;
+  planner: Planner;
+  providers: Providers;
+  codex: CodexAppServerPort;
+  memories: Memories;
+  extensions: Extensions;
+  state: RunnerStateReader;
+  models: () => ModelOption[];
+  reloadCatalog: boolean;
+  listModels: () => Promise<unknown>;
+  defaultModel: () => string | undefined;
+  knownExecutor: (id?: string) => boolean;
+  memoryModel: (id?: string) => string;
+};
+function resultError(code: string, message: string) {
+  return { ok: false, error: { code, message } };
+}
+export async function startRequest(
+  deps: Dependencies,
+  session: Session,
+  command: Extract<CoraxCommand, { type: "turn.send" }>,
+  reserve?: () => void,
+) {
+  if (session.historySource === "corax" && session.localUncertain)
+    return resultError(
+      "turn_state_unknown",
+      "Local execution carrier is unconfirmed",
+    );
+  const guard = session.detachedBinding ? detachedChatGuard : dispatchGuard;
+  let current = guard(deps.codex, session, deps.store?.bindings);
+  if (!current())
+    return resultError("binding_changed", "Native binding changed");
+  if (routePrompt(command.text) === "compact") {
+    if (session.status === "start_unknown")
+      return resultError("turn_state_unknown", "Unconfirmed turn");
+    if (session.activeTurnId || session.status === "starting")
+      return resultError("turn_active", "Turn in progress");
+    const model = compactSelection(deps.codex, session, deps.store?.bindings);
+    if (!model || !command.messageId || !compactRequest(command))
+      return resultError(
+        "capability_unavailable",
+        "Native compaction unavailable",
+      );
+    reserve?.();
+    deps.planner.release(session.id);
+    session.reportMode = undefined;
+    session.nativeApprovalEligible = false;
+    session.turnAgent = {
+      main: "codex",
+      nativeMode: "compact",
+      model: model.id,
+    };
+    return deps.turns.start(session, command.messageId, undefined);
+  }
+  const policy = deps.store ? deps.providers.policy() : defaultPolicy;
+  if (
+    command.handoffTool &&
+    (!command.handoff ||
+      !command.main ||
+      command.main === "codex" ||
+      !allowsHandoffTool(command.text, policy))
+  )
+    return resultError("capability_unavailable", "Handoff tool unavailable");
+  const task = nativePlanTask(command.text);
+  const nativePlan = task !== undefined;
+  if (
+    nativePlan &&
+    (!task ||
+      (command.main && command.main !== "codex") ||
+      command.executor ||
+      !supports(codexProfile(deps.codex), "plan") ||
+      (session.historySource !== "corax" &&
+        !isNativeModel(
+          deps.codex.threadModel?.(session.nativeId ?? session.threadId),
+        )))
+  )
+    return resultError("capability_unavailable", "Native Plan unavailable");
+  const intent = nativePlan ? "native" : delegationIntent(command.text, policy);
+  const choice = executionChoice(command.text, command.executor);
+  if (choice === "invalid")
+    return resultError("model_not_available", "Unknown or conflicting target");
+  const planning = intent !== "native";
+  if (
+    session.detachedBinding &&
+    (planning || nativePlan || !command.main || command.main === "codex")
+  )
+    return resultError("binding_changed", "Not a detached text request");
+  const nativeTarget = !command.main || command.main === "codex";
+  if (!nativeTarget && command.selection)
+    return resultError(
+      "model_not_available",
+      "Native model selection is incompatible with this agent",
+    );
+  // A local history replay need not have loaded this process's catalogue.
+  const selectedLocally =
+    session.historySource === "corax" && command.selection;
+  if (
+    !deps.models().length &&
+    (planning || (nativeTarget && (selectedLocally || deps.reloadCatalog)))
+  ) {
+    await deps.listModels();
+    const blocked = commandUnavailable(deps.state(), command.type);
+    if (blocked) return blocked;
+    if (!current())
+      return resultError("binding_changed", "Native binding changed");
+  }
+  const executor = planning
+    ? (command.executor ?? command.selection?.id)
+    : undefined;
+  const remote =
+    command.main && command.main !== "codex"
+      ? deps.providers.resolve(command.main)
+      : undefined;
+  if (command.main && command.main !== "codex" && !remote)
+    return resultError("model_not_available", "Agent unavailable");
+  const selection = command.selection;
+  if (selection && !selectableModel(deps.models(), selection))
+    return resultError(
+      "model_not_available",
+      "Unsupported model or reasoning level",
+    );
+  if (
+    planning &&
+    policy.reporter &&
+    (remote ||
+      (session.historySource === "corax"
+        ? codexProfile(deps.codex).instanceId
+        : session.providerInstance) !== policy.reporter.instanceId ||
+      !reporterAvailable(deps.codex, policy.reporter, deps.models()))
+  )
+    return resultError("reporter_unavailable", "Reporter unavailable");
+  if (remote && /^\s*\/skill(?:\s|$)/.test(command.text))
+    return resultError(
+      "skill_unavailable",
+      "Local skills require a native agent",
+    );
+  if (planning && !remote && deps.codex.identity?.version !== "0.177.4")
+    return resultError(
+      "capability_unavailable",
+      "Cannot verify read-only isolation",
+    );
+  if (
+    planning &&
+    choice === "policy" &&
+    policy.participation === "selfFirst" &&
+    !remote &&
+    !deps.codex.generateInThread
+  )
+    return resultError("capability_unavailable", "Cannot isolate main agent");
+  if (
+    !deps.knownExecutor(executor) ||
+    (command.secondExecutor &&
+      (!planning || !deps.knownExecutor(command.secondExecutor)))
+  )
+    return resultError("model_not_available", "Unknown executor");
+  if (planning && !current())
+    return resultError("binding_changed", "Native binding changed");
+  if (
+    planning &&
+    !deps.planner
+      .scope(session.id, executor, session)
+      .profiles.some((p) => p.harness !== "checksum")
+  )
+    return resultError(
+      "model_not_available",
+      "No independent executor available",
+    );
+  if (
+    session.activeTurnId ||
+    ["starting", "running", "interrupt_requested", "start_unknown"].includes(
+      session.status,
+    )
+  )
+    return resultError(
+      session.status === "start_unknown" ? "turn_state_unknown" : "turn_active",
+      "Turn in progress",
+    );
+  const main = remote?.ref ?? "codex";
+  const { transfer, failure } = checkHandoff(deps.store, session, command);
+  if (failure) return resultError(failure, "Handoff not confirmed");
+  if (!remote && session.historySource === "corax") {
+    const failure = await prepareLocalCarrier(session, deps.codex, deps.store);
+    if (failure) return resultError(failure, "Local continuation unavailable");
+    current = guard(deps.codex, session, deps.store?.bindings);
+    if (!current())
+      return resultError("binding_changed", "Native binding changed");
+    if (
+      nativePlan &&
+      !isNativeModel(
+        deps.codex.threadModel?.(session.nativeId ?? session.threadId),
+      )
+    )
+      return resultError("capability_unavailable", "Native Plan unavailable");
+  }
+  let skill;
+  try {
+    if (!remote)
+      skill = await deps.extensions.context(session.id, command.text);
+  } catch {
+    return resultError("skill_unavailable", "Skill unavailable");
+  }
+  // A model-specific preference must not be sent to a different API connection.
+  const isolateExecution =
+    planning &&
+    (!!command.secondExecutor ||
+      ((remote || executor?.startsWith("remote:")) &&
+        remote?.ref !== executor));
+  if (session.rebuildSummary !== undefined && (remote || transfer))
+    return resultError(
+      "rebuild_native_first",
+      "Complete the confirmed native handoff first",
+    );
+  const context =
+    remote || transfer
+      ? handoffContext(task ?? command.text, transfer, skill, planning)
+      : await loadTurnContext(
+          session,
+          task ?? command.text,
+          deps.store,
+          () =>
+            deps.memories.context(
+              session.id,
+              isolateExecution
+                ? ""
+                : deps.memoryModel(planning ? executor : selection?.id),
+            ),
+          skill,
+          planning,
+        );
+  const stopped = commandUnavailable(deps.state(), command.type);
+  if (stopped) return stopped;
+  if (!current())
+    return resultError("binding_changed", "Native binding changed");
+  session.reportMode = policy.report;
+  session.turnAgent = {
+    main,
+    ...(nativePlan ? { nativeMode: "plan" } : {}),
+    model: remote?.model ?? selection?.id ?? deps.defaultModel(),
+    ...(!remote && (selection || deps.defaultModel())
+      ? {
+          nativeSelection: selection ??
+            nativeSelection(deps.codex, session, deps.store?.bindings) ?? {
+              id: deps.defaultModel()!,
+            },
+        }
+      : {}),
+    handoff: transfer?.digest,
+    ...(command.handoffTool ? { handoffTool: command.handoffTool } : {}),
+    throughSeq: transfer?.throughSeq,
+  };
+  deps.planner.release(session.id);
+  const thread = session.nativeId ?? session.threadId;
+  const instance = session.providerInstance;
+  const model = session.turnAgent.model;
+  const eligible = () =>
+    deps.codex.hasAnalysisTool?.(thread) === true &&
+    deps.state() === "ready" &&
+    !session.persistent &&
+    deps.codex.identity?.version === "0.177.4" &&
+    !!instance &&
+    instance !== "codex:unknown" &&
+    instance === session.providerInstance &&
+    instance === deps.codex.providerInstanceId &&
+    (session.nativeId ?? session.threadId) === thread &&
+    isNativeModel(model) &&
+    model === deps.codex.threadModel?.(thread) &&
+    session.turnAgent?.main === "codex" &&
+    session.turnAgent.model === model &&
+    !session.turnAgent.nativeMode &&
+    !session.turnAgent.handoff &&
+    !deps.codex.history &&
+    current();
+  const tool =
+    planning &&
+    choice === "independent" &&
+    !remote &&
+    !executor &&
+    policy.mode === "manual" &&
+    policy.participation === "coordinate" &&
+    eligible()
+      ? new AnalysisProposal(
+          thread,
+          (turn) => session.activeTurnId === turn && eligible(),
+        )
+      : undefined;
+  const prepared = nativePlan
+    ? {
+        ...context,
+        request:
+          command.text.slice(0, command.text.length - task.length) +
+          context.request,
+      }
+    : deps.planner.prepare(
+        session,
+        context,
+        remote
+          ? `${remote.provider.name} · ${remote.model}`
+          : session.turnAgent.model,
+        executor,
+        remote?.ref,
+        planning ? policy : undefined,
+        choice === "independent",
+        tool,
+        command.secondExecutor,
+      );
+  reserve?.();
+  session.ordinaryNativeTurn = !planning && !nativePlan && !remote;
+  session.nativeApprovalEligible = session.ordinaryNativeTurn && !skill;
+  const result = await deps.turns.start(
+    session,
+    command.messageId ?? randomUUID(),
+    prepared,
+    selection,
+    remote
+      ? remoteTurn(deps.providers, remote.ref, context.request, {
+          current: () => deps.state() === "ready" && current(),
+          sessionId: session.id,
+          bindings: deps.store?.bindings,
+          transfer,
+          tool: !!command.handoffTool,
+        })
+      : undefined,
+  );
+  if (
+    !result.ok &&
+    !session.activeTurnId &&
+    String(session.status) !== "start_unknown"
+  )
+    deps.planner.release(session.id);
+  return result;
+}

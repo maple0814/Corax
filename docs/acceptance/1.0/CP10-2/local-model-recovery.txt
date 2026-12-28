@@ -1,0 +1,13 @@
+0042 · 2026-12-25 · 01-C、02-C/D、08-B · 本地续聊与失效选模
+
+macOS 27.0.1 arm64，Corax 0.9.0 工作树。npm run desktop:smoke -- --local-history 使用真实 macOS Tauri 调试窗口、生产对话组件与合成客户端，未访问真实模型服务。
+
+修复前：先遇到 timeout_default_closed_default_closed。定位为启动遮罩先消费 Escape，诊断时焦点在菜单上但事件未到 document 捕获阶段。测试改为等遮罩实际消失再检查菜单，保留原来的禁用选项与 Escape 断言。将新增检查提前后，旧实现报 recovery_missing_notice_recovery_draft，未发请求却无说明。后续延迟快照用例曾在第一次拒绝回填前推进，改为等待 turnStatus=idle 且草稿回填后再模拟下一轮。
+
+最终退出 0，窗口标识 dev-window-probe-00e0f2a5-6fdc-426a-91f5-4d0e5de880a4，reported gone/portsClosed/removed=true，隔离工作区历史按脚本保留。测试 local-model-recovery-window.ts 覆盖：
+- 无在线读数时，回放模型已下架，或同一模型曾用 high 但只剩 medium。显示既有双语文案中的中文提示，禁用发送，不给无效跟随按钮；直接调用也零发送、零建组、零交接。/corax status 按钮仍可用。
+- 点击发送旁可用模型或有效档位，在原组仅派发一次，正文、选模、档位和 historySource=corax 一致，拒绝后保留草稿。在线快照与回放不一致时发送当前显示值。
+- 模拟 API 后切回 Codex，预览出现后才返回不同的在线模型。原确认失效，旧确认不产生第二次发送、草稿仍在。
+- 既有默认值、单独 /compact、关闭及本地历史用例通过；五条列表与 API 回执覆盖中英文 320/768/1440，新增模型恢复场景为中文独立运行，不扩大到全部语言宽度。
+
+桌面 composer-models、composer-agent、handoff-decision、conversation-reducer 定向 30/30，覆盖空目录、模型缺失、缺失或移除的档位、明确手选、兼容跟随、API 和单独压缩。完整跨平台、真实模型与读屏仍待验。开发包见 ../CP10-8/local-model-build.txt。

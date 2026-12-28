@@ -1,0 +1,24 @@
+2026-12-24 · macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+01-C/D · 当前代重建待核对。隔离 SQLite、真实 SessionService、模拟原生端，macOS 调试窗口。未使用个人原生历史。无新增数据库表、外部请求或工作区授权。
+
+node_modules/.bin/tsx --test apps/runner/test/rebuild-recovery.test.ts apps/desktop-ui/test/restore-selection.test.ts packages/protocol/test/rebuild-pending.test.ts → 修前 9/20。九类结果未确认仍显示可重建：lost、commit、wrong_method、invalid_id、changed_instance、lost_history、changed_head、stale_rejection、stale_auth。另有只读重连忽略状态变化、协议接收矛盾标记。
+修后同三文件，加 apps/runner/test/{native-scope,session-continuity,resume-binding,recovery-matrix,import-recovery,current-history,native-prefix,handoff-retry}.test.ts 和 apps/desktop-ui/test/rebuild-replay.test.ts → exit 0，66/66。两次冷重开均返回同组同逻辑线程、只读 replay 与 rebuildPending；切换原生实例仍提示。事件逐项相等，原生创建一次，没有额外消息和审批响应。确定拒绝及鉴权失败允许再确认，成功换代后不继承旧回执。验证同为只读时重连更新提示，沿游标 84 补帧，保留草稿；切 B 不继承 A。旧版 replay、rebuild 信封继续通过。npm run typecheck → exit 0。
+npm run desktop:smoke -- --history → exit 0。macOS 调试窗口、合成原生历史。ready、first、second、restart、handoff、panels、sources、preferences 通过；gone/portsClosed/removed 均为 true。窗口组件注入预览返回待核对、确认返回待核对和确认传输中断，检查状态标记、对话框关闭、无旧摘要/确认入口及无重复请求。正常确认、切组、离线旧边界仍通过。未核对真实账户的跨进程恢复、官方客户端互通或 Windows；未人工检查双语提示外观。
+
+SHA-256：
+55dfd44ce2e1464ffcecd9b31c10aa86d51ebacde50b83e43ee7da2eef3d4a74  packages/protocol/src/index.ts
+156b16c67255e318b43fb68f3558dc6295bf70c546f4f54dc73ac9489f0f5fec  packages/protocol/src/continuity.ts
+eacc93b079a66bca6b6854dc1cff045abdd6554bf78526c231ca4b4df6c5dc6e  packages/protocol/test/rebuild-pending.test.ts
+30b3a28f59b42603cce6d36b8672d97080d2f8bec631fb217a21a5118dbedb1c  apps/runner/src/persistence/agent-bindings.ts
+75732d692914da52722ee15273914e9c1f3287b19bd88cd094f48ad12fbaf110  apps/runner/src/persistence/store-port.ts
+7be9df6aa6c8242ea127249677b1a0a57b735aaf08966cdbeadafe168ab0bf64  apps/runner/src/server/history-service.ts
+e705545ff1d7a73a9d84c1f5c0fe1e2189d416564ff241e71ffa62dad655b179  apps/runner/src/server/native-import.ts
+2f19a3dd798e8e27ba287d81f8fc30b347eb229770b954528d53c68d7240fc9f  apps/runner/test/rebuild-recovery.test.ts
+eee5bec823d2f4b9771a683efe6ffe8d866bf22f18c311d1d6dfc28110c85071  apps/desktop-ui/src/app/App.tsx
+6070b4001a7a6eb467a9f833c1cbc122888bf413e934b33859af4fe23b0430e7  apps/desktop-ui/src/app/conversation-state.ts
+23638a92ff792c7bad38216ba7d608bfcaf6c06c1dcea3b8ae6672e084a14ee6  apps/desktop-ui/src/app/conversation-reducer.ts
+e7532a1e14c8f12eeb73a476b09514878db648190807471a9d18d75a519b11e5  apps/desktop-ui/src/app/restore-selection.ts
+90a05ae84215117013c1b6f801d6ed09178a893cb1fbcdaef129759963742b0e  apps/desktop-ui/src/features/workbench/NativeHistory.tsx
+caa35d53fc8fbc1f29468930f2891972cfb704b4aeab061f8705ed3aaba5eff1  apps/desktop-ui/src/features/workbench/strings.ts
+1e2a5af5c239ed1649c32fc183802585b9049d786bee60811aa23176806b0cf8  apps/desktop-ui/test/restore-selection.test.ts
+ef6f4cf3108261efed287790954b0251a704386a34859ffcf955fec0e8777604  apps/desktop-ui/test/rebuild-boundary-window.ts

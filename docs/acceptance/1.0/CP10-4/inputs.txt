@@ -1,0 +1,24 @@
+2026-12-23 Darwin 27.0.0 arm64 / Node 24.14.1 / dev 0.9.0 / v1 / SQLite v3
+Base a505f55b9eb64ecc4c50b447eab878bd9af22c4d + local changes. CP10-4/5 input provenance, simulated executor with real temporary workspace, SQLite and Runner.
+Targeted: tsx --test apps/desktop-ui/test/agent-projection.test.ts apps/runner/test/execution.test.ts apps/runner/test/dispatch-recovery.test.ts 18/18 (included in full suite).
+Two versions of one source, retry and subsequent mutation: per-attempt UTF-8 size and digest preserved; expected output excluded, later checksum step has its own read. No input bodies in facts or source identifiers in public report. Missing, substituted, out-of-scope, duplicate, extra body and malformed receipts rejected. Empty and unknown inputs remain distinct.
+npm run quality:check
+ℹ tests 248
+ℹ pass 248
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+✓ 111 modules transformed.
+Sensitive scan passed: 372 version-controlled or non-ignored files checked; no findings
+found 0 vulnerabilities
+git diff --check, npm run tauri:build, codesign --verify --deep --strict passed. No synthetic observation probe markers in macOS application. Development signature only.
+Limitations: no live provider receipt or residency inference, no native input file recording, no new visual inspection of file drawer, no Windows. Prior foreground numbers refer to the earlier snapshot.
+Source SHA-256:
+packages/protocol/src/execution.ts 29b907e57c94e7f6f10a5891efa748fd27dc2e6bbd68a3bfb069c058650f81f1
+packages/protocol/src/workflow-attempts.ts 66419c343871adbcd575cc1d413441e856c4f2329d4b0d7e7d1ebe070ad9927c
+apps/runner/src/orchestration/execution.ts 2004ba71ade0822644f7d895d538b66bca15bf211ce16ce8c5ce6a5e5ff6b7d4
+apps/desktop-ui/src/features/workbench/agent-projection.ts 64aa0a7c08a5a52a8930f62d9862be65cb8067670b3ef9c8db31a4970f8655ef
+apps/desktop-ui/src/features/workbench/ContextInspector.tsx 2b771294c921c0a83c28ca9b63a7573a4930614f6f4c32e3d0646a97935b7781
+apps/desktop-ui/src/features/workbench/strings.ts e9187638b6fb4b15682f6e2144d79b7149113ada460672aff677ad8d9c140d49
+apps/desktop-ui/test/agent-projection.test.ts 0b3029b8b12c203463656706883755a82f975f8ae391e798a4c5d8b793559c4a
+apps/runner/test/execution.test.ts e617bfa26fa4d4d8f2e1d8bdefbb5dab23b27cfbf3dcbe05bba1821770100cbf

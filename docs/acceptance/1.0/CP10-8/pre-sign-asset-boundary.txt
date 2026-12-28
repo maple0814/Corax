@@ -1,0 +1,7 @@
+2026-12-27 · CP10-8 pre-sign 资产边界回归 · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / 未冻结工作树
+
+`buildPackageManifest` 和 `validatePackageManifest` 现在共同限制 `verification: "pre-sign"`。只有 macOS 的 `Contents/MacOS/corax-desktop` 可以使用该标记。Windows 入口、runtime 文件和伪造的 runtime pre-sign 标记均返回稳定错误 `package_manifest_pre_sign_asset_invalid`。普通 runtime 资产仍在 `post-sign` 阶段核对字节数和 SHA-256。
+
+`apps/runner/test/package-preflight.test.ts` 定向 **9/9** 通过，新增 pre-sign 边界、伪造清单和 runtime 元数据交叉核对场景 **3/3**。`npm run typecheck:runner` 通过，Prettier 检查通过。该分项只覆盖离线包清单校验，不证明正式签名、公证、Windows 实机、安装升级回退、卸载或 CP10-8 整阶段通过。
+
+本分项没有读取 `.env`，没有调用 Provider 或模型，也没有重建 Tauri 包。随后 `npm run quality:check` 通过 **1,266/1,266**，敏感扫描检查 **1,557** 个版本控制或非忽略文件无发现，`npm audit` 为 **0 vulnerabilities**，`npm run rust:check` 通过。CP10-0 至 CP10-8 完整验收仍为 **0/9**，Corax 1.0 尚未正式发行。

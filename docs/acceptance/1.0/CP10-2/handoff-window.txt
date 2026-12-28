@@ -1,0 +1,19 @@
+2026-12-23 | 01-E, 02-C/D, 08-A/B | macOS arm64 | 0.9.0 development, v1, SQLite v3
+Base a505f55b9eb64ecc4c50b447eab878bd9af22c4d plus prior and current uncommitted edits. Supersedes the window coverage of native-preview.txt and state-only handoff coverage of handoff-decision.txt, not their earlier results.
+npm run desktop:smoke -- --history. Real Tauri debug window and local Runner. Synthetic 0.177.4 stdio fixture and a fixed in-memory text provider, no user credentials, external history, live model or external HTTP. Only this synthetic path exercises offline recovery.
+The initial history-only scenario passed. The extended scenario failed three times: timeout_selection, timeout_selection_cancel, selection_reset_sync. The first selection was enabled and accepted the option value, but selection reverted on change. The previous turn effect unconditionally cleared the choice. Scope terminal cleanup to its originating message ID and conversation. No sleeps or weakened selection assertion added. Two successive extended runs passed (ready, first, second, restart, passed; restart is a synchronization label only). All five extended launches exited 0 with process groups absent, both ports closed and temporary instance removed, including failed assertions.
+After the original-thread history checks: choose B and cancel -> zero additional sends, A and draft retained; choose B again and confirm -> one provider_network terminal, Chinese error visible, original draft and A restored; manual choice and approval -> one success; back to A -> preview and accepted prompt include the successful B delta once, without the failed attempt, original constraint or A response. Four previews, four sends including the initial native follow-up, four starts, three completed, one failed, no session creation, one session ID and one sidebar conversation. Synthetic B saw two calls; native return only allowed on the previously resumed thread. No external native verification or second real runtime.
+npm run quality:check: 298/298, 0 skipped, dual typechecks, lint and formatting, Vite 114 modules, 406 files scanned clean, audit 0 vulnerabilities. npm run rust:check, git diff --check passed. npm run tauri:build: 129.61 MiB arm64, codesign --verify --deep --strict passed (ad hoc). 12 app files checked for five test request markers and synthetic/fixture identifiers; no matches. No distribution or Windows result.
+Selected SHA-256:
+8b263097e145bc20ed11c506193f07f3053073b7521a3d587e461cf03d93eba0  apps/desktop-ui/src/features/workbench/MainAgent.tsx
+4dee6beb4017293226fe5731dcf6c50c7a4a3e0b4df704bb51649e811dfd5304  apps/desktop-ui/src/features/workbench/handoff-decision.ts
+a6d6748a61fd8ec5e4bceb073a2fa162fefc1b04e726a9eacea3daaa5a24d6e5  scripts/fixtures/handoff-provider.ts
+3a42608aa01746c3729e9fbd3c10e468c4dc019e84e4ba2e636137e0a3413c69  scripts/fixtures/native-history-adapter.mjs
+3b6da770f16be01938ff5fc6f10524f305db8c80ef28db3696c449398f192ca3  scripts/observation-runner.ts
+0f516d1aefedd3fec335796c431454a1b1a12e000c88b03f3ad766837aef201c  scripts/native-history-window.js
+b4a415f5dfa032d555682f8396c46ecc788b78d9db748c72f5444f920aae9e6c  scripts/desktop-smoke.ts
+7ba6054d599d6abde5358630a8ca769b5c4a68df0e7d14da106e3785c2416be5  src-tauri/src/desktop_smoke.rs
+abd98428adcc87706e5a8439d0113b1ee2d78a52927d73dc933425cfa4efa099  src-tauri/src/main.rs
+e50be7d0671e0ee030c1fc665e9e9cc792f1dcfa1a5309feaff0c0941664b03b  docs/decisions/0025-workbench-boundaries.md
+565d7208b52fcc7e50a468c434c689333d0f067bff52d2193b9a1c25a3f36a4d  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+6450b3945317f59f99953d520c27c6dda92b8bc46d81b2d2119b10496e520ad1  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop

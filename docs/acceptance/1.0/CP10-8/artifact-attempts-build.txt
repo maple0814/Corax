@@ -1,0 +1,42 @@
+2026-12-24 · macOS 27.0.1 arm64，Node 24.14.1，Codex CLI 0.177.4，Corax 0.9.0，协议 v1，SQLite v3。a505f55 + 未提交工作树，归档前 102 files changed, 8734 insertions(+), 4262 deletions(-)；未跟踪 449 文件。开发验证，未冻结版本。
+05-B、06-B/C、07-B、08-A～D · 实现图执行实例定位开发包
+npm run quality:check 退出 0，摘要：
+> corax@0.9.0 quality:check
+> corax@0.9.0 lint
+> corax@0.9.0 format:check
+All matched files use Prettier code style!
+> corax@0.9.0 test
+ℹ runs=32 attempts=256 peak=3/2/1 remaining=0 reuse=1 restoredTwice=33
+ℹ runs=32 attempts=194 peak=3/2/1 remaining=0 reuse=1 restoredTwice=33
+ℹ tests 556
+ℹ pass 556
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ duration_ms 32763.672583
+> corax@0.9.0 typecheck
+> corax@0.9.0 typecheck:runner
+> corax@0.9.0 typecheck:desktop-ui
+> corax@0.9.0 build
+✓ 160 modules transformed.
+✓ built in 525ms
+> corax@0.9.0 security:secrets
+Sensitive scan passed: 683 version-controlled or non-ignored files checked; no findings
+> corax@0.9.0 security:audit
+found 0 vulnerabilities
+(!) Some chunks are larger than 500 kB after minification. Consider:
+npm run rust:check 与 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过。--diagram、--payment 调试窗口单列（CP10-7/artifact-attempts.txt）。真实源码双轮的最近记录仍为 turn_failed:httpConnectionFailed（CP10-1/temporary-transport.txt）；未改变网络、账号或适配器，未重新发起真实请求，此门禁未通过。
+npm run tauri:build 通过。codesign --verify --deep --strict --verbose=2、codesign -dv --verbose=4 与 file：
+src-tauri/target/release/bundle/macos/Corax.app: valid on disk
+src-tauri/target/release/bundle/macos/Corax.app: satisfies its Designated Requirement
+Signature=adhoc TeamIdentifier=not set
+src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop: Mach-O 64-bit executable arm64
+12 个常规文件共 135916216 字节，按原始字节扫描下列 52 个标记，零命中：
+search_entry;space_located;conversion_activate;pan_return;keyboard_dispatch;diagram-keys-window;payment-replay-window;no-such-node;payment.test.mjs;payment-replay;payment node_test;payment-window.js;CORAX_WINDOW_REASON;CORAX_VIEW_F2;CORAX_OBSERVE_F3;payment-replay created;unexpected_payment_module;CORAX_SMOKE_CASE;CORAX_FOLLOWUP;delegation-replay.ts;delegation-restore.ts;--snapshot-followup;followup_preview;attempt_unbound;private_error_fixture;Two independent read-only markers;retry_followup;CORAX_SMOKE_FIRST_OK;attempt_unknown_live;attempt_unknown_final;attempt_unknown_monitor;missing_current_history;current_history_draft;draft_after_refresh;summary_unknown_missing;summary_unknown_unverified;handoff_return_missing;handoff_reselect_sent;handoff_preview_return;handoff_send_return;handoff_unknown_retry;delivery_confirmed_stale;delivery_resent;delivery_uncertain;CORAX_SMOKE_SECOND_OK;marker_mismatch;diagram_receipts_missing;diagram_wrong_creator;diagram_wrong_verifier;diagram_foreign_artifact;diagram_first_attempt;diagram_evicted_target
+npm run desktop:runtime -- --lifecycle 通过：{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}。本包无业务轮。未复验真实包内五轮、前台时延、专用账户持久恢复、原生改已有文件、第二工具运行时、系统读屏、输入法、Windows 和双端正式发行链。
+SHA-256：
+0f729b280cf08296ef91403a911261212b36b27c9297487312c032fcc920cf02  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+fd7362e78688ca0a4628973a1880b4736ca67eb59f88ca5e537344af569ab039  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+a255a7622e079dc071d537959193fe9ab6752c0e95d7c9671ff52cd7677e0747  docs/acceptance/1.0/CP10-7/artifact-attempts.txt

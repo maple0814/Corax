@@ -1,0 +1,23 @@
+2026-12-26 · 0095 · 00-B、01-B/C/D、02-C、08-C · macOS 27.0.1 arm64，Node v24.14.1，a505f55 + 未冻结工作树，0.9.0，协议 v1，SQLite v3
+
+目的：在独立 Runner、回环 WebSocket、SQLite 和固定 stdio 进程之间核对首次请求已经到达但启动未确认的边界。新建并登记隔离项目，清单和工作区历史保留。仅离线原生替身，未调用真实模型及个人历史。真实模式仍只允许握手。
+
+node --import tsx --test --test-name-pattern='unconfirmed input reaches' apps/runner/test/native-restart-probe.test.ts 首次 1/1；随后将输出明确分开为实际观察的请求次数与数据库轮数。npm run typecheck:runner 通过。
+node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/{native-restart-probe,local-unconfirmed-history,local-cold-processes,runner-owner-recovery,runner-native-lifecycle,local-cold-probe,local-cold-observer,public-history-window}.test.ts apps/desktop-ui/test/{send-replay,terminal-model-selection}.test.ts 联合 50/50，无跳过、取消或待定。
+
+新场景：请求方法不能证明正文到达。首个替身校验临时只读载体、A 模型、单条输入和固定正文后发无正文的 fixture/input-read，不给出 RPC 结果和启动通知。只在首次阶段且已放行和已观察 turn/start 后接受一次对应 IPC。客户端只看到 session.started、message.created、turn.starting，关闭连接得到 socket_closed。以登记并核实的身份暂停替身，第一 Runner 自发 SIGKILL。第二 Runner 因 persistence_native_process_active 拒启，候选启动数零；数据库完整对照不变，保留首次崩溃清单。核对旧组长、恢复替身并等待旧 PID 及组均消失，第三 Runner 方可接管。
+
+原组及逻辑线程从 starting 变为 interrupted，第一代绑定 detached，原回执及事件不变，只追加一次无轮号 session.status(interrupted, runner_restart)，turn 表仍为空。两次本地打开、回放和旧 ID 查询返回 turn_state_unknown，改正文为 request_id_conflict；放行前零业务 RPC。主动切换 B 后第二个独立替身校验实际请求结尾为新问题，正文不含旧问题约束。新 ID 查询命中唯一轮，旧 ID 仍未知。最终一组一线程、两代不同临时载体、四条回执，首个发送回执轮号仍空。两个 owner 均退出，已启动端口关闭，正常实例临时目录已回收。无原生 list/read/resume。
+
+对照：未确认场景 events=3 total=12 requests=2 confirmedTurns=1；已启动场景 events=6 total=15 requests=2 confirmedTurns=2，原问题与标明未完成的部分回答逐字交给 B。事件数为本次实测，不作为依赖的时序常量。两者均非真实模型崩溃或 Windows 验收。参考 [0094 落库回滚](restart-before-confirmation.txt)、[0096 桌面核对](../CP10-4/unconfirmed-run-history.txt)和[开发质量门禁](../CP10-8/quality-current.txt)。
+
+源码 SHA-256：
+7f4ea186e863c5450a96402a054a57aab6afe6413fd94f272719891ba0313498  scripts/fixtures/native-restart-contract.ts
+ab58856f6efefcfcf8897eac2aa32cd03254389f23d90ffe42802d87e39c4ed5  scripts/fixtures/native-restart-history.ts
+a936398b3cc5a0feb69abfbc9004b1ede66754518c31d7023cf47f9aa4094e09  scripts/fixtures/native-restart-process.ts
+6ad85f45fa7f7f2a2833ccd8cb0978dc7b33d6fe2c00a6f851d0bebaa7e71c3e  scripts/fixtures/native-restart-runner.ts
+3c8d065fceb7c75e67db49b9c8e51302c5478e68d4bde3351bd77410116fbada  scripts/fixtures/native-restart-scenario.ts
+66b388c0818bf00f02e735fd3eb78af7129d538d995fdaa0e36fc9941acf6db0  scripts/fixtures/native-restart-signal.ts
+c66c8ed769d980c637b040e189ce372e300655259a3bea46718b5c91bb030de0  scripts/fixtures/active-local-restart.ts
+83854d07e0db6d2d1a7224bfd203bc16ca02c5439ec4847f0b2a5c864a715bbe  scripts/fixtures/local-cold-native.mjs
+9b519e5a90c33a6f8dff40168b2ee73f7c38573faf634916d241bbebcfb3a08e  apps/runner/test/native-restart-probe.test.ts

@@ -1,213 +1,466 @@
+import { Button } from "@base-ui/react/button";
+import { Input } from "@base-ui/react/input";
 import { useState, type ReactElement } from "react";
-import type { SessionSummary } from "@corax/protocol";
+import { attention, visibleSessions } from "../features/desk/attention.js";
+import { sessionLabel, type SessionRow } from "../app/session-labels.js";
+import { MessageLookup, useMessageLookup } from "./MessageLookup.js";
+import type { SearchMessages } from "../app/message-search.js";
+import { historyFilter } from "../app/history-filter.js";
+import { useHistoryNavigation } from "./use-history-navigation.js";
+import { newestFirst } from "../app/history-pages.js";
 import type { ConversationUiState } from "../app/conversation-state.js";
-import type { LocalizedView, Workspace } from "../app/workbench.js";
+import {
+  type Connection,
+  type LocalizedView,
+  type Workspace,
+  type Localized,
+} from "../app/workbench.js";
+import { useTimestamp } from "../features/preferences/runtime.js";
+import { PaneDivider, type PaneWidth } from "./PaneDivider.js";
+import { composingKey } from "../features/preferences/keyboard.js";
 import { Icon, BrandMark } from "./Icon.js";
+import { SidebarAgents, type OpenAgent } from "./SidebarAgents.js";
+import { SessionActions } from "../features/sessions/SessionActions.js";
+import type { ProviderSettings } from "@corax/protocol";
 
-type SidebarProps = LocalizedView & {
-  workspace?: Workspace;
-  conversation: ConversationUiState;
-  sessions: SessionSummary[];
-  open: boolean;
-  compact: boolean;
-  onToggle: () => void;
-  onNew: () => void;
-  onSelectSession: (sessionId: string) => void;
-  onSearch: () => void;
-  onSettings: () => void;
-  onSelectWorkspace: () => void;
-  workspaceSelecting: boolean;
-  busy: boolean;
-};
+type SidebarProps = LocalizedView &
+  PaneWidth & {
+    workspace?: Workspace;
+    conversation: ConversationUiState;
+    providers?: ProviderSettings;
+    sessions: SessionRow[];
+    sessionPage?: {
+      more: boolean;
+      busy: boolean;
+      failed: boolean;
+      firstPageOnly: boolean;
+    };
+    onMoreSessions?: () => Promise<void>;
+    onSearchMessages?: SearchMessages;
+    connection: Connection;
+    open: boolean;
+    compact: boolean;
+    onToggle: () => void;
+    onNew: () => void;
+    onSelectSession: (sessionId: string, threadId?: string) => void;
+    onRenameSession?: (sessionId: string, title: string) => Promise<boolean>;
+    sessionTitlesSupported?: boolean;
+    onSettings: () => void;
+    onProjectSettings: () => void;
+    onSelectWorkspace: () => void;
+    onOpenAgent?: OpenAgent;
+    replaying?: boolean;
+    busy: boolean;
+  };
+
+const statusKeys = {
+  idle: "sessionIdle",
+  starting: "turnStarting",
+  start_unknown: "turnStateUnknown",
+  running: "sessionRunning",
+  interrupt_requested: "stopRequested",
+  interrupted: "sessionInterrupted",
+  failed: "sessionFailed",
+  closed: "sessionClosed",
+} as const;
+
+export function SidebarTitle({
+  t,
+  onToggle,
+}: Localized & { onToggle: () => void }) {
+  return (
+    <div className="sidebar-topbar" data-tauri-drag-region="">
+      <BrandMark />
+      <strong>Corax</strong>
+      <Button
+        type="button"
+        className="sidebar-brand icon-button"
+        onClick={onToggle}
+        aria-label={t("collapseSidebar")}
+        title={t("collapseSidebar")}
+      >
+        <Icon name="panel" />
+      </Button>
+    </div>
+  );
+}
+
+function ThreadAge({
+  date,
+  t,
+  language,
+}: {
+  date: string;
+  t: Localized["t"];
+  language: LocalizedView["language"];
+}) {
+  const delta = Math.max(0, (Date.now() - Date.parse(date)) / 60000);
+  const [amount, unit] =
+    delta < 60
+      ? [Math.floor(delta), "minute"]
+      : delta < 1440
+        ? [Math.floor(delta / 60), "hour"]
+        : [Math.floor(delta / 1440), "day"];
+  const timestamp = useTimestamp();
+  return (
+    <time dateTime={date} title={timestamp(date, true)}>
+      {delta < 1
+        ? t("justNow")
+        : new Intl.NumberFormat(language, {
+            style: "unit",
+            unit: String(unit),
+            unitDisplay: "narrow",
+          }).format(Number(amount))}
+    </time>
+  );
+}
 
 export function Sidebar({
   workspace,
   conversation,
+  providers,
   sessions,
+  sessionPage,
+  onMoreSessions,
+  onSearchMessages,
+  connection,
   open,
   compact,
   onToggle,
   onNew,
   onSelectSession,
-  onSearch,
+  onRenameSession,
+  sessionTitlesSupported,
   onSettings,
+  onProjectSettings,
   onSelectWorkspace,
-  workspaceSelecting,
+  onOpenAgent,
+  replaying,
   busy,
+  width,
+  setWidth,
   t,
   language,
 }: SidebarProps): ReactElement {
   const [filter, setFilter] = useState("");
-  const shortcutModifier = navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl";
-  const sessionStatusLabel = (status: SessionSummary["status"]): string => {
-    if (status === "running" || status === "starting")
-      return t("sessionRunning");
-    if (status === "interrupted") return t("sessionInterrupted");
-    if (status === "failed" || status === "start_unknown")
-      return t("sessionFailed");
-    if (status === "closed") return t("sessionClosed");
-    return t("sessionIdle");
+  const { query, matches } = historyFilter(filter, language);
+  const lookup = useMessageLookup(
+    filter,
+    open ? workspace?.path : undefined,
+    onSearchMessages,
+  );
+  const searching = !!lookup.state;
+  const { search, navigate, remember } = useHistoryNavigation(
+    query,
+    open,
+    !!sessionPage?.busy,
+  );
+  const clearFilter = () => {
+    setFilter("");
+    search.current?.focus();
   };
-  const filtered = sessions
-    .map((session, index) => ({
+  const [expanded, setExpanded] = useState(true);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const showList = !searching && (expanded || !!query);
+  const rows = sessions
+    .map((session) => ({
       session,
-      index,
-      date: new Date(session.updatedAt).toLocaleDateString(language),
+      title: sessionLabel(session, t),
+      attention: attention(session, conversation),
     }))
-    .filter(({ session, index, date }) =>
-      `${t("conversation")} ${index + 1} ${sessionStatusLabel(session.status)} ${date}`
-        .toLocaleLowerCase()
-        .includes(filter.trim().toLocaleLowerCase()),
+    .sort((a, b) => newestFirst(a.session, b.session))
+    .filter(({ title, session, attention: notice }) =>
+      matches(session.number, () =>
+        [
+          workspace?.name,
+          title,
+          t(statusKeys[session.status]),
+          session.status === "closed" ? t("doneThreads") : "",
+          new Date(session.updatedAt).toLocaleDateString(language),
+          notice && t(notice),
+        ].join(" "),
+      ),
     );
+  const renderThread = ({
+    session,
+    title,
+    attention: notice,
+  }: (typeof rows)[number]) => {
+    const selected = conversation.sessionId === session.id;
+    return (
+      <SessionActions
+        key={session.id}
+        enabled={!!onRenameSession && sessionTitlesSupported === true}
+        title={session.title ?? title}
+        onRename={(nextTitle) =>
+          onRenameSession?.(session.id, nextTitle) ?? Promise.resolve(false)
+        }
+        t={t}
+      >
+        <Button
+          className="thread-item"
+          type="button"
+          disabled={busy || selected}
+          aria-current={selected ? "page" : undefined}
+          onClick={() => onSelectSession(session.id)}
+        >
+          <span
+            className="thread-status"
+            data-state={session.status}
+            title={t(statusKeys[session.status])}
+          >
+            <span className="sr-only">{t(statusKeys[session.status])}</span>
+          </span>
+          <strong title={title}>{title}</strong>
+          {notice ? (
+            <span
+              className="thread-notice"
+              data-urgent={notice !== "sessionRunning"}
+              title={t(notice)}
+            >
+              {t(notice)}
+            </span>
+          ) : (
+            <ThreadAge t={t} date={session.updatedAt} language={language} />
+          )}
+        </Button>
+      </SessionActions>
+    );
+  };
+  const { visibleRows, hiddenActivity, hiddenCurrent, hasOverflow } =
+    visibleSessions(rows, conversation.sessionId, moreOpen);
   return (
     <nav
+      onKeyDown={navigate}
       className={`app-sidebar ${open ? "is-open" : "is-closed"}`}
       id="thread-navigation"
       aria-label={t("navigation")}
-      aria-hidden={compact && !open}
-      inert={compact && !open}
+      aria-hidden={!open}
+      inert={!open}
     >
-      <div className="sidebar-topbar">
-        <button
-          className="sidebar-brand"
-          type="button"
-          onClick={onToggle}
-          aria-label={open ? t("collapseSidebar") : t("expandSidebar")}
-          title={open ? t("collapseSidebar") : t("expandSidebar")}
-        >
-          <BrandMark />
-          {open && (
-            <span>
-              <strong>Corax</strong>
-              <small>{t("localVersion")}</small>
-            </span>
-          )}
-        </button>
-        <button
-          className="sidebar-icon-button"
-          type="button"
-          onClick={onToggle}
-          aria-label={open ? t("collapseSidebar") : t("expandSidebar")}
-        >
-          <Icon name="panel" size={16} />
-        </button>
-      </div>
-      {open && (
-        <>
-          <div className="sidebar-actions">
-            <button
-              className="sidebar-new-thread"
+      <SidebarTitle t={t} onToggle={onToggle} />
+      <div className="thread-tools">
+        <div className="thread-filter">
+          <Icon name="search" size={15} />
+          <Input
+            ref={search}
+            className="history-filter"
+            type="search"
+            aria-label={t("filterHistory")}
+            placeholder={t("searchThreads")}
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            onKeyDown={(event) => {
+              if (composingKey(event.nativeEvent) || event.repeat) return;
+              if (
+                event.key === "Enter" &&
+                !event.metaKey &&
+                !event.ctrlKey &&
+                !event.shiftKey &&
+                !event.altKey &&
+                lookup.valid &&
+                onSearchMessages &&
+                !busy
+              ) {
+                event.preventDefault();
+                void lookup.run();
+              }
+              if (event.key === "Escape" && filter) {
+                event.preventDefault();
+                clearFilter();
+              }
+            }}
+          />
+          {filter && (
+            <Button
+              className="icon-button clear-thread-filter"
               type="button"
-              onClick={onNew}
-              disabled={busy}
+              onClick={clearFilter}
+              title={t("clearThreadFilter")}
+              aria-label={t("clearThreadFilter")}
             >
-              <Icon name="compose" size={15} />
-              <span>{t("newConversation")}</span>
-              <kbd>{shortcutModifier} K</kbd>
-            </button>
-            <button className="sidebar-action" type="button" onClick={onSearch}>
-              <Icon name="search" size={15} />
-              <span>{t("search")}</span>
-              <kbd>{shortcutModifier} F</kbd>
-            </button>
-          </div>
-          <div className="sidebar-section">
-            <div className="sidebar-section-heading">
-              <span>{t("projects")}</span>
-            </div>
-            {workspace ? (
-              <button
-                className="project-row is-active"
+              <Icon name="close" size={14} />
+            </Button>
+          )}
+        </div>
+        <Button
+          className="icon-button sidebar-new-thread"
+          type="button"
+          onClick={() => {
+            setExpanded(true);
+            setFilter("");
+            onNew();
+          }}
+          disabled={busy || !workspace}
+          aria-label={t("newConversation")}
+          title={t("newConversation")}
+        >
+          <Icon name="compose" size={17} />
+        </Button>
+      </div>
+      <div className="sidebar-threads">
+        <div className="project-tools">
+          <strong>{t("projects")}</strong>
+          <Button
+            className="workspace-picker-button"
+            type="button"
+            disabled={busy}
+            onClick={onSelectWorkspace}
+            title={t(workspace ? "changeProject" : "addProject")}
+            aria-label={t(workspace ? "changeProject" : "addProject")}
+          >
+            <Icon name={workspace ? "folder" : "plus"} size={15} />
+            {t(workspace ? "changeProject" : "addProject")}
+          </Button>
+        </div>
+        {workspace && (
+          <div className="project-group">
+            <div className="project-heading">
+              <Button
+                className="project-row"
                 type="button"
-                onClick={onSelectWorkspace}
-                disabled={workspaceSelecting || busy}
                 title={workspace.path}
+                aria-expanded={expanded || !!query}
+                disabled={!!query}
+                onClick={() => setExpanded(!expanded)}
               >
-                <Icon name="folder" size={15} />
+                <Icon
+                  name={expanded || query ? "chevron" : "right"}
+                  size={13}
+                />
+                <Icon name="folder" size={16} />
                 <span>{workspace.name}</span>
-                <i aria-hidden="true" />
-              </button>
-            ) : (
-              <button
-                className="workspace-picker-button"
+              </Button>
+              <Button
+                className="icon-button project-gear"
                 type="button"
-                onClick={onSelectWorkspace}
-                disabled={workspaceSelecting}
+                onClick={onProjectSettings}
+                aria-label={t("projectSettings")}
+                title={t("projectSettings")}
               >
-                <Icon name="folder" size={15} />
-                <span>
-                  {workspaceSelecting ? t("connecting") : t("chooseWorkspace")}
-                </span>
-                <Icon name="right" size={14} />
-              </button>
-            )}
-          </div>
-          <div className="sidebar-section sidebar-threads">
-            <div className="sidebar-section-heading">
-              <span>{t("conversation")}</span>
-              <span className="sidebar-count">{sessions.length}</span>
+                <Icon name="settings" size={15} />
+              </Button>
             </div>
-            {sessions.length > 0 && (
-              <input
-                type="search"
-                className="history-filter"
-                aria-label={t("filterHistory")}
-                placeholder={t("filterHistory")}
-                value={filter}
-                onChange={(event) => setFilter(event.target.value)}
+            <SidebarAgents
+              t={t}
+              instances={conversation.instances}
+              providers={providers}
+              connected={
+                !replaying &&
+                (connection.tone === "ready" || connection.tone === "working")
+              }
+              onOpen={onOpenAgent}
+              onDismiss={compact ? onToggle : undefined}
+            />
+            {query && onSearchMessages && (
+              <MessageLookup
+                t={t}
+                lookup={lookup}
+                selected={conversation.sessionId}
+                disabled={busy}
+                onBack={() => {
+                  lookup.clear();
+                  search.current?.focus();
+                }}
+                onChoose={(id, thread) => {
+                  clearFilter();
+                  setExpanded(true);
+                  onSelectSession(id, thread);
+                }}
               />
             )}
-            {filtered.length === 0 ? (
-              <div className="sidebar-empty-history">
-                {t(
-                  sessions.length
-                    ? "noMatchingSessions"
-                    : "noSavedConversations",
+            {showList && visibleRows.map(renderThread)}
+            {showList && (hasOverflow || sessionPage?.more) && (
+              <div className="history-pagination">
+                {(!moreOpen || sessionPage?.more) && (
+                  <Button
+                    type="button"
+                    disabled={busy || sessionPage?.busy}
+                    aria-expanded={moreOpen}
+                    aria-describedby={
+                      hiddenCurrent ? "earlier-current-thread" : undefined
+                    }
+                    onClick={(event) => {
+                      remember(event.currentTarget);
+                      setMoreOpen(true);
+                      if (
+                        sessionPage?.more &&
+                        (moreOpen || !hasOverflow || sessionPage.firstPageOnly)
+                      )
+                        void onMoreSessions?.();
+                    }}
+                  >
+                    {t(
+                      sessionPage?.busy
+                        ? "loadingSessions"
+                        : "showMoreSessions",
+                    )}
+                  </Button>
+                )}
+                {hiddenActivity > 0 && (
+                  <small role="status">
+                    {t("deskHiddenActivity").replace(
+                      "{count}",
+                      String(hiddenActivity),
+                    )}
+                  </small>
+                )}
+                {hiddenCurrent && (
+                  <small id="earlier-current-thread" role="status">
+                    {t("deskHiddenCurrent")}
+                  </small>
+                )}
+                {moreOpen && (
+                  <Button
+                    type="button"
+                    disabled={sessionPage?.busy}
+                    onClick={(event) => {
+                      remember(event.currentTarget);
+                      setMoreOpen(false);
+                    }}
+                  >
+                    {t("collapseSessions")}
+                  </Button>
+                )}
+                {sessionPage?.failed && (
+                  <p role="alert">{t("loadSessionsFailed")}</p>
                 )}
               </div>
-            ) : (
-              filtered.map(({ session, index, date }) => {
-                const selected = conversation.sessionId === session.id;
-                return (
-                  <button
-                    className={`thread-item ${selected ? "has-messages" : ""}`}
-                    type="button"
-                    key={session.id}
-                    onClick={() => onSelectSession(session.id)}
-                    disabled={workspaceSelecting || busy || selected}
-                    aria-current={selected ? "page" : undefined}
-                    aria-label={`${t("conversation")} ${index + 1}, ${sessionStatusLabel(session.status)}`}
-                  >
-                    <span className="thread-live-dot" aria-hidden="true" />
-                    <span className="thread-item-copy">
-                      <strong>
-                        {t("conversation")} {index + 1}
-                      </strong>
-                      <small>
-                        {sessionStatusLabel(session.status)} · {date}
-                      </small>
-                    </span>
-                    <Icon name="chat" size={14} />
-                  </button>
-                );
-              })
+            )}
+            {!searching && query && !rows.length && (
+              <p className="sidebar-empty-history" role="status">
+                {t(
+                  sessionPage?.more ? "noLoadedMatches" : "noMatchingSessions",
+                )}
+              </p>
             )}
           </div>
-        </>
-      )}
-      <div className="sidebar-bottom">
-        {open && (
-          <button
-            className="sidebar-settings-button"
-            type="button"
-            onClick={onSettings}
-            aria-label={t("settings")}
-            title={t("settings")}
-          >
-            <Icon name="settings" size={17} />
-          </button>
         )}
       </div>
+      <div className="sidebar-bottom">
+        <Button
+          className="sidebar-settings-button icon-button"
+          type="button"
+          onClick={onSettings}
+          aria-label={t("settings")}
+          title={t("settings")}
+        >
+          <Icon name="settings" size={17} />
+        </Button>
+        <span
+          className={`device-row is-${connection.tone}`}
+          title={t(connection.detail)}
+        >
+          <Icon name="computer" size={15} />
+          <span>{t("thisDevice")}</span>
+          <span>
+            {t(connection.tone === "ready" ? "online" : connection.label)}
+          </span>
+        </span>
+      </div>
+      {!compact && (
+        <PaneDivider side="left" t={t} width={width} setWidth={setWidth} />
+      )}
     </nav>
   );
 }

@@ -1,0 +1,23 @@
+2026-12-25 · 01-B、02-C/D · 重开后按接收方恢复，macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 工作树
+真实本地 WebSocket、Runner、SQLite 重开与同名隔离项目；Codex、凭据库与 HTTP 响应为替身。不读取个人账户或历史。协议 v1，SQLite v3。
+修复前：node --import tsx --test apps/runner/test/cold-handoff.test.ts → 退出 1，初始 0/2。只有文本消息的组重开再发给 B，空原生线程在替身端忙碌，错误返回 native_busy。另一组 A → B 缺交接确认，实际已调用 thread/list、thread/read、thread/resume，期望为 0。
+修复后：同一专项扩为 13/13。联合执行：
+node --import tsx --test apps/runner/test/cold-handoff.test.ts apps/runner/test/handoff-retry.test.ts apps/runner/test/provider-handoff.test.ts apps/runner/test/provider-handoff-tool.test.ts apps/runner/test/session-continuity.test.ts apps/runner/test/native-continuation.test.ts apps/runner/test/import-recovery.test.ts apps/runner/test/uncertain-import.test.ts apps/runner/test/rebuild-recovery.test.ts apps/runner/test/resume-isolation.test.ts apps/runner/test/resume-binding.test.ts apps/runner/test/main-default.test.ts apps/runner/test/native-command-routing.test.ts apps/desktop-ui/test/resume-continuation.test.ts apps/desktop-ui/test/handoff-decision.test.ts apps/desktop-ui/test/rebuild-replay.test.ts
+退出 0，96/96，fail/cancelled/skipped/todo 均为 0（含上述 13 项）。输出 SHA-256（stdout 后接 stderr）：f1a68fe8e344210a44d88a76210ba8257020d18b9b18d0f4766fe5c3f0f90a9f
+- 仅 B 历史：重开后不查未用的原生线程；第二次重开，相同消息只返回既有回执，未确认的原生切回零调用。原生头保持空，未写入 native_resumed。
+- A → 重开 → B → A：缺确认与过期确认被拒。B 只发送一次，原生绑定（含头和代次）不变，session.open 仍为 resume。切回 A 只补 B 的增量，不重复 A 的问题。原生端依次 thread/list、thread/read、thread/resume、turn/start 各一次，thread/start 为零。
+- 在途重开仍为 running / resume，无原生选模回执。重复请求返回原轮，异请求及原生同步被拒。伪原生终态与审批不能接管该轮；停止只取消 HTTP，随后可精确同步。准入拒绝和服务失败后均释放占用，旧确认不可重用。
+- busy、unknown、resuming、invalid、数据域改变、重建未决、换代首轮均拒绝，零文本请求和原生恢复。read_summary_v1 两包分开核对；第一包之后改动绑定，仅发生第一包，不发送摘要和问题。
+- npm run desktop:smoke -- --history → 退出 0；ready / first / second / restart / handoff / panels / sources / preferences / passed；gone、portsClosed、removed 均为 true。输出 SHA-256 2a840a59325de5a53221efbc380cae9dd964a424b406016b4944ab10bedf717d。该调试窗口在更新双语说明前运行，先恢复原生线程再交接，不覆盖首次就选 B；冷启动 B 的结论来自上述 Runner 集成测试。
+不代表真实持久原生续接、官方客户端互通、第二工具服务或文件权限实测。未更改创建、原生恢复核对和编排批准范围。来源与测试 SHA-256（含后续双语提示）：
+ef9b1ff0041c12353d3eab6a4a3ba9f9180e2f2c42fafcce3e75b655d71eb957  apps/runner/src/orchestration/session-port.ts
+bd6543db889d2cdde6afed527539ac7de136269266bfa73534ecb45caa1dbcd4  apps/runner/src/server/continuity.ts
+6fd3acb9e9ae7e472220b209a64baed24c4329aba64d29301471861ad68fe355  apps/runner/src/server/handoff.ts
+aae6f3696669673dd5059aa1d6835745530c1de6aa30a18d5dc123ebd67be4a6  apps/runner/src/server/history-service.ts
+f6a1855752b2450abbacb2028fc915a26252d495fb0e8c75cc6f4683a62a65c2  apps/runner/src/server/resume-binding.ts
+a592766363e14d98a5eaa14252f43839b12815677cbb2731664325ccb319f1f5  apps/runner/src/server/session-service.ts
+8833b47f6070cef233b22148dadeecdf733abb028cd1834393b455f155a86128  apps/runner/src/server/turn-admission.ts
+150ab9bf211e39da2ab3e112f761b5783081798f4a9523b4d299db6e190a1df5  apps/runner/test/cold-handoff.test.ts
+f010530c8a0a6fc710454938784dbe8f8009e9492c676ee2aa468e839cc982b0  apps/runner/test/fixtures/cold-handoff.ts
+5cf3c43a0f6acb2238f02b5933593bba9091b7399c9afdad15f0717c9ca6b739  apps/runner/test/fixtures/same-name-projects.ts
+0a12b3bb16bfea1c3c4d6253b5c48c54d678dee9f2891e651d72fec2d7740acc  apps/desktop-ui/src/features/workbench/strings.ts

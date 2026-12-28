@@ -1,0 +1,26 @@
+2026-12-24 · macOS arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+00-A、01-B、02-D · 不可核实的命令回执和重连。真实桌面客户端配受控 WebSocket；另测真实回环 Runner、SQLite 与模拟原生端。无外部模型和原生写入。
+
+修前 node --import tsx --test apps/desktop-ui/test/runner-wire.test.ts apps/runner/test/workbench-wire.test.ts：2/5。三项失败：非法能力表后连接仍可用、非法帧后 Runner 身份仍在、打开会话的结果能冒充创建回执。正常兼容和 Runner 拒绝通过。修后 5/5。初次类型检查发现测试夹具窄类型，补实际结果解码和能力表非空检查，未放宽协议。
+
+新增损坏回放与旧连接同号回执。最终 node --import tsx --test apps/desktop-ui/test/{runner-wire,session-stream,restore-selection,window-selection,native-capabilities}.test.ts apps/runner/test/{workbench-wire,server.lifecycle}.test.ts packages/protocol/test/{protocol-compat,envelope,native-persistence}.test.ts：72/72，16.16457925 秒，失败、取消、跳过、待办均 0。检查错误握手、内外版本、损坏事件、错误能力与超限身份、12 个错配结果。两条未决请求均按断线结算，计时器清零，旧连接事件、迟到成功与关闭不污染新连接。损坏回放不提交排队事件，新连接仅应用一条正确历史。旧版未附保存方式、扩展注释、重复合法回执和业务拒绝未导致断线。
+
+回环 Runner 在同一已有组内接收 3 个错版本、7 个非法命令和 3 个不支持的原生命令，按类返回 unsupported_protocol_version、invalid_command_envelope、capability_unavailable。扩展注释未改变只读能力。1 次创建，0 原生发送、0 中断、0 审批答复，前后 SQLite 回放事件相同。未覆盖真实外部服务、Windows 或所有运行时能力组合。
+
+npm run desktop:smoke -- --history 和 npm run desktop:smoke -- --continuity 均通过。macOS 调试窗口，历史导入、重启、交接、面板与设置，两组续聊各 320/768/1440。均 exit=0，gone/portsClosed/removed 均 true。未以模拟的原生记录证明官方客户端互通。
+
+SHA-256：
+fd477778c058634ad750a1632ca21f8dbeacea6eb0b07e7bc487e692ce0a191e  packages/protocol/src/index.ts
+9bfca1db39c4b2c3920093165e702fab0a7c87f791fd3beae082e09c6626cd19  packages/protocol/src/result-target.ts
+95f737c77058fb8f776ee296bc1e616256d60ef93b653860db3c4e9908d06079  packages/protocol/src/workbench.ts
+c887fadadd7010554503edebfe223791fd39a772a70fcec81d16be8a2e64b746  packages/protocol/src/continuity.ts
+a961a49d4e008f2e71e0ee534316aa9b5651f227101fe0fed4f141bdfdcf1362  apps/desktop-ui/src/runner/client.ts
+ffdb0c57dcb0c8bd139b6f79ec1685e5d375483058a50ec6e15b5956d741b000  apps/desktop-ui/src/runner/session-stream.ts
+5f6489ed4fc7043b64c86baff8f418f13c78e82493081885a20d6b9af69b6384  apps/desktop-ui/test/runner-wire.test.ts
+7355e7852e4e36fcf81affb763e1f2687023336df3330c1ff15dad7154d335c4  apps/runner/test/workbench-wire.test.ts
+beab63355f15a5683e84616edfd6043eb47e4bb72b0778c949615e780d7f0806  apps/runner/src/server/bridge.ts
+f5904ea646f9b2a4402a42d3b51b8c87422150b43654493ab1b069600ccfd65e  apps/runner/src/server/history-service.ts
+9eaedcbe3763d8146228090b0fa8acfb48b376419d8b813da3ef209ce265beb5  apps/runner/src/server/session-service.ts
+32c7ecbe1553b9546e772ca5e22a7492dd240b1c407c06364284e1ad39f538e0  apps/runner/test/fixtures/runner-server.ts
+666f123e8f646243db0f454c84235665524c828b4f65cca7d3bb8c2fffafe964  scripts/continuity-window.js
+ef1884cd5f3d299290ff7cb875ae780f9ffd792fdbf79aac3f5d222fcd951dfa  scripts/native-history-window.js

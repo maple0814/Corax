@@ -1,0 +1,15 @@
+2026-12-26 · 0064 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树，0.9.0
+
+01-B、05-B/C、06-B/C · npm run desktop:smoke -- --intervention，真实 Tauri 调试窗口、Runner、WebSocket、SQLite，原生端为隔离 stdio 替身。上次 intervention-window.txt 的第一次重连只检查了同组正游标及 UI 恢复，断开期间没有新事实，不能证明漏收后的补放。
+
+首次 exit 1：replay_scope_12_2，未走到重试，RPC 不全。保留 dev-window-probe-7030773d-6cc3-48c1-a7a5-ebd99e663704。新探针把建组从 0 开流的回放当成重连。按客户端已有行为分开检验首次加载和两次重连。两次桌面类型检查通过。
+
+复验 exit 0，保留 dev-window-probe-2bb08bef-3ffc-4281-a5e4-c7709bda999b。两次均 gone/portsClosed/removed=true。按 0062 的入口选 fixture-next、批准只读修订并启动两项并行，第一次断开在两者绑定后，离线禁止重试，按原组最后游标回放空页，目标不变。仅一次 attempt.retry，WebView 故意不向应用交付本次停止到总结的连续事件（含第 6～12 条运行事实、一张终图与总结），旧详情未跳到下一尝试；第二次关闭连接再点击重连。按请求 ID、同组、原游标、前序号、下一游标、页尾、事件身份及完整载荷逐条核对响应。重连后 guard-1 详情保留，手动可选 guard-2，notify 只有第一次；UI 终图与总结通过。这里只模拟客户端漏收后断线，不声称整个执行期间物理断网。
+
+退出实测 22 条事件，断言 1 组 1 轮、12 条事实、3 个独立执行线程、一次重试、15 次业务 RPC，原生历史调用零。未运行真实服务、工作区写入或完整 F2。
+
+SHA-256：
+9d3ff6da6d1fdc2cb8256a537cb5f1d0e544bdc44aa578642f2a2ac1da3765bb  /tmp/corax-0069-window.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0069-ui.log
+15793b76daeb61cd8c9985c92c9197f92fba06c938ec04093f55b4687b411771  /tmp/corax-0069-window-2.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0069-ui-2.log

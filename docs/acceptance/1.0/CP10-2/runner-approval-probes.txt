@@ -1,0 +1,59 @@
+# CP10-2 · Runner 原生审批实测
+
+日期：2026-12-26
+
+环境：macOS arm64、Node v24.14.1、Codex CLI/app-server 0.177.4、开发版 0.9.0，仓库 HEAD `a505f55` 加未提交的 1.0 工作树。
+
+## 范围
+
+0090 补充 `npm run probe:corax-runner-approval:repeat-decline`：仅对全新临时目录中的单个文件请求作拒绝。先用另一个临时会话提交拒绝，必须 `approval_not_found`；对本会话明确拒绝一次，同 requestId 只可取回原回执，新 requestId 被 `approval_already_resolved` 拒绝。只允许一次原生回调、一个终态、一个审批回执、零文件。不得代发第二个模型回合或使用真实个人历史。独立 Runner 传输核验，不伪称桌面重复点击或在 F2 下执行。
+
+用真实 Codex、真实 Runner Server、真实 loopback WebSocket 和每次新建的一次性 workspace，分别核对文件允许和拒绝。每条请求均绑定同一 session、native thread、turn 和 workspace。允许路径核对准确文件内容；拒绝路径核对文件不存在。两条路径都核对 `approval.requested`、`approval.resolved`、原生终态、Runner 停止及受管资产清理。
+
+## 0090、0092 · 单次动作与本轮权限复验
+
+`npm run probe:corax-runner-approval:repeat-decline` 退出 0。两个临时会话，只有一轮文件请求。错组返回 approval_not_found，同 requestId 取得相同结果，换 requestId 再答返回 approval_already_resolved。wrongSessionRejected、cachedResultMatched、duplicateRejected 均 true；nativeResponses=1、terminal=turn.completed、outputVerified、runnerStopped、cleanupComplete 均符合预期，未产生文件。该探针不经过 WebView；同组桌面走查另列于 native-payment-window.txt。
+
+0090 定向检验（approval、approval-wire、starting-approval-requests、approval-projection、conversation-reducer、session-stream、envelope）63/63。0092 加入 approval-recovery、native-command-routing、context-isolation 和 native-capabilities 及新增用例后联合 78/78。`npm run typecheck` 通过。以真实 Runner / WebSocket 和 stdio 替身核对 `/plan` 与 `/skill review`：即使原生提供 accept，界面事件也只提供 decline、cancel，尝试允许返回 approval_scope_not_supported，原生端零允许，明确拒绝后只收到一帧 decline。停止中、能力不可核实、相对路径、额外权限、隐藏命令、冲突动作集合按各自单测验证。此处没有让真实 Plan 发起写入。
+
+## 首次拒绝尝试
+
+命令：`npm run probe:corax-runner-approval:decline-file`
+
+结果：`fail`。该次模型请求选择了 `item/commandExecution/requestApproval`。探针记录了有效 thread/turn/item、workspace cwd 和可用决定，但等待期间没有观察到 Corax `approval.requested`，以 `probe_event_timeout` 结束。Runner 停止且临时资产清理成功。因为没有卡片和用户决定，不把这次运行计入通过。
+
+这个结果暴露了启动时序覆盖空缺。此前 fixture 只在 `turn/start` 回复后发送审批。实现补充了启动中的有界请求暂存，收到已确认的 native thread/turn 后再交给 `ApprovalService`；不匹配确认轮次的请求会拒绝。对应的 early-request fixture 与错轮拒绝覆盖已加入 Runner 测试。
+
+## 修复后真实 Runner 复验
+
+允许文件命令：`npm run probe:corax-runner-approval:allow-file`
+
+观察结果：Codex 0.177.4 收到文件审批，`canAccept=true`；Runner 通过 WebSocket 回传 `accept`，收到 `approval.resolved/responded` 和 `turn.completed`，目标内容核对通过。Runner 停止，清理完成。
+
+```json
+{"probe":"corax-runner-native-approval","scope":"isolated_temporary_workspace","decision":"accept","codexVersion":"0.177.4","scenarios":[{"decision":"accept","approvalObserved":true,"canAccept":true,"approvalResolved":"responded","terminal":"turn.completed","outputVerified":true}],"runnerStopped":true,"cleanupComplete":true,"stage":"cleanup","eventTypes":["session.started","codex.notification","message.created","turn.starting","turn.started","session.status","item.started","item.completed","message.delta","agent.observed","activity.updated","approval.requested","approval.resolved","turn.completed"],"requestMethods":["item/fileChange/requestApproval"],"requestChecks":[{"method":"item/fileChange/requestApproval","threadMatches":true,"turnMatches":true,"itemIdValid":true,"startedAtMsValid":true,"hasCommand":false,"commandCwdMatches":false,"grantRootProvided":false,"additionalPermissionsProvided":false,"decisionShapes":"missing_or_invalid"}]}
+```
+
+拒绝文件命令：`npm run probe:corax-runner-approval:decline-file`
+
+观察结果：Codex 0.177.4 收到文件审批，Runner 透传 `decline`，收到 `approval.resolved/responded` 和 `turn.completed`，核对文件未创建。Runner 停止，清理完成。
+
+```json
+{"probe":"corax-runner-native-approval","scope":"isolated_temporary_workspace","decision":"decline","codexVersion":"0.177.4","scenarios":[{"decision":"decline","approvalObserved":true,"canAccept":true,"approvalResolved":"responded","terminal":"turn.completed","outputVerified":true}],"runnerStopped":true,"cleanupComplete":true,"stage":"cleanup","eventTypes":["session.started","codex.notification","message.created","turn.starting","turn.started","session.status","item.started","item.completed","message.delta","agent.observed","activity.updated","approval.requested","approval.resolved","turn.completed"],"requestMethods":["item/fileChange/requestApproval"],"requestChecks":[{"method":"item/fileChange/requestApproval","threadMatches":true,"turnMatches":true,"itemIdValid":true,"startedAtMsValid":true,"hasCommand":false,"commandCwdMatches":false,"grantRootProvided":false,"additionalPermissionsProvided":false,"decisionShapes":"missing_or_invalid"}]}
+```
+
+## Runner 回归
+
+命令：
+
+```sh
+node --import tsx --test apps/runner/test/approval-wire.test.ts apps/runner/test/approval.test.ts apps/runner/test/starting-approval-requests.test.ts
+```
+
+结果：21/21 通过。覆盖精确文件/命令允许，扩大范围拒绝，过期、重复和错轮处理，以及审批在 `turn/start` 回复之前到达时的事件顺序、单次拒绝透传和错轮关闭。
+
+探针输出均报告 `runnerStopped=true` 与 `cleanupComplete=true`。运行后没有 `corax-runner-approval-*` 顶层临时目录。
+
+## 0088 当时的边界
+
+这只证明隔离新文件的真实 Runner 回执路径及 Runner 启动期间审批事件的 fixture 回归。既有 F2 文件修改和真实测试、完整取消/过期/重复响应矩阵、完整桌面闭环及第二真实 Harness 仍未通过或未验。CP10-2 的 02-B 继续保持 `blocked`。

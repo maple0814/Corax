@@ -1,0 +1,18 @@
+2026-12-24 · macOS arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+00-A、01-B/D/E、08-A～D · 导入与重建回执开发包。构建前 git diff --shortstat：109 files changed, 9837 insertions(+), 4533 deletions(-)，另有 611 个未跟踪文件。未冻结正式候选。
+
+npm run quality:check → exit 0，723/723，39.291139875 秒；失败、取消、跳过、待办均 0。新增两项历史回执用例实际执行，ESLint、格式、两套 TypeScript、构建、敏感扫描 844 项与依赖审计通过，0 漏洞。git diff --check 和 npm run rust:check 通过。定向 89/89 及两个调试窗口见 ../CP10-1/history-receipts.txt。
+dist/assets/index-HtUvGd-D.css 62.84 kB │ gzip: 13.13 kB
+dist/assets/index-XL4iERw2.js 577.31 kB │ gzip: 181.36 kB。仍有主块超过 500 kB 的提示。
+npm run tauri:build → exit 0。Corax.app 132800 KiB。codesign --verify --deep --strict --verbose=2 通过；Signature=adhoc，TeamIdentifier=not set，非正式签名与公证。
+npm run desktop:runtime -- --lifecycle → exit 0。{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+08-A 未通过。未重发此前失败的源码或包内真实请求。专用原生域、官方客户端互通、原生写入审批、第二工具运行时、受审新建九格、多实例桌面干预、跨会话记忆、F2 同窗人工走查、Windows 与双平台发行验收另列。
+
+SHA-256：
+970a33c84f9e0de89d0ed1277f608e584418f5ab816fe18f4acbe2194a13b9c8  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+41059ff6d8f3b6ce6b960486e1ef7efbce295e251b7f13cd3394657e4aa84bdd  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css
+50d535e0ebfd41700079f60a85b382831a096c22f0a38845c6bc01751711f00d  apps/desktop-ui/dist/assets/index-XL4iERw2.js
+ef4103ee28cac2dda99e0662211de679d022078327c48006609eb9effb0edda5  scripts/desktop-runtime.ts
+bd50694eb4b4590ff46ac4f4fc29151c00d495a0dc2a391bb8f5cc876e7209ce  docs/acceptance/1.0/CP10-1/history-receipts.txt
+3f83600232913fe4a071546549b53e78841becb27c7de2b8e04eac330ef19241  docs/acceptance/1.0/CP10-8/connection-receipts-build.txt

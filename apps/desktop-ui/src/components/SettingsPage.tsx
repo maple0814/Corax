@@ -1,3 +1,14 @@
+import { Button } from "@base-ui/react/button";
+import { Dialog } from "@base-ui/react/dialog";
+import { useModalBackground } from "./ui/ModalBackground.js";
+import {
+  PolicyPanel,
+  type PolicyApi,
+} from "../features/workbench/PolicyPanel.js";
+import {
+  ProviderPanel,
+  type ProviderProps,
+} from "../features/providers/ProviderPanel.js";
 import {
   ExtensionPanel,
   type ExtensionApi,
@@ -6,42 +17,110 @@ import {
   MemoryInspector,
   type MemoryApi,
 } from "../features/memory/MemoryInspector.js";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { CORAX_VERSION } from "@corax/protocol";
 import type { ReactElement } from "react";
-import type { Preferences, Theme } from "../app/workbench.js";
+import { SettingsNavigation, sections } from "./SettingsNavigation.js";
+import { composingKey } from "../features/preferences/keyboard.js";
+import type {
+  LocalizedView,
+  Workspace,
+  SettingsSection,
+} from "../app/workbench.js";
 import { Icon } from "./Icon.js";
+import { StorageSettingsPanel } from "../features/preferences/StorageSettingsPanel.js";
+import type { StorageApi } from "../runner/storage.js";
+import { GeneralSettingsPanel } from "../features/preferences/GeneralSettingsPanel.js";
+import { MonitorSettingsPanel } from "../features/preferences/MonitorSettingsPanel.js";
+import { AppearanceSettingsPanel } from "../features/preferences/AppearanceSettingsPanel.js";
+import { UninstallCoraxPanel } from "../features/preferences/UninstallCoraxPanel.js";
+import type {
+  AppearancePreferences,
+  GeneralPreferences,
+} from "../features/preferences/model.js";
+import type { UninstallApi } from "../runner/uninstall.js";
 
-type Props = Preferences & {
-  models?: import("@corax/protocol").ModelOption[];
-  executor?: string;
-  setExecutor?: (id: string) => void;
-  apiEnabled?: boolean;
-  onBack: () => void;
-  extension?: ExtensionApi;
-  memory?: MemoryApi;
-  sessionId?: string;
-  backup?: () => Promise<string>;
-  codexVersion?: string;
-};
+type Props = LocalizedView &
+  ProviderProps & {
+    policyApi?: PolicyApi;
+    storage?: StorageApi;
+    workspaceFailure?: import("../i18n/index.js").TranslationKey;
+    generalPreferences: GeneralPreferences;
+    appearancePreferences: AppearancePreferences;
+    updateGeneral: (change: Partial<GeneralPreferences>) => void;
+    updateAppearance: (change: Partial<AppearancePreferences>) => void;
+    resetAppearance: () => void;
+    preferencesStorageFailed: boolean;
+    onBack: () => void;
+    active: SettingsSection;
+    onSelect: (value: SettingsSection) => void;
+    workspace?: Workspace;
+    onChoose: () => void;
+    busy: boolean;
+    extension?: ExtensionApi;
+    memory?: MemoryApi;
+    memoryModel?: string;
+    sessionId?: string;
+    backup?: () => Promise<string>;
+    codexVersion?: string;
+    uninstall?: UninstallApi;
+    onExit: () => void;
+  };
 
 export function SettingsPage({
   t,
   language,
-  setLanguage,
-  theme,
-  setTheme,
+  generalPreferences,
+  appearancePreferences,
+  updateGeneral,
+  updateAppearance,
+  resetAppearance,
+  preferencesStorageFailed,
   models,
-  executor,
-  setExecutor,
+  providers,
+  manageProvider,
+  providerError,
+  providerBusy,
+  workspaceFailure,
+  policyApi,
+  storage,
   apiEnabled,
+  active,
+  onSelect,
+  workspace,
+  onChoose,
+  busy,
   onBack,
   backup,
   extension,
   memory,
+  memoryModel,
   sessionId,
   codexVersion,
+  uninstall,
+  onExit,
 }: Props): ReactElement {
+  useModalBackground(true);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [target, setTarget] = useState<string>();
+  useLayoutEffect(() => {
+    if (!target) return;
+    const row = dialog.current?.querySelector<HTMLElement>(`#pref-${target}`);
+    row?.scrollIntoView({ block: "center" });
+    const control =
+      row?.querySelector<HTMLElement>("button, input") ??
+      row?.nextElementSibling?.querySelector<HTMLElement>("button");
+    control?.focus({ preventScroll: true });
+    row?.classList.add("pref-highlight");
+    const timer = window.setTimeout(() => {
+      row?.classList.remove("pref-highlight");
+      setTarget(undefined);
+    }, 1500);
+    return () => {
+      window.clearTimeout(timer);
+      row?.classList.remove("pref-highlight");
+    };
+  }, [active, target]);
   const [snapshot, setSnapshot] = useState<string>();
   const [saving, setSaving] = useState(false);
   const save = async () => {
@@ -55,184 +134,267 @@ export function SettingsPage({
       setSaving(false);
     }
   };
-  const themes: [Theme, string][] = [
-    ["system", t("system")],
-    ["light", t("light")],
-    ["dark", t("dark")],
-  ];
+  const workspaceScope = ![
+    "general",
+    "monitor",
+    "appearance",
+    "keybindings",
+    "storage",
+    "providers",
+    "roles",
+    "orchestration",
+    "about",
+  ].includes(active);
+  const coraxScope = ["providers", "roles", "orchestration"].includes(active);
   return (
-    <div className="settings-page" aria-label={t("settings")}>
-      <div className="settings-page-inner">
-        <aside className="settings-navigation" aria-label={t("settings")}>
-          <button
-            className="settings-back-button"
-            type="button"
-            onClick={onBack}
-            title={t("backToChat")}
-          >
-            <Icon name="left" size={15} />
-            <span>{t("backToChat")}</span>
-          </button>
-          <div className="settings-page-heading">
-            <span className="title-kicker">Corax</span>
-            <h1>{t("settings")}</h1>
-          </div>
-          <nav className="settings-section-list" aria-label={t("settings")}>
-            <a className="settings-section-link is-selected" href="#general">
-              {t("general")}
-            </a>
-            <a className="settings-section-link" href="#appearance">
-              {t("appearance")}
-            </a>
-            <a className="settings-section-link" href="#executor">
-              {t("executorTitle")}
-            </a>
-            <a className="settings-section-link" href="#history">
-              {t("localHistory")}
-            </a>
-            {memory && (
-              <a className="settings-section-link" href="#memory">
-                {t("memoryTitle")}
-              </a>
-            )}
-            {extension && (
-              <a className="settings-section-link" href="#extensions">
-                {t("extensionTitle")}
-              </a>
-            )}
-          </nav>
-        </aside>
-
-        <div className="settings-content">
-          <section className="settings-section-panel" id="general">
-            <div className="settings-section-title">
-              <span className="title-kicker">01</span>
-              <div>
-                <h2>{t("general")}</h2>
-                <p>{t("language")}</p>
-              </div>
-            </div>
-            <div className="settings-field">
-              <span className="settings-field-label">{t("language")}</span>
-              <div
-                className="language-options"
-                role="group"
-                aria-label={t("language")}
-              >
-                {(
-                  [
-                    ["zh-CN", t("chinese")],
-                    ["en-US", t("english")],
-                  ] as const
-                ).map(([value, label]) => (
-                  <button
-                    type="button"
-                    key={value}
-                    className={`language-option ${language === value ? "is-selected" : ""}`}
-                    aria-pressed={language === value}
-                    onClick={() => setLanguage(value)}
-                  >
-                    <span>{label}</span>
-                    {language === value && (
-                      <span className="theme-check">✓</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <section className="settings-section-panel" id="appearance">
-            <div className="settings-section-title">
-              <span className="title-kicker">02</span>
-              <div>
-                <h2>{t("appearance")}</h2>
-                <p>{t("system")}</p>
-              </div>
-            </div>
-            <div className="theme-options settings-theme-options">
-              {themes.map(([value, label]) => (
-                <button
-                  type="button"
-                  key={value}
-                  className={`theme-option ${theme === value ? "is-selected" : ""}`}
-                  onClick={() => setTheme(value)}
-                  aria-pressed={theme === value}
-                >
-                  <span className={`theme-swatch theme-${value}`} />
-                  <span>{label}</span>
-                  {theme === value && <span className="theme-check">✓</span>}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section
-            className="settings-section-panel memory-panel"
-            id="executor"
-          >
-            <h2>{t("executorTitle")}</h2>
-            <p>{t("executorHint")}</p>
-            <select
-              value={executor}
-              aria-label={t("executorTitle")}
-              onChange={(e) => setExecutor?.(e.target.value)}
-            >
-              <option value="">{t("executorAuto")}</option>
-              {models?.map((m) => (
-                <option value={m.id} key={m.id}>
-                  Codex · {m.id}
-                </option>
-              ))}
-              <option value="api:deepseek" disabled={!apiEnabled}>
-                DeepSeek API · deepseek-v4-pro{" "}
-                {apiEnabled ? "" : t("apiDisabled")}
-              </option>
-            </select>
-            <p>
-              Codex {codexVersion ?? "—"} · {t("readOnly")} + {t("createFiles")}
-            </p>
-          </section>
-          <section className="settings-section-panel" id="history">
-            <div className="settings-section-title">
-              <span className="title-kicker">03</span>
-              <div>
-                <h2>{t("localHistory")}</h2>
-                <p>
-                  Corax {CORAX_VERSION} · Codex {codexVersion ?? "—"}
-                </p>
-              </div>
-            </div>
-            <div className="settings-field">
-              <span>{t("backupHint")}</span>
-              <button
+    <Dialog.Root
+      open
+      onOpenChange={(open, details) => {
+        if (open) return;
+        const event = details.event;
+        if (
+          event instanceof KeyboardEvent &&
+          (composingKey(event) || event.repeat)
+        ) {
+          details.cancel();
+          return;
+        }
+        onBack();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Backdrop className="settings-backdrop" />
+        <Dialog.Popup
+          render={<dialog open ref={dialog} />}
+          className="settings-page"
+          aria-label={t("settings")}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && (composingKey(e.nativeEvent) || e.repeat))
+              e.preventDefault();
+          }}
+        >
+          <SettingsNavigation
+            t={t}
+            active={active}
+            onSelect={(next, key) => {
+              setTarget(key);
+              onSelect(next);
+            }}
+            connected={!!memory || !!extension}
+          />
+          <div className="settings-workspace">
+            <header className="settings-toolbar" data-tauri-drag-region="">
+              <span>{t("settings")}</span>
+              <Icon name="right" size={14} />
+              <h1>{t(sections[active][0])}</h1>
+              <Button
                 type="button"
-                className="language-option"
-                disabled={!backup || saving}
-                onClick={() => void save()}
+                className="icon-button settings-back-button"
+                onClick={onBack}
+                aria-label={t("leaveSettings")}
+                title={t("backToChat")}
               >
-                {t("saveBackup")}
-              </button>
+                <Icon name="close" size={18} />
+              </Button>
+            </header>
+            <div className="settings-scroll" key={active}>
+              <div className="settings-content">
+                {preferencesStorageFailed && (
+                  <p className="preference-save-warning" role="status">
+                    {t("preferencesNotSaved")}
+                  </p>
+                )}
+                {workspaceFailure && <p role="alert">{t(workspaceFailure)}</p>}
+                {workspaceScope && (
+                  <div className="scope-label">
+                    {t("settingsScope")}
+                    <Button
+                      type="button"
+                      title={workspace?.path}
+                      disabled={busy}
+                      onClick={onChoose}
+                    >
+                      {workspace?.name ?? t("chooseWorkspace")}
+                      <Icon name="chevron" size={14} />
+                    </Button>
+                  </div>
+                )}
+                {coraxScope && (
+                  <div className="scope-label">
+                    {t("settingsScope")}
+                    <span>{t("appScope")}</span>
+                  </div>
+                )}
+                {active === "project" && (
+                  <section className="settings-section-panel" id="project">
+                    <h2>{t("projectInfo")}</h2>
+                    <div className="setting-card">
+                      <div className="settings-row">
+                        <div>
+                          <strong>{t("projectPath")}</strong>
+                          <p>{workspace?.path ?? t("notConnected")}</p>
+                        </div>
+                        <Button
+                          className="field-control"
+                          type="button"
+                          disabled={busy}
+                          onClick={onChoose}
+                        >
+                          {t(workspace ? "changeProject" : "chooseFolder")}
+                        </Button>
+                      </div>
+                      {workspace && (
+                        <div className="settings-row">
+                          <strong>{t("currentBranch")}</strong>
+                          <span>
+                            {workspace.gitBranch ?? t("branchUnknown")}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                )}
+                {active === "general" && (
+                  <GeneralSettingsPanel
+                    t={t}
+                    language={language}
+                    preferences={generalPreferences}
+                    update={updateGeneral}
+                  />
+                )}
+                {active === "storage" && (
+                  <>
+                    <StorageSettingsPanel
+                      key={storage?.instance}
+                      t={t}
+                      language={language}
+                      api={storage}
+                      busy={busy}
+                      workspace={workspace?.name}
+                    />
+                    <UninstallCoraxPanel
+                      t={t}
+                      language={language}
+                      api={uninstall}
+                      busy={busy}
+                      onExit={onExit}
+                    />
+                  </>
+                )}
+                {active === "monitor" && (
+                  <MonitorSettingsPanel
+                    t={t}
+                    preferences={generalPreferences}
+                    update={updateGeneral}
+                  />
+                )}
+                {active === "keybindings" && (
+                  <section id="keybindings" className="settings-section-panel">
+                    <h2>{t("keybindings")}</h2>
+                    <div className="setting-card">
+                      {(
+                        [
+                          ["newConversation", "K"],
+                          ["search", "F"],
+                          ["settings", ","],
+                        ] as const
+                      ).map(([key, binding]) => (
+                        <div key={key} className="settings-row">
+                          <strong>{t(key)}</strong>
+                          <kbd>
+                            {navigator.platform.startsWith("Mac")
+                              ? "⌘"
+                              : "Ctrl"}{" "}
+                            {binding}
+                          </kbd>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+                {active === "appearance" && (
+                  <AppearanceSettingsPanel
+                    t={t}
+                    preferences={appearancePreferences}
+                    update={updateAppearance}
+                    reset={resetAppearance}
+                  />
+                )}
+                {active === "orchestration" && (
+                  <PolicyPanel api={policyApi} t={t} />
+                )}
+                {(active === "providers" || active === "roles") && (
+                  <ProviderPanel
+                    {...{
+                      t,
+                      models,
+                      providers,
+                      manageProvider,
+                      providerError,
+                      providerBusy,
+                      apiEnabled,
+                    }}
+                    section={active}
+                  />
+                )}
+                {active === "history" && (
+                  <section className="settings-section-panel" id="history">
+                    <h2>{t("localHistory")}</h2>
+                    <div className="setting-card">
+                      <div className="settings-row">
+                        <p>{t("backupHint")}</p>
+                        <Button
+                          type="button"
+                          className="field-control"
+                          disabled={!backup || saving}
+                          onClick={() => void save()}
+                        >
+                          {t("saveBackup")}
+                        </Button>
+                      </div>
+                    </div>
+                    <p role="status">
+                      {snapshot === "failed" ? t("backupFailed") : snapshot}
+                    </p>
+                  </section>
+                )}
+                {active === "memory" && memory && (
+                  <MemoryInspector
+                    key={JSON.stringify([
+                      sessionId,
+                      memoryModel,
+                      providers?.exec,
+                    ])}
+                    api={memory}
+                    model={memoryModel}
+                    providers={providers}
+                    t={t}
+                    sessionId={sessionId}
+                  />
+                )}
+                {active === "extensions" && extension && (
+                  <ExtensionPanel api={extension} t={t} />
+                )}
+                {active === "about" && (
+                  <section className="settings-section-panel" id="about">
+                    <h2>{t("aboutApp")}</h2>
+                    <div className="setting-card">
+                      <div className="settings-row">
+                        <strong>Corax</strong>
+                        <span>{CORAX_VERSION}</span>
+                      </div>
+                      <div className="settings-row">
+                        <strong>Codex</strong>
+                        <span>{codexVersion ?? "—"}</span>
+                      </div>
+                    </div>
+                  </section>
+                )}
+              </div>
             </div>
-            <p role="status">
-              {snapshot === "failed" ? t("backupFailed") : snapshot}
-            </p>
-          </section>
-          {memory && (
-            <MemoryInspector
-              key={executor}
-              api={memory}
-              t={t}
-              sessionId={sessionId}
-            />
-          )}
-          {extension && <ExtensionPanel api={extension} t={t} />}
-          <div className="settings-note">
-            <Icon name="shield" size={15} />
-            <span>{t("permissionDetail")}</span>
           </div>
-        </div>
-      </div>
-    </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

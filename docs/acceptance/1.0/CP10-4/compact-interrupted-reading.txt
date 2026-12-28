@@ -1,0 +1,21 @@
+2026-12-27 · CP10-4 compressed reading followed by session interruption.
+
+Scope: isolated macOS desktop history window with fixed decoded events. The
+same selected instance first reported 85/100 input-window usage and an active
+threshold alert, then reported compaction, then received
+`session.status: interrupted`.
+
+The projection ended the instance as `unknown`, cleared the old usage value,
+and retained the compaction event timestamp. In both Chinese and English, the
+instance row showed its unknown state without a percentage or active context
+alert. The context detail showed that no post-compaction usage was recorded
+and retained the compacted timestamp. Agents and Context panels were both
+checked.
+
+`npm run typecheck:desktop-ui` exited 0.
+`npm run desktop:smoke -- --history` exited 0 with `history passed`,
+`gone=true`, `portsClosed=true`, and `removed=true`.
+
+No Provider or Codex model request was made. This closes a local UI projection
+combination check. It does not establish foreground timing, real multi-runtime
+F3 behavior, or full CP10-4 acceptance.

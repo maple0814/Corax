@@ -1,0 +1,11 @@
+check_id: CP10-1-F1-real-diagnostic-followup
+requirement: 用一次低频真实桌面 F1 复验检查新增的脱敏失败阶段与计数诊断，并核对失败后的进程和端口状态
+environment_and_version: macOS arm64; Corax 0.9.0; Codex 0.177.4; 未冻结工作树
+command_or_manual_steps: `npm run desktop:smoke -- --f1-window --real`
+observed_result: 命令启动 `f1-window`，但没有观察到 `CORAX_WINDOW ready`。窗口以 `timeout_before_ready` 结束。Runner 安全诊断为 `leg=first`、`phase=observer_verification`、`reason=assertion`，计数为 `requests=3, threads=0, turns=0, history=0, inputs=0, echoes=0, completed=0, interrupts=0, interrupted=0`；工具 `failed=false, terminal=false, starts=0, completions=0`。因此这次没有进入任何 F1 对话轮或工具阶段，也没有取得前一完整真实批次 reopen 工具失败的细分原因码。Runner 输出 `runner_unconfirmed_shutdown`；外层 `f1-window` 为 `exit=0, gone=false, portsClosed=true, removed=true`，整场命令 `exit=1`。
+cleanup: 命令退出后只读检查显示本轮记录的 Tauri、Runner、Codex PID 均不存在，4173 和 4310 均无监听。这个事后观察只证明进程最终退出，不会把 smoke 在关闭检查点记录的 `gone=false` 改成通过。隔离 History 仍遵循 smoke 保留测试数据的合同。
+evidence_path_or_hash: 本文件记录 `/tmp/corax-f1-real-diagnostic-current.log` 中的安全阶段标记和计数；不保存模型正文或原始 Provider 错误。
+status: blocked
+synthetic_followup: 随后在不调用真实模型的情况下执行 `npm run desktop:smoke -- --f1-window --synthetic`，退出 0。`f1-window` 发出 `ready/first/second/restart/passed` 与 first/second/return RPC 回执；`f1-reopen` 发出 `ready/handoff/stopping/restart/passed`、工具 start/complete 和 `CORAX_F1_RPC reopen 1`。两个窗口均为 `gone=true, portsClosed=true, removed=true`。这说明当前合成启动与回执通路完整，不能解释真实模式为什么没有 ready，也不能替代真实 F1 通过；本次未调用 Provider。
+synthetic_evidence: `/tmp/corax-f1-synthetic-latest.log`
+notes: 这次失败发生在第一窗口就绪检查，不能替代或覆盖先前已走到 reopen、但缺少 `CORAX_F1_RPC reopen 1` 的真实失败证据。此前本机第三方 `magpie` Provider 的 app-server/model-list 预检成功，默认 Codex 登录不是当前已知阻塞原因。下一步先用本地/合成路径定位 WebView 为什么没有发出 `ready`、Runner 为什么在无 thread/turn 计数下结束，再决定是否需要新的真实复验；本批不再调用真实模型。

@@ -1,0 +1,14 @@
+2026-12-24 · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+06-B/C · node --import tsx --test --test-name-pattern 'input-match|input-mismatch|verification belongs' apps/runner/test/workflow-history.test.ts apps/desktop-ui/test/run-ownership.test.ts  首次 1/3。匹配项通过；错摘要的完整运行仍产生终图，桌面未标记重试后的回执冲突。
+node --import tsx --test apps/runner/test/workflow-history.test.ts apps/runner/test/workflow-projection.test.ts apps/runner/test/report-recovery.test.ts apps/desktop-ui/test/run-ownership.test.ts  修复后 34/34，失败、跳过、取消均 0。
+合成派发与校验事实，临时 SQLite 连续恢复两次。摘要相符时恰好一张完成图，包含创建和核验两项；不符时仅一条 graph_inconsistent，拒绝导出，两组均无额外中断。桌面两个文件顺序相反仍可核对；同文件前一次摘要或另一文件的摘要不能入实例，实时和重放都提示缺口。旧记录没有派发输入时沿用原规则，不赋予新增证明。
+此项未读取用户文件、未模拟真实改码，不代表执行器曾发出矛盾事实，不替代 F2 贯穿走查。
+SHA-256：
+b2266a07771d72d20804f4a57b336f483f21e5d7ad88c8c116f88099eb5cdae4  packages/protocol/src/workflow-attempts.ts
+2004ba71ade0822644f7d895d538b66bca15bf211ce16ce8c5ce6a5e5ff6b7d4  apps/runner/src/orchestration/execution.ts
+48a07671f119683ed2bdd5ab4add50203e16616ff12c5ddd73a775e8d77b0882  apps/runner/src/persistence/workflows.ts
+095ba9e2516b5169c3127e9958dbdaf41216848c5788c1d1155537c9665c47fa  apps/desktop-ui/src/features/workbench/run-journal.ts
+90de067ec2fca361ec3b59d7c40651fd2b8f14468552232198f76fcb52165234  apps/runner/test/workflow-history.test.ts
+b236707e1025557c80bfde320b57b663525e12f1e9fb8065cad438ba591bad7e  apps/desktop-ui/test/run-ownership.test.ts
+7f437f0738f1abf3a0ee2d3fcafa6fa49360f96519d379487eca612615c768f0  apps/runner/test/workflow-projection.test.ts
+b326776be95cc41dc6fe464b05758e8e9f0d37c80f2ba66a33c513acfd5ab662  apps/runner/test/report-recovery.test.ts

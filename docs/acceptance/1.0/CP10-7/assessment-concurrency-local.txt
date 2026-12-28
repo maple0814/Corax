@@ -1,0 +1,19 @@
+# CP10-7 报告调度并发正常完成回归
+
+日期为 2026-12-28。
+
+## 范围
+
+使用隔离的 `Assessments` 实例和可控的本地 reporter Promise，启动两个占用中的报告请求，第三个请求得到 `workflow.assessed = unavailable`。第一个请求正常完成后，新的报告请求重新占用已释放的 slot，并且每个运行只产生一次结果。
+
+## 验证
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/workflow-assessment.test.ts
+```
+
+新增正常完成并发回归通过。结果为 **7/7**，覆盖容量拒绝、正常完成后的 slot 释放、后续请求重新进入、停止清理和报告结果唯一性。该测试不读取 workspace `.env`，不调用 Provider 或模型。
+
+## 边界
+
+该证据只验证 Runner 本地报告调度合同。它不替代真实 F2 同场、真实报告策略全矩阵、人工核图、第二真实工具运行时、Windows 或 CP10-7 整阶段门禁。完整阶段仍为 **0/9**。

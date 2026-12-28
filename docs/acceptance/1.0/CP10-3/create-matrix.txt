@@ -1,0 +1,75 @@
+2026-12-24 · 03-A · macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / sunhub/gpt-6.2-sol / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+隔离探针 codex-create-matrix v1：真实受管 Runner、真实临时 Codex 和 SQLite，Corax 客户端按不可变提案逐字段比对后提交本机审阅与启动，无真人点击、无原生审批、无原生写入。一个对话、普通轮与规划轮均为主线程；main 在原线程生成，codex 用同一受管进程内另一临时线程生成。相同模型的两个角色凭原生线程与轮次起止核对，不凭模型名推断。文件由 Runner 文件代理独占新建。没有通过工具读取文件，不复用个人原生历史。固定输入用于验证授权、路由与执行，不测开放式规划质量。
+
+每格新建独立项目、零重试、并行 1、手动报告。普通请求要求一次文本回答，不能出现提案、运行或文件。手动用显式入口，建议和自动用自然语言触发。规划轮要求单一步骤、一级目标、无输入文件；转发执行请求前重查模型、角色、步骤和空输入。执行返回值须符合固定摘要、单一文件和精确字节，否则不交给文件代理。所有写入组合都要求 local_user。批准前试启动为 run_refused，批准后启动前零运行和零文件；每次通过须有 7 条同一修订与运行的事实：started → dispatch → bound → intent → created → succeeded → completed。唯一产物对应终图创建编号，文件身份、单链接、精确内容、SHA-256 和唯一目录项复核。终态后换请求号尝试再次启动，必须拒绝且事件与文件不变；全量事件与分页重放逐条相等。停止原生进程和连接，保留项目及回执，清理两个运行实例。任何异常停止该批；未执行的参数不计通过。
+
+实际命令前缀 node --import tsx scripts/codex-create-matrix.ts，每行组合列表为一次命令参数，独立项目之间无请求复用：
+1. auto/coordinate  退出 0。样本 A（在描述中指定候选对象）。
+2. manual/coordinate manual/adaptive manual/selfFirst suggest/coordinate suggest/adaptive suggest/selfFirst auto/adaptive auto/selfFirst  退出 1，在第三格停止。
+3. manual/selfFirst suggest/coordinate suggest/adaptive suggest/selfFirst auto/adaptive auto/selfFirst  退出 1，在第一格停止。仅加入固定分类，不改变输入和验证条件。
+4. manual/selfFirst manual/coordinate manual/adaptive suggest/coordinate suggest/adaptive suggest/selfFirst auto/coordinate auto/adaptive auto/selfFirst  退出 1，第一格普通轮中断。样本 B（逐字段指定摘要、路径、无换行内容），未及发送新的规划输入。
+5. 同 4，仅在独立的双轮烟测通过后另起新批。退出 1，第五格的修订与预期不符。
+6. suggest/selfFirst auto/coordinate auto/adaptive auto/selfFirst  退出 1，第一格普通轮中断。样本 B，另加强后置断言失败的清单留存，不改变通过标准。
+7. auto/adaptive auto/selfFirst auto/coordinate  样本 B，单独验证自动组写入门禁。
+
+逐格：批次  组合                   候选角色  回放事件  结论
+1 A   auto/coordinate             codex      58       pass
+2 A   manual/coordinate           codex      54       pass
+2 A   manual/adaptive             main       64       pass
+2 A   manual/selfFirst            —          —        fail，bound 后 step_failed，62 条本地记录、5 条运行事实，无 intent 或 created；未获更细原因。
+3 A   manual/selfFirst            —          —        fail，候选对象的 summary 不匹配，56 条本地记录、5 条运行事实，未交付文件代理。不能据此认定第 2 批原因。
+4 B   manual/selfFirst            —          —        fail，普通轮 125.14 秒，25 条本地记录，零文本增量、零修订、零运行，收尾中断。
+5 B   manual/selfFirst            main       58       pass
+5 B   manual/coordinate           codex      60       pass
+5 B   manual/adaptive             main       65       pass
+5 B   suggest/coordinate          codex      57       pass
+5 B   suggest/adaptive            —          —        fail，预期 1 步但收到 2 步，首步标题、描述、角色和验收条件不同。52 条本地记录，零审阅、零运行。
+6 B   suggest/selfFirst           —          —        fail，普通轮 125.24 秒，26 条本地记录，零文本增量、零修订、零运行，收尾中断。
+7 B   auto/adaptive               codex      56       pass
+7 B   auto/selfFirst              —          —        fail，普通轮 125.09 秒，25 条本地记录，零文本增量、零修订、零运行，收尾中断。第 7 批退出 1，auto/coordinate 未在 B 执行。停止本轮实机矩阵调用。
+
+早期批次判定（不含下方 2026-12-27 独立单格复验）为 03-A 受审新建矩阵未通过。8 次完成（三次 A 合计 176 条，五次 B 合计 296 条）共 472 条逐事件回放相同，8 份保留回执。覆盖 6 个不同组合（手动 3、建议仅编排、自动仅编排及自主决定），不能用不同样本拼作同一轮通过。该早期批次中的建议 / 自主决定、建议 / 优先自行实现、自动 / 优先自行实现均未通过。其余 6 次独立失败，清单 PARTIAL，工作区零文件，原实例与历史保留供核对。失败没有重发或补写；未确认首轮未返回的外部原因。只读矩阵、模拟文件代理和包内真实单组结果分开。部分成功不代表真实原生写入、第二工具运行时、持久历史或桌面贯穿验收。
+
+node --import tsx --test --test-reporter=dot apps/runner/test/{orchestration-policy,executor-choice,executor-identity,execution}.test.ts packages/protocol/test/agent-routing.test.ts  43 项，退出 0。含策略、作用域和身份漂移，模型替身；不计入实机结果。
+node --import tsx --test apps/runner/test/matrix-project.test.ts  2/2，注入回放断言失败和同名回执冲突，保留已核实文件与 PARTIAL 清单，不覆盖冲突文件。最终质量门禁已执行这两项测试，见 CP10-8/file-receipts-build.txt。
+
+2026-12-27 · `suggest/adaptive` 受审新建单格复验 · macOS arm64 · Node 24.14.1 · Codex 0.177.4 · 未冻结工作树
+
+先运行 `node --import tsx scripts/codex-create-preflight.ts`，退出 0。模型目录存在目标模型，线程默认 carrier 与目标不同；结果 `listed=true, carrierMatches=false, turns=0, history=0, cleanup=true`。该预检没有普通轮、原生历史读取或模型调用；matrix 后续显式按所选模型及 `low` effort 派发。
+
+随后只运行 `node --import tsx scripts/codex-create-matrix.ts suggest/adaptive` 一次，退出 0，无自动重试。同一个隔离场景中普通轮和规划轮均为主线程，计划经 `local_user` 审阅后由 main 执行者通过 Runner 文件代理创建标记文件。输出 `ordinary=main planner=main review=local_user executor=main turns=3 events=68 replay=matched files=1`。事件库停机只读检查 `integrity=ok`、68 条事件及单调 seq 1–68；包含 2 次 turn.started/completed、1 次 plan.revised、1 次 plan.reviewed、1 张 workflow.graph，7 条运行事实依次为 started、dispatch、bound、intent、created、succeeded、completed。
+
+保留项目 `dev-delegation-6000eec7-f793-4068-b558-7d622edd0e8e-project` 的 `task.txt` 为固定 12 字节 `CORAX_MATRIX`、无换行、单链接，摘要 `facaf9f21bb36e671282d953cce897821464fab6c9d03e089ec65676b8280758`；受管回执列出项目和文件两个 user_data 资产。Runner shutdown、隔离受管资源 cleanup 均已验证。该次新成功保留为独立单格记录，不覆盖此前 `httpConnectionFailed` 失败，也不与不同批次拼成完整九格。它只增加当前 Codex 0.177.4 受审新建一个策略组合的一次实测，未覆盖其余缺项、原生直接写入或第二真实工具 Harness。
+
+历史样本摘要（旧版本，非当前文件）：
+A 任务描述 scripts/fixtures/matrix-scenario.ts SHA-256 17c34ce47faf5adf3c0c5a338c70d9e9b3aafb81cb7a2e03650c5dfd16041354
+第 1、2 批分类前 scripts/fixtures/matrix-native.ts SHA-256 d6640aacb98f614d0c923939ad72aa3877f0595ce5b9320d724dd833abf6bc1a
+第 1～5 批脚本 scripts/fixtures/matrix-project.ts SHA-256 0f7d5c12aff06ecd253f345b3728e2bfd713ce6ff5d190bcffcc907dfb782924
+第 1～5 批脚本 scripts/fixtures/delegation-runner.ts SHA-256 97381784087bda8ba43e71369b6011018d93c9327e39de852d21d5faf9c77818
+早期受审新建批次结束时的源码 SHA-256 历史快照，后续修改后的当前文件可与本表不同。此表不代表 2026-12-27 独立单格或当前候选的源码摘要。
+8f812b09e6da927ea4847070163d0630574a427e2949f3e3c5f37f8cde5eca84  scripts/codex-create-matrix.ts
+e99570afe148f8ac5fa9a83c0ec351eac07ef322272f93838f96ad3b88dc0e97  scripts/codex-policy-matrix.ts
+960e8777a7737038ab29f2890d29524f84370ea2a1fee033fefd8781f9cc2f54  scripts/fixtures/matrix-scenario.ts
+a65b815699cfbb06286707c075be685ab9195c573a4e741a5e4027267edf53be  scripts/fixtures/matrix-native.ts
+50011fb6e44e414d98fe054926afbbee4c201efeb5fc056a4c5a09ad37738871  scripts/fixtures/policy-matrix.ts
+8d785d369849f11f5779840ac9b31b212517a1ce0a363a9890390c3b3ce14feb  scripts/fixtures/matrix-project.ts
+9a06433d76e32f277b7520108fe78836cc6e3a521384e8d8570e12955dac85bc  scripts/fixtures/delegation-runner.ts
+2ebb2f4d8180b269b3861b856d20a5bf935e0917ede807f1fcf3a7241a61e28a  apps/runner/test/matrix-project.test.ts
+c380c1de33631e12833eeae090cb4c06aad5cb70778d5af55fff3bbbf1ec74c8  apps/runner/src/orchestration/execution.ts
+124e0be38a9121083772262ba8d7e92267e8507c816651e707b609fe7082a01b  apps/runner/src/workspace/approved-files.ts
+1d58900fac57ce1f9bd7b4b1cfa03f0739533a20d7adb874ab0f3fb5d2d300d3  apps/runner/src/isolation/manifest.ts
+24d7018f1fb6bec1b55a3f5c1e4db52f39a185ad43c7b5cff34197b75eef1b39  apps/runner/src/isolation/cleanup.ts
+
+2026-12-26 · 首格选模诊断 · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · Corax 0.9.0 / a505f55 + 工作树
+
+先运行 `node --import tsx scripts/codex-create-matrix.ts suggest/adaptive`，exit 1。停在 `ordinary`，`sent=0`、`started=0`、`completed=0`、无提案、无审阅、无运行事实，Runner shutdown 已确认，项目保留且无产物。该次探针只输出通用 `command_rejected`，未记录 Runner 错误码。
+
+只读核对 Codex 0.177.4 的目标模型目录，`sunhub/gpt-6.2-sol` 可用 effort 为 low / medium / high / xhigh / max / ultra，默认 low。此前 matrix 只传模型 ID，未传必需的默认 effort；`selectableModel` 会拒绝这类请求。脚本现按目录选择模型的默认 effort（缺失时用目录首项），并在 `turn.send` 中携带完整选择。这个失败尝试没有完成任何矩阵单元，不与旧批次合并。
+
+同日再次独立运行 `node --import tsx scripts/codex-create-matrix.ts suggest/adaptive`，exit 1。该次 `turn.send` 携带 `sunhub/gpt-6.2-sol` 和目录默认 effort `low`；原生轮次已启动，载体模型断言通过，随后 Codex 以 `httpConnectionFailed` 结束。记录为 `sent=1`、`started=1`、`completed=0`，无增量、提案、审阅、运行事实或标记文件。Runner shutdown 已确认，项目保留且无产物。此项不是矩阵单元通过；探针按策略停止，未在同一批重发。
+
+2026-12-27 · `auto/selfFirst` 受审新建独立单格复验 · macOS arm64 · Node 24.14.1 · Codex 0.177.4 · 未冻结工作树
+
+只运行一次 `node --import tsx scripts/codex-create-matrix.ts auto/selfFirst`，退出 0，无自动重试。选定 `sunhub/gpt-6.2-sol` 与目录默认 `low` effort。同一隔离项目中普通轮、计划轮和批准后的实现轮均由主 Agent 线程完成。测试客户端核对固定提案后以 `local_user` 审阅，Runner 文件代理创建唯一标记文件。输出为 `ordinary=main planner=main review=local_user executor=main turns=3 events=55 replay=matched files=1`。
+
+保留项目 `dev-delegation-39ef6924-8b5b-4402-bafb-f2c96de43760-project` 的 `task.txt` 内容为固定 12 字节 `CORAX_MATRIX`，无换行，SHA-256 为 `facaf9f21bb36e671282d953cce897821464fab6c9d03e089ec65676b8280758`。受管回执列出项目和文件两个 `user_data` 资产。Runner shutdown、实例清理与回放检查均通过。这是另一个独立单格结果，不与 `suggest/adaptive` 或历史批次拼成同候选九格；原生直接写入、第二真实工具 Harness 和完整 03-A 18 场景仍未通过。

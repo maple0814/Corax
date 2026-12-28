@@ -1,0 +1,6 @@
+2026-12-26 · 0055 · 01-F、08-A/D · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0 开发包
+npm run quality:check exit 0，998/998 测试通过；新增 message.created 历史排序与 desktop live-refresh 回归包含在全仓门禁内。lint、Prettier、Runner/Desktop UI 类型检查、Vite 构建、敏感扫描和 npm audit 均通过。新增定向持久化/标签/事件刷新测试 11/11 通过，macOS --local-history 窗口 smoke 通过。
+此次没有执行真实模型请求；Windows、完整前台发送矩阵、正式签名、公证、安装升级回退和正式发行仍未满足。
+勘误：原列 213bfc2a022996f42cccd667b5cf3b82cc0f313392f0fe30fde18776e7c92298 对应较早的 /tmp/corax-0055-quality.log，不是本页 998 项的日志。对应本页的 SHA-256：
+7e3dee1d6512393bc82e410a3983a902ce23fc80eb04bcea2f282f91d9b144d8  /tmp/corax-0058-quality.log
+0284b69be3d7303a9a553ee723faa61a5afebaeaeb023437304f5c13d514b94d  /tmp/corax-0058-local-history.log

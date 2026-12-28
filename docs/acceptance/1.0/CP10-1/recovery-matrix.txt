@@ -1,0 +1,13 @@
+2026-12-24 · 01-D · macOS arm64 · 0.9.0 / a505f55 + 工作树 · Node 24.14.1 · v1 / SQLite v3
+范围：真实 Runner、回环 WebSocket、隔离 SQLite，模拟 Codex 请求和回复；调试 WebView 单独用固定回放与命令替身。不使用个人历史。每条路径独立临时根，Runner 实例登记，关闭时检查实例目录已清理，工作区为空。
+node --import tsx --test apps/runner/test/{recovery-matrix,resume-binding,native-scope,rebuild-recovery,import-recovery,history-migration,approval-recovery,session-continuity}.test.ts apps/desktop-ui/test/rebuild-replay.test.ts  38/38，失败、取消和跳过 0。
+两个场景：每组先启动一轮并明确拒绝一次模拟文件审批，完成并关闭。路径一重启后先只打开与回放，零原生调用；外部占用只 list，丢失恢复响应、响应 ID 不符、响应 cwd 不符依次 list/read/resume。分别返回 native_busy、native_unknown、两次 session_scope_mismatch，不解锁重建，原事件逐条不变，新增线程与发送均 0。只在适配器明确返回 native_invalid 后开放预览。路径二在专用夹具还原 v2 表结构再迁移，旧临时记录只允许摘要重建。
+两条路径：错误摘要、未经确认的发送、重复确认均被拒绝。确认仅创建一个新线程，用户再次发送才启动第二轮。在新轮前、运行中和第三次打开时重复旧决定均被拒绝；每个场景总共只有最初一次 decline，数据库审批行前后相同。重开后仍为一个会话、两个绑定、两轮，原事件逐条一致，新增 history_rebuilt 记录指向第二代，旧审批无新事件。
+npm run desktop:smoke -- --history  前三次依次为 window_history_rebuild_preview、rebuild_confirm_missing、rebuild_closed_preview。原实现关闭后仍有旧摘要，重开瞬间读到旧按钮。关闭时清空临时内容，延迟第二次预览后复验退出 0，gone / portsClosed / removed 均 true。调试窗口显示预览、缺口与不会重放的说明，取消只预览，关闭后无摘要，第二次加载无旧确认，重新确认后只刷新原组一次，切到另一组不显示，离线回放时重建提示仍有可见高度。独立组件检查未发送真实命令。
+npm run quality:check 退出 0，580/580，失败、取消、跳过均 0。未验证真实账户、Windows 或安装包；不据此通过 01-C/E/F 或 02-B。
+SHA-256：
+1da3908de929371e7fdcf18abaaa6a53d2ddcc18d8952822621e76d7c8df847a  apps/runner/test/fixtures/recovery-matrix.ts
+4cd98603e03bcb08cd46d4e1452ca35a3be9862a1d501f94cbc702fd641990d7  apps/runner/test/recovery-matrix.test.ts
+10c61c0f82da3fd0057491a7ef26df020f50a777f5caa22031f8c7f188cf63c2  apps/desktop-ui/test/rebuild-boundary-window.ts
+64ca1fd896b9541ca226e2b0fe081203427d1deebabb5c55c0f6580ae572ef5d  apps/desktop-ui/src/features/workbench/NativeHistory.tsx
+45c49bbe829ecc2209e9588269d22f612cd8659e799d0a2e6c9fec79b9691897  scripts/native-history-window.js

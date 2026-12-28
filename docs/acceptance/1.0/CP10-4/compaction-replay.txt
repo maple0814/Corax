@@ -1,0 +1,9 @@
+2026-12-24 · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+04-B · node --import tsx --test --test-name-pattern 'compaction item' apps/runner/test/context-inspector.test.ts  首次 0/2。已读新用量后重放早先的压缩项，产生额外失效记录。
+node --import tsx --test apps/runner/test/{context-inspector,dispatch-recovery,independent-reporter}.test.ts  修复后 18/18。模拟通知、真实临时 SQLite。连续两个压缩项只产生一次失效；两项在新用量后重放、非字符串和超长编号均不增加事件。另一新编号使读数失效，再更新后回放保留最后输入 300。观测事件不含原始压缩编号。
+独立观察器注入同一线程同轮 65 个压缩编号，最近 64 个保留，首个被淘汰。子线程及新一轮用同一编号各自生效。每个观察器最多保存 512 份用量记录，不跨进程存储去重键。无编号的 thread/compacted 只能合并连续通知；未测真实原生压缩、控制指令或前台时延。
+SHA-256：
+839fbd4297d7142cb5e738978e922e34bf064606df6442261523e96fd13e17bd  apps/runner/src/server/agent-observer.ts
+a0d1834ab5ec45848dd60481d45ca44d5bfc0f5fbc77605c9ffbc2a9e21b171f  apps/runner/test/context-inspector.test.ts
+d6efde9f6698e118ef3b7e6c0faafa23d1389745a27bc0d99da2b5fbf4183f02  apps/runner/test/dispatch-recovery.test.ts
+26fc71ec00f34c1f9bd6d4bb255e30e90ef9f061cd79076b791b9fc660f07040  apps/runner/test/independent-reporter.test.ts

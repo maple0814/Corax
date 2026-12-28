@@ -1,15 +1,16 @@
+import { Disclosure, DisclosureTitle } from "./ui/Disclosure.js";
 import type { ReactElement } from "react";
-import type { ContextAudit } from "@corax/protocol";
+import type { RecordedContext } from "../features/workbench/recorded-context.js";
 import type { LocalizedView } from "../app/workbench.js";
 
 const sources = {
-  skill: "extensionTitle",
+  skill: "contextSkillSource",
   memory: "memoryTitle",
   request: "contextRequest",
-  workspace: "localWorkspace",
+  workspace: "contextWorkspaceName",
   history: "contextHistory",
-  agents: "contextAgents",
-  standards: "contextStandards",
+  agents: "contextRuleSource",
+  standards: "contextRuleSource",
 } as const;
 const states = {
   missing: "contextMissing",
@@ -24,7 +25,7 @@ export function ContextSources({
   t,
   language,
 }: LocalizedView & {
-  context?: ContextAudit;
+  context?: RecordedContext;
   heading?: ReactElement;
 }): ReactElement {
   const estimate =
@@ -34,16 +35,25 @@ export function ContextSources({
       context.tokenEstimate.toLocaleString(language),
     );
   return (
-    <details className={heading ? "run-context" : "context-sources"}>
-      <summary>
+    <Disclosure className={heading ? "run-context" : "context-sources"}>
+      <DisclosureTitle>
         {heading ?? (
           <>
             {t("contextSources")} · {estimate}
           </>
         )}
-      </summary>
+      </DisclosureTitle>
       {!context && <small>{t("contextUnrecorded")}</small>}
       {heading && context && <small>{estimate}</small>}
+      {context && (
+        <small>
+          {t("contextEstimateBasis").replace(
+            "{bytes}",
+            context.bytes.toLocaleString(language),
+          )}
+        </small>
+      )}
+      {context && <small>{t("contextRecorded")}</small>}
       {context && context.historyThroughSeq > 0 && (
         <small className="history-through">
           {t("contextThrough").replace(
@@ -54,11 +64,20 @@ export function ContextSources({
       )}
       {context?.fragments.map((fragment) => (
         <div key={fragment.source}>
-          <span>{t(sources[fragment.source])}</span>
+          <span>
+            {fragment.source === "memory" && fragment.state === "included"
+              ? `${t("contextMemorySource")} · ${context.memoryScopes?.map((scope) => t(`memory_${scope}`)).join(" / ") ?? t("contextScopeUnknown")}`
+              : t(sources[fragment.source]).replace(
+                  "{file}",
+                  fragment.provenance,
+                )}
+          </span>
           <small>
             {fragment.state === "included"
               ? t("contextBytes").replace("{count}", String(fragment.bytes))
-              : t(states[fragment.state])}
+              : fragment.source === "history" && fragment.state === "empty"
+                ? t("contextHistoryEmpty")
+                : t(states[fragment.state])}
             {fragment.truncated &&
               fragment.state !== "omitted" &&
               ` · ${t("contextTruncated")}`}
@@ -66,6 +85,6 @@ export function ContextSources({
           </small>
         </div>
       ))}
-    </details>
+    </Disclosure>
   );
 }

@@ -1,19 +1,47 @@
 import type { DatabaseSync } from "node:sqlite";
 import { integer } from "./sqlite-values.js";
-const SCHEMA_VERSION = 2;
+import { migrateBindings } from "./agent-bindings.js";
+import { assertRunnerStopped } from "./runner-owner.js";
+export const SCHEMA_VERSION = 4;
 export class SchemaMigrations {
-  constructor(private readonly db: DatabaseSync) {}
+  constructor(
+    private readonly db: DatabaseSync,
+    private readonly backup: () => void,
+  ) {}
   apply(): void {
-    this.migrate();
+    // Detect other commits throughout inspection and backup, not just while
+    // writing the snapshot. Metadata creation belongs to the transaction too.
+    const checkpoint = this.db
+      .prepare("PRAGMA data_version")
+      .get()?.data_version;
+    if (typeof checkpoint !== "number")
+      throw new Error("persistence_migration_race");
+    const current = this.preflight();
+    if (current < SCHEMA_VERSION) {
+      if (current > 0) this.backupInactiveHistory();
+      this.migrate(current, checkpoint);
+    }
     this.verifySchema();
   }
-  private migrate(): void {
-    this.db.exec(
-      `CREATE TABLE IF NOT EXISTS schema_migrations (
-         version INTEGER PRIMARY KEY,
-         applied_at TEXT NOT NULL
-       );`,
-    );
+  private preflight(): number {
+    const table = this.db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations' COLLATE NOCASE",
+      )
+      .get();
+    const current = table ? this.readVersion() : 0;
+    if (
+      !current &&
+      this.db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE name <> 'schema_migrations' COLLATE NOCASE LIMIT 1",
+        )
+        .get()
+    )
+      throw new Error("persistence_schema_incomplete");
+    return current;
+  }
+  private readVersion(): number {
     const row = this.db
       .prepare(
         "SELECT COALESCE(MAX(version), 0) AS version FROM schema_migrations",
@@ -22,14 +50,59 @@ export class SchemaMigrations {
     const current = row ? integer(row, "version") : 0;
     if (current > SCHEMA_VERSION)
       throw new Error("persistence_schema_newer_than_runner");
-    if (current < 1) this.migrateVersionOne();
-    if (current < 2) this.migrateVersionTwo();
+    const versions = this.db
+      .prepare("SELECT version FROM schema_migrations ORDER BY version")
+      .all();
+    if (versions.some((v, i) => v.version !== i + 1))
+      throw new Error("persistence_schema_incomplete");
+    return current;
+  }
+  private backupInactiveHistory(): void {
+    for (const row of this.db
+      .prepare("SELECT * FROM runner_process WHERE status='running'")
+      .all()) {
+      assertRunnerStopped(row);
+    }
+    this.backup();
+  }
+  private migrate(current: number, checkpoint: number): void {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      if (
+        this.db.prepare("PRAGMA data_version").get()?.data_version !==
+        checkpoint
+      )
+        throw new Error("persistence_migration_race");
+      if (current < 1) this.migrateVersionOne();
+      if (current < 2) this.migrateVersionTwo();
+      if (current < 3) {
+        migrateBindings(this.db);
+        this.db
+          .prepare("INSERT INTO schema_migrations VALUES (3,?)")
+          .run(new Date().toISOString());
+      }
+      if (current < 4) {
+        this.migrateVersionFour();
+        this.db
+          .prepare("INSERT INTO schema_migrations VALUES (4,?)")
+          .run(new Date().toISOString());
+      }
+      this.verifySchema();
+      if (this.db.prepare("PRAGMA foreign_key_check").get())
+        throw new Error("persistence_schema_incomplete");
+      this.db.exec("COMMIT");
+    } catch (error) {
+      if (this.db.isTransaction) this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   private migrateVersionOne(): void {
-    this.db.exec("BEGIN IMMEDIATE;");
-    try {
-      this.db.exec(`
+    this.db.exec(`
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+          version INTEGER PRIMARY KEY,
+          applied_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS workspace (
           workspace_id TEXT PRIMARY KEY,
           canonical_path TEXT NOT NULL UNIQUE,
@@ -103,32 +176,30 @@ export class SchemaMigrations {
           created_at TEXT NOT NULL
         );
       `);
-      this.db
-        .prepare(
-          "INSERT INTO schema_migrations(version, applied_at) VALUES (1, ?)",
-        )
-        .run(new Date().toISOString());
-      this.db.exec("COMMIT;");
-    } catch (error) {
-      if (this.db.isTransaction) this.db.exec("ROLLBACK;");
-      throw error;
-    }
+    this.db
+      .prepare(
+        "INSERT INTO schema_migrations(version, applied_at) VALUES (1, ?)",
+      )
+      .run(new Date().toISOString());
   }
 
   private migrateVersionTwo(): void {
-    this.db.exec("BEGIN IMMEDIATE;");
-    try {
-      this.db.exec("ALTER TABLE runner_process ADD COLUMN runner_pid INTEGER;");
-      this.db
-        .prepare(
-          "INSERT INTO schema_migrations(version, applied_at) VALUES (2, ?)",
-        )
-        .run(new Date().toISOString());
-      this.db.exec("COMMIT;");
-    } catch (error) {
-      if (this.db.isTransaction) this.db.exec("ROLLBACK;");
-      throw error;
-    }
+    this.db.exec("ALTER TABLE runner_process ADD COLUMN runner_pid INTEGER;");
+    this.db
+      .prepare(
+        "INSERT INTO schema_migrations(version, applied_at) VALUES (2, ?)",
+      )
+      .run(new Date().toISOString());
+  }
+
+  private migrateVersionFour(): void {
+    this.db.exec(`
+      ALTER TABLE conversation
+        ADD COLUMN title TEXT CHECK(title IS NULL OR length(title) <= 160);
+      ALTER TABLE conversation
+        ADD COLUMN title_origin TEXT
+        CHECK(title_origin IS NULL OR title_origin IN ('generated', 'user'));
+    `);
   }
 
   private verifySchema(): void {
@@ -141,12 +212,12 @@ export class SchemaMigrations {
       "approval",
       "runner_process",
       "snapshot",
+      "agent_binding",
+      "turn_receipt",
     ];
     const rows = this.db
-      .prepare(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?, ?, ?, ?, ?, ?, ?)",
-      )
-      .all(...expected);
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .all();
     const actual = new Set(rows.map((row) => row.name));
     if (expected.some((name) => !actual.has(name)))
       throw new Error("persistence_schema_incomplete");
@@ -155,5 +226,18 @@ export class SchemaMigrations {
       .all();
     if (!processColumns.some((column) => column.name === "runner_pid"))
       throw new Error("persistence_schema_incomplete");
+    this.db
+      .prepare(
+        "SELECT conversation_id,generation,workspace_id,instance_id,native_id,state,persistence,head FROM agent_binding LIMIT 0",
+      )
+      .all();
+    this.db
+      .prepare(
+        "SELECT conversation_id,message_id,fingerprint,turn_id FROM turn_receipt LIMIT 0",
+      )
+      .all();
+    this.db
+      .prepare("SELECT title,title_origin FROM conversation LIMIT 0")
+      .all();
   }
 }

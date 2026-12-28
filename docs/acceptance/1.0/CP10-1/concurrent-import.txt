@@ -1,0 +1,31 @@
+2026-12-27 · CP10-1 并发外部导入串行化 · macOS arm64 / Node v24.14.1 / 未冻结工作树
+
+范围：验证两个同时到达的 `history.import` 不会为同一个 native thread 产生重复
+`history.imported` 事实。该回归使用隔离 SQLite 和受控 NativePort，不读取或调用
+`.env` 中的模型，也不把替身当成真实外部 runtime 证据。
+
+命令：
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/import-recovery.test.ts
+```
+
+结果：**5/5** 通过。新增场景在第一次 `thread/read` 暂停时提交第二个并发命令，
+释放后两个调用均返回同一 `sessionId`；底层读取发生两次，但持久化事件只有一条
+`history.imported`，binding head 仍为 `external-turn`。
+
+实现核对：`SessionService.execute` 对连续性命令统一使用 `serialize`，有 session
+时按 `sessionId` 排队，首次导入按 `native-import` 排队（`apps/runner/src/server/session-service.ts:461-465`）。
+本轮没有新增全局去重表或改变 RequestLedger；持久化 receipt 和导入 head 仍是最终
+幂等防线。
+
+本证据关闭的是同一 Runner 进程内并发导入的本地合同缺口；不同外部 runtime、真实
+桌面异常退出、跨进程并发和真实原生增量导入仍为 `not_run`，不改变 CP10-1 的完整
+验收状态。
+
+涉及文件 SHA-256：
+
+```text
+cf4561851c4781f426b9c656ddda30846bcdaf9ee71ce9a47f8f59b558547add  apps/runner/test/import-recovery.test.ts
+606b55f6f8b585b4009b32e85d6a972cdd5609cd21a1b9d8ca06dadf13fa0d79  apps/runner/src/server/session-service.ts
+```

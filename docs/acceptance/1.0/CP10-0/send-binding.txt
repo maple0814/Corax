@@ -1,0 +1,22 @@
+2026-12-25 · 00-A、01-A/B、02-A/C、03～07 关联验证 · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / a505f55 + 工作树 / v1
+按发送时保存的逻辑线程和组号核对 turn.send。成功须有同组、同逻辑线程及轮次。拒绝可无组号；显式错组、与打开结果混用不作业务拒绝。出错时释放计时、断开原连接，迟到成功不可修复或重发；正常拒绝和同组结果仍可用。无新增协议字段、数据保存、权限或模型调用。
+修复前：错误组号的成功回执未被拒绝，Missing expected rejection。
+node --import tsx --test apps/desktop-ui/test/runner-wire.test.ts
+exit=1 output sha256 8d6e1cf347d1e653369f8493a9eca04db5a20ccad28cd654012ef2b3c29f8baf
+ℹ tests 9 ℹ pass 8 ℹ fail 1 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0
+修复后，分组为连接及原生续聊、编排策略及调度、监控及上下文、工作流及图。定向用例为合成输入、回环 Runner 及本地夹具，不替代真实原生权限、第二运行时、人工核图或双平台验收。
+node --import tsx --test apps/desktop-ui/test/resume-continuation.test.ts apps/desktop-ui/test/restore-selection.test.ts apps/desktop-ui/test/send-stop-receipts.test.ts apps/desktop-ui/test/send-replay.test.ts apps/desktop-ui/test/runner-wire.test.ts apps/desktop-ui/test/session-stream.test.ts apps/desktop-ui/test/rebuild-replay.test.ts apps/runner/test/workbench-wire.test.ts apps/runner/test/send-receipts.test.ts apps/runner/test/late-send.test.ts apps/runner/test/runner-late-results.test.ts apps/runner/test/native-continuation.test.ts apps/runner/test/native-compact.test.ts apps/runner/test/native-command-routing.test.ts apps/runner/test/provider-handoff.test.ts apps/runner/test/main-default.test.ts packages/protocol/test/envelope.test.ts packages/protocol/test/protocol-compat.test.ts packages/protocol/test/native-persistence.test.ts
+exit=0 output sha256 df6d78bb9a5a455c264474f58020fc69a6cef037a2ca150d3a0d14c7bb2d559a
+ℹ tests 103 ℹ pass 103 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0
+node --import tsx --test apps/desktop-ui/test/composer-agent.test.ts apps/desktop-ui/test/handoff-decision.test.ts apps/desktop-ui/test/approval-projection.test.ts apps/desktop-ui/test/native-capabilities.test.ts apps/runner/test/orchestration-policy.test.ts apps/runner/test/after-orchestration.test.ts apps/runner/test/dispatch-conflict.test.ts apps/runner/test/dispatch-crash.test.ts apps/runner/test/dispatch-load.test.ts apps/runner/test/planning-budget.test.ts apps/runner/test/executor-choice.test.ts apps/runner/test/handoff-retry.test.ts
+exit=0 output sha256 92ff5271b301f9545691eab67c51c45d0e7d1336fc8b89dfa650183ee006991b
+ℹ tests 78 ℹ pass 78 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0
+node --import tsx --test apps/desktop-ui/test/agent-projection.test.ts apps/desktop-ui/test/agent-monitor.test.ts apps/desktop-ui/test/parent-instance.test.ts apps/desktop-ui/test/monitor-selection.test.ts apps/desktop-ui/test/run-context.test.ts apps/desktop-ui/test/attempt-feedback.test.ts apps/desktop-ui/test/run-stop.test.ts apps/runner/test/context-inspector.test.ts apps/runner/test/live-native-context.test.ts apps/runner/test/context-isolation.test.ts apps/runner/test/memory-assembly.test.ts
+exit=0 output sha256 8753319d3c7a95111937d3f5e191b0280931f1ae055f098d200f38615084829d
+ℹ tests 49 ℹ pass 49 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0
+node --import tsx --test apps/desktop-ui/test/workflow-comparison.test.ts apps/desktop-ui/test/workflow-followup.test.ts apps/desktop-ui/test/workflow-evidence.test.ts apps/desktop-ui/test/workflow-assignments.test.ts apps/desktop-ui/test/diagram-versions.test.ts apps/desktop-ui/test/followup-provenance.test.ts apps/runner/test/workflow-projection.test.ts apps/runner/test/workflow-assessment.test.ts apps/runner/test/workflow-history.test.ts apps/runner/test/diagram-bindings.test.ts apps/runner/test/diagram-directions.test.ts apps/runner/test/implementation-diagram.test.ts apps/runner/test/f2-payment.test.ts
+exit=0 output sha256 eb358097b123664b3382520b88944481407710c7c5950674bad50de2a0cc41ec
+ℹ tests 58 ℹ pass 58 ℹ fail 0 ℹ cancelled 0 ℹ skipped 0 ℹ todo 0
+源码 SHA-256：
+e148dc585e3e35fcfa485a591c72687d48bb1905bc154dd782c867f5e1aa9a41  packages/protocol/src/result-target.ts
+ca509f7199dae7e650e31afc954a7286e8cf33399ef7f4e38ff39a373ebe3cc1  apps/desktop-ui/test/runner-wire.test.ts

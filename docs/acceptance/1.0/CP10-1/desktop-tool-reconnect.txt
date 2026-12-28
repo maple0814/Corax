@@ -1,0 +1,38 @@
+# CP10-1 受控桌面工具运行中的 UI WebSocket 重连
+
+## 范围
+
+在 macOS Tauri 调试窗口、隔离 workspace、真实 Corax Runner/WebSocket/SQLite 与固定原生协议替身中，发送一轮仅触发合成只读命令事件的输入。工具进入运行状态后只关闭 UI 的 WebSocket。Runner 和原生替身保持运行，工具在 UI 断开期间完成。窗口重连后从原组回放事件和最终回复。
+
+本次分项还注入了两类受控传输异常。窗口把完全相同的原始 `turn.send` envelope 和 `requestId` 重发一次，核对双回执只对应一个执行。重连后丢弃一个持久化工具完成事件的 live 帧，核对后续序号触发 `session.replay`，并按事件序号补回缺口。
+
+验证同一 `sessionId`、`threadId` 与 turn 回执；相同 request ID 收到内容完全相同的两次结果回执但只执行一次；工具开始和完成事实各持久化一次；缺口回放结果实际包含被丢弃的 `eventId` 与 `seq`，并绑定同一组、重连 WebSocket 和工具 turn/item；窗口活动面板只显示一个已完成命令；没有额外原生历史 RPC；重连后显示完整终态且不创建第二个对话或工具动作。
+
+## 不做项
+
+- 不调用 `.env`、Provider 或模型。
+- 不执行真实 shell、文件读写或其他 workspace 副作用。
+- 不重启或终止 Runner，不验证 Runner 崩溃恢复。
+- 不验证真实 Codex 工具、原生权限、Windows、第二 Harness 或正式发行。
+- 本证据不关闭完整 F1、真实写入副作用去重或 CP10-1 01-B。
+
+## 验收条件
+
+1. Tauri 窗口先收到唯一 turn 的合成工具 `running` 事实；同一原始 `turn.send` envelope 重发一次，断开 UI WebSocket，Runner 仍存活，合成工具完成并产生唯一终态。
+2. 重连后恢复原对话和线程。丢弃的工具完成 live 帧触发 `session.replay`，回放从缺口前一个序号开始并补齐最终回复。SQLite 与窗口结果一致。
+3. 记录只有一个会话、一条用户发送记录、一个 turn、一个工具开始和一个工具完成。WebSocket 收到两次相同 request ID 的结果回执，没有第二次执行、重复终态、原生历史调用或 workspace 文件副作用。
+4. 受管 Runner、原生替身、listener 和隔离临时资产按清单退出并核验。
+
+## 执行结果
+
+状态：受控桌面分项通过，不能据此关闭 CP10-1 01-B 或完整 F1。
+
+2026-12-27 当前工作树复验：`npm run desktop:smoke -- --runner-tool-reconnect` 退出码 0。窗口通过 `ready → first → restart → passed`，进程退出、端口关闭及临时资产清理均为 true。SQLite 再次核对 15 条事件、1 个组、1 个 turn、唯一工具开始/完成/输出和最终回复，原生历史调用为 0。本次没有调用 Provider 或模型，没有真实 shell 或 workspace 写入。
+
+- 命令：`npm run desktop:smoke -- --runner-tool-reconnect`，退出码 0。
+- macOS Tauri 调试窗口依次通过 `ready → first → restart → passed`。合成只读工具在 UI WebSocket 断开期间完成，窗口从同一对话重连并显示唯一终态。
+- 窗口注入核对通过：相同原始 `turn.send` envelope 与 request ID 重发一次，两份结果回执完整 JSON 相同；重连后只丢弃同一 session/turn/item 的工具完成 live 帧。该组重连 socket 发出的缺口 `session.replay` 从缺口前一序号开始，成功结果中的 `events` 明确包含原 `eventId` 和 `seq`，并覆盖到后续序号。活动面板只显示一个已完成命令，最终 UI 只有一条 `DONE`。
+- SQLite 验证通过：15 条事件、1 个 conversation、1 个 thread、1 个 turn、工具 running/completed 各 1 条、工具输出 1 条、最终回复 1 条；原生历史调用为 0。
+- Runner、原生协议替身、监听端口和临时运行资产清理通过；按资产规则保留 workspace history。
+- 随后 `npm run quality:check` 退出 0，测试 **1,250/1,250**，lint、格式、Runner/Desktop UI 类型、构建、敏感扫描（1,537 个文件无发现）和 `npm audit`（0 漏洞）通过；`npm run rust:check` 与 `git diff --check` 通过。Vite 主 chunk 为 958.27 kB，保留现有体积提醒。
+- 未调用 Provider 或模型，未执行真实 shell 或 workspace 写入。真实 Codex 工具、写入副作用去重、Runner 崩溃恢复、Windows、第二 Harness 及正式发行仍未验。

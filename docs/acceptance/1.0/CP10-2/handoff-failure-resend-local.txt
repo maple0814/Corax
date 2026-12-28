@@ -1,0 +1,24 @@
+2026-12-28 · CP10-2 · 失败/停止后的只读交接重复提交幂等回归
+macOS arm64 / Node v24.14.1 / Corax 0.9.0 / 未冻结工作树 / 协议 v1
+
+范围
+
+本分项补强决策 0026、0027 对“重复发送”和“失败不推进交接”的本地合同。它只覆盖 Corax Runner 的 SQLite turn receipt、handoff admission 和固定 Provider 响应夹具，不代表真实第二工具运行时或真实服务端取消语义。
+
+命令
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/provider-handoff-tool.test.ts
+```
+
+结果
+
+- 15/15 通过，失败、取消和跳过均为 0。
+- `wrong model`、非法工具调用、非法参数、拒绝、响应元数据错误、绑定变化等失败场景在终态后再次提交同一 `messageId`，仍返回原 `turnId`。
+- `cancel first` 和 `cancel last` 在中断终态后再次提交同一 `messageId`，仍返回原 `turnId`。
+- 所有重复提交都保持 Provider 请求数不变，事件列表逐项相同，没有新的 `item.completed`、`agent.observed`、消息增量或终态事件。
+- 固定夹具未读取 workspace `.env`，未调用 `api1`、`gpt-6.3-astra`、`model1` 或 `model2`，未访问真实 Provider。
+
+判定
+
+本地 Runner 失败/停止后的交接重复提交合同通过。该结果不能折算为第二真实工具运行时的往返、拒绝、停止、冷启动重开或 CP10-2 整阶段通过。真实运行时仍需专用账户和同一候选上的完整场景验收，完整阶段保持 0/9，1.0 未发行。

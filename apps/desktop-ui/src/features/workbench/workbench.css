@@ -1,0 +1,380 @@
+.native-history {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.86rem;
+  color: var(--color-muted);
+}
+.native-storage {
+  max-width: min(100%, 32rem);
+  overflow-wrap: anywhere;
+}
+.native-storage summary {
+  padding: 5px 7px;
+  cursor: pointer;
+  color: var(--color-ink-soft);
+}
+.native-storage p {
+  margin: 0 7px 5px;
+  line-height: 1.5;
+}
+.native-history button,
+.workbench-dialog button {
+  border-radius: var(--radius-md);
+  padding: 5px 9px;
+  background: var(--hover);
+  color: var(--color-ink-soft);
+  font: inherit;
+}
+.native-history button:hover:not(:disabled) {
+  background: var(--color-surface-active);
+}
+.workbench-dialog {
+  max-height: 75vh;
+  width: min(92vw, 520px);
+  font-size: 14px;
+  padding: 20px;
+  color: var(--color-ink);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  box-shadow: var(--menu-shadow);
+}
+
+.workbench-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.workbench-dialog p,
+.workbench-dialog small {
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+.workbench-dialog pre,
+.native-record {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.native-record {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  width: 100%;
+  margin: 5px 0;
+}
+.agent-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 18px;
+  gap: 5px 14px;
+  flex: none;
+  max-height: 24vh;
+  overflow: auto;
+}
+.main-agent {
+  justify-content: flex-start;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.main-agent > label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.main-agent > span {
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-controls > .native-history:not(.main-agent) {
+  max-width: 100%;
+  gap: 5px;
+}
+.native-history > button {
+  background: none;
+  color: var(--color-muted);
+  padding: 5px 7px;
+}
+.native-history > button:disabled {
+  opacity: 0.65;
+}
+@container work (max-width:680px) {
+  .agent-controls {
+    padding: 5px 12px;
+    gap: 2px 8px;
+  }
+  .main-agent {
+    flex-basis: auto;
+  }
+  .main-agent > span {
+    display: none;
+  }
+  .agent-controls > .native-history:not(.main-agent) {
+    justify-content: flex-start;
+  }
+}
+.native-capabilities {
+  border-top: 1px solid var(--color-border);
+  margin-top: 10px;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+.handoff-return {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  color: var(--color-ink-soft);
+}
+.handoff-return button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.agent-monitor,
+.usage-inspector,
+.instance-detail {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-block: 8px 20px;
+}
+.instance-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  min-width: 0;
+}
+.instance-filters label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--color-muted);
+  font-size: 0.86rem;
+}
+.instance-filters input {
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+.instance-detail > small:first-of-type {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.agent-monitor button:not(.ui-select),
+.attempt-actions button {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  text-align: left;
+  padding: 8px 10px;
+  font: inherit;
+}
+.agent-monitor .ui-select {
+  width: 100%;
+}
+.agent-monitor button:hover,
+.agent-monitor button[aria-pressed="true"] {
+  background: var(--color-surface-active);
+  border-color: var(--color-accent);
+}
+.instance-entry,
+.usage-inspector dl {
+  display: grid;
+  gap: 4px;
+}
+.usage-inspector dl {
+  grid-template-columns: 1fr auto;
+  margin: 0;
+}
+.usage-inspector dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.api-response-receipts dl {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.api-response-receipts li {
+  margin-block: 10px;
+}
+.usage-inspector meter {
+  width: 100%;
+}
+.instance-detail,
+.usage-inspector {
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
+}
+.agent-monitor small,
+.agent-monitor time {
+  color: var(--color-muted);
+}
+.agent-monitor p {
+  margin: 0;
+}
+.workflow-followup {
+  min-width: 0;
+  border-block: 1px solid var(--color-border);
+  padding-block: 10px;
+}
+.workflow-followup summary {
+  cursor: pointer;
+  color: var(--color-accent);
+}
+.workflow-followup small {
+  display: block;
+  margin-bottom: 8px;
+}
+.workflow-followup button:disabled {
+  opacity: 0.6;
+}
+.workflow-followup pre,
+.instance-detail pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+  overflow: auto;
+}
+.attempt-steering {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+  min-width: 0;
+}
+.attempt-steering input {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  margin-block-start: 6px;
+  padding: 8px;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  font: inherit;
+}
+.attempt-steering button {
+  justify-self: start;
+}
+.attempt-steering button:disabled {
+  opacity: 0.55;
+}
+.attempt-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.workflow-attempt {
+  display: grid;
+  gap: 4px;
+  border-block-start: 1px solid var(--color-border);
+  margin-block-start: 10px;
+  padding-block-start: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.workflow-attempt button {
+  justify-self: start;
+  margin-block-start: 4px;
+  padding: 4px 8px;
+}
+.assignment-edit,
+.assignment-edit fieldset,
+.assignment-edit > label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.assignment-edit {
+  margin-top: 10px;
+}
+.assignment-edit fieldset {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.assignment-edit input {
+  margin-inline-end: 6px;
+  accent-color: var(--color-accent);
+}
+.assignment-edit button:disabled {
+  opacity: 0.6;
+}
+.assignment-diff > div {
+  margin-block: 8px;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--color-accent);
+}
+.assignment-diff p:first-of-type {
+  color: var(--color-muted);
+}
+.native-flow summary {
+  cursor: pointer;
+  padding-block: 6px;
+}
+.native-flow > p {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.native-run {
+  border-top: 1px solid var(--color-border);
+  margin-block: 10px;
+}
+.native-instance,
+.native-run > summary small {
+  display: block;
+  width: 100%;
+}
+.native-instance strong,
+.native-instance small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.native-run ol {
+  list-style: none;
+  margin: 0 0 0 8px;
+  padding: 0;
+  border-inline-start: 1px solid var(--color-border);
+}
+.native-run li {
+  position: relative;
+  padding: 10px 0 0 14px;
+}
+.native-run li::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 17px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.agent-monitor .instance-entry {
+  background: var(--color-canvas);
+  border-radius: 9px;
+  padding: 10px 12px;
+}
+.agent-monitor .instance-entry[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--color-accent) 6%, var(--color-canvas));
+  border-color: color-mix(in srgb, var(--color-accent) 52%, transparent);
+}

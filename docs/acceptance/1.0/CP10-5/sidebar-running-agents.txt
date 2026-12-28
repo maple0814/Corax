@@ -1,0 +1,13 @@
+2026-12-27 · CP10-5 运行 Agent 侧栏本地合同
+
+实现：`Sidebar` 从当前 `conversation.instances` 读取仍未结束的执行实例，按最近更新时间和首个事件序号倒序排列；实例没有可识别状态时仍保留 `unknown` 行，避免断线后把待核对执行从 workspace 侧栏抹掉。每一行显示角色、步骤、模型和实时状态，点击后打开 Agent Monitor。
+
+定向命令：
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test apps/desktop-ui/test/sidebar-agents.test.ts apps/desktop-ui/test/agent-monitor.test.ts
+```
+
+结果：**9/9** 通过，无失败、取消、跳过或待定；`npm run typecheck:desktop-ui` 通过。测试覆盖未结束实例排序、unknown 实例保留、子实例树、缺失父节点和上下文告警。
+
+边界：这是本地 Desktop UI/投影合同，不替代真实异构运行时、原生嵌套 child、重启 lineage 或 CP10-5 的真实前台时序门禁；正式退出仍为 0/9。

@@ -125,3 +125,12 @@
 .workflow h4 {
   margin: 16px 0 6px;
 }
+.workflow-file {
+  overflow-wrap: anywhere;
+}
+.workflow-file small {
+  display: block;
+}
+.workflow-file button {
+  margin: 6px 6px 0 0;
+}

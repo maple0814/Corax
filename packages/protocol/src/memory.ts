@@ -1,3 +1,4 @@
+import { isRemoteRef } from "./model-ref.js";
 import { isModelSelection } from "./composer.js";
 import { record, shortText, planId } from "./plan.js";
 export const memoryScopes = [
@@ -8,18 +9,21 @@ export const memoryScopes = [
   "execution",
 ] as const;
 export type MemoryScope = (typeof memoryScopes)[number];
-export type MemoryCommand = { sessionId?: string; executor?: string } & (
-  | { type: "memory.list" }
-  | {
-      type: "memory.propose";
-      scope: MemoryScope;
-      key: string;
-      value: string;
-      days: number;
-    }
-  | { type: "memory.confirm" | "memory.revoke" | "memory.delete"; id: string }
-  | { type: "memory.extract"; sessionId: string }
-);
+export type MemoryCommand = { sessionId?: string } & (
+  { native: true; executor?: never } | { executor?: string; native?: never }
+) &
+  (
+    | { type: "memory.list" }
+    | {
+        type: "memory.propose";
+        scope: MemoryScope;
+        key: string;
+        value: string;
+        days: number;
+      }
+    | { type: "memory.confirm" | "memory.revoke" | "memory.delete"; id: string }
+    | { type: "memory.extract"; sessionId: string }
+  );
 export type MemoryRecord = {
   id: string;
   key: string;
@@ -40,11 +44,18 @@ const scope = (v: unknown): v is MemoryScope =>
 export function isMemoryCommand(v: unknown): v is MemoryCommand {
   if (!record(v)) return false;
   if (v.sessionId !== undefined && !planId(v.sessionId)) return false;
-  if (v.executor !== undefined && !isModelSelection({ id: v.executor }))
+  if (v.native !== undefined && (v.native !== true || v.executor !== undefined))
+    return false;
+  if (
+    v.executor !== undefined &&
+    !isRemoteRef(v.executor) &&
+    !isModelSelection({ id: v.executor })
+  )
     return false;
   const n =
     Object.keys(v).length -
     (v.sessionId === undefined ? 0 : 1) -
+    (v.native === undefined ? 0 : 1) -
     (v.executor === undefined ? 0 : 1);
   switch (v.type) {
     case "memory.list":

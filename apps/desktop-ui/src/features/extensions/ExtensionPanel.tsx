@@ -1,3 +1,5 @@
+import { Button } from "@base-ui/react/button";
+import { Form } from "@base-ui/react/form";
 import { useEffect, useState } from "react";
 import type { Localized } from "../../app/workbench.js";
 import type {
@@ -40,7 +42,7 @@ export function ExtensionPanel({ api, t }: Localized & { api: ExtensionApi }) {
             {t(`ext_${report.state}`)} · MCP {report.clients} ·{" "}
             {t(`ext_${report.result}`)}
           </p>
-          <form onSubmit={(e) => e.preventDefault()}>
+          <Form noValidate={false} onSubmit={(e) => e.preventDefault()}>
             {(
               [
                 "status",
@@ -54,16 +56,16 @@ export function ExtensionPanel({ api, t }: Localized & { api: ExtensionApi }) {
                   : []),
               ] as ExtensionAction[]
             ).map((a) => (
-              <button
+              <Button
                 type="button"
                 key={a}
                 disabled={busy}
                 onClick={() => void act(a)}
               >
                 {t(`ext_${a}`)}
-              </button>
+              </Button>
             ))}
-          </form>
+          </Form>
         </>
       )}
     </section>

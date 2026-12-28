@@ -1,0 +1,113 @@
+.ui-check {
+  flex: none;
+  vertical-align: middle;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  background: var(--color-surface-raised);
+  color: white;
+  cursor: pointer;
+}
+.ui-check[data-checked] {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.ui-check span {
+  display: flex;
+}
+.ui-check[data-disabled],
+.ui-range[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.ui-check:focus-visible,
+.ui-thumb:focus-within {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.ui-radio {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  cursor: pointer;
+}
+.ui-radio[data-checked] {
+  border-color: var(--color-accent);
+}
+.ui-radio[data-checked]::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+.ui-radio[data-disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.ui-radio:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.ui-range {
+  min-width: 0;
+  flex: 1;
+  width: 120px;
+  display: inline-block;
+  vertical-align: middle;
+}
+.ui-range-control {
+  display: flex;
+  align-items: center;
+  touch-action: none;
+  user-select: none;
+  height: 24px;
+  padding: 0 7px;
+  cursor: pointer;
+}
+.ui-track {
+  height: 4px;
+  width: 100%;
+  background: color-mix(in srgb, var(--color-ink) 18%, transparent);
+  border-radius: 4px;
+}
+.ui-fill {
+  background: var(--color-accent);
+  border-radius: inherit;
+}
+.ui-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+  background: var(--color-accent);
+}
+.ui-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgb(0 0 0 / 35%);
+}
+.ui-backdrop[data-closed] {
+  display: none;
+}
+dialog.workbench-dialog,
+dialog.diagram-large {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  overflow: auto;
+  z-index: 1000;
+}
+dialog[hidden] {
+  display: none;
+}

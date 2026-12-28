@@ -1,0 +1,39 @@
+# CP10-1 受控原生发送重放验收
+
+## 目标
+
+验证同一工作区与会话中的 `turn.send` 在原生文件审批仍待处理时，以相同 `requestId` 和相同载荷重放，Runner 返回原轮回执，且不会再次启动原生轮次、重复提出审批或重复答复审批。
+
+## 范围
+
+- 使用 Runner/WebSocket、隔离 SQLite、测试用 Codex stdio fixture 和临时工作区。
+- 在文件审批请求出现后重放相同的 `turn.send`，再明确接受一次审批并核对终态。
+- 对照原生 stdio 收到的 `turn/start` 次数、审批请求回执、Runner 事件及回放。
+- 审批接受后由 fixture 写入隔离临时目录中的 sentinel 文件，并追加一条独立副作用日志，用于核对实际本机文件副作用只发生一次。
+
+## 明确不做
+
+- 不启动真实 Codex CLI，不发起 Provider 或模型请求，也不读取项目 `.env`。
+- 不把 fixture 通过等同于真实原生工具执行、操作系统副作用去重或人工桌面审批。
+- 不改变原生权限、批准语义、协议或持久化格式。
+
+## 验收条件
+
+1. 重放得到与首个 `turn.send` 相同的会话和轮次回执。
+2. 原生 stdio 中仅出现一次 `turn/start`，Runner 仅记录一次同轮 `turn.started`。
+3. 同一轮只有一条文件审批请求、一次审批响应及一次审批终态。
+4. 审批接受后 sentinel 内容为 `corax-native-fixture-sentinel`，副作用日志恰好只有一行 `accepted`；审批完成后的发送重放和重复审批不能再次写入。
+5. 测试进程、Runner、端口和隔离目录按 fixture 生命周期清理。
+
+## 本轮结果
+
+2026-12-27 · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / 未冻结工作树
+
+- 0143 新增 fixture 模式 `approval_offer_file_side_effect`。审批接受时向隔离 sentinel 写入固定内容，并向独立日志追加一次 `accepted`；测试随后重放原请求、重复审批并核对 `session.replay`。
+- `node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/approval-wire.test.ts` 通过 **12/12**。
+- `node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/*.test.ts` 通过 **937/937**。
+- `npm run quality:check` 通过 **1,258/1,258**。ESLint、Prettier、Runner/Desktop UI 类型检查、Vite 生产构建、敏感扫描（1,551 个文件无发现）和 `npm audit`（0 漏洞）均通过；`npm run rust:check` 通过。
+- 门禁首次停在新测试的 Prettier 检查，格式化该测试文件后完整复跑通过。Vite 主块为 958.43 kB，保留超过 500 kB 的既有提醒。
+- 本批没有读取 Provider `.env`，没有请求 Provider/Codex 模型，也没有重建 Tauri 包。
+
+定向合同已通过。它验证了受控 stdio fixture 的实际本机文件副作用只发生一次，同时验证 Runner 的重复请求去重和审批事件回放。它仍不证明真实 Codex 工具、真实操作系统工具链、跨进程重启后的副作用幂等、Windows 对照或人工桌面审批。CP10-1 01-B、完整 F1 和正式发行门禁仍未关闭。

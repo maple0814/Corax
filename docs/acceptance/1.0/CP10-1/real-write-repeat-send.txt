@@ -1,0 +1,17 @@
+# CP10-1 真实原生写入的 request ID 重放探针
+
+## 探针范围
+
+在已有真实 Runner 原生审批探针中增加可选模式 `npm run probe:corax-runner-approval:allow-file-repeat-send`。该模式在隔离临时工作区中提交一次获批的文件创建 turn，然后以相同 command 和 request ID 重放。探针要求回执相同、同组同 turn 只有一次 `turn.started` 和一次文件审批请求、完成后的测试文件内容正确，并按登记清单关闭 Runner、删除该文件和临时 SQLite 资产。
+
+该入口通过 `CodexAppServer` 使用本机 Codex CLI，不读取 workspace `.env`。实际计费连接由本机原生配置决定，本记录未发起模型请求。文件批准由此探针的测试客户端在隔离工作区里作出，不能作为桌面人工审批证据。
+
+## 本机前置检查
+
+2026-12-27，`codex --version` 返回 `codex-cli 0.177.4`。只读命令 `codex login status` 返回 `Not logged in`。因此真实模型轮、Runner 请求重放、原生审批和 workspace 写入均未启动，本项状态为 **not_run**。
+
+## 后续执行要求
+
+以上为旧入口当时的前置记录。默认 login status 不作为已配置自定义原生连接的必需门禁。2026-12-28 已通过新的 probe:native-write-receipt --live，详见 native-write-receipt-live.txt；旧入口未重新执行。若独立复验旧入口，应先核对实际连接可达性，再仅执行一次。成功结果还须核对输出中的 Runner/临时资产清理状态。认证失败、审批类型不符、超时或清理未确认均保留失败现场并停止，不自动重试。
+
+本机登录状态不影响 `.env` Provider 的显式探针配置；本记录没有读取或调用这些 Provider。该项未通过也未关闭 CP10-1 01-B、完整 F1 或任何发行门禁。

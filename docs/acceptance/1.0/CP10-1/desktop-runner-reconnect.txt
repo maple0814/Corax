@@ -1,0 +1,16 @@
+2026-12-27 · 0131 · macOS arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 未冻结工作树
+范围：01-B/C/D 分项。决策 ../../../decisions/0131-desktop-runner-reconnect.md。手动重连只传最后确认的实例编号。子进程存活则复用，确认退出后才按内存中保留的目录身份尝试一次启动。明确换项目仍走选择器。保留 .corax 中的历史、崩溃清单与未知资产。
+
+一、同一窗口、真实 Tauri 调试壳与 Runner、离线 stdio 替身（不使用 .env，不调用真实模型）
+npm run desktop:smoke -- --runner-reconnect 退出 0。首批 desktop=57036，dev-window-probe-2bf64fcf-b8ff-4b9d-8d03-83c9424725be。补上换代时禁止打开其他组的校验后复验：desktop=58243，Runner=58272 → 58317 → 58336，替身进程组=58274 → 58318 → 58337，dev-window-probe-742781b2-c290-47ac-9404-7e76ced76126。
+原组首轮流式残片可见后结束第一代。用户两次连点重连，第二代重放中断事实；发送旁更换模型并显式追问，检查未完成轮上下文。输入未发草稿后再结束第二代，第三代再次连点重连，仅回放，原组草稿仍在。不传 PID，不向未持有的进程注入故障。
+两批均 exit=0, gone=true, portsClosed=true, crashReceiptsRetainedAndFinalRemoved=true。SQLite 完整性 ok，events=15, owners=3, turns=2, groups=1, interrupted=1, completed=1, realCodex=false。三份归属记录 exited，单 thread、两个临时绑定、两份发送回执、两条 message.created、一次 runner_restart，approval=0，事件不含未发送草稿。前两代异常退出清单有意保留，末代正常回收。核对代码：scripts/desktop-reconnect-window.js、scripts/fixtures/desktop-reconnect.ts。
+
+二、相邻回归
+npm run desktop:smoke -- --history 退出 0，desktop=57657，history passed，gone/portsClosed/removed=true（换代严格校验前）。
+npm run desktop:smoke -- --f1-window --synthetic 退出 0，desktop=58869 → 59477，events=30, other=8, turns=5, carriers=3, nativeHistory=0, realCodex=false。两项目切换、退出重开、原组换模；两次关闭均 gone/portsClosed/removed=true。
+node --import tsx --test apps/desktop-ui/test/{runner-wire,window-selection,session-stream,send-replay,restore-selection}.test.ts：45/45。覆盖旧回包、并发重连、目录及实例错配、空白组、完整列表缺失、分页外的原组、定向打开被拒、线程变化，以及成功后从头重放。同实例恢复沿用已核实的游标。
+cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --bin corax-desktop：11/11（含 1 个管道子进程夹具）。存活复用、确认退出、启动失败后显式再试、过期实例、目录替换、并发及退出拒绝。npm run rust:check 与 cargo check --locked --offline --features desktop-smoke --manifest-path src-tauri/Cargo.toml 通过。
+
+三、限制
+真实 Codex 同线程双轮仅为独立质量门禁；本次同窗崩溃未接真实模型，未验证正式包窗口与 Windows。0120 的真实 Runner 故障、0122 的正常桌面重开、0130 的真实工具部分结果仍分列。未补齐 F1 的真实同窗异常恢复、工具断线在线去重及用户发起的外部增量导入。此前真实 API 三模型见 ../CP10-3/paired-api.txt，未重复调用。开发包与质量记录见 ../CP10-8/quality-current.txt。

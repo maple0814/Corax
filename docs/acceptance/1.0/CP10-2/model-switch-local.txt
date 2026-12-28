@@ -1,0 +1,7 @@
+2026-12-27 · CP10-2 / 02-C · macOS 27.0.1 arm64、Node 24.14.1、0.9.0 / 工作树
+
+`node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/local-selection-admission.test.ts`：4/4 通过，无失败、取消或跳过。
+
+新增回归 `switching the composer model keeps one Corax session and local context without native resume`：在同一 `historySource: "corax"` session 中先用 `default` 发送，再切换到 `chosen` 发送；两轮保持同一逻辑 `sessionId`/`threadId` 和 native carrier，selection 按发送顺序转发，第一轮上下文在本地载体中完成，`history.list/read/resume` 与 workspace 匹配查询均为 0 次。该测试使用 Fake Codex、SQLite 和隔离 workspace，不读取 `.env`，不调用真实模型。
+
+这条证据锁定的是 Corax 本地切模与历史边界，不替代真实 Codex 换模、第二真实运行时或 CP10-3 普通/编排 18 场景。

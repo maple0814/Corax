@@ -1,0 +1,30 @@
+2026-12-23 | CP10-3 03-A/B/C + CP10-8 development checks | macOS arm64, Corax 0.9.0 development, protocol v1, SQLite v3, Node v24.14.1, codex-cli 0.177.4
+Base a505f55b9eb64ecc4c50b447eab878bd9af22c4d plus existing and current uncommitted work; pre-archive porcelain counts {" M":78,"??":178}. No frozen release. Selected input and binary digests below.
+node --import tsx --test apps/runner/test/{executor-identity,executor-choice,orchestration-policy,providers,resume-binding,workflow-projection,plan-flow,native-command-routing,execution,dispatch-crash}.test.ts: 64 passed, zero skipped. Earlier focused 40 and full 311 overlap. Real loopback WebSocket, SQLite and broker, temporary fixture projects. Generation, identity drift and provider responses simulated.
+03-A: analysis bound to worker, create bound to main in original thread, checksum separate. File text matched the approved producer. Pre-approval start denied. Existing main implementation, analysis-only and checksum-only retained. Covered policy matrix in orchestration-policy.test.ts.
+03-B: explicit Codex, candidate checkbox, English and Chinese target, slash commands and natural delegation use the independent worker even under selfFirst without main generation. Unknown, conflicting, missing and unsupported targets fail before planning. Five invalid outputs including target substitution, checksum-only substitution, invented profile, invalid capability and delegation produced plan.invalid with no dispatch/write. Manual reassignment invalidated the previous approved revision; the replacement required fresh review.
+03-C: 2 roles x 3 boundaries. Simulated provider domain change before approval, before run, or during generation. First two: no run or calls. Last: one call, failed terminal, no write intent, file or retry. All workspace folders stayed empty. Includes nine isolated crash cases with two Runner restarts each. No real permission escalation or platform claims.
+npm run desktop:smoke -- --history: real macOS Tauri debug window, temporary workspace, fixed synthetic native stdio and in-memory provider. First and second attempts failed timeout_before_ready. Initial duplicate review identifier fixed; syntax and lint succeeded but second launch still timed out. Added startup sentinel and bounded timer fallback for waiting on UI state when animation frames stall. No change to F3 timing. Two later runs passed ready, first, second, restart, passed. All four exited 0, managed processes gone, ports closed and instance removed. Restart is a synchronization label only.
+After the existing import and A-B-A checks: missing candidate prevented send, @codex enabled orchestration, toggle kept task text. One proposal, matching revision and hash rejected by local_user, editable handback draft. No auto-send, no run.start or run.fact. Explicit edit and send produced native response on the same synthetic thread. Six sends total including earlier deliberate offline attempt, five completions, one failure, one conversation, no session creation.
+npm run quality:check: 317/317, zero skipped, lint, formatting, both typechecks, Vite 115 modules, 411 files clean, audit zero vulnerabilities. npm run rust:check, cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke and git diff --check passed. npm run codex:smoke -- --workspace .: real temporary Codex stdio, two turns with 6/6 deltas, validated, stderr empty; this is ordinary chat only.
+npm run tauri:build: macOS arm64 129.61 MiB; codesign --verify --deep --strict passed, Signature=adhoc. Checked 12 app files for 9 debug/fixture markers with no matches. No distribution signing, Windows, second real runtime, personal history, real orchestrated side effect or native-client interoperability result.
+Selected SHA-256:
+2f5205e8af2576cac0756abf06626e27296cd9dd12dfc39c0f277ee1da1ecedb  packages/protocol/src/agent-routing.ts
+c9cb1696037f2f41cc9884e1545331203e56d2aac2b803ef678b5737889f12ca  apps/runner/src/orchestration/policy.ts
+f68b3e92ca58e3cb2755d961d4287c2f6e599efb1495888b43b5c4d013d664c9  apps/runner/src/orchestration/planner.ts
+9843af4bcad4b7ed9c7a3afe06e5f806082d454fc09e8948cbe1ff79b5ed3a90  apps/runner/src/harness/registry.ts
+ed350263bcda8d239b014e4ad15661b516f0c33687b53b168e47cb2da53f9e4e  apps/runner/src/server/session-service.ts
+20c126039b20aaeffb8ef1bcc80f1cd6829119c92cbfa4a070980092fd881d49  apps/runner/src/server/turn-admission.ts
+bdedb5ee1cb5572d48256cd13ae79342fb79fcf4c6af3931c0b3a03d2958392c  apps/desktop-ui/src/components/ConversationView.tsx
+87c9074a504df65ab4a4dcda7160f89aba449503f82a699dab4c15115f6e062f  apps/desktop-ui/src/app/use-conversation.ts
+b039048300c070c5f75fb2a8f52e03340c5718b2f6e62d6037ac2c7303df628d  apps/desktop-ui/src/features/plan/use-return-draft.ts
+a2b400ccf595588c23f6a396202ed101a5d84cc392e805ba1d832757967100f0  apps/desktop-ui/src/features/workbench/strings.ts
+23a348e0a7589014f06a2700f8dc4855bb05605c455e67d6a5c9c734bc36679a  apps/runner/test/executor-choice.test.ts
+8fcba638674a28ee267554136c3a282f79ea1248d4dabfee00a175e2f9cced0e  apps/runner/test/fixtures/executor-choice.ts
+18255fb48da7d10eed70aee070690d60c382cd6a35163fc8943d10d8fb9dda27  apps/runner/test/executor-identity.test.ts
+df88c599fbca978c97b0f753d9475e6c0a29441a5ea6f42103be00e2d7facd99  scripts/native-history-window.js
+0005039d7c830c88fdf0ca685dadb2dac087f694d0ba973419f005c70a61dfc7  scripts/fixtures/native-history-adapter.mjs
+8abc011b9ac431dc2c8867e9925030d4ad3ed897069f21e3ab343f96fcedb281  src-tauri/src/desktop_smoke.rs
+fb16ef10ebda6c2dd6afdadfb5ff0cfbcd555c795723ebecee022345a491d165  docs/decisions/0025-workbench-boundaries.md
+e886b5ff7b4aa82376f465edeb841528cfe128a05978486eb0c3071e1c7f644f  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+e8fc163150f912b9037c9dc0618b37b2c077dc9a81a7bac0e36918eb91871ce6  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

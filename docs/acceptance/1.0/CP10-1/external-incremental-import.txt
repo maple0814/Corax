@@ -1,0 +1,54 @@
+2026-12-27 · CP10-1 外部增量导入后原组续聊回归 · macOS / Node v24.14.1 / 未冻结工作树
+
+范围：在既有 `history.import` 幂等合同上，补齐“增量导入后沿原 native thread 续聊，Runner 重开后仍回到同一组”的受控证据。不调用 `.env` 中的模型，不把固定原生协议替身当成真实外部 runtime 通过。
+
+命令：
+
+```text
+node --import tsx --test apps/runner/test/current-history.test.ts apps/runner/test/native-continuation.test.ts apps/runner/test/native-history.test.ts
+```
+
+结果：**31/31** 通过。
+
+新增断言：增量导入后保持原 `sessionId`，`turn.send` 调用 `thread/list`、`thread/read`、`thread/resume`，`threadStarts=0`；模拟该轮落回 native thread 后，Runner 重开仍识别同一 `nativeId`，第二次发送继续沿原组 `resume`，不新建 thread。重复导入仍保持 `history.imported=2`。
+
+该批只关闭 Runner/SQLite 的导入后续聊合同；真实外部客户端新增消息、桌面互通、压缩/中断边界、错作用域和专用账户仍为 `not_run`，CP10-1 不改判为完整通过。
+
+2026-12-26 · CP10-1 受控外部增量导入回归 · macOS / Node v24.14.1 / 未冻结工作树
+
+范围：补强 `history.import` 的本地合同证据，不调用 `.env` 中的模型，也不把受控原生端替身当成真实外部 runtime 通过。
+
+命令：
+
+```text
+node --import tsx --test apps/runner/test/current-history.test.ts
+```
+
+结果：6/6 通过，包含新增场景 `an explicit external import appends only a newly added native turn and stays idempotent after reopen`。
+
+夹具步骤：首次由用户显式导入一条外部记录；外部端在同一 native thread 追加一轮；再次通过 `history.native` 获取新的预览并显式 `history.import`；断言第二个 `history.imported` 事件只含新增 assistant 消息，旧消息没有重复；无新增轮次时重复导入不产生第三个事件；增量导入后立即发送，沿原 native thread `resume` 继续同一 Corax session，不新建 thread；模拟该轮已落回 native thread，关闭并重新打开 Runner 后仍从最新 native 头部沿原组 `resume`，不新建 thread。
+
+实际断言：
+
+- 初次导入保存 `head=first`；外部追加后只追加 `head=second` 和 `[{role:"assistant",text:"second"}]`。
+- 增量导入后发送保持原 `sessionId`，调用顺序为 `thread/list`、`thread/read`、`thread/resume`，`threadStarts=0`、`turnStarts=1`；模拟该轮落回 native thread 后，重开仍发现同一 `nativeId` 的 `updatedAt=3`，第二次发送仍保持同一组，`threadStarts=0`、`turnStarts=2`。
+- 无新增轮次的重复导入保持 `history.imported=2`；重开后仅读取 native 预览，不把恢复续聊误算成第三次导入。
+- 导入本身不启动轮次；续聊只复用既有 native thread，不创建新 thread。夹具不调用模型，原生端为固定协议替身。
+
+本证据关闭的是 Runner、SQLite binding、import anchor 和重复导入的受控合同缺口；仍不能替代真实外部 Codex/native runtime 的桌面操作。真实外部端新增消息、压缩/中断边界、错作用域以及专用账户互通仍为 `not_run`，CP10-1 不改判为完整通过。
+
+涉及文件 SHA-256：
+
+```text
+d359102926a44b51556be77d745cc00176fdc4f541fe8f46805b4591ebb1827a  apps/runner/test/current-history.test.ts
+0bee4ef44c0837b5a5a6b13a6278884b781313d78ec8dccfe89bc6f3772c29df  apps/runner/src/server/native-import.ts
+ef9b19361b4f2c2c9282d6c4602ba9955a8e8dd9ae427b0fe275ac57fcca5284  apps/runner/src/codex/native-history.ts
+```
+
+桌面入口补充：
+
+```text
+npm run desktop:smoke -- --history
+```
+
+退出码 0。受控历史窗口完成创建、首次导入、第二次增量、重开、交接和来源面板检查；最终 `gone=true`、`portsClosed=true`、`removed=true`。该窗口使用固定 `scripts/fixtures/native-history-adapter.mjs`，无网络、凭据或模型请求；因此只补充 Corax UI → Runner → SQLite 的受控链路，不改变真实外部 runtime 的 `not_run` 状态。

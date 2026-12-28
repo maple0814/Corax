@@ -1,0 +1,7 @@
+2026-12-27 · CP10-4 F1 工作区来源组合与 history 审计 · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / a505f55 + 未冻结工作树
+
+范围、非目标与验收条件见 [f1-workspace-sources.md](f1-workspace-sources.md)。`context-source-f1.test.ts` 的两个用例在两套隔离 workspace 与 Runner/SQLite 场景中分别验证 `native`、`corax` 续聊合同。规则、标准、已确认 Memory、Skill/MCP、同名文件、工具回执、实现输入摘要和交接内容均按 workspace 隔离；同名文件回执保留字节数和 SHA-256。撤销 A 的 Memory 后，新请求使用变更后的规则且不再注入已撤销记忆；B 的 Memory 仍在其范围内。history fragment 逐项检查 `session.events` provenance、`run` scope、trust、priority 和不持久化正文；native 路径的游标为零且 history 状态为空，Corax 路径游标不回退。`corax` 冷重开沿本地历史继续，原生线程启动计数不增加；冷重开同时核对旧 history 审计与原会话事件不变，并拒绝跨 workspace 打开和撤销。定向测试 **2/2** 通过。
+
+该回归包含在 `npm run quality:check` 的全仓 **1,250/1,250** 测试中。ESLint、Prettier、Rust 格式、Runner/Desktop UI TypeScript、Vite 构建、敏感扫描（**1,535** 个文件，无发现）和 npm audit（**0 vulnerabilities**）均通过。Vite 主块为 958.27 kB，保留超过 500 kB 的体积提醒。没有读取项目 `.env` 或调用 Provider/Codex 模型；本批未运行 `cargo check` 或构建 Tauri 包。
+
+本记录是 Runner/SQLite 受控分项，原生侧和文本服务均为测试替身。它不证明完整桌面 F1、真实 Provider 生成、第二真实工具运行时或人机审批。CP10-4 和 CP10-0 至 CP10-8 完整验收仍为 **0/9**，Corax 1.0 尚未发行。

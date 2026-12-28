@@ -1,0 +1,35 @@
+CP10-7 / 07-A、B、C、E，08-B 局部 · 多文件 F2：同组反馈、版本核验和备份回看
+2026-12-24 13:22 +0800 · macOS 27.0.1 arm64 · Node 24.14.1 · HEAD a505f55 + 未提交工作树，关键文件摘要见末尾。Corax 0.9.0，协议 v1，SQLite v3，Tauri 调试特性 desktop-smoke，中文窗口。开发验证，未发行。
+
+范围：真实 Tauri WebView、Runner、本地 WebSocket、SQLite、设置页备份及第二次冷启动。原生端为固定 stdio 替身（自报 synthetic/0.177.4），只有临时只读线程 main，无真实模型或个人历史。两轮测试由外层固定 Node 进程执行，替身仅在就绪后模拟命令回执；不代表 Agent 修改文件或发起测试。外层不执行模型输出，清空子进程环境，以预置模块字节运行 node --test，逐次校验项目清单、单链接文件、设备、inode 与字节。双版本独立 Git 测试另跑，桌面空项目没有 Git 元数据。
+
+复现：npm run desktop:smoke -- --payment（仅 macOS，4173/4310 空闲；显式入口自动运行两次桌面进程）。
+首次仅同窗和导出检查通过；新增备份后首次接线误把恢复步骤放在 --diagram 分支，--payment 只有第一段退出，未计冷恢复。纠正入口后重新跑两次进程，并单独回归 --diagram。定向 ESLint 初报正则冗余转义，修正后通过。
+第一段 ready → first → second → passed。一个组，一次 session.create，两次显式 turn.send，同一 nativeThread main；无 run.fact / plan.revised。窗口只观察应用消息，未构造 RPC、结果或事件。未保留个人标识、对话正文、绝对路径或源码。
+V1 payment-1：签名、首次通过，重复回调的返回值与预期不符，2 过 1 败，退出 1。测试 #6，图 #9，遗漏意见 #10；20 节点、13 泳道、15 条局部流程边。查看 service.mjs 第 5 行的入账节点 #7，指出遗漏，回填版本、定位与摘要，回填期间未发请求。追加幂等约束，点击发送并收到第二轮 started 后才替换固定服务模块。
+V2 payment-2：三项全过，退出 0。测试 #15，图 #18，认可意见 #19；23 节点、14 泳道、18 条局部流程边。仅服务模块摘要变化；第 4 行新增查询、条件 #8 和早返 #9，否分支入账 #10。核对比较方向、行号、源码与两版独立意见，旧源码按过期拒绝。两版均展示静态证据和测试未验证版本及分支覆盖提示。通知失败异常边、捕获与队列为源码证据，未执行该分支。
+两版各通过界面导出 UML 时序图和业务流程图的 Mermaid、SVG。切版前记录第一批四个文件名，停服后按批次逐项对照预写答案、箭头、标签、边、脱敏与八份回执 SHA-256。此处不重复第三方渲染；独立离线渲染另见 mermaid-offline.txt。
+由设置页手动备份一次，桌面与子进程退出且端口关闭后核对备份回执、摘要、数据库完整性和原库事件前缀。逐项清退受管源文件，项目目录保持同一身份。先登记全新隔离恢复库，仅填充其空文件，不拷贝源库 WAL，不覆盖原库。历史、导出、备份、恢复库按 user_data 保留。
+第二段 payment-replay ready → restart → passed。新桌面、Runner、替身打开恢复库，左侧一组、两条提问及两条回复、两版实现图与各自意见、测试编号及退出码均可回看。按 0027，历史输入在 Corax 本地恢复后仍可继续，输入框保持启用；恢复窗口不触发原生线程、轮次或历史查询，源文件不存在时明确拒绝。仅允许初始化与目录查询；恢复库 19 个事件逐列等于备份，新增 0；没有新导出，原库和备份摘要不变。两次 exit=0，gone/portsClosed/removed 均 true，外层探针清理通过。
+
+回归：npm run desktop:smoke -- --diagram 另跑原单文件三版，ready → first → second → passed，exit=0，gone/portsClosed/removed 均 true。
+node --import tsx --test apps/runner/test/{f2-payment,implementation-diagram,diagram-bindings,diagram-directions}.test.ts：10/10。npm run rust:check 和 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 均通过。
+npm run quality:check：格式、lint、两端类型、构建、扫描、依赖审计通过。541/541，失败、跳过、取消均 0；157 模块，535.95 kB，gzip 168.13 kB。扫描 650 文件无发现，审计 0 漏洞。两窗口调试命令在默认套件之外，未重打发行包。
+未验：专用原生账户冷续及真实写入、编排双实例和重连贯穿、人工核图、系统输入法与读屏、Windows 及双端签名安装升级回退卸载。不能据此判定整个 F2、07-C、08-B 或发行通过。
+
+SHA-256：
+3c4f1c23ae162b405db3fb080cbbef4e720965a4a05b5f57909f9f961af98d1d  scripts/desktop-smoke.ts
+39269553d1dd82c13cbe309a28a551afb18fc5cf4cf7a6c17ef92ed4109748f8  scripts/observation-runner.ts
+3b1ee74b7e8a345999bc47377f24f3b79786afbfa862489f3f09e0317f98abe4  scripts/payment-window.js
+9a5394fc3f3c3807012d96f3ffb1e8ea433da6087317fa95e85f2b0f0fe2bb69  scripts/payment-replay-window.js
+f061b9d4fc933a20914313541885670fbb19093358198da0751f222b306f8865  scripts/fixtures/observation-adapter.mjs
+7cc91c8b5e1f4a4676c0dfa59263f05fb1dadc920d3b1f24a9e8b94a0b121c08  scripts/fixtures/payment-adapter.mjs
+8a45e3f1fba7722bce4b4c8324731742bc3bc2ca32228df6af4dad623cd94816  scripts/fixtures/payment-project.ts
+4e7469dc1deeed303f3b237370a7545f67288fd65b15b952938ca47fd4af76ee  scripts/fixtures/payment-results.ts
+c9d06777bc039528bdaff1e6079278c03312fb0ec2ef502df60f65259e876bdf  scripts/fixtures/payment-recovery.ts
+b755e193adcc04356bed9fb4ed5ddf00d8942753a3e1a09710a35addceb99f43  src-tauri/src/main.rs
+d51fd0d7d40cb886f1cca2cce1abfce3c6b968b5f9f5244dcdb7fe0a52e234c7  src-tauri/src/desktop_smoke.rs
+91503eca8f4e48ecb4f016a8bb956e05b6cce00b7a57df09b0e7ea85f7d438bd  apps/runner/test/f2-payment.test.ts
+f71e1b7d46ced33d252eeac69920a08649f741b9a9dfc27f72ee421929eeb73f  apps/runner/test/fixtures/payment-files.ts
+5141d85f91ab949ba903e1137ce1e6ce7c66e4232fdf3c02c52b084df32ac101  apps/runner/test/fixtures/payment-expectations.ts
+42cdb9d2221f99bc8586c2fbbe6175af06e64d58a63fd511d9bd15b3207b8b97  apps/runner/test/fixtures/diagram-reopen.ts

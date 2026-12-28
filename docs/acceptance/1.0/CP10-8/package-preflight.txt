@@ -1,0 +1,49 @@
+2026-12-27 · CP10-8 · macOS arm64 package asset preflight · development package
+
+命令：
+
+```text
+npm run tauri:build
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Corax.app
+```
+
+结果：`npm run tauri:build` 退出 0，生成 `Corax.app`（约 130.02 MiB）。打包流程在签名之前写入
+`Contents/Resources/asset-manifest.json`，登记 11 项资产；主程序
+`Contents/MacOS/corax-desktop` 标记为 `pre-sign`，其余 runtime 和 `Info.plist`
+资产按字节数与 SHA-256 校验。签名后再次读取清单并以 `post-sign` 阶段复核，随后
+`codesign --verify --deep --strict --verbose=2` 返回 `valid on disk` 和
+`satisfies its Designated Requirement`。
+
+离线合同回归：
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/package-preflight.test.ts
+```
+
+结果：**6/6** 通过。除了 macOS/Windows 资产集合、缺失/篡改和版本错配外，
+测试还锁定了 `preSignAssets` 不在清单中的 `package_manifest_pre_sign_asset_missing`
+、required assets 之外的 `package_manifest_unexpected_asset` 以及非法 `schemaVersion` 的
+`package_manifest_invalid`；post-sign 阶段仍会复核普通 runtime/license 资产，只有主 Mach-O 的
+`pre-sign` 摘要豁免。测试没有启动 Tauri、读取
+`.env` 或访问网络。
+
+清单摘要：
+
+```text
+manifest: Contents/Resources/asset-manifest.json
+assets: 11
+pre-sign: Contents/MacOS/corax-desktop
+root-level asset-manifest.json: absent
+package .env / .env.* files: 0
+```
+
+本证据只证明当前 macOS arm64 未冻结开发包的静态资产完整性和签名时序；不证明
+Windows 实机、正式签名/公证、安装升级回退卸载、冻结候选或 1.0 正式发行。该批
+没有读取或调用 `.env` 三模型。
+
+涉及文件 SHA-256：
+
+```text
+d0af80243d52f9c89ebe9663a8032ea62a248d9edb580316c86e4a2a5e04fece  apps/runner/test/package-preflight.test.ts
+bec9f94b47e8dfa904509726ee197619d110ba54ca0afbe39b864aad56b616da  scripts/package-preflight.ts
+```

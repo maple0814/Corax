@@ -1,0 +1,180 @@
+.provider-panel fieldset,
+.provider-panel label,
+.provider-form,
+.provider-panel article,
+.provider-role {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 9px;
+  margin: 0;
+}
+.provider-panel fieldset {
+  padding: 0;
+  border: 0;
+  gap: 16px;
+}
+.provider-panel article,
+.provider-form {
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-surface-raised);
+}
+.provider-panel article .provider-form {
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+}
+.provider-panel label,
+.provider-panel summary {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+.provider-panel label {
+  gap: 6px;
+}
+.provider-panel p,
+.provider-panel summary span,
+.provider-panel ul {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--color-muted);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.provider-panel summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.provider-panel summary span {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.provider-panel ul {
+  list-style: none;
+  padding: 8px 0 0;
+  max-height: 148px;
+  overflow: auto;
+  font-family: var(--font-mono);
+}
+.provider-panel .provider-address {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.provider-panel input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  font: inherit;
+  font-weight: 400;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  text-overflow: ellipsis;
+}
+
+.provider-panel input:focus {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 1px;
+}
+.provider-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.provider-panel button:not(.ui-select) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  justify-self: start;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 7px 11px;
+  background: transparent;
+  color: var(--color-ink-soft);
+  font-size: 12px;
+  cursor: pointer;
+}
+.provider-panel button:not(.ui-select):hover:enabled {
+  border-color: var(--color-accent);
+  color: var(--color-ink);
+  background: var(--color-surface-active);
+}
+.provider-panel button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.provider-panel .provider-primary,
+.provider-panel .provider-primary:hover:enabled {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border-color: var(--color-accent);
+}
+.provider-panel .provider-add {
+  min-height: 36px;
+}
+.provider-panel [role="alert"],
+.provider-panel .provider-danger {
+  color: var(--color-danger);
+}
+.provider-panel [role="status"] {
+  color: var(--color-accent);
+}
+#roles fieldset {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: var(--panel-shadow);
+  gap: 0;
+  container-type: inline-size;
+}
+#roles fieldset > [role] {
+  padding: 10px 16px;
+}
+.provider-role {
+  grid-template-columns: minmax(0, 1fr) minmax(175px, 31%);
+  gap: 24px;
+  align-items: center;
+  padding: 16px;
+}
+.provider-role + .provider-role {
+  border-top: 1px solid var(--color-border);
+}
+.provider-role label {
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+.role-selection {
+  position: relative;
+}
+.role-selection .ui-select {
+  width: 100%;
+}
+@container (max-width: 540px) {
+  .provider-role {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+.composer-routing {
+  margin: 0 0 6px;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--color-muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.settings-workspace-error {
+  font-size: 12px;
+  color: var(--color-danger);
+}

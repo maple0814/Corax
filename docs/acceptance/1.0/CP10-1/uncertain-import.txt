@@ -1,0 +1,14 @@
+2026-12-24 · Corax 0.9.0 / a505f55 + 未提交工作树 · macOS arm64 / Node 24.14.1 / 协议 v1 / SQLite v3
+01-A/B/C/E · 未确认发送、同组显式同步和新请求，隔离替身通过。真实原生持久化仍 blocked。
+node --import tsx --test apps/runner/test/uncertain-import.test.ts
+真实 SessionService、NativeHistory 和临时 SQLite；模拟 Codex 0.177.4 在同一线程写入一问一答后，启动响应和通知均丢失。无网络、个人历史或真实模型调用。
+首次 1/1。严格类型检查另报测试局部变量类型推断及空数组断言缩窄错误；改用 CoraxEvent[] 和长度断言后 1/1，typecheck:runner 通过。
+结果：消息保留 turn_start_uncertain。两次关闭重开，打开和同号查回执均无原生请求。同号异文 request_id_conflict；新消息首次遇 native_diverged 不派发。两次按原组核对并确认同步，仅首次增加一条 history.imported，头从 prior 推进到 turn-1。合计 1 组、1 条本地 message.created、2 条 history.imported（含首导），未补造 turn.started。原生片段与本地意图即使正文一致也不能证明同一消息 ID，旧回执继续 turn_state_unknown。
+同步后显式发送新消息，thread/resume 一次，新增一次实际替身派发，第二次同号返回 turn-2，旧号不派发。全程 thread/start 0、turn/start 2（含丢回执的首轮）。退出清理临时目录。该验证不主张两份相同正文能合并成一条可确认的用户消息。
+关联：current-history.txt、native-prefix.txt、CP10-5/parent-instance.txt。
+
+SHA-256：
+4da14bdd3862702aa778bfa495469f6656f39db38afc1fe4d9c30d709c3d4a2e  apps/runner/test/uncertain-import.test.ts
+a9b27013a76297fb4b904a9c723362f8d1dff1f26dcce2fe4943e4bdb8f51433  apps/runner/src/server/native-import.ts
+974a4673769296614c5ddb5013d0355b4d667dd50c13eb20fd33377a33ad7de0  apps/runner/src/server/continuity.ts
+6444f80bde2f379fb858cf9640608a7bdf80b9d973e83efe22e87ca6b655e7e6  apps/runner/src/persistence/agent-bindings.ts

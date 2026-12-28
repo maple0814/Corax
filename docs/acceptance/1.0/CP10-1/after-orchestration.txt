@@ -1,0 +1,36 @@
+2026-12-23 · 01-B/C/D/E, 03-B/D, 08-A/B · 开发子项
+macOS 27.0.1 (26A434) arm64 / Node 24.14.1 / Corax 0.9.0 development / 协议 v1 / SQLite v3。模拟 Codex 0.177.4；本组不连接真实模型，不读取个人原生历史。
+HEAD a505f55b9eb64ecc4c50b447eab878bd9af22c4d，原工作树继续开发；归档前 git status --short -uall：79 个跟踪项、185 个未跟踪项。下列摘要只标识本组输入和开发包。
+
+1. node --import tsx --test apps/runner/test/after-orchestration.test.ts
+首次 0/5。已有持久化逻辑会在主 Agent 的 bound 事件推进原生头，但聊天启动只查聊天轮次。旧执行通知或旧 RPC 回执可以认领下一条用户消息；主执行启动未知时，迟到通知可以生成伪聊天。修复后 5/5。临时真实 SQLite + SessionService + 模拟执行器，两次主执行后接独立执行，验证热续聊和冷重开。打开时零恢复，追问恢复到第二个主步骤。先前主任务 ID 不被接受；另一个线程的同号轮次不阻断本线程新回执。未知结果不自动重发，旧文本不能进入聊天。重复请求及再次冷重开只得到同一份回执。
+2. node --import tsx --test apps/runner/test/{after-orchestration,late-send,session-continuity,send-receipts,runner-late-results,dispatch-recovery,executor-identity,thread-ownership,native-history,resume-isolation,server.lifecycle}.test.ts
+98/98，跳过 0。包括恢复前后尾部相同、中间条目被裁掉/替换/重排/改变终态或保持一致的五种情况。前四种以 native_diverged 拒绝，不登记旧轮次；一致才登记。与全量测试有重叠。
+3. npm run desktop:smoke -- --history
+真实 macOS 调试窗口 + 模拟 stdio 与内存文本提供方。导入后、正常启动回执之前注入旧轮次的启动、文本和终态。仅新轮次被计为追问，界面与消息增量无迟到旧回答，后续交接与交回流程通过。进程、端口与目录核验通过。
+4. npm run desktop:smoke -- --continuity
+保留失败顺序：timeout_before_ready 两次；增加定时器兜底与启动阶段标识后 timeout_gap；把合成第四段消息前的等待从 600 ms 增至 3500 ms 后 timeout_stop_request。未断言已确定全部超时的根因。最终探针通过 DOM 与旁路事件唤醒并保留有界计时，连续两次通过。没有放宽中断等待的 900 ms、禁止排队、单组/单线程/三轮、断线补帧、坏游标拒绝及三终态断言。所有六次均核验退出、进程组消失、端口关闭与临时目录移除。
+5. npm run quality:check / npm run rust:check / git diff --check
+343/343，跳过 0；lint、格式、双端类型、Vite 115 模块、敏感扫描 418 文件、依赖审计 0、离线 Rust 检查通过。全量验证后仅调整调试窗口夹具和文档；夹具另跑 ESLint、Prettier 与上述连续两次窗口验证。
+6. npm run tauri:build / codesign --verify --deep --strict
+macOS app 129.62 MiB，arm64，ad hoc 校验通过。12 个包内文件中未检出选定的 12 个探针标记（上次 11 项另加 STALE_ANSWER）。仅验证开发构建，未在此包上运行真实持久化账号、跨运行时或双平台发行流程。调试窗口脚本不进入发行包。
+
+范围：不将模拟重开、合成通知或窗口结果认定为原生持久化、真实工具归属、外部客户端兼容或 Windows 验收。01-C、01-F、02-B/C 和 08-C 的外部条件仍需满足。
+SHA-256:
+35d7dc4db497298926067ea1db72806e7f464c9fdc481f6cb9478424dfc3c914  apps/runner/src/codex/app-server.ts
+34f7d518c9587646d4042ca62c207c2416e9d6daa2dea522f894a8c6225b4103  apps/runner/src/codex/thread-ownership.ts
+9d3116bb35ce7670f73cd9a0618f4bc75e43214544ad2da7d4ee1d2492f7eae6  apps/runner/src/codex/native-history.ts
+b1cc06f26da5052ac36c374f0b5dec3298ea61edbb46f6dad1051bbd1f1620c6  apps/runner/src/server/session-service.ts
+6d56fa64d7d5f62f3fbfeecaac5beb7f26332e3c8e6934e6aa0669cc0c0b2dac  apps/runner/src/server/turn-service.ts
+a3c5bf5b23f399ab0c67ae76935d5d8f990182c7a08194f2e9f8216cbe3e9bb3  apps/runner/src/server/turn-start.ts
+e8ea3f53a1a8bafc8606b6b0e18b374599cba1d21dd0a79d36d0acd80e5162ea  apps/runner/src/persistence/agent-bindings.ts
+b89165ae3a9e33045a23c909d703ecf57f7d6ff4af48a6a71adca264a2cca5e8  apps/runner/test/fixtures/continuity.ts
+4239a6f23d7d6ae3b7ca003e857d68c7c873b349a95ba9f8825843111055061b  apps/runner/test/after-orchestration.test.ts
+3ef16b6b1fb6a7d57e69d692af967394fa8720a3b3ce2a75bc15ae055ca88010  apps/runner/test/native-history.test.ts
+ad757eecaf9e914500863f1964bec5bbfe60dc16bcd876d96f1df71dcee9b153  scripts/fixtures/native-history-adapter.mjs
+5dff097a1c2107bb35e71678fd2f3d0914a0902fb010279fed2a662cbf7a1275  scripts/native-history-window.js
+e6ab7e9a6bfcc0dcc9bd7e23c75cea7060f6297fbf4cb1c16894ab28405182a7  scripts/fixtures/observation-adapter.mjs
+a926702ae20491c9a5b4462fef0b6f90484d14a1c5a60cbe02c8dba1d97d2bdd  scripts/continuity-window.js
+55c4a2c8e99e4d51682c4996ffdbbbef0e646609b66a85a6de3a48ab1c7ff1d1  docs/decisions/0025-workbench-boundaries.md
+b3a19d591ec37636ce4cbdd8c31b4d400f2b0a6b66ba897858c716bdd186628c  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+7e2e54200f0754151b1b1ac4a622765e53a768015eb47f503e0ceb31ecf44dd6  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

@@ -1,0 +1,24 @@
+2026-12-24 · 03-B、05-B、06-C、08-A～D · macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+08-A 本次开发验证 fail。实机第五轮未取得完成回执。未冻结发行候选。构建前 git diff --shortstat：108 文件，9431 增、4391 删；另有 566 个未跟踪文件。
+
+npm run quality:check → exit 0。666/666，失败、取消、跳过、待办均 0，38.357240959 秒。ESLint、Prettier、Rust 格式、两套 TypeScript、桌面构建、敏感扫描（799 个文件）和依赖审计通过，0 漏洞。主包 562.19 kB / gzip 177.00 kB，保留超过 500 kB 的提示。npm run rust:check → exit 0（离线）。
+npm run desktop:smoke -- --diagram 和 npm run desktop:smoke -- --continuity → 均 exit 0。调试窗口、模拟适配器；双语失败定位、追问与实例，重启续聊及两组 320 → 768 → 1440。两次 gone/portsClosed/removed=true。
+npm run codex:smoke -- --workspace . → exit 0。真实临时同线程双轮，脚本检查两轮增量及标记。此次不据此确认持久恢复或官方客户端可见。
+npm run tauri:build → exit 0。Corax.app 132796 KiB；codesign --verify --deep --strict --verbose=2 通过。Signature=adhoc、TeamIdentifier=not set，无分发签名或公证结论。
+npm run desktop:runtime -- --lifecycle → exit 0。两项目、4 次启动，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。
+npm run desktop:runtime → exit 1，独立场景，实际临时 Codex，未重发。实测脚本 SHA-256 da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a。前两轮完成且有增量；内建 review、卸载、编排、单文件及依赖边界、审阅和启动前空目录检查通过。创建 greeting.txt，内容去除首尾空白为 HELLO；独立校验值与实读文件一致，工作流完成、主 Agent 评估可用、报告导出通过（report=true）。二次启动拒绝、提取验证候选、删除候选、提出并确认项目记忆后，新会话发送命令已返回。原脚本第 600 行等待 turn.completed，90 秒超时（第 55 行），异常汇总退出。只匹配完成事件，无法回推是否有失败、中断或无终态，不能推断记忆未注入或服务故障。未执行记忆值核对、撤销、备份、隔离恢复、第二项目及重启后的工作流与评估回放断言。生命周期专项不能冲抵这些缺口。
+
+复验工具修正（包外）：五轮分别关联发送后同会话同轮首个终态，区分失败、中断和等待超时，已知错误码限白名单。node_modules/.bin/tsx --test apps/runner/test/runtime-turn.test.ts → 7/7，模拟回执。修正后 npm run quality:check → exit 0，673/673（38.933339166 秒，跳过 0），敏感扫描 801 文件，审计 0 漏洞。此时 108 文件，9466 增、4453 删，另有 568 个未跟踪文件（归档前）。未重新打包或复跑真实场景。不可用离线通过改判本包或旧包故障。
+
+其余缺口：专用原生数据域、官方客户端互通观察、原生改已有文件与审批、第二实际工具运行时、03-A 受审新建九格、多实例实机干预、F2 同窗人工核图、Windows 及双平台发行签名、安装升级回退卸载。
+
+SHA-256（验收脚本为修正后版本，实测脚本摘要见上）：
+6463d7bf91649f0dbde44ad447e8a87bd50bb7884f91dc307f495adbce0a7a80  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+6088857d0b9c9887ab7df9077bf934615ba14dc31fa8ded9bc25d7f47163d08b  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+a8748cc373aedb5bd1c891f3f902aa3abba7943b6c3524918de897e462c4b08d  apps/desktop-ui/dist/assets/index-CE33MOba.js
+673bef655186a45d4a242e818e7fd987636b888c8df921ae6b8d47501a1232cb  apps/desktop-ui/dist/assets/index-bZcV0vcI.css
+1c9727f687b4345d759277bf65d6ed69ff228a3e1f4184aec5dd2988cbaf7945  scripts/codex-smoke.ts
+73be5750b037e1ff6c2665a83076fcfefbf67032b632711aa45aee9b1111205e  scripts/desktop-runtime.ts
+e651a67268383eeb2c269f750edafd9c1baa8cee78de49938429da9c799a4cab  scripts/fixtures/runtime-turn.ts
+1cb751ecbf4a71aaa13d7cc3ed8750af5de2ec585ddc30904e41c92722c24647  apps/runner/test/runtime-turn.test.ts
+8022b5eff81e873172ec49c77eca53ce89660e567236147faeee4dd72f661f4d  docs/acceptance/1.0/CP10-3/execution-failure.txt

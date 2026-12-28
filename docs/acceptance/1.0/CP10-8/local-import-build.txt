@@ -1,0 +1,14 @@
+2026-12-25 · CP10-8 · macOS 27.0.1 arm64 / Node v24.14.1 / a505f55 + 当前工作树 / Corax 0.9.0
+范围：校验 0027 桌面文案、统一模型与显式导入后的本地续聊，复核调试窗口及开发包。无发行、安装、迁移或额外工作区授权。要求质量检查、Rust、标准双轮、构建、包签名和两项目无业务轮生命周期分别留证。
+
+npm run quality:check 退出 0：lint、格式、全仓用例（失败、取消、跳过、待定均为 0）、Runner 与桌面类型检查、Vite 构建、敏感扫描 1074 文件无发现，npm audit 零漏洞。Vite 仍提示主块 898.76 kB，gzip 293.02 kB。npm run rust:check 与 git diff --check 通过。
+npm run codex:smoke -- --workspace . 退出 0：真实 Codex app-server，stdio，同一线程 2 轮，deltaCounts=[6,6]，streamedTextValidated=true，stderr=empty。不是 API 交接或真实编排测试。
+npm run tauri:build 退出 0：macOS Corax.app 129.95 MiB。codesign --verify --deep --strict --verbose=2 通过；Signature=adhoc，TeamIdentifier 未配置。CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime -- --lifecycle 退出 0：两项目共四次启动，policyRestored、crashReclaimed、shutdown 均为 true，unknownRetained=2、turns=0。前次包内五轮证据单列，本包未重跑业务五轮。
+
+SHA-256：
+47a70ccb00112473b905796ee377cf30fb19e78b84432bf86ddae2e787563e0c  Corax.app/Contents/MacOS/corax-desktop
+19db1f4df20edd299f6cae48335707d9a4aa4626b75ca87ce9debe23f11c2cd2  Corax.app/Contents/Resources/runtime/runner.mjs
+02e1522dc5aab510af1ee05ce608ffe06d570ff038fbc740452c20fa59151025  apps/desktop-ui/dist/assets/index-Cn3OI2LS.js
+cdc0e65dca2875c9b961393ce20daa14da9406d828b89be70c6075ad4919a187  ../CP10-1/local-import-window.txt
+
+开发验证通过，08-A 未整体通过。真实原生写入和审批矩阵、第二真实工具运行时、完整 F2/F3、当前前台样本、人工核图、Windows、正式分发签名、公证及安装升级回退卸载尚未齐备。不能据此发布 1.0。

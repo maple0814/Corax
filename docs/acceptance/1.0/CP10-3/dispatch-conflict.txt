@@ -1,0 +1,14 @@
+2026-12-24 · 03-C、06-B/C · macOS arm64 / 0.9.0 / a505f55 + 工作树 / Node 24.14.1 / v1 / SQLite v3
+范围：真实 Runner、WebSocket、临时库和工作区、共享调度器及独占文件代理，主线程和独立执行者由模拟 Codex 0.177.4 提供。仅在隔离夹具中创建测试文件、目录和失效链接，未使用个人资产或原生写权限。
+node --import tsx --test apps/runner/test/dispatch-conflict.test.ts：最初 1/6。两组竞争同一名时第二组也调用候选；多文件步骤的后一个目标已有文件、已是目录、已是失效链接，或候选即将返回时被占用，均发现先创建了第一个文件。执行时输入改变原本已正确拦截。
+修复后连同 execution.test.ts 15/15。每次取得调度名额后检查全步骤新建目标，候选返回并重新核实输入后再查一次。相同目标分别批准、并发启动，第二组在第一组释放前只有 started，释放后为 started → failed → failed；只有第一组调用一次、独占创建一次，失败组终图 target_exists，产物为空。多文件的已知冲突零调用；迟到冲突及输入更改各调用一次，分别为 target_exists、input_changed。失败场景均零 intent、零新文件、零重试，原有内容和链接保留。逐组复查 run.start、attempt.retry 拒绝，不增加原生聊天轮次。最终独占打开及崩溃现场保留仍生效；不保证多文件事务或 Windows 上的目录竞态。
+增加批准后撤销独立生成、撤销主线程生成、拒绝后再批准、错摘要、篡改获批路径为父目录五例。两次启动及定向重试均被拒，无 run、候选、原生回退或写入。输入变化实测是派发后的版本更换，不声称批准时读取了正文。设置仍对下一次编排生效。
+定向：node --import tsx --test apps/runner/test/{execution,executor-identity,executor-choice,dispatch-conflict,dispatch-recovery,dispatch-crash,workflow-projection,workflow-overlap,workflow-history}.test.ts apps/desktop-ui/test/{workflow-retry,run-ownership,workflow-followup}.test.ts，96/96 通过（含新增 11 项）。含旧修订、依赖环、改派和模拟数据域变化。两套语言静态渲染 Workflow：使用 retryFixture 的失败节点逐项替换 target_exists、input_changed、executor_unknown，TSX_TSCONFIG_PATH=apps/desktop-ui/tsconfig.json node --import tsx 与 renderToStaticMarkup 校验六处 role=alert 内容，无裸错误码。该项为组件渲染，不是实机走查。
+全量 npm run quality:check 595/595，零失败、取消、跳过；两套 Rust 检查、git diff --check 通过。仅计本机模拟执行器子集；实机权限变化、跨运行时和双平台仍单列。
+SHA-256：
+124e0be38a9121083772262ba8d7e92267e8507c816651e707b609fe7082a01b  apps/runner/src/workspace/approved-files.ts
+c380c1de33631e12833eeae090cb4c06aad5cb70778d5af55fff3bbbf1ec74c8  apps/runner/src/orchestration/execution.ts
+4166a58a2769854f52659e14b3bbb18b7a9953072e9cc039344018dbfd0c03bd  apps/runner/test/dispatch-conflict.test.ts
+5bb010afc207be04634ea847f16d4fb49192e6891080b90b939fe16119293a41  apps/desktop-ui/src/features/plan/Workflow.tsx
+13afc0ea65304ccb0e9376edd17faaf00165051e9bb41339afe21deaeb057d6d  apps/desktop-ui/src/features/workbench/workflow-attempts.ts
+e06abe65bd125831b1242548737d48e4dbbf5fb9eaf0136580964933c2cf2206  apps/desktop-ui/src/features/workbench/strings.ts

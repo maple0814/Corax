@@ -1,0 +1,7 @@
+2026-12-27 · macOS signing identity 参数边界与开发门禁复验
+
+`scripts/package-desktop.ts` 现在无论是否设置 `APPLE_SIGNING_IDENTITY` 都执行一次 `codesign --force --sign`：设置值经过 trim 后作为单个 argv 传入；未设置或空白值继续使用 `-`，保持 ad-hoc 开发包行为。签名后仍执行 `codesign --verify --deep --strict` 和 package manifest post-sign 校验。
+
+新增纯函数回归覆盖未设置、空白、带空格和包含空格的 Developer ID 字符串，定向 package-preflight 集合 **5/5** 通过。Runner TypeScript、Prettier 和完整 `npm run quality:check` 通过；完整门禁为 **1,207/1,207**，敏感扫描 1,468 个文件无发现，npm audit 0 vulnerabilities。
+
+本证据只修复本地打包脚本的 identity 参数传递，并未使用真实 Developer ID 证书，也未完成 Team ID、正式签名、公证、Windows 或安装生命周期验收。设置了不可用或不匹配的 identity 时，打包会在 codesign 阶段失败，保持 fail closed。

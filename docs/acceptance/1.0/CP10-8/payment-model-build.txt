@@ -1,0 +1,21 @@
+2026-12-26 · 0083 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+08-A/B/D · 支付样例换模型与本地重开。专项与全仓用例重叠，不相加。
+
+../CP10-1/payment-model-resume.txt：首次 --payment-resume 在跨进程比较源码处超时，按 0025 改验 diff_unavailable 与静态节点。最终 --payment-resume 和 --payment 依次通过；同连接两种原生替身模型，原库和备份各重开一次。两个退出故障回归通过。调试桌面窗口使用专用验收入口，未在本包执行这两种业务场景。
+
+npm run quality:check 退出 0，1065/1065，失败、取消、跳过、待定均为 0，含两项 payment never restarts。lint、格式、两端类型、生产构建、敏感扫描（当时 1273 个文件）和 npm audit（0 漏洞）通过。主块 924.49 kB / gzip 301.57 kB，仍有超过 500 kB 的提示。npm run rust:check 离线退出 0。
+npm run tauri:build 退出 0，Corax.app 129.98 MiB。codesign --verify --deep --strict --verbose=2、codesign -dv --verbose=4、du -sk 均退出 0，ai.corax.desktop，arm64，Signature=adhoc，TeamIdentifier=not set，133052 KiB。开发包可被后续构建覆盖。
+npm run desktop:runtime -- --lifecycle 退出 0：version=0.9.0，两项目四次启动，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。未计活动业务轮崩溃。
+
+macOS 控制台 CGSSessionScreenIsLocked=Yes，未执行 --observation，未计前台时延。未运行 npm run codex:smoke -- --workspace .，此前 0075 真实临时双轮不作本包证据。未重试已停的真实受审新建矩阵和一次性握手。专用账户、原生修改已有文件、拒绝/取消/过期/重复答复、第二真实工具运行时、完整 F1/F2/F3、独立人工核图与系统辅助技术、Windows WebView2 和 Job Object、同一冻结候选及签名公证、安装升级卸载回退等门禁未齐。未正式发行。
+
+SHA-256（合并工作树当次快照；/tmp 为本机日志，包内主程序指纹不代表整包）：
+a90662863bbfb4f7d8bd2f97a7892fab02e97cf855c8a64678a675d64cb61d3e  /tmp/corax-0083-quality.log
+748993b95cf0623bc10bfbf7cebd7350e4bed205dd5f5ffd6a304a2d9a508021  /tmp/corax-0083-rust.log
+9e1596a983e3310205deb5b06ef2e2f50b7d8d1108bbf95671e819cb7f0a82a2  /tmp/corax-0083-build.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0083-verify.log
+c41d0d974a82e6d9b296f3668f800111675cc59a602ad510f8128da273e6b139  /tmp/corax-0083-sign.log
+89296d33ab1570c54a6254abb67a62cb97b5443e6dd11bb1dfb63aaf420b97c5  /tmp/corax-0083-size.log
+0ab30551a1da4478d98cf38fbc2c1c8769602300f7db41812372bbafe91f32ba  /tmp/corax-0083-runtime.log
+b2f72a0d5fbffa0eb1e7295a3cb42c7cf50f6fb04199b71e3189f74ea28e6997  docs/acceptance/1.0/CP10-1/payment-model-resume.txt
+7b7a2d63ff9409693562b339950c77bddb6b16b116e5cb65dded8c1a46f5cc4d  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop

@@ -1,0 +1,14 @@
+2026-12-24 · 02-C/D · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+node --import tsx --test apps/desktop-ui/test/{restore-selection,conversation-reducer,composer-agent,handoff-decision}.test.ts apps/runner/test/provider-handoff.test.ts  31/31，取消、跳过与失败均 0。包含授权历史、离线与中断回切及重新确认。npm run typecheck:ui 无该脚本，实际 npm run typecheck:desktop-ui 与定向 ESLint 通过。全量 488/488；窗口另跑，不计作单元测试。
+npm run desktop:smoke -- --history  第一次新增场景 timeout_before_passed，无更细定位。将连续两次预览按对象区分、等待各自决定结束并限制等待时间，旧行为复现 draft_first_retry_return_thread_rebuilt_closed。修复后退出 0，ready → first → second → restart → handoff → panels → sources → preferences → passed。三次均 exit 0、gone/portsClosed/removed 为 true；前两次探针外层命令退出 1。
+新增场景：调试 WebView 内挂载真实 useRunnerConversation，私有内存客户端模拟命令，非第二条 WebSocket。新组先返回唯一组和逻辑线程，首次发送明确 model_not_available；原文、chosen / high 保留，发送计数仍 1。用户再次发送，同组同文同手选，使用不同消息号，累计一个创建、两个发送，接受后手选和草稿清空。未提交的文本服务选择离开再回、原组逻辑线程替换后均不复活。重建、关闭事件分别使两份预览失效，事后提交旧确认无授权结果，主 Agent 回到 Codex，无额外发送。外层真实回环连接命令数不增。
+原有窗口回归：两组导入、模拟文本交接取消/离线/重选与切回、迟到的模型状态、五组离线表单均通过。npm run desktop:smoke -- --continuity  退出 0，三轮、同组停止后追问、重连三页回放、320/768/1440 中英文两组；gone/portsClosed/removed 均 true。两个窗口均使用固定原生替身。未测试真实第二工具运行时、真实服务端选模、持久账户或 Windows。
+SHA-256：
+696a630a0ed4f413a6c3ed86b476d70e9dd34663f6ea98b43c48ac91a7fbce03  apps/desktop-ui/src/app/use-conversation.ts
+1b3f78c97749033839f18fb694bfe67d3bd5ff6dd0ef7f7ba13dc3af924e9124  apps/desktop-ui/src/features/workbench/draft-binding.ts
+662265efcc2149c9b849ded594236e2a9c1da9ebc9cd235ba9c3a581b71c8552  apps/desktop-ui/src/features/workbench/use-thread-model.ts
+522ee08fcab5ea794b7dc21951d97e16c3017398497a5c745fae741d654be962  apps/desktop-ui/src/features/workbench/MainAgent.tsx
+4dee6beb4017293226fe5731dcf6c50c7a4a3e0b4df704bb51649e811dfd5304  apps/desktop-ui/src/features/workbench/handoff-decision.ts
+3cd5a019a434da9d02c294c7043827cc153d69687940fe1942f20b62bf30c8ee  apps/desktop-ui/test/draft-binding-window.ts
+8402a5971aa520d655467c289e46066b14b34da5205d8a067e7d185514e882ca  apps/desktop-ui/test/model-reconnect-window.ts
+3a237326dec7c74e9a3ea8d68b2fe5ee864aa9f5a5d2efd36f22a7e1cb55f1a2  scripts/native-history-window.js

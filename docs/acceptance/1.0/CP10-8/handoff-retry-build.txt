@@ -1,0 +1,8 @@
+2026-12-24 · 02-C、08-A～D · 0.9.0 / a505f55 + 工作树 / macOS arm64 / Node 24.14.1 / v1 / SQLite v3
+交接重试修复后 npm run quality:check 584/584。关联测试、压缩回归及桌面历史窗口详见 CP10-2/handoff-retry.txt。npm run rust:check、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke、npm run tauri:build、codesign --verify --deep --strict --verbose=2 通过。Corax.app 132784 KiB（du -sk），Signature=adhoc，TeamIdentifier=not set。包内 Runner 摘要较此前 recovery-matrix-build.txt 已变化，包含 handoff:v2。
+npm run desktop:runtime -- --lifecycle 退出 0：{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+包内仅生命周期验证。本轮未使用真实账户，真实临时双轮上次 httpConnectionFailed 仍无新通过证据。未验证第二工具运行时、Windows、正式签名和安装升级回退卸载。
+SHA-256：
+5936fa7f27656d1a4b1496779a279792d9ff5f0417468f9d7e212de6050f5fb4  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+238e127c297ede94b4f48d724fd3ffef82d54b2f4add7d48f127da4e86b9fa9a  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+5c2d4ea5322c19a1841e408e2b666cc2f8d713eb4b16e6f6b746620666e69939  docs/acceptance/1.0/CP10-2/handoff-retry.txt

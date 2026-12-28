@@ -1,0 +1,15 @@
+2026-12-24 · 07-A/E、08-A～D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+未冻结开发快照。git diff --shortstat 已跟踪 99 文件、7607 增、4021 删，不含未跟踪。图形专项初测 5/7，修复后含独立 SVG 渲染的 11/11 通过。macOS 三版图窗口 npm run desktop:smoke -- --diagram 退出 0；模拟原生端。历史和续聊窗口见此前 native-scope-build.txt，非本次图修订后的重跑。
+npm run quality:check 退出 0。502/502，失败、取消、跳过均 0。实际运行 caller 重名、深层跳转、错误方向与样式、固定导出、独立 Git 两版、同名项目、冷恢复和索引核对。两组各 32 个运行、256/194 次尝试，峰值 3/2/1，槽位占用归零且可再用。lint、格式、Runner 与桌面类型检查、构建通过。Vite 150 模块，主脚本 523.48 kB、gzip 164.21 kB，超过 500 kB 的拆分提示仍在。扫描 587 文件无发现，依赖审计 0 漏洞。
+npm run rust:check 和 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 均退出 0。npm run codex:smoke -- --workspace . 退出 0；真实临时 app-server stdio 两轮，各 7 段，正文校验通过，stderr 空。
+npm run tauri:build 退出 0；macOS arm64 129.68 MiB。codesign --verify --deep --strict --verbose=2 通过，codesign -dv 为 adhoc，TeamIdentifier 未设置。包内 12 常规文件原始字节未检出 native-scope-build.txt 所述 52 个标记与以下 7 个标记：
+diagram_caller_lanes;arrow_crosses_node;unattached_endpoint;offline_renderer_unavailable_or_failed;svg-connections.ts;wrong_error_style;diagram-directions.test.ts
+npm run desktop:runtime -- --lifecycle 退出 0。包内 2 项目、4 次启动、策略恢复、受管崩溃回收、2 次未知项保留、关停通过；0 轮对话。本包未重跑五轮。
+未验齐：专用原生账户持久历史与 CLI 和客户端，原生写入审批、第二真实工具运行时、工具式委派及写入者矩阵，真实嵌套实例和前台时延，完整 F2 单窗口及人工独立核验，第三方 Mermaid 渲染、系统输入法和读屏、Windows、双平台正式签名及安装升级回退卸载 S0–S4。非正式发行结论。
+SHA-256：
+f262c22a8bc2fb57ef3881cdfa4dcd4390336c9effd753165810c6c9a719dbd3  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+7c0a0e48b85d865ca6fbabf3ad2d31300f74415318cbfd77207a0f99d31bc077  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+333fd8a19f194c792c3c99975088c756df0178477314e5ddeb58e5fbfa57b7e6  docs/acceptance/1.0/CP10-7/diagram-directions.txt
+5916364c52e57b72cbf77f7009f392c727b71843b4d5c3536573b43a970c9d79  docs/acceptance/1.0/CP10-1/native-scope.txt
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts

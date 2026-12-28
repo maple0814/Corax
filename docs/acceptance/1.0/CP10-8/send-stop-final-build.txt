@@ -1,0 +1,21 @@
+2026-12-25 · CP10-2、08-A · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / a505f55 + 工作树
+
+本轮修正“启动已确认且正在请求中断时，迟到 turn.send 回执覆盖当前轮次”的桌面状态边界。明确拒绝、结果未知、传输失败、错轮成功和匹配成功五类回执均保持原组、原线程、原轮次及 interrupt_requested；原轮 turn.interrupted 后可在同组发送下一轮。新增 apps/desktop-ui/test/send-stop-receipts.test.ts，6/6 通过；未增加协议字段、原生权限、持久化或自动重试。
+
+node --import tsx --test apps/desktop-ui/test/send-stop-receipts.test.ts → exit 0，6/6。
+npm run quality:check → exit 0，733/733，失败、取消、跳过、待办均 0；lint、格式、Runner/Desktop TypeScript、Vite build、敏感扫描 863 文件、npm audit 0 vulnerabilities。
+npm run rust:check → exit 0。
+npm run tauri:build → exit 0；Corax.app 129.74 MiB，临时 ad hoc 签名完整性通过。
+npm run desktop:smoke -- --projects → exit 0；三代 Runner 依次启动并退出，CORAX_PROJECT_RPC first 5 / second 2 / return 0，gone=true、portsClosed=true、removed=true，两个项目数据库保留、两个临时工作区移除。
+npm run desktop:runtime -- --lifecycle → exit 0；launches=4、projects=2、policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。
+
+最新产物与源码 SHA-256：
+1c7f6eb0f7d811ce07ed2189952df292a9cf6a6db9b443eff05c04b31a1dca7b  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+00523f687c43fd268c5e13cce15ca6d46be5bbb7c94207661e05ca68eb0f1163  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+017c67e70da6fec5b8ae702e11c4f6726a59dac73aab4e8478d5c55598227054  apps/desktop-ui/dist/assets/index-C-zqtqCR.js
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css
+ef4103ee28cac2dda99e0662211de679d022078327c48006609eb9effb0edda5  scripts/desktop-runtime.ts
+8cc7f6d4bf5ef50eba290ba4df598ca9b23ad9041703ae3ad4a932645b716288  apps/desktop-ui/src/app/conversation-reducer.ts
+ad48219aa54ab03e404c5263628068f2807abfcbc8f02497549d040a156604ec  apps/desktop-ui/test/send-stop-receipts.test.ts
+
+本证据仍是开发验证。真实 Codex 持久历史、真实原生写入、第二种真实运行时、前台 400 样本、Windows 原生窗口、签名/公证、安装升级回退卸载及正式发行贯穿仍未完成。

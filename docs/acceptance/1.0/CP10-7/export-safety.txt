@@ -1,0 +1,15 @@
+2026-12-25 · 07-E 本地导出安全回归
+
+后续复验索引：export-recovery.txt 已覆盖渲染器故障、目录写入失败、摘要变化、临时回执冲突、双语文本及重试。mermaid-recheck.txt 另有 Mermaid 11.12.2 和 SVG 各六份固定样本离线重开结果。下文「未覆盖」描述各自批次，不应据此判定没有独立渲染证据。完整 07-E 仍待验。
+
+2026-12-25 13:18 UTC · 异常矩阵补充回归
+
+`node --import tsx --test apps/runner/test/diagram-directions.test.ts` → 5/5。新增受控工作区夹具同时放入无效语法、181 个节点的超限源码和一份可解析源码；快照保留 `source_invalid`、`source_limit`、已核实文件摘要及可定位源码行，四种 Mermaid/SVG × 时序/流程导出仍只输出固定节点标签，源码正文、文件名和敏感标记不进入导出。新增 `apps/desktop-ui/test/diagram-export-receipt.test.ts` → 1/1，错误、缺少文件名或跨会话回执均保持未确认状态，面板继续显示文本节点列表和失败提示。
+
+这次回归关闭了本地可重复的部分异常矩阵；第三方 Mermaid 重开、渲染器故障注入、人工核图、完整桌面离线路径及双平台贯穿仍未完成，因此 07-E 整行继续为 `not_run`。
+
+`node --import tsx --test apps/runner/test/diagram-directions.test.ts` → 4/4。新增的导出用例对 Mermaid/SVG × 时序/流程四种组合核对固定脱敏输出：源码符号、令牌标记和文件路径不进入导出；SVG 通过静态结构检查，Mermaid 不含外链、file URI、脚本、href 或事件属性。另验证绝对路径、危险标签目标及 181 节点输入被拒绝。
+
+`npm run quality:check` → lint、Prettier、Rust 格式检查、全量测试 960/960、Runner 与 Desktop UI typecheck、生产构建、敏感信息扫描（1073 个文件）及 `npm audit --audit-level=high` 全部通过；审计发现 0 项漏洞。构建保留既有 bundle 大小提示。
+
+这项回归只证明导出器对这些受控结构的拒绝与脱敏，不证明所有无效语法、异常文本回退或桌面离线打开路径；没有覆盖第三方 Mermaid 渲染、完整异常矩阵、人工核图、原生写入、Windows 或发行门禁。07-E 整行继续为 `not_run`。

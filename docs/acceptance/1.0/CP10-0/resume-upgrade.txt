@@ -1,0 +1,12 @@
+2026-12-25 · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / a505f55 + 工作树 · 协议 v1 · 历史 SQLite v3
+00-B/C · 原版旧库、隔离升级与补充设置。前次见 upgrade-recovery.txt 和 settings-upgrade.txt。固定源码版本见 verify-upgrade.mjs 的 revision，补充设置为合成侧库。
+node --import tsx scripts/verify-upgrade.mjs --recovery → exit 0，输出 SHA-256 eb9577ae64ef3fb4dea0bd2f1e799870146e83fb5095fded207f616d5f87b682
+两独立旧库各从 12 条事件恢复至 14 条，原版拒开新库 2 次、回退启动 4 次、注入启动失败 6 次、隔离副本修复重开 6 次、模型轮次 0。旧版 Runner SHA-256 762b329c9c98e33e716356bb2d487ca2b083bd0bca9c064b75cd7a4b3fe47e9f。
+另验旧版存储：项目 1、会话 3、线程 3、轮次 3、审批 1、快照 3、事件 11、进程 0。升级、回退各打开两次，原八表与旧图一致，旧版拒读新库，备份 SHA-256 a7f7059367bb0d6fc26ee72dffba70cd7cbb1ec1fae50ee529221d94a03e1f73。
+历史独立打开未建设置目录。合成设置两次重开，Plan/Exec 保留，未指定时 main_agent 和 agent_policy 无记录。偏好读取零写入，重存排除策略和角色。自动访问网络或凭据 0，同目录与异目录的内存凭据身份分别相同与不同。已核对 database/wal/shm 归属和保留策略。
+node --import tsx --test apps/desktop-ui/test/preferences.test.ts apps/runner/test/{providers,history-migration,resume-isolation,cold-processes}.test.ts → exit 0，22/22，输出 SHA-256 bcc49068633cb0c901f475660287bafa44cfe84e61c78aa8badd5033e0220ec3
+仅本机合成项目通过。未访问个人原生历史和系统凭据，未测生产安装器或 Windows；真实账户前后对照缺少专用配置。
+SHA-256 (相对仓库)：
+8927d8249355c26dcb6f410e8d6dee6f7ad2a58b2513a9821918bc2b45d62556  scripts/verify-upgrade.mjs
+8452332316d61dec8a12d273570ce334488eae6868e999355cd9e461a08a090d  scripts/upgrade-settings.mjs
+63d655f16d9914087ceb40a91e25b107ca5ecf5a8bebfa32977ffb4c9d9a5aef  scripts/fixtures/upgrade-recovery.mjs

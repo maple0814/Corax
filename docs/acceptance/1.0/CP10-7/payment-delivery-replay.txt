@@ -1,0 +1,18 @@
+2026-12-24 · macOS 27.0.1 (26A434) arm64，Node 24.14.1，Codex CLI 0.177.4，Corax 0.9.0，协议 v1，SQLite v3。a505f55 + 未提交工作树，对应 delivery-reconcile-build.txt 工作树，macOS 调试窗口，未发行。
+07-A/B/C/E、08-B 局部 · 迟到发送回执修复后，同组主动修改、版本意见和冷重开复验
+npm run desktop:smoke -- --payment 退出 0。运行范围与 payment-window.txt 相同：真实 Tauri 窗口、Runner、SQLite，固定原生替身；外层受控项目执行真实 Node 测试、写入固定版本，未调用真实模型。此处仅为开发源码探针，不计作开发包业务轮或编排贯穿。
+第一进程 ready → first → second → passed，单组两轮。V1 提交遗漏意见 #10、从节点回填，无自动请求；显式追加约束发送后才进入 V2，核对第 4 行和认可意见 #19。
+V1：2 过 1 败（预期重复回调失败），退出 1。测试 #6，图 #9，20 节点、15 条流程边、13 泳道，4 份导出。
+V2：3 过 0 败，退出 0。测试 #15，图 #18，23 节点、18 条流程边、14 泳道，4 份导出。通知异常仍仅静态证据。两版分别校验时序、流程、Mermaid 和 SVG。
+第二进程 payment-replay ready → restart → passed，隔离备份重开 events=19 conversations=1 turns=2 added=0 originalUnchanged=true。两次 exit=0 gone=true portsClosed=true removed=true。
+无真实原生写入、专用账户冷续、第二真实运行时、双实例编排或独立人工审图结论。
+SHA-256：
+20a6a6883de08e1642f0d638e2c6780b76923a1e736de1dd5fe4058b6b60d1fd  scripts/payment-window.js
+9a5394fc3f3c3807012d96f3ffb1e8ea433da6087317fa95e85f2b0f0fe2bb69  scripts/payment-replay-window.js
+8a45e3f1fba7722bce4b4c8324731742bc3bc2ca32228df6af4dad623cd94816  scripts/fixtures/payment-project.ts
+4e7469dc1deeed303f3b237370a7545f67288fd65b15b952938ca47fd4af76ee  scripts/fixtures/payment-results.ts
+c9d06777bc039528bdaff1e6079278c03312fb0ec2ef502df60f65259e876bdf  scripts/fixtures/payment-recovery.ts
+7cc91c8b5e1f4a4676c0dfa59263f05fb1dadc920d3b1f24a9e8b94a0b121c08  scripts/fixtures/payment-adapter.mjs
+bbf5983d87afe5bdab947a5101b96da02393ecd8fd8e0a4e0d67784eb0ef5a9c  apps/desktop-ui/src/features/workbench/MainAgent.tsx
+db5701ddd7c8b17c8042d44d6ccdad8ae6ceb014245d122a943c369dfae5579a  apps/desktop-ui/src/app/use-conversation.ts
+a2603fb287c1719ecc07a39168f10b50446b1cf142db997e757a8c2d6ca3ba5c  docs/acceptance/1.0/CP10-2/delivery-reconcile.txt

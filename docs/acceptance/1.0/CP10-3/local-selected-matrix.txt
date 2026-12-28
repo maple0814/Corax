@@ -1,0 +1,27 @@
+2026-12-26 · CP10-3 / 03-A、02-C、06-C · macOS 27.0.1 arm64、Node 24.14.1、0.9.0 / a505f55 + 工作树
+
+2026-12-27 · 定向复验：`node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/local-selected-matrix.test.ts` 退出 0，9/9；无失败、取消、跳过或待定。该复验沿用本机真实 WebSocket、SQLite、隔离 Runner 和独占文件，原生端与审阅客户端仍为合成替身；没有读取 `.env`，没有调用任何真实模型，也没有把受控 9/9 计入真实 CP10-3 18 场景或发行退出数。
+
+0092 原生权限绑定后，`node --import tsx --test apps/runner/test/{local-selected-matrix,matrix-diagnostics,matrix-project,executor-identity,local-planner-model}.test.ts apps/desktop-ui/test/composer-agent.test.ts` 退出 0，46/46（含 9 格本地选择、28 项执行身份/矩阵和 9 项输入路由），零跳过。仅回归，不重发已停止的真实九格，不合并旧实机样本。
+
+node --import tsx --test apps/runner/test/local-selected-matrix.test.ts：exit 0，9/9，无跳过、取消或待定。隔离 Runner、真实本机 WebSocket、SQLite 和独占新建文件，合成原生端与测试审阅客户端。测试目录由 openFixture 创建、核验后回收。没有调用真实模型或重跑受审实机矩阵。
+
+                     仅编排          自主决定         优先自行实现
+手动                 独立线程        主线程           主线程
+建议                 独立线程        主线程           主线程
+自动                 独立线程        独立线程         主线程
+
+表格记录固定样本中实际收到的候选生成请求。自主决定按本次提案分配，不代表产品固化了该列的执行者。主线程 5 格、独立线程 4 格。实际文件都由 Runner 的文件代理创建，不是原生模型直接写入。
+
+每格先建一组 Corax 本地对话，载体启动零次；从同一目录显式选 first-choice 发普通问题，再显式选固定样本模型规划，两者都不是载体默认。逐轮核对原生适配器收到的 selection、临时载体和逻辑组、线程；前两轮共用一个载体，普通轮无计划。核对提案原文结构、策略、作者、主实例和执行模型。提前启动 run_refused，测试端只审阅同一修订及哈希，九格均为 local_user，审批后启动前无运行事实、候选或文件。实际派发 1 次，按 bound 的线程和轮次区分主执行与委派，七条事实严格有序。核实终图证据、唯一文件、内容、SHA-256、单链接和文件身份。再次启动遭拒，完整回放逐事件相同，文件回执不变。原生历史读取、恢复及归属查询设为失败并计数，实际均零次。
+
+不评估模型实际推理质量、真实上游接收的模型、真实用户点击、原生写权限及跨 Harness 调用。旧真实九格失败和独立预检见 create-matrix.txt、create-preflight.txt，不提升 03-A 实机状态。
+
+质量门禁：npm run quality:check 首次 1018/1018 后 Runner 类型检查报 TS7022，exit 2；补上 AgentBinding 类型标注后完整命令 exit 0，1018/1018，九格均实际执行，零失败、取消、跳过、待定。lint、格式、两端类型检查、构建、敏感扫描 1164 文件与依赖审计通过（零漏洞）。Vite 大块提醒仍在。仅新增隔离测试与文档，未重新打包；主块 SHA-256 与 ../CP10-8/project-monitor-build.txt 的 0062 批一致。
+
+SHA-256：
+0a78159945400d165862e96d8501cacd4c5d72b49505f66e73b0a5be3333931b  首次定向测试代码（显式 AgentBinding 类型标注前）
+6eb50117b915e9929ef708b4a31c9415d1568e934b4ced588312cce2abefff61  /tmp/corax-0063-local-matrix.log
+6f7a8c9f48d7d51d8667b8c6970c5df5d16da0cdecffb96b5ce37ce310b30df9  apps/runner/test/local-selected-matrix.test.ts
+86cadb80f71923a699d65cb3e3b7627256b1f1dfb545bade6e7abef4e9efe2a9  /tmp/corax-0063-quality.log
+17251ea38310b81d63e48f8c803824589478ae4a58353ee9c55ffb3d8c18810f  /tmp/corax-0063-quality-final.log

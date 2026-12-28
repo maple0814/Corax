@@ -1,0 +1,28 @@
+2026-12-25 · 01-B、02-A/C/D、03-B、08-B · 指令及执行者检查，macOS 27.0.1 arm64 / Node 24.14.1 / 0.9.0 / a505f55 + 工作树
+使用本地 WebSocket、真实 Runner、重开的独立 SQLite v3、模拟 Codex、模拟凭据和 HTTP 服务；未读取个人历史、未发送真实模型请求。两类 macOS 调试窗口使用测试适配器。下列摘要均为 stdout 后接 stderr 的 SHA-256。
+
+node --import tsx --test packages/protocol/test/agent-routing.test.ts apps/desktop-ui/test/composer-agent.test.ts apps/runner/test/command-preflight.test.ts
+修前退出 1，10/19，9 失败。/model 与 /resume 都触发 thread/list、thread/read、thread/resume、turn/start，错误点名亦未满足零原生调用。输入框未标记 unsupported。旧回执对照通过。ee49b2e31639e79bc18006d9fb9b957a61986d18593994bcb0539d30b614d11b
+修后退出 0，19/19。1689afa9693d8fadb9afd84d1a57ae61cf330c80d213173235b332fbd348f057
+1. 手动、建议、自动策略退出编排不把 /model 等正文提升为指令；/plan 的正文、/skill、/corax 和错误子命令保留各自语义。单段 /tmp 与命令同形，须引用；多段路径、文件名、引用和代码可直接作为正文。
+2. 已有组重启后，自动策略下逐一向原生端及已具备有效交接摘要的文本端提交两种未知指令、四种无效目标。12 次请求按类型返回 capability_unavailable 或 model_not_available，原生调用与文本请求为零，绑定和事件逐项未变。未测试实时模型下架等需要动态目录的场景。
+3. 人工植入旧 v1 同指纹回执，查询返回原轮次；同消息编号改正文返回 request_id_conflict，零原生调用。新拒绝不占用消息编号；改成引用后可续聊，后续发文件路径。两轮均为原线程，合计恢复一次、启动两轮，重复查询不重发。
+
+node --import tsx --test packages/protocol/test/handoff-tool.test.ts apps/runner/test/{native-command-routing,resume-binding,handoff-retry,provider-handoff,executor-choice,cold-handoff,native-compact,provider-handoff-tool,extensions,native-continuation}.test.ts
+退出 0，84/84。与上组共 103 项，均包含在全仓测试中。9510029784ce5dca1fa15ef4a16be25e382924621694b3c4de51a32b73204d7e
+npm run desktop:smoke -- --continuity → 退出 0，中文输入 /model 时显示引用方法，发送、原生 Plan 和编排不可用。按回车与强制表单提交保留草稿，首次有效发送前零建组、零发送。引用和文件路径可发，既有三轮续聊及两组三档宽度通过。b4d4f80aae7d7c2ba2d73156ebf956555e1049c72678e881a135fa6e351461c9
+npm run desktop:smoke -- --history → 退出 0，英文文本主 Agent 输入 /resume，强制提交后草稿未变、无交接请求或对话框，累计发送仍为原先一次，引用时恢复可发。后续正常切换、交接、回看与设置通过。两窗口均 gone/portsClosed/removed=true。3ef976fee63e9ccc1a050ce7ea0f66c265886873db951e1e96d2c8f447ec0785
+窗口结果不包含真实服务、原生权限切换和 Windows 走查。未启用 Review，未对原生存储、工具调用或写入作新增授权。未据此判定 02-A/C/D、03-B 或 08-B 全项通过。
+
+以下为工作树 SHA-256。
+49ce9e168c9c6a8727e68e427891abc5cc49f6d7554c819724362914c056b987  packages/protocol/src/agent-routing.ts
+02b62935d8782fe3ff6d56397920b46ae8bc6e2b4ee68924e1bdaadc9e5c8266  apps/runner/src/server/turn-route.ts
+88bd681fa5a9c04095180289e33778d6480bd21d0c5f380ba3192a2bae93aa4e  apps/runner/src/server/session-service.ts
+78eec7a790834c9803829fd6864d51b1fcc99441945c815ff8b7d9a96fb22675  apps/runner/src/server/continuity.ts
+fd595bbafe291e99414a19dd4e23b3eb8745a6ec45db11c0032ffb30c04e2225  apps/desktop-ui/src/components/ConversationView.tsx
+d96640c2171db68a7d3d88a6787e321b356284829272b8414ff086c3ca442f74  apps/desktop-ui/src/features/workbench/strings.ts
+65dcabbfb788e6cb08b7434ac2308a905eedfd1c09d51fd55a1fc768c6d70dd4  packages/protocol/test/agent-routing.test.ts
+89695cedd9a902d5d202b1a4db1a347e1b533d370bb7010a900ad71c62de3c5d  apps/runner/test/command-preflight.test.ts
+c0518e9cb63a7cf106f63cba393171a446e5379bca30e19dc027a7dec29f8106  apps/desktop-ui/test/composer-agent.test.ts
+a61431e32a2183592bfb11804f489f6a5729877022dbaf03612c0bbaabffcff9  apps/desktop-ui/test/command-menu-window.ts
+40aeb5d246a3640dd39ba77fa49db592eaea8dcbaa3ccb8fb4ca07657134063c  scripts/native-history-window.js

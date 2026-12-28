@@ -1,0 +1,103 @@
+2026-12-25 · 04-A、05-A、06-B/C、07-A～E · a505f55 + 工作树 / darwin arm64 / Node v24.14.1
+上轮记录：npm run desktop:smoke -- --observation 未通过，timeout_foreground_hidden1_focus0_input1_0，清理通过，无有效前台计时；--diagram 通过，ready、first、second、passed，清理通过。上轮数值退出码未单独归档，以下为本轮独立进程结果。
+npm run desktop:smoke -- --observation → exit 1
+observation created {
+desktop: 14885,
+runner: 14910,
+codex: 14912,
+group: 14912,
+version: '0.177.4'
+}
+observation reason timeout_foreground_hidden1_focus0_input1_0
+observation failed
+observation { exit: 0, gone: true, portsClosed: true, removed: true }
+(Use `node --trace-warnings ...` to show where the warning was created)
+Corax desktop smoke incomplete
+npm run desktop:smoke -- --payment → exit 0
+payment created {
+desktop: 15328,
+runner: 15346,
+codex: 15349,
+group: 15349,
+version: '0.177.4'
+}
+payment ready
+payment node_test V1 { exit: 1, passed: 2, failed: 1 }
+payment first
+payment node_test V2 { exit: 0, passed: 3, failed: 0 }
+payment second
+payment passed
+payment { exit: 0, gone: true, portsClosed: true, removed: true }
+payment verified V1 {
+turn: 'payment-1',
+test: 6,
+diagram: 9,
+review: 10,
+nodes: 20,
+edges: 15,
+lanes: 13,
+exports: 4
+}
+payment verified V2 {
+turn: 'payment-2',
+test: 15,
+diagram: 18,
+review: 19,
+nodes: 23,
+edges: 18,
+lanes: 14,
+exports: 4
+}
+payment verifying backup
+payment-replay created {
+desktop: 15737,
+runner: 15755,
+codex: 15757,
+group: 15757,
+version: '0.177.4'
+}
+payment-replay ready
+payment-replay restart
+payment-replay passed
+payment-replay { exit: 0, gone: true, portsClosed: true, removed: true }
+payment replay verified {
+events: 19,
+conversations: 1,
+turns: 2,
+added: 0,
+originalUnchanged: true
+}
+(Use `node --trace-warnings ...` to show where the warning was created)
+npm run desktop:smoke -- --diagram → exit 0
+diagram created {
+desktop: 16160,
+runner: 16180,
+codex: 16182,
+group: 16182,
+version: '0.177.4'
+}
+diagram ready
+diagram first
+diagram second
+diagram passed
+diagram { exit: 0, gone: true, portsClosed: true, removed: true }
+(Use `node --trace-warnings ...` to show where the warning was created)
+CORAX_VERIFY_SVG=1 node --import tsx --test apps/runner/test/diagram-bindings.test.ts apps/runner/test/diagram-directions.test.ts apps/runner/test/implementation-diagram.test.ts apps/runner/test/f2-payment.test.ts apps/runner/test/compound-guard.test.ts → exit 0
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1318.151792
+前台样本以可见焦点与原脚本判定为准，失败或无读数不计为通过。支付及实现图用固定原生替身、隔离工作区；不等同于人工 F2、实际原生写权限或第二运行时。SVG 专项不证明独立 Mermaid 解析通过。
+d98c7ba0552f6d81e58addb30ef25f9faed2e6cb633849c65c5896bb2efb8e37  scripts/desktop-smoke.ts
+0fb47f62ecdb32f69cf0344459514bfe096a224d86202563098f41a46cfc5322  scripts/observation-window.js
+50eee16cc93dcdb845bf71e4313540b67cf440fc21680cf86a0794c01b99923c  scripts/payment-window.js
+9a5394fc3f3c3807012d96f3ffb1e8ea433da6087317fa95e85f2b0f0fe2bb69  scripts/payment-replay-window.js
+d2712cbef940c5630e3dc4f60f76f928774f04b2257f5b74330fc4c9b2e459a9  scripts/diagram-window.js

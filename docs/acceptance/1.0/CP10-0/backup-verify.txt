@@ -1,0 +1,7 @@
+2026-12-27 · CP10-0 · Production persistence read-only backup verification
+
+`node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/backup-verify.test.ts apps/runner/test/backup-readback.test.ts apps/runner/test/history-migration.test.ts`：20/20 通过。
+
+新增 `SqliteStore.verifyBackup(name)` 只接受当前 workspace 目录中的 basename，读取已登记的 `sqlite_backup` receipt，并在不写入文件、不修改当前 history、不挂载 WAL 的情况下核对 receipt 身份、SHA-256、SQLite integrity、schema migration 链和 event 边界。新创建的 receipt 同时记录 `history` 边界；摘要被重新计算后仍会拒绝边界变化。
+
+专项覆盖：合法备份元数据回执、字节篡改、保持完整性但删除 event 的边界变化、损坏 SQLite 的稳定完整性错误、workspace 错配、备份文件和 receipt 各自的符号链接/硬链接、planned/缺失 receipt 的精确错误码、路径穿越及既有备份迁移失败边界。验证方法不提供 restore、覆盖、外部 SQLite 导入或公开 RPC，因此不改变正式安装包、Windows 或正式发行门禁。

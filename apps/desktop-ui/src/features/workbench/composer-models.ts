@@ -1,0 +1,172 @@
+import {
+  isRemoteRef,
+  remoteRef,
+  selectableModel,
+  type Continuation,
+  type ModelOption,
+  type ModelSelection,
+  type ProviderSettings,
+} from "@corax/protocol";
+import { apiModels, displayKey } from "../providers/model-label.js";
+
+type ComposerSelection = {
+  selection?: ModelSelection;
+  unavailable: boolean;
+  canFollow: boolean;
+};
+
+export type HandoffRecipient = { target: string; native?: ModelSelection };
+
+// A stale id or effort must never reselect a same-named model or its default.
+export function nativeRecipient(
+  models: ModelOption[],
+  selection?: ModelSelection,
+) {
+  if (!selection) return "Codex";
+  if (!selectableModel(models, selection)) return;
+  return composerModels(models).find((model) => model.id === selection.id)
+    ?.name;
+}
+
+// Clearing a choice follows the conversation, even if an older Codex
+// carrier has a different (or retired) model. Only a new group uses settings.
+function followTarget(
+  conversation: { sessionId?: string; main?: string },
+  providers: ProviderSettings | undefined,
+  nativeAvailable: boolean,
+) {
+  const target = conversation.sessionId
+    ? (conversation.main ?? "codex")
+    : providers && (providers.main ?? "codex");
+  if (target === "codex") return nativeAvailable ? target : undefined;
+  return providers?.providers.some((p) =>
+    p.models.some((model) => remoteRef(p.id, model) === target),
+  )
+    ? target
+    : undefined;
+}
+
+export function composerBinding({
+  conversation,
+  providers,
+  models,
+  main,
+  threadModel,
+  choice,
+  text,
+}: {
+  conversation: {
+    sessionId?: string;
+    main?: string;
+    continuation?: Continuation;
+  };
+  providers?: ProviderSettings;
+  models: readonly ModelOption[];
+  main?: string;
+  threadModel?: ModelSelection;
+  choice?: ModelSelection;
+  text: string;
+}) {
+  const { unavailable, canFollow } = composerSelection({
+    models,
+    main,
+    continuation: conversation.continuation,
+    threadModel,
+    choice,
+    text,
+  });
+  const follow = followTarget(conversation, providers, canFollow);
+  const unassigned = main === "";
+  const remote = main && main !== "codex" ? { id: main } : undefined;
+  const followLabel = conversation.sessionId
+    ? ("followThreadModel" as const)
+    : ("useProjectDefaultModel" as const);
+  // An anchored Codex draft may have no model id, even after the project
+  // default has moved to an API. Compare recipients, not just model ids.
+  const target = main ?? "codex";
+  const overridden = (!remote && !!choice) || target !== follow;
+  const source = overridden
+    ? ("modelNextTurn" as const)
+    : conversation.sessionId
+      ? ("threadModel" as const)
+      : ("useProjectDefaultModel" as const);
+  return {
+    unavailable: !unassigned && unavailable,
+    picker: {
+      unassigned,
+      followLabel,
+      source,
+      displayed: unassigned ? undefined : (remote ?? choice ?? threadModel),
+      canFollow: !unassigned && !!follow && overridden,
+    },
+    change(next?: ModelSelection) {
+      if (!next) {
+        if (!follow) return;
+        // Keep a nonempty scratch draft on the explicitly restored default.
+        return {
+          target: !conversation.sessionId && text ? follow : undefined,
+          native: undefined,
+        };
+      }
+      return isRemoteRef(next.id)
+        ? { target: next.id, native: undefined }
+        : { target: "codex", native: next };
+    },
+  };
+}
+
+// Legacy sessions follow the native thread implicitly. A local session must
+// also be able to start a fresh carrier with the model shown in the composer.
+export function composerSelection({
+  models,
+  main,
+  continuation,
+  threadModel,
+  choice,
+  text,
+}: {
+  models: readonly ModelOption[];
+  main?: string;
+  continuation?: Continuation;
+  threadModel?: ModelSelection;
+  choice?: ModelSelection;
+  text: string;
+}): ComposerSelection {
+  const inherited =
+    continuation === "local" && text.trim() !== "/compact"
+      ? threadModel
+      : undefined;
+  const selection =
+    main && main !== "codex" ? undefined : (choice ?? inherited);
+  return {
+    selection,
+    unavailable: !!selection && !selectableModel(models, selection),
+    canFollow: !inherited || selectableModel(models, inherited),
+  };
+}
+
+export function composerModels(
+  native: ModelOption[],
+  providers?: ProviderSettings,
+): ModelOption[] {
+  const counts = new Map<string, number>();
+  for (const { name } of native) {
+    const key = displayKey(name);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return [
+    ...native.map((model) => ({
+      ...model,
+      name:
+        counts.get(displayKey(model.name)) === 1
+          ? `Codex · ${model.name}`
+          : `Codex [${model.id}] · ${model.name}`,
+    })),
+    ...apiModels(providers).map(({ value, name }) => ({
+      id: value,
+      name,
+      efforts: [],
+      isDefault: false,
+    })),
+  ];
+}

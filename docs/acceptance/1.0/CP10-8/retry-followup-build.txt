@@ -1,0 +1,13 @@
+2026-12-24 · 05-B、06-C、08-A～D · 干预明细与原主线程追问开发包
+macOS 27.0.1 (26A434) arm64，Node 24.14.1，Codex CLI 0.177.4，Corax 0.9.0，协议 v1，SQLite v3。a505f55 + 未提交工作树，归档前跟踪差异 101 文件、8650 增、4158 删，未跟踪 428 文件。未冻结版本。
+npm run quality:check 退出 0，543/543，0 失败、取消、跳过。两组各 32 个运行，尝试 256/194，峰值 3/2/1，剩余 0、复用 1、两次恢复 33。lint、格式、两端类型与 Vite 构建通过，158 模块，538.26 kB / gzip 169.07 kB，保留大于 500 kB 的拆分提示。敏感扫描 661 文件无发现，依赖审计 0 漏洞。
+npm run rust:check、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过。npm run codex:smoke -- --workspace . 通过：临时同线程两轮，增量 6/6，stderr 空。--diagram 和 --history 窗口、额外 --retry-followup 真实五轮见 CP10-6/retry-followup.txt；它们与包内探针分开。
+npm run tauri:build 通过，129.70 MiB。file 确认 Mach-O arm64，codesign -dv --verbose=4 显示 adhoc、TeamIdentifier 未设置；codesign --verify --deep --strict --verbose=2 报 valid on disk、satisfies its Designated Requirement。12 个常规文件、135913950 字节，按原始字节扫描下列 28 个标记，零命中：
+search_entry;space_located;conversion_activate;pan_return;keyboard_dispatch;diagram-keys-window;payment-replay-window;no-such-node;payment.test.mjs;payment-replay;payment node_test;payment-window.js;CORAX_WINDOW_REASON;CORAX_VIEW_F2;CORAX_OBSERVE_F3;payment-replay created;unexpected_payment_module;CORAX_SMOKE_CASE;CORAX_FOLLOWUP;delegation-replay.ts;delegation-restore.ts;--snapshot-followup;followup_preview;attempt_unbound;private_error_fixture;Two independent read-only markers;retry_followup;CORAX_SMOKE_FIRST_OK
+npm run desktop:runtime -- --lifecycle 通过：launches=4 projects=2 policyRestored=true crashReclaimed=true unknownRetained=2 turns=0 shutdown=true。此验证没有业务轮次。上版的包内五轮仍只属于上版。未验双平台签名安装、升级、回退、卸载、Windows、真实系统输入法与读屏、前台 P95、专用账户和持久原生互通。开发包不等于正式发行。
+SHA-256：
+832e5ae52eadcdf30a9d96d83f4721020659417b1fb8047444fb78f7b9f765c3  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+1c563093b78f4e2ec782d89de2ffba857b1c9e6711476f5e04e6a839d8a861bb  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+079ae36d6f688920122ea66f462daf36f7be1fa94146d8c14eee6a79a807bb88  docs/acceptance/1.0/CP10-6/retry-followup.txt

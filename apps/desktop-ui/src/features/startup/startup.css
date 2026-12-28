@@ -1,0 +1,25 @@
+button.startup-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(
+    ellipse at center,
+    #0c1028 0,
+    #04071a 42%,
+    #020412 80%
+  );
+  cursor: default;
+  outline-offset: -4px;
+}
+
+.startup-splash canvas {
+  display: block;
+  width: min(100vw, 60vw + 220px, 118vh, 940px);
+  height: auto;
+  pointer-events: none;
+}

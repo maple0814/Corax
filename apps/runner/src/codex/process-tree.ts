@@ -105,7 +105,10 @@ export function captureGroup(identity: AppServerIdentity): Member[] {
 }
 
 export async function stopProcessTree(
-  child: ChildProcessWithoutNullStreams,
+  child: Pick<
+    ChildProcessWithoutNullStreams,
+    "pid" | "exitCode" | "signalCode" | "stdin" | "kill"
+  >,
   identity: AppServerIdentity,
   previous: Member[],
 ): Promise<boolean> {
@@ -149,9 +152,12 @@ export async function stopProcessTree(
   };
   child.stdin.end();
   if (await wait(500)) return true;
-  if (!signal("SIGTERM")) return gone();
+  // A process may disappear during the synchronous identity check. Node
+  // cannot report that exit until we yield. Observe only; never signal again
+  // after losing the ownership proof.
+  if (!signal("SIGTERM")) return wait(250);
   if (await wait(1_000)) return true;
-  if (!signal("SIGKILL")) return gone();
+  if (!signal("SIGKILL")) return wait(250);
   await wait(1_500);
   return false; // Forced exit always requires a retained recovery manifest.
 }

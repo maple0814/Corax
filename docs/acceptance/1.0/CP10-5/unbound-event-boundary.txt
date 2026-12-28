@@ -1,0 +1,18 @@
+# CP10-5 · 未绑定对话事件边界
+
+日期：2026-12-25 UTC。Desktop reducer 隔离测试，使用合成 Corax 事件；不代表真实模型、窗口重启或 Windows 发行门禁。
+
+问题：`conversationReducer` 在没有 `sessionId` 时原先会让第一条普通事件写入状态。共享 Runner 流在窗口尚未完成 `session.create` / `session.open` 时，可能把另一对话的消息或实例绑定到当前空状态。
+
+修复：未绑定状态只接受 `session.started` 作为创建回执；普通事件不推进 `lastSequence`，也不写入消息、活动、实例或工作流。退休会话仍由原有 retired-session 过滤拒绝。
+
+回归：
+
+```text
+node --import tsx --test apps/desktop-ui/test/conversation-reducer.test.ts apps/desktop-ui/test/agent-projection.test.ts apps/desktop-ui/test/send-replay.test.ts
+33/33 passed, 0 failed, 0 skipped
+```
+
+覆盖：空闲状态收到其他 session 的 `session.started` 和 `message.created` 均保持未绑定；首轮创建中的早到 `session.started` 正常绑定；不确定创建收到普通事件仍保持未绑定、不确定创建收到 `session.started` 后绑定；关闭后旧 session 回执；已绑定会话的普通事件、回放和跨 session 过滤保持原行为。
+
+限制：尚未覆盖桌面进程重启后监控选中项恢复、真实多窗口竞争、第二运行时、Windows 和正式发行。

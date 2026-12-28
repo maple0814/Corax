@@ -1,0 +1,12 @@
+2026-12-24 · 01-A/B · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 / sunhub/gpt-6.3-astra · Corax 0.9.0 开发工作树 / v1 / SQLite v3
+node --import tsx scripts/codex-continuity-smoke.ts --projects   exit 0。npm run typecheck:runner 和专项 eslint 通过。
+两个独立登记的空目录，两次独立启动的原生进程，独立 Runner 服务、随机端口、WebSocket 与 SQLite；两条临时原生线程，均不开持久历史。两边首次列举无既有会话，后续各一组。A 先运行，保持连接，切到 B，再回 A 只打开与回放。没有在真实桌面窗口切换目录。
+A：三轮不同编号，完成 / 流式中断 / 完成，公开分段 2 / 112 / 2；收到内容后发停止，原生和 Runner 各有一个匹配中断终态。原生输入含本组标记 [是, 否, 否]，追问取回首轮标记。177 条事件两次回放逐条一致，回到 A 打开仍为 live、非只读，未增发或新增记录。
+B：两轮完成，公开分段 1 / 1，原生输入含本组标记 [是, 否]，取回与 A 不同的首轮标记。44 条事件回放一致。原生输入、公开分段拼接、已提交事件未检出对方标记。五次重复消息以新请求取回原轮回执，未多发；工具、审批、计划、工作区文件均为零。两次 cleanup verified。
+不证明关闭进程后可原生恢复、个人或专用账号的持久历史、官方客户端互通、Windows 或整行验收；不能用在线重开替代 01-C/F。
+SHA-256：
+765657a5ca1dfa0ac6a2c5e654886b4d0e911f0c0125af1729362cb001801ffc  scripts/codex-continuity-smoke.ts
+081dd616018b967c6e21101471e9dd8ac010972a939055fad524635a4e4029a2  scripts/fixtures/delegation-runner.ts
+37a1e5515d40c3079d8fe121a0691199b1d5bbd92127e4f784ebeb4b3857cdfb  apps/runner/src/server/history-service.ts
+b811914d183149e120dbae80d1fdb2987190f2cf76c3708e05cf4a18a8de23f9  apps/runner/src/server/turn-admission.ts
+0c97da4893ec5ced0e54ab9a22e0c3cb997ab5ea753d68836f7ecb34fa948305  apps/runner/src/codex/app-server.ts

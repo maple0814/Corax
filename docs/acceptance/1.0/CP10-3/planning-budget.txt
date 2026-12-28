@@ -1,0 +1,30 @@
+2026-12-24 · 03-A/B、04-A · macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+本机回归。真实 Runner、回环 WebSocket 与 SQLite，原生端为隔离替身。无实机矩阵调用，未打开旧项目或历史；原先 create-matrix.txt 的结论与样本摘要原样保留。本版规划说明不同于旧版，不把两版拼成一轮。
+
+1. 满预算路由。node --import tsx --test apps/runner/test/planning-budget.test.ts 修前 1/5。64 KiB 同一自然语言开头的请求、两份各 12 KiB 的制表符项目规则，JSON 转义后参考资料可填满 96 KiB。手动直接聊天通过；建议和自动原先在受理规划前返回 command_failed，未取得 turnId。显式编排的示例角色与优先自行实现不符；点名示例重试值为 1。后两项是说明模板断言，非模型错误。
+
+修后由准入传递本轮规划标记；只为编排预留 4096 字节，按原优先级裁剪参考资料。五组都只送出一次，各自的完整问题与实际发送字节和上下文审计相符，普通轮无修订；四个编排场景均有预期的单步零重试修订，点名独立执行优先。零审阅、零运行、零新增产物。结构示例不要求额外核验步骤，不增加默认重试；仍由 Runner 校验作用域。大请求问题不能解释旧矩阵的短请求超时。原先建议 / 自主决定的两步提案与旧模板歧义相关与否没有实证。
+
+2. 失败取证。保留握手 6 秒、命令回执 35 秒、该轮终态 125 秒、工作流 135 秒的分别时限。帧到达即检查，非 WebSocket 状态仍轮询；超时、协议、断开、拒绝分别测试。受控通知注入原生请求、协议故障、退出、已知和未知失败、用户中断、非文本工具。首个固定分类不被后续退出覆盖，无原生错误正文、身份或路径；停机前撤监听并关闭后续发送。客户端快照不证明收尾中断被原生确认。
+
+以建议 / 自主决定运行同一受审新建探针，替身在普通回复后返回格式合法的两步提案。revision_draft 停止，发送/开始/完成各 2，公开增量 1，修订 1，审阅 0，运行事实 0，文件 0。日志仅见字段名、阶段及计数。对失败空项目独立核对 PARTIAL 和无成功回执；意外文件不归入空项目，保留原字节。后置断言失败与回执冲突均保留已验证的创建身份。空项目归类不能替代清理成功。
+
+node --import tsx --test --test-reporter=dot apps/runner/test/{planning-budget,orchestration-policy,executor-choice,executor-identity,native-command-routing,context}.test.ts packages/protocol/test/agent-routing.test.ts  48 项，退出 0。
+node --import tsx --test apps/runner/test/{matrix-diagnostics,planning-budget,matrix-project}.test.ts  11/11，失败取消跳过均 0。与上组有交集。
+本版 03-A 受审新建未实机复跑，旧实机矩阵仍为 fail。包内受审单项目、真实临时双轮与全量结果另见 ../CP10-8/planning-budget-build.txt。
+
+SHA-256：
+d53248f2ce6c2d7c1928aafc4ff73deeeeb0e7a9541d7abc0cf9ebeeecf40770  apps/runner/src/server/turn-admission.ts
+3bd973ae3a2cf931371fb5c534cdf0920fef03c68eb0d2936141ca750735f453  apps/runner/src/server/handoff.ts
+516cc96dd132a3dfa1d989125b7eb38c7603d13acc316fd11e714b6bad4c5f99  apps/runner/src/context/assembler.ts
+aae55d09c900d74a13361cde65797daa390ce1ab87e6f993723da2e978a751bf  apps/runner/src/context/workspace-context.ts
+4f732531dfb0ab77205c3700b56d51a631758a64771c04584c26be8d41c923c1  apps/runner/src/orchestration/planner.ts
+0140724f6242f011f18b887a3410f7d053ee55cbc8189697c7d1e54086119cab  apps/runner/test/planning-budget.test.ts
+7943783a2dcb72ca57d812d19f8609faf0c7ea3589a0a893b6c75e04deeb8b4a  scripts/fixtures/delegation-runner.ts
+063ff58f3ef28c57b4b97369a19af5f02c261663d5e79afeacd2bdc201f6592e  scripts/fixtures/probe-wait.ts
+8e96b2cf747ef6f203eaffd2d1ea9d40915a133ecde48075bb2a1581130743a5  scripts/fixtures/matrix-native.ts
+960e8777a7737038ab29f2890d29524f84370ea2a1fee033fefd8781f9cc2f54  scripts/fixtures/matrix-scenario.ts
+75c7e0424f58550edac80150fc6f4ab4363d4b9b6f620ca8aeeb7a9c1d2ad4ea  scripts/fixtures/matrix-project.ts
+0a5dff01a6415dcab74ce413c1f87770e2f02cbf117a06e3138aea8e21f334a3  scripts/fixtures/policy-matrix.ts
+9ae02d399ac273301d04e816e91e5708f390e43592f4700d11696c6bd8504235  apps/runner/test/matrix-diagnostics.test.ts
+e2af3c7c9b070de56e454da17e766a6049a8801fec5bcde6bc2c290b2c96fdd0  apps/runner/test/matrix-project.test.ts

@@ -1,0 +1,4 @@
+2026-12-23 · macOS arm64 / Node 24.14.1 / a505f55 + working tree / 0.9.0 / SQLite v3 / protocol 1
+node --import tsx --test apps/runner/test/implementation-diagram.test.ts apps/runner/test/reporter.test.ts apps/runner/test/workflow-assessment.test.ts apps/runner/test/workflow-history.test.ts
+15 passed, 0 failed, 0 skipped. Fake Codex 0.177.4 + real local SQLite, WebSocket, JS/TS parsing and filesystem.
+V1/V2: signature rejection, duplicate early return, credit, notify and catch; no runtime coverage inferred. Report modes tested on checksum-only workflow. Model unavailable, interrupted turn, syntax error, missing file, stale file, hard link, cross-session request and redacted receipt export covered.

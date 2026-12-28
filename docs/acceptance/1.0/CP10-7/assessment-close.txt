@@ -1,0 +1,26 @@
+2026-12-24 · 07-D、06-C · macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+仅开发验证。固定替身，真实临时目录、Runner、WebSocket、SQLite、同一数据库两次重开。调试窗口使用合成工作流。无个人历史、工作区源码、模型正文或真实会话号入档。
+
+1. 在已批准的本地只读校验结束并持久化 workflow.graph 和 diagram.created 后，模拟默认总结调用在途。分别关闭会话或 Runner，模拟服务在取消后响应成功。最初夹具重开用了不合法的实例名前缀，没有进入恢复断言；换用登记的 dev- 前缀后修复前 0/2，首次重开均有终图和实现报告，却均为 0 条 workflow.assessed。
+2. 正常收尾取消请求并等待不可用结果入库；持久化故障后的资源释放不再写入。修复后每种路径连续两次重开，并发送 session.replay。每次可核对同一终图、本地报告及唯一一条同模型、同运行与修订的 unavailable，summary=null；迟到成功文本不入历史。首次调用 1 次，重开主动捕获额外模型调用，次数为 0，新增轮次 0。故障释放另以受控端口确认中止、迟到回包、零写入、拒绝再次发起。异常崩溃不补造模型意见，独立总结已绑定但未完成时仍只记 detached。
+3. 已核实的终图按批准策略和实际创建回执判定是否应有模型意见。显式不可用与当前记录还未出现对应意见分别显示；手动模式和仅变更模式下的只读工作流不认领意见。旧修订不反推设置。切换到原生报告或证据冲突不借用同号意见。不能由缺少回执推断模型是否调用、执行中或产生费用。
+4. 初次报告与恢复定向 23/23，增加桌面关联断言后 70/70。测试夹具的 Promise.withResolvers 在当前项目类型库中不可用，改为同一目标兼容的 Promise 后两套类型通过。最终拆分关闭夹具后随全量 603/603 通过；复跑命令：node --import tsx --test apps/runner/test/{reporter,reporter-close,workflow-assessment,independent-reporter,report-recovery}.test.ts apps/desktop-ui/test/{workflow-evidence,agent-projection,workflow-comparison,workflow-followup,workflow-retry,run-ownership,artifact-attempts,attempt-detail}.test.ts。
+5. 最终 npm run desktop:smoke -- --diagram：ready → first → second → passed，约 55.0 秒。中英文均在未展开明细时检查缺少回执、不可用及实有意见；实际失败和执行结果未知先于意见呈现。退出 0，gone/portsClosed/removed=true。未验证真实服务中止计费与第二运行时，不代表 07-D 整行通过。
+
+SHA-256：
+0a8b9294d001be9a3367cd4f3efbe73149f00191dcaaf3d0e88a6075b57e65e6  packages/protocol/src/policy.ts
+ecfd94baac07d5d021be31d50ebe8047c90ba1606e044680c25fb92a396f5991  apps/runner/src/orchestration/assessment.ts
+b6ddfba7d50c278e6ecf824f7f533eae5ec8f88c29ee82d206144152f6d60e6a  apps/runner/src/server/session-service.ts
+16a7e4df5652097c654a184681580be899c9b5ec5e6225820435f944938433fd  apps/runner/test/workflow-assessment.test.ts
+f6586bdcc8727ac60acc34e12c75520e063c0339710e5ed4470f103aadf4f468  apps/runner/test/reporter.test.ts
+681453d1ec0186899bc4b16fe17ca9ecf3c3d029382d9f818e6ba017ecb5e6cf  apps/runner/test/reporter-close.test.ts
+41b26786d3b310084e0f0233abebe0142a1fc477e2f594936e40cc05ae65649e  apps/runner/test/fixtures/approved-check.ts
+d4cb4b2018e1ba5daa45214c4b3598701e738b1ff0ea60e14c36a730f6378683  apps/desktop-ui/src/features/plan/PlanReview.tsx
+7cfb7d64135a7a0b0e35f02467fe0ea517f602cdf97a47a28a9a58c966e679b9  apps/desktop-ui/src/features/plan/Workflow.tsx
+74c2ee7ac567e4b15fe623060bf381179b0b7a4a04a3925ce22c5f3f312007eb  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+2ce75f0b3484e22efa712208d7b4c3a930627276d6f8e2623befeb7157f08145  apps/desktop-ui/src/features/workbench/WorkflowPanel.tsx
+b95fc88e36ab1a6a01a79981036039c1ee265aee73d077e9e84d421978b140a4  apps/desktop-ui/src/features/workbench/attempt-strings.ts
+7bee050f1766506ba30432cfa836d3d6ce2930f301901d9366e1c6fb4b7c1291  apps/desktop-ui/src/features/workbench/workflow-evidence.ts
+766aec9962346378989a515ed411fe6ba82fdde395462f73492216c47da88ed0  apps/desktop-ui/src/features/workbench/reporter-projection.ts
+107e46754b8e557c812c18eecb29e1661b1f79f894abc4e050c4aff863bbf4e6  apps/desktop-ui/test/workflow-receipts-window.ts
+bba81362270ac8efea7baf52d70c0d42e4cee7b137023c66fa57de5d5f58483c  apps/desktop-ui/test/workflow-evidence.test.ts

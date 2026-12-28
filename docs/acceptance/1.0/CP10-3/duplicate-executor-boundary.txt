@@ -1,0 +1,11 @@
+check_id: CP10-3-DUPLICATE-EXECUTOR
+requirement: 相同的 executor 与 secondExecutor 必须在协议边界拒绝，不得进入 Runner admission、模型调用或工作区副作用。
+command_or_manual_steps:
+  1. node --import tsx --test packages/protocol/test/envelope.test.ts
+  2. node --import tsx --test apps/runner/test/workbench-wire.test.ts
+environment_and_version: macOS arm64; Node v24.14.1; Corax 0.9.0 未冻结开发工作树; protocol v1; SQLite v3
+expected_result: 重复执行者命令无法通过 isCoraxCommand/decodeCoraxRequestEnvelope；WebSocket 返回 invalid_command_envelope，且 FakeCodex 不启动 thread 或 turn。
+observed_result: 协议测试 10/10 通过；Runner WebSocket 测试 1/1 通过。重复 pair 在 decode 前被拒绝，返回 invalid_command_envelope；threadStarts=0、turnStarts=0。
+evidence_path_or_hash: apps/runner/test/workbench-wire.test.ts; packages/protocol/test/envelope.test.ts
+status: pass
+limitations: 这是协议和本地 Bridge 回归，不证明真实 provider、第二真实 Harness、真实 F2 或发行平台门禁；未调用 .env 三模型。

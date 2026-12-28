@@ -1,0 +1,25 @@
+2026-12-23 | 01-A/C/D/E, 08-A | macOS arm64 Darwin 27 | Corax 0.9.0 dev | Node v24.14.1 | v1 protocol, SQLite v3
+Base a505f55b9eb64ecc4c50b447eab878bd9af22c4d with prior and current uncommitted changes. Follow-up to three-turn-window.txt. Two distinct same-name temporary workspace directories, one temporary project root, real workspace-specific SQLite stores, three isolated Runner server starts and loopback WebSockets. LocalAgent + FakeCodex with simulated 0.177.4 native RPC, real NativeHistory decoder. No live CLI, account, user history, credential, tool or model call. This run exercises the server boundary, not the native folder picker or a persistent external client.
+Reproduce from root: node_modules/.bin/tsx --test apps/runner/test/{resume-isolation,resume-binding,session-continuity,import-recovery,rebuild-recovery,send-receipts,native-history,provider-handoff,late-send}.test.ts
+First focused suite 39/39, then 40/40 after adding instance change during model lookup. Runner typecheck found TS2322 in test fixture (label instead of required name), corrected and split the tests into the two resume files above. All included in final quality:check.
+A: random marker, stop second of three turns, unique original thread; terminal turn IDs in order. B: distinct random marker, list empty before creation, A open/replay/send returned session_not_found, mixed provider list filtered to B, importing A returned session_scope_mismatch. No A marker in B transcript. Back to A after shutdown: only original session, original persisted events unchanged, no B marker. Open/replay: zero native calls. Explicit follow-up with a new message ID and then a duplicate: thread/read, thread/resume, turn/start once each, no thread/start; prior marker not re-injected. Resume event precedes the single new start. Owned Runner manifests removed after close.
+Faults: changed provider during successful or invalid response, lost resume capability, newer head/state, and SQLite trigger abort during snapshot write. No new dispatch, thread, receipt, event or snapshot; re-opened journal unchanged. Unknown where still owned, newer detached head preserved. Active provider changed before input or during model lookup: binding_changed, no extra send or reservation. No automatic fallback to a new thread.
+npm run quality:check: 290/290 passed, zero skipped, lint, format, both typechecks, Vite 113 modules, sensitive scan 396 files clean, npm audit 0 vulnerabilities. npm run rust:check and git diff --check passed.
+npm run tauri:build passed. codesign --verify --deep --strict src-tauri/target/release/bundle/macos/Corax.app passed, arm64 ad hoc only. No F1/F3 debug entry or test marker found in regular bundle files.
+Remaining: dedicated account, isolated real native history and same-ID CLI recovery including marker retrieval, desktop A/B switching, official client, independent runtime and Windows release gates. No release verdict.
+Selected SHA-256:
+8a2c652fa4e4696d922f7be64bdbce941ccd3d4fff2aa92ebb5aeb75c5a331b7  apps/runner/src/server/continuity.ts
+52b11d4f5d9ef00134f2f4e2e6c6808f406b885ea1fc1b57ab406f31d05c0f4f  apps/runner/src/server/resume-binding.ts
+1476245df40a821769c38196f0ee5981bc9ecef43144402801d200202858f044  apps/runner/src/server/turn-admission.ts
+373a90ce488e7a618b63afd60f706fa8722c61e92e80530b72dee8cb4e05d0d4  apps/runner/src/server/runner-history.ts
+faa37e2970f7fb71208a5e63fe802275f6d14299f439bb9b10257915fde53ac0  apps/runner/src/orchestration/session-port.ts
+41dd27cbf54b3a901454de42025178cb264251c114e850cf55f8ae9403b63c00  apps/runner/src/persistence/store-port.ts
+7b68479c36f6583619b6a5493cc172eb3475cf77a7e4cee8fac4fe76c31cc55a  apps/runner/src/persistence/sqlite-store.ts
+3891850cd2fe61a9ad8851276e42ae66ddc5a4dde66dd309690e61a061fa18f7  apps/runner/src/persistence/agent-bindings.ts
+9d33c8453c8dc215b66ee984819c9149f24c7a31083a4d1d86b0cdc1faec6e7e  apps/runner/src/codex/native-history.ts
+3b44a66c88debcc915b204eb37510b50cefc57ddf8da805c1b76485a902955c0  apps/runner/test/fixtures/runner-server.ts
+0ed9e7467dbec8db0a0ca7c613957c41e38f5e6af33bbceae8e109c3fe27a9cc  apps/runner/test/fixtures/continuity.ts
+64d4b96bb2d5f142586f00c747b2b3dea86e08a5f2fa7351b3251d913b97a9b0  apps/runner/test/resume-isolation.test.ts
+7c7822c74314712c5aa7f1f51f0b5d03b9e14024daf24f5a5d4ecd80e2064a1c  apps/runner/test/resume-binding.test.ts
+9a36cbe418311b3bb27a1280cee397814b3524b967e4d1c2ec96261d38d4f398  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+21139f9bc1b938457f411a6640f542722b32ce3ccc3bbdecc14ff104070596a1  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

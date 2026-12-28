@@ -1,0 +1,31 @@
+2026-12-25 · 00-A/B、01-C/D、08-B · 真实原生残留的重启门禁
+
+依据 0028 与 0033，在当前 macOS 27.0.1 arm64、Node 24.14.1、npm 10.9.3、Codex 0.177.4 和 a505f55 加未提交工作树执行。包版本仍为 0.9.0，协议 v1，SQLite v3，目标 active，未发行。此次仅增加独立探针、测试及文档，没有修改产品的进程恢复逻辑、权限或数据结构。
+
+探针的三个 Runner 使用独立进程组，各自通过标准 startRunnerServer 入口打开同一专属 workspace。首次 Runner 完成 initialize 与 collaborationMode/list 两个握手请求后，父进程保存其原生组长的内核启动时间、映像标记和有界成员样本。先以伪造组长 stamp 调用信号核验，必须在真正发送信号前拒绝，原组继续存活。随后登记暂停意图，由持有原生子进程的 Runner 再核对 captureGroup，向原生组发送 SIGSTOP，确认后自发 SIGKILL。
+
+父进程确认旧 Runner 已退出、端口关闭、原生 PID 与进程组仍存在、崩溃 manifest 保留。第二个 Runner 被 persistence_native_process_active 拒绝，RestartCodex.start 的实际计数为零。拒绝前后数据库 owner、对话和事件计数逐项相同。父进程重新核对原组长的内核身份和 PGID 后发送 SIGCONT，等待旧原生 PID 与组均 ESRCH。第三个 Runner 此时才能正常握手，旧 owner 被回收为 exited，新 owner 正常关闭后也为 exited，恢复实例的短期目录消失。没有自动重发。
+
+真实命令 npm run codex:native-restart 单次执行退出 0，输出三个阶段通过，没有重试。共三个不同 Runner、两个不同原生进程，候选 Agent 启动数为零，模型请求为零。只允许 initialize 和 collaborationMode/list，每个实际启动的原生进程各两个 RPC。其余请求在 stdio 写出前拒绝，未创建 thread 或 turn，没有工具、审批、模型目录、历史接口或模型调用。该调用次数来自运行期观察断言，不能单由零业务事件反推。真实日志 /tmp/corax-native-restart-real.log 的 SHA-256 为 ddbea4c251dc995de0fd4dedb33d82b523bca283a13b59785936a532d5cb0e6b。
+
+独立只读核验唯一匹配的真实探针 workspace。runner_process=2，两项均 exited，exited_at 非空，两个原生 PID 不同。seed 的 nativeStage 为 spawned，正常关闭的 recover 最终身份没有 nativeStage。后者由 runner-history.releaseStore 在确认停止后用 codex.identity 写入 exited，身份对象仍保留原生 PID 和组，没有声明两项最终阶段字段都存在。conversation/thread/turn/event 均为零。外层三项 Runner 资产分别为 failed、removed、removed，failed 对应有意崩溃的首次 Runner。native-pause 为 removed。首次崩溃 manifest 保留，恢复实例目录消失。对本次三项 Runner PID/PGID、两项原生 PID/PGID 仅发送信号 0，均得到 ESRCH。外层 workspace、历史库与清单保留为用户数据，没有递归删除失败资产。
+
+离线命令 npm run codex:native-restart -- --synthetic 退出 0，使用相同 Runner/SQLite/进程门禁及故障注入，原生 CLI 为固定 stdio 替身。输出 /tmp/corax-native-restart-offline.log 的 SHA-256 为 a28a6b9d0cc15d818e7ada26fe9575ed207c2ab4da97c67dd6b49c417c7d55f7。
+
+定向命令 node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/native-restart-probe.test.ts 退出 0，9/9，fail、cancelled、skipped、todo 均为零。覆盖正常三阶段、IPC 的零启动计数与组长优先的十六成员上限、子进程退出后管道未结束的超时，以及启动期、ready 后、暂停后的 SIGINT/SIGTERM 监听器处理。六项中断用例在合成场景内触发父进程信号监听器，核对失败退出、原生 PID/组和端口消失、未启动后续阶段及监听器释放，不作为真实终端信号投递或原生模型异常恢复证据。输出 /tmp/corax-native-restart-targeted.log 的 SHA-256 为 9b5e1d0eb678c98a04e18d8cc11f37ee67cdf97d3e1a41aaf3f600f6e6779a4e。
+
+首次及第二次离线修正验证各为 7/9，暂停中断两项因恢复后重复核验正在退出的进程而失败。现区分暂停确认与已请求恢复，仅对已确认暂停发送一次有效恢复，PID 与进程组均 ESRCH 时允许收尾。最终九项及独立合成入口通过后才执行上述一次真实探针。父 SIGKILL 无法运行收尾，暂停身份先落盘以供人工核对，不能宣称任何父进程退出都自动清理。
+
+本次验证的是受控 SIGSTOP 保留真实 Codex 进程后的重启拒绝与退出后放行。它不证明 Codex 自然收到 EOF 后会保持存活，不证明进行中的真实模型轮次恢复为 interrupted，也不覆盖组长消失后仅成员残留、Windows Job、模型写入审批、第二工具运行时或发行。此前标准 Codex 冒烟的 httpConnectionFailed 失败仍然保留，没有在此次重试。08-A 未通过。
+
+本次探针后的 npm run quality:check 首次退出 1。lint 和 Prettier 已过，cargo fmt 检出同期工作树的 fonts 模块及 main.rs 格式差异。未代改这些文件。之后独立 format:check 通过，分项 npm test 902/902（失败、跳过、取消均为零）、typecheck、build、security:secrets（1005 文件无发现）与 security:audit（零漏洞）均通过。该计数包含同期改动，本探针新增九项。Vite 主包 636.15 kB，超过 500 kB 的提示仍在。分项结果不改写首次完整命令的退出码，不计作新开发包或正式验收。
+
+真实执行时的探针源码 SHA-256 如下。
+
+scripts/codex-native-restart-smoke.ts 842604754196702a69f8ce651ad20e76f2140a23bc8f7ba36d3f17afe9ded551
+scripts/fixtures/native-restart-contract.ts a31cd285107003640d07dd85b31cc0627349824cdfb2662fada497fd788bf431
+scripts/fixtures/native-restart-signal.ts 7ded478afd9c5a594688bf952aa5a2be2cfec789060814016e0cfb8c354b9016
+scripts/fixtures/native-restart-process.ts 6a4f4074f220ad04a4b39815e0a2f92bff7802aa8a27c4e67227b14f2a2b33e7
+scripts/fixtures/native-restart-runner.ts 0883feb33067d58d331f914eb4ebc3c47965a023da9841728a20e9dea3fe19e7
+scripts/fixtures/native-restart-scenario.ts 60702667adade373a9ec69fb384d07ee3e84771f7baf60d22b0e652ab9fe8050
+apps/runner/test/native-restart-probe.test.ts 5a49b992d3329eba9061f17c8e2556ec272ede66d4ef08269332bf874384c2f1

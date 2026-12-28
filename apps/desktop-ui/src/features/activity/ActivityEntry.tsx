@@ -1,3 +1,5 @@
+import { Disclosure, DisclosureTitle } from "../../components/ui/Disclosure.js";
+import { useTimestamp } from "../preferences/runtime.js";
 import type { ReactElement } from "react";
 import type { ConversationActivity } from "../../app/conversation-state.js";
 import type { LocalizedView } from "../../app/workbench.js";
@@ -12,8 +14,14 @@ const actions = {
 export function ActivityEntry({
   activity,
   t,
-  language,
-}: LocalizedView & { activity: ConversationActivity }): ReactElement {
+  expanded,
+  placement = "drawer",
+}: LocalizedView & {
+  activity: ConversationActivity;
+  expanded?: boolean;
+  placement?: "drawer" | "conversation";
+}): ReactElement {
+  const timestamp = useTimestamp();
   const { execution, occurredAt, detail, label } = activity;
   const tool = execution?.tool;
   const heading = (
@@ -31,12 +39,21 @@ export function ActivityEntry({
     </>
   );
   return (
-    <div className="activity-entry" data-status={tool?.status}>
+    <div
+      className={`activity-entry ${placement === "conversation" ? "activity-entry-conversation" : ""}`}
+      data-status={detail === "turnStateUnknown" ? "unknown" : tool?.status}
+      role={placement === "conversation" ? "listitem" : undefined}
+    >
       <span className="activity-entry-dot" />
       <div>
         {tool && execution ? (
-          <details className="execution-preview" data-kind={tool.kind}>
-            <summary>{heading}</summary>
+          <Disclosure
+            className="execution-preview"
+            data-kind={tool.kind}
+            open={expanded}
+            data-reading={activity.id}
+          >
+            <DisclosureTitle>{heading}</DisclosureTitle>
             {tool.kind === "command" ? (
               <>
                 <pre>{tool.command}</pre>
@@ -60,16 +77,11 @@ export function ActivityEntry({
                 </div>
               ))
             )}
-          </details>
+          </Disclosure>
         ) : (
           heading
         )}
-        <time dateTime={occurredAt}>
-          {new Intl.DateTimeFormat(language, {
-            hour: "2-digit",
-            minute: "2-digit",
-          }).format(new Date(occurredAt))}
-        </time>
+        <time dateTime={occurredAt}>{timestamp(occurredAt)}</time>
       </div>
     </div>
   );

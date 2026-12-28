@@ -120,6 +120,98 @@ test("keeps an observed terminal event authoritative when the command result arr
   assert.equal(state.messages.at(-1)?.streaming, false);
 });
 
+test("records turn timestamps from replayed start and terminal events", () => {
+  const startedAt = "2026-12-21T02:00:00.000Z";
+  const endedAt = "2026-12-21T02:00:12.500Z";
+  let state = beginTurn();
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: {
+      ...event(1, "turn.started", { turnId: "turn-1" }),
+      occurredAt: startedAt,
+    },
+  });
+  assert.deepEqual(state.turnTimings, [
+    { turnId: "turn-1", firstSeq: 1, startedAt },
+  ]);
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(2, "message.delta", {
+      turnId: "turn-1",
+      itemId: "item-1",
+      payload: { delta: "Done." },
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: {
+      ...event(3, "turn.completed", { turnId: "turn-1" }),
+      occurredAt: endedAt,
+    },
+  });
+  assert.deepEqual(state.turnTimings, [
+    {
+      turnId: "turn-1",
+      firstSeq: 1,
+      startedAt,
+      terminalSeq: 3,
+      endedAt,
+      outcome: "completed",
+    },
+  ]);
+});
+
+test("records interrupted, failed and recovered turn end times from events", () => {
+  const startedAt = "2026-12-21T02:00:00.000Z";
+  const endedAt = "2026-12-21T02:00:12.500Z";
+  const terminalCases = [
+    { type: "turn.interrupted" as const, outcome: "interrupted" as const },
+    { type: "turn.failed" as const, outcome: "failed" as const },
+  ];
+
+  for (const [index, terminal] of terminalCases.entries()) {
+    let state = beginTurn();
+    state = conversationReducer(state, {
+      type: "runner_event",
+      event: {
+        ...event(1, "turn.started", { turnId: `turn-${index}` }),
+        occurredAt: startedAt,
+      },
+    });
+    state = conversationReducer(state, {
+      type: "runner_event",
+      event: {
+        ...event(2, terminal.type, { turnId: `turn-${index}` }),
+        occurredAt: endedAt,
+      },
+    });
+
+    assert.equal(state.turnTimings[0]?.endedAt, endedAt);
+    assert.equal(state.turnTimings[0]?.outcome, terminal.outcome);
+    assert.equal(state.turnTimings[0]?.terminalSeq, 2);
+  }
+
+  let recovered = beginTurn();
+  recovered = conversationReducer(recovered, {
+    type: "runner_event",
+    event: {
+      ...event(1, "turn.started", { turnId: "turn-recovered" }),
+      occurredAt: startedAt,
+    },
+  });
+  recovered = conversationReducer(recovered, {
+    type: "runner_event",
+    event: {
+      ...event(2, "session.status", {
+        payload: { status: "interrupted", reason: "runner_restart" },
+      }),
+      occurredAt: endedAt,
+    },
+  });
+  assert.equal(recovered.turnTimings[0]?.endedAt, endedAt);
+  assert.equal(recovered.turnTimings[0]?.outcome, "interrupted");
+});
+
 test("preserves the stop-requested state until Codex sends its terminal event", () => {
   let state = beginTurn();
   state = conversationReducer(state, {
@@ -168,6 +260,40 @@ test("ignores duplicate and late terminal events from a previously settled turn"
   assert.deepEqual(state.settledTurnIds, ["turn-1", "turn-2"]);
 });
 
+test("does not revive an unbound approval when the next turn starts", () => {
+  let state = beginTurn();
+  const requested = event(1, "approval.requested", {
+    turnId: "turn-2",
+    itemId: "item-2",
+    payload: {
+      approvalId: "approval-2",
+      kind: "command",
+      status: "requested",
+      canAccept: true,
+      occurredAt,
+      expiresAt: "2026-12-21T02:05:00.000Z",
+      command: "printf safe",
+      cwd: "/workspace",
+    },
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: requested,
+  });
+  assert.equal(state.approvals.length, 0);
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(2, "turn.started", { turnId: "turn-2" }),
+  });
+  assert.equal(state.turnId, "turn-2");
+  assert.equal(state.approvals.length, 0);
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: { ...requested, eventId: "bound-request", seq: 3 },
+  });
+  assert.equal(state.approvals[0]?.approvalId, "approval-2");
+});
+
 test("a late session-created event resolves an uncertain create without leaving the composer locked", () => {
   let state = beginTurn(initialConversationState);
   state = command(
@@ -187,6 +313,73 @@ test("a late session-created event resolves an uncertain create without leaving 
   assert.equal(state.sessionId, "session-1");
   assert.equal(state.sessionCreationUnknown, false);
   assert.equal(state.turnStatus, "idle");
+});
+
+test("an unbound conversation cannot be claimed by an unrelated Runner event", () => {
+  const unsolicitedStart = conversationReducer(initialConversationState, {
+    type: "runner_event",
+    live: true,
+    event: event(1, "session.started", {
+      sessionId: "foreign",
+      threadId: "foreign-thread",
+    }),
+  });
+  assert.equal(unsolicitedStart.sessionId, undefined);
+  assert.equal(unsolicitedStart.lastSequence, 0);
+
+  const foreign = conversationReducer(initialConversationState, {
+    type: "runner_event",
+    live: true,
+    event: event(1, "message.created", {
+      sessionId: "foreign",
+      threadId: "foreign-thread",
+      payload: { messageId: "m", role: "assistant", text: "foreign" },
+    }),
+  });
+  assert.equal(foreign.sessionId, undefined);
+  assert.equal(foreign.threadId, undefined);
+  assert.equal(foreign.lastSequence, 0);
+  assert.deepEqual(foreign.messages, []);
+
+  const uncertain = command(
+    initialConversationState,
+    "session.create",
+    result(false, {
+      error: { code: "command_failed", message: "response timed out" },
+    }),
+  );
+  const stillUnbound = conversationReducer(uncertain, {
+    type: "runner_event",
+    live: true,
+    event: event(1, "message.created", {
+      sessionId: "foreign",
+      threadId: "foreign-thread",
+      payload: { messageId: "m2", role: "assistant", text: "foreign" },
+    }),
+  });
+  assert.equal(stillUnbound.sessionId, undefined);
+  assert.equal(stillUnbound.lastSequence, 0);
+  const resolved = conversationReducer(uncertain, {
+    type: "runner_event",
+    event: event(1, "session.started", {
+      sessionId: "selected",
+      threadId: "selected-thread",
+    }),
+  });
+  assert.equal(resolved.sessionId, "selected");
+  assert.equal(resolved.threadId, "selected-thread");
+
+  const creating = beginTurn(initialConversationState);
+  const earlyReceipt = conversationReducer(creating, {
+    type: "runner_event",
+    live: true,
+    event: event(1, "session.started", {
+      sessionId: "created",
+      threadId: "created-thread",
+    }),
+  });
+  assert.equal(earlyReceipt.sessionId, "created");
+  assert.equal(earlyReceipt.threadId, "created-thread");
 });
 
 test("a failed session close does not reset the conversation, while a successful close retires late events", () => {
@@ -239,6 +432,85 @@ test("deduplicates events and tolerates extra Codex payload fields", () => {
 
   assert.equal(state, once);
   assert.equal(state.messages.at(-1)?.text, "Hello");
+});
+
+test("records first and latest assistant message event sequences for timeline projection", () => {
+  let state = beginTurn();
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(1, "turn.started", { turnId: "turn-1" }),
+  });
+  const firstDelta = event(2, "message.delta", {
+    turnId: "turn-1",
+    itemId: "item-1",
+    payload: { delta: "Before tool" },
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: firstDelta,
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(3, "message.delta", {
+      turnId: "turn-1",
+      itemId: "item-1",
+      payload: { delta: " and after" },
+    }),
+  });
+  const assistant = state.messages.find(
+    (message) => message.role === "assistant",
+  );
+  assert.equal(assistant?.firstSeq, 2);
+  assert.equal(assistant?.lastSeq, 3);
+});
+
+test("projects explicitly public commentary separately from the final assistant message", () => {
+  let state = beginTurn();
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(1, "turn.started", { turnId: "turn-1" }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(2, "message.delta", {
+      turnId: "turn-1",
+      itemId: "commentary-1",
+      payload: { delta: "Checking the workspace. ", publicProgress: true },
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(3, "message.delta", {
+      turnId: "turn-1",
+      itemId: "commentary-1",
+      payload: { delta: "Now reading the entry point.", publicProgress: true },
+    }),
+  });
+  state = conversationReducer(state, {
+    type: "runner_event",
+    event: event(4, "message.delta", {
+      turnId: "turn-1",
+      itemId: "answer-1",
+      payload: { delta: "The project starts here." },
+    }),
+  });
+
+  assert.deepEqual(state.progress, [
+    {
+      id: JSON.stringify(["public-progress", "turn-1", "commentary-1"]),
+      turnId: "turn-1",
+      itemId: "commentary-1",
+      firstSeq: 2,
+      lastSeq: 3,
+      text: "Checking the workspace. Now reading the entry point.",
+    },
+  ]);
+  assert.deepEqual(
+    state.messages
+      .filter((message) => message.role === "assistant")
+      .map((message) => message.text),
+    ["The project starts here."],
+  );
 });
 
 test("events from another session do not advance the active replay cursor", () => {
@@ -463,6 +735,49 @@ test("keeps a Codex approval pending until the authoritative resolved event", ()
   assert.equal(state.approvals[0]?.status, "responded");
   assert.equal(state.approvals[0]?.decision, "accept");
   assert.equal(state.approvals[0]?.responseState, "idle");
+});
+
+test("duplicate approval requests cannot revive a decision or replace the current turn", () => {
+  let state = beginTurn();
+  const emit = (type: CoraxEventType, turnId: string, status?: string) => {
+    state = conversationReducer(state, {
+      type: "runner_event",
+      event: event(state.lastSequence + 1, type, {
+        turnId,
+        itemId: "item",
+        payload: status
+          ? {
+              kind: "command",
+              status,
+              approvalId: "a",
+              canAccept: false,
+              occurredAt,
+              expiresAt: occurredAt,
+            }
+          : {},
+      }),
+    });
+  };
+  emit("turn.started", "first");
+  emit("approval.requested", "first", "requested");
+  state = conversationReducer(state, {
+    type: "approval_response_requested",
+    approvalId: "a",
+    decision: "cancel",
+  });
+  emit("approval.requested", "first", "requested");
+  assert.equal(state.approvals[0]?.responseState, "sending");
+  emit("turn.interrupted", "first");
+  emit("turn.started", "second");
+  emit("approval.resolved", "second", "expired");
+  assert.equal(state.approvals[0]?.status, "requested");
+  emit("approval.resolved", "first", "cancelled");
+  assert.equal(state.approvals[0]?.status, "cancelled");
+  emit("approval.requested", "first", "requested");
+  emit("approval.resolved", "first", "expired");
+  assert.equal(state.approvals[0]?.status, "cancelled");
+  assert.equal(state.turnId, "second");
+  assert.equal(state.lastSequence, 9);
 });
 
 test("does not turn an approval transport failure into a decline", () => {

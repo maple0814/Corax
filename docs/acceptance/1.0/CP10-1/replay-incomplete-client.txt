@@ -1,0 +1,33 @@
+# 0144 CP10-1 客户端不完整回放闭环
+
+日期：2026-12-27
+平台：macOS arm64
+运行时：Node v24.14.1，Corax 0.9.0
+状态：pass（本机离线合同分项）
+
+## 范围
+
+本分项验证 `RunnerClient.restoreSession()` 收到不完整的初始 `session.replay` 页面时，能够在向桌面投影任何事件前关闭当前连接，并以稳定错误码 `event_replay_incomplete` 报告历史不可用。旧 socket 迟到的合法事件不能重新建立会话或进入活动列表。
+
+## 操作与结果
+
+命令：
+
+```text
+node --import tsx --test apps/desktop-ui/test/runner-wire.test.ts
+npm run typecheck:desktop-ui
+npx prettier --check apps/desktop-ui/src/runner/client.ts apps/desktop-ui/test/runner-wire.test.ts
+npm run rust:check
+```
+
+结果：
+
+- `runner-wire.test.ts`：14/14 通过
+- `typecheck:desktop-ui`：退出 0
+- Prettier：两个文件均符合格式
+- `rust:check`：退出 0
+- 断言覆盖：空事件且 `replayComplete=false`、连接关闭、`event_replay_incomplete` 状态、连接守卫失效、旧 socket 迟到事件丢弃
+
+## 证据边界
+
+本分项使用桌面 UI 的受控 WebSocket fixture。它证明客户端 fail-closed 和错误传播合同，不证明真实 Codex app-server 的回放时序、跨进程重启、真实操作系统副作用去重、第二真实运行时、Windows、人工桌面走查或 CP10-1 完整阶段验收。完整 CP10-0 至 CP10-8 仍为 0/9，Corax 1.0 尚未正式发行。

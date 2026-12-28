@@ -1,0 +1,18 @@
+2026-12-25 · CP10-2、CP10-8 · macOS arm64 / Node 24.14.1 / Corax 0.9.0 / 工作树 a505f55
+
+本候选工作树的质量门禁：
+npm run quality:check → exit 0；727/727，失败、取消、跳过、待办均 0；lint、format、两套 TypeScript、Vite build、敏感扫描 851 项和 npm audit 0 vulnerabilities 通过。
+npm run rust:check → exit 0。
+git diff --check → exit 0。
+npm run tauri:build → exit 0；Corax.app 132804 KiB。
+codesign --verify --deep --strict --verbose=2 → exit 0；Signature=adhoc，TeamIdentifier=not set，未签名公证，不能作为正式发行包。
+npm run desktop:runtime -- --lifecycle → exit 0；launches=4、projects=2、policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。
+
+关键产物 SHA-256：
+6bfa597b96fe9593a3e1e6d9dd12683761b8bcff64a17eec7ef19d513ce2cfc4  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+00523f687c43fd268c5e13cce15ca6d46be5bbb7c94207661e05ca68eb0f1163  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css
+b0e5bede8ee3a4b17105f6c0dbf2a8754397ab142880bac22a6c2d9953c0969e  apps/desktop-ui/dist/assets/index-Ui42gMlR.js
+ef4103ee28cac2dda99e0662211de679d022078327c48006609eb9effb0edda5  scripts/desktop-runtime.ts
+
+注：已在下一次构建前从磁盘逐项核对上述五份文件的 SHA-256，均与记录一致；本文件不把临时签名或无模型生命周期当作 08-A 真实 Agent 验收。Windows、正式签名与公证、安装升级回退、备份恢复、卸载和双平台发行走查仍未完成；此前真实临时请求失败记录继续有效。

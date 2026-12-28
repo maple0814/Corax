@@ -1,0 +1,21 @@
+2026-12-25 · 07-C/E · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 工作树 / 0.9.0
+
+node --import tsx --test apps/runner/test/diagram-export-failure.test.ts apps/desktop-ui/test/diagram-export-receipt.test.ts apps/runner/test/diagram-directions.test.ts apps/runner/test/implementation-diagram.test.ts apps/runner/test/report-recovery.test.ts → 20/20。
+分别注入渲染异常和不存在的输出目录，覆盖时序 / 流程 × Mermaid / SVG。后者走实际回环 WebSocket、SQLite、模拟 Codex。已核实快照只得到同组 report_failed，无路径、源码、原始异常；查无此图不给替代依据。失败后原源码可读，改动后 evidence_stale，历史事件不变，原生替身只有原始一轮。读回摘要不符时回执为 failed；外来 .receipt.tmp 冲突时原意图保留 planned，未覆盖外来文件。桌面检查错组、错格式、超限、丢失回执、分支、异常、调用返回及脱敏。
+
+npm run desktop:smoke -- --diagram → exit 0。修前 focus_leaked 两次（含等待初始聚焦）；修复后曾 timeout_small，诊断复验 timeout_small_none，启动动画先接收了 Esc。现在先通过窗口跳过动画，放大期间背景不可聚焦，退出还原。最终 ready、first、second、passed。三版快照、过期读取/意见、搜索、Diff、缩放、组合输入事件、Esc 回焦、跨版本导出回执及原组草稿均通过。
+末段在同一 WebView 另挂实际 ImplementationPanel，用已取得的 V2 快照和合成组件回执注入两次失败、一次手动重试成功。双语下两种图都显示可聚焦文本，包含末节点，流程保留条件和异常，时序保留方向，无源文件名、符号或诊断正文。仍能定位末节点；只替换流程 SVG 回执。外层 Runner 命令增量 0。组件故障注入与 Runner 故障测试分开，不声称真实文件系统错误贯穿窗口。
+
+npm run desktop:smoke -- --payment → exit 0。真实 node 测试 V1 exit 1（预期 2 过 1 失败），V2 exit 0（3 过）。两图分别 20 / 23 个节点，15 / 18 条边，13 / 14 条泳道，各导出 4 份。payment-replay 在独立备份核对 19 事件、1 组、2 轮，added=0，originalUnchanged=true。调试窗口均 gone / portsClosed / removed 为 true；保留项目历史 dev-window-probe-f3633290-a561-415e-bfee-8ea690232333 和 dev-window-probe-da69f818-6011-4c0d-957b-7327cc813a67。
+
+既有 mermaid-recheck.txt 另验固定样本 6 份 Mermaid 11.12.2 和 6 份 SVG 独立离线重开。这里没有重跑该独立渲染步骤。原生端为替身，完整真实 F2、人工核图、第三方兼容性矩阵、双平台离线与发行门禁未齐。
+SHA-256：
+78a4c34bd64163dc420d414283c7d0179ab9780a211dbcba22e536bb774455cd  apps/desktop-ui/src/features/workbench/DiagramCanvas.tsx
+f5c500f806875a4481e453189feb8f18df918bc26aa97d3d51a8fb6278ebb09f  apps/desktop-ui/src/features/workbench/DiagramExports.tsx
+f6bdc3ac629d006fd1eebda143685c84bd748caefdf8cd67997b0fb40b3e4e57  apps/desktop-ui/src/features/workbench/diagram-export-receipt.ts
+017e252a0760f5e80a9ebfed91933c8c618a0b0e8e4e3255527d4fd5ce140601  apps/desktop-ui/test/diagram-fallback-window.ts
+16ca2e09cafa49b28c746da61922112e07d8d365cc5526564a4dcd6c0305eb7d  apps/runner/src/server/diagram-service.ts
+b85ccf57bf8ad86c047c02bcc6224a3114d95053d59810f28e1f3f545cf796ba  apps/runner/src/persistence/workflows.ts
+eba472de98b917c568f4158634b2d41cc79fe3609ddcf7dc90574c94ced435c2  apps/runner/test/diagram-export-failure.test.ts
+f577cb9719c35b6e397e70b5437ffe0f9855b61233e1f49fd7e9e0bc16d48f17  scripts/diagram-window.js
+5fbbe2c930df88d255cf858d9dcc90e4d4fcb625496118da7a810e9e4622fa37  scripts/payment-window.js

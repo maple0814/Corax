@@ -1,0 +1,22 @@
+2026-12-24 · 01-A/B · macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 / Codex 0.177.4 / sunhub/gpt-6.2-sol / 协议 v1 / SQLite v3
+a505f55 + 工作树；归档前跟踪差异 104 文件，9014 增、4294 删；未跟踪 504 文件。仅新增或调整独立测试客户端、共享夹具和文档，不改前一开发包或生产能力。以下两次均为真实临时只读线程，受管空目录、本机真实 Runner、回环 WebSocket 和 SQLite。没有持久原生历史、工具、审批、委派或工作区文件。原生正文、随机标记、原生标识和凭据不入档。
+
+01-B：node --import tsx scripts/codex-reconnect-smoke.ts，退出 0，40.770 秒，cleanup verified。流式第一轮收到公开内容后断开唯一 WebSocket，等到客户端关闭后才观察到原生完成。第二个客户端在同一 Runner 上打开原组 live、同线程、可发，越界游标被拒绝且不返回记录。使用生产 SessionStream 从断开前末条记录继续，包含遗漏正文与唯一完成事件。没有为验证而屏蔽第一轮的终态。
+同一 turn.send 保持原请求号重查一次，再换请求号并保留消息 ID 重查一次，均返回第一轮 ID，无新增直播事件；仅显式追问启动第二轮。第二轮未在原生输入中重述标记，收到预期值。测试客户端扣下首条公开增量，下一事件触发从缺口前驱补页；按完整事件对象只补入一次。两轮各核对当前重建记录与从 0 开始的完整 SQLite 回放，原生线程一条、用户消息两条，原生及本地启动与完成数均为二。
+{groups:1, turns:2, beforeClose:65, recovered:99, total:176, incrementalReads:2, duplicateReceipts:2, offlineCompletion:true, gapRepaired:true, replayMatched:true, files:0}
+
+01-A：node --import tsx scripts/codex-continuity-smoke.ts --projects，退出 0，56.679 秒，两个实例各 cleanup verified。A 一组一线程，三个原生轮次分别完成、中断、完成，公开分段 1/32/1，89 条事件；B 一组一线程，两轮完成，分段 1/1，44 条事件。两边均仅首轮输入带自己的随机标记，后续追问取回各自标记。A 第二轮先出正文、再发中断、再收到唯一中断终态。两边无标记交叉，重复消息均只取回执；回 A 仍为原组，不发新消息，两个项目工作区均空。真实进程仍在线，切换的是测试客户端连接。
+
+关联验证：npm run typecheck:runner、四个客户端与夹具的 ESLint 和 Prettier 通过。node --import tsx --test apps/runner/test/{send-receipts,persistence}.test.ts apps/desktop-ui/test/{session-stream,send-replay,conversation-reducer}.test.ts 41/41，零失败、取消、跳过。完整质量和开发包验证见 ../CP10-8/attempt-detail-build.txt，早于此次仅探针变更。
+范围：本项不含真实桌面窗口操作、关闭原生进程后的续接、官方客户端可见性、原生工具副作用或 Windows。真实窗口加原生替身的证据另见 projects-window.txt、stream-recovery.txt 和 ../CP10-8/attempt-detail-build.txt。不得以此解锁 01-C/F 或正式发行。
+
+SHA-256：
+1b24a05399251ce8885880724b2ebb36b21178f8d2965fb5dd4f4a6b200134a2  scripts/codex-reconnect-smoke.ts
+188e21203613a06e167256385bf9b355a1108ed181f4ada787a45d3f2d8be6b5  scripts/codex-continuity-smoke.ts
+9b5870a705cb2750263f229d3492b1b8a9de681627e5ee209d6ef4037cce0e94  scripts/fixtures/delegation-runner.ts
+10251d2f50eceb09cd9f71476e323dd1a5a46adce275eead251fe2cc357fee4c  scripts/fixtures/continuity-observer.ts
+ffdb0c57dcb0c8bd139b6f79ec1685e5d375483058a50ec6e15b5956d741b000  apps/desktop-ui/src/runner/session-stream.ts
+beab63355f15a5683e84616edfd6043eb47e4bb72b0778c949615e780d7f0806  apps/runner/src/server/bridge.ts
+37a1e5515d40c3079d8fe121a0691199b1d5bbd92127e4f784ebeb4b3857cdfb  apps/runner/src/server/history-service.ts
+69fb53e8f3953fa2cd5a01258987101e05dfb9c3c05680d668ec4644b17043b8  apps/runner/src/persistence/sqlite-store.ts
+75f2c610785b6b16ee61270db27ccdfb17a40936449c6547f2c7d9effa68975c  docs/acceptance/1.0/CP10-8/attempt-detail-build.txt

@@ -1,0 +1,27 @@
+2026-12-25 · 0039 · 在线主线程编排回执续聊开发验证
+
+环境：macOS 27.0.1 arm64，Node 24.14.1，npm 10.9.3，协议 v1，SQLite v3，Corax 0.9.0 未发行。工作树保留既有未提交改动；本记录只描述本阶段新增代码和测试。
+
+首批命令：
+node --import tsx --test apps/runner/test/live-workflow-continuation.test.ts apps/runner/test/local-cold-processes.test.ts apps/runner/test/local-workflow-context.test.ts apps/runner/test/workflow-context-integrity.test.ts apps/runner/test/workflow-history.test.ts
+
+首批结果：28/28 通过，fail/cancelled/skipped/todo 均为 0。原始输出：/tmp/corax-0039-live-workflow.log
+SHA-256：9fc2d00abd5e53becb94017515ed3b5b9783d2d332ca40469ba499e4f3885ef8
+
+首次三进程正例修前失败：在线原生输入缺少工作流事实，替身返回 missing or repeated workflow。修后通过。新增跨服务往返首轮夹具在切回时缺少 main=codex，被协议拒绝 invalid_command_envelope；按协议补齐后通过。一次中间类型检查同时报告新增测试的空数组收窄和并行 storage 命令尚缺分支。修正测试断言并待并行改动齐备后，Runner 类型及全仓质量检查通过。
+
+最终定向：上述五个文件加 live-workflow-guards、native-compact、compact-failures、local-conversation、live-native-context（均在 apps/runner/test，后缀 .test.ts），57/57 通过，无跳过、取消或 todo。/tmp/corax-0039-targeted.log，SHA-256 6179f53964bb67948d840fe927aa15a6e5699f7941e6481169e1b5772880e764。
+
+实测场景使用真实 Runner、WebSocket、SQLite 和隔离 workspace；原生 stdio 端是登记在夹具目录中的无网络替身，不代表真实模型能力。
+
+- 主 Agent 先提出只读编排计划；未批准的 run.start 被拒绝，批准后 checksum 执行者只读 package.json，保存的 workflow.graph 的 runId、revisionId、hash、终态、步骤 evidence 和 verified 产物 SHA-256 与实际回放一致。
+- 编排完成后立即在同一原生载体追问，输入只带 Corax 白名单事实和 historyThroughSeq；下一轮普通问题不重复注入。路径和执行正文、私有标题、模型意见没有进入上下文。
+- 关闭 Runner 后换临时载体和 local-b 模型继续追问，回答中的运行号、修订号、哈希和步骤证据与 SQLite 回放相同。打开、交接预览、重复旧 messageId 均未新增 native dispatch；原生 list/read/resume 调用为零。
+- 在线待交付事实按本地 carrier generation 保留有界队列，拒绝的 native turn 和单独 /compact 不清除；终态与紧邻 workflow 回执缺失、错组、冲突或超预算时返回 event_replay_incomplete，不发送请求。
+- local-workflow-context 和 workflow-context-integrity 同时覆盖完成、失败、unknown、缺失最新图、冲突图、workflow.unavailable、旧交接失效和预算边界；冷续路径仍按 0030 只使用最后一份本地工作流回执。
+
+在线新增反例在隔离 Runner 库中替换回执、修改逻辑线程、运行号、图时间或运行终态；每次均拒绝，事件数和原生派发数不变，修复后原 messageId 可发送。原生明确拒绝后，重复 messageId 只返回旧回执，用户新发时重新读取替换成 unavailable 的记录，不继续使用旧图。另验一次单独压缩和连续九版重新批准的运行，前者仍能追问，后者保留最近八份定位信息，按发生顺序注入且审计明确裁剪。多运行场景使用缺失输入，真实执行端在打开输入时失败，未产生模型候选或文件。超预算拒绝为代码边界，未以多份超限样本实测。
+
+模拟 API 接收方：缺少交接确认或摘要不符均零模型请求。经确认后实际请求中的 reference 仅有核对过的 history，切回新临时原生线程的输入包含同一组的 API 回答、回程预览且运行号只出现一次。未将旧载体的积压记录擅自附加给另一个服务。
+
+限制：原生端为合成替身，未据此声明真实模型跨进程召回、Windows、正式签名/公证或正式发行通过；真实模型和双平台门禁另验。

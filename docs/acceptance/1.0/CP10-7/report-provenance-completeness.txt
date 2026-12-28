@@ -1,0 +1,42 @@
+2026-12-27 · CP10-7 · workflow implementation report provenance completeness
+
+范围：本地 Runner/Desktop 合同。实现报告以持久化 workflow artifact 为来源；完整报告
+必须包含所有可静态分析的已确认源码产物，非源码 artifact 不会把完整源码集合误标为
+partial。用户显式选择源码子集时，Runner 写入
+`source_partial`，Desktop 保留该子集但继续逐项核对 step、evidence 和 digest。
+
+定向命令：
+
+```text
+npx tsx --test apps/runner/test/diagram-cleanup.test.ts apps/desktop-ui/test/artifact-attempts.test.ts
+npm run typecheck:runner
+npm run typecheck:desktop-ui
+git diff --check
+```
+
+结果：
+
+```text
+Runner/Desktop 定向测试：9/9 passed
+Runner TypeScript：passed
+Desktop UI TypeScript：passed
+git diff --check：passed
+```
+
+覆盖的合同：Runner 在显式选择少于全部可分析产物时标记 `source_partial`，选择完整
+源码集合时不因选择本身产生该 gap；Desktop 拒绝无 `source_partial` 但遗漏已确认源码
+回执的报告；显式 partial 报告仍可绑定，已有文件的 step/evidence/digest 校验保持
+fail-closed。
+
+边界：测试使用隔离 Runner、SQLite 状态和临时工作区，不调用真实模型、原生 Agent 或
+外部 Harness；不证明真实 F2 贯穿、人工核图、独立 Reporter 或正式发行门禁。
+
+涉及文件：
+
+```text
+docs/decisions/0128-report-provenance-completeness.md
+apps/runner/src/orchestration/implementation.ts
+apps/runner/test/diagram-cleanup.test.ts
+apps/desktop-ui/src/features/workbench/workflow-evidence.ts
+apps/desktop-ui/test/artifact-attempts.test.ts
+```

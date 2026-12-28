@@ -1,0 +1,15 @@
+2026-12-24 · 01-C/E、02-A/D · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+原生历史替身、真实 SQLite 和 macOS 调试窗口。外部显式导入，无真实账号、全局配置修改、写原生端或额外模型请求。真实临时线程的本地主动压缩另见 CP10-2/native-compact.txt。
+node --import tsx --test --test-name-pattern 'external compaction' apps/runner/test/native-public.test.ts ：修复前 0/1，原组后仅增加两个纯压缩轮时无法再次导入。无公开消息的完成轮原来按空回应拒绝。只对找到旧头、增量非空且全部为完成轮、每轮非空且每项均为带合法编号的 contextCompaction 设置导入缺口。可见前缀核对和已有回执仍按原算法。修复后同用例 1/1。
+node --import tsx --test apps/runner/test/{native-public,native-prefix,native-history,import-recovery,native-compact,compact-failures}.test.ts ：45/45。无首组、无旧头、原公开问题被改、空轮、缺号、坏号、混入推理均不能靠压缩推进。新头及回执同时提交，重启再导入不重复，交接没有内部项，追问只启动一次，不建新线程。正常有正文的轮次中加入压缩项，公开消息、缺口值和旧导入指纹均不变。
+npm run desktop:smoke -- --history ：通过，exit 0；gone、portsClosed、removed 为 true。macOS 窗口以固定 stdio 端模拟 Codex 0.177.4。一次陈旧预览拒绝后依次选择初始、改名、公开增量、压缩增量和重复的原组。原生重列与读取仍发生。首次追问之前只有三个 history.imported，最后一条带原生新头、空消息、truncated=true，原对话保持两问两答；无新会话、轮次、用量、压缩成功气泡或 turn.send。随后按新头恢复，同一组一次 Plan 追问完成。原有交接、面板、第二组选模与偏好检查通过。
+实机外部压缩的历史存储格式、专用账户与官方客户端仍未验，不能将 01-C/E 整行标为通过。上游 /review 涉及内部会话与工具审批，仅核对固定版本源码，入口仍拒绝，详见 0025。
+SHA-256：
+4de5f1b860c3d9180424b0a4cdf0c007bb9e33c5f1b58dbbadc1a4643aab8dae  apps/runner/src/codex/native-history.ts
+ed159ec083e11e62ed33bf0b8ba1a19099fb87950a311ea198bdd476e2957693  apps/runner/src/codex/public-turn.ts
+ad52c0d14e5d31a4bfbdf13fc1493d8a86174f152e9c2c289a1809fecf1ee21d  apps/runner/src/server/native-import.ts
+6444f80bde2f379fb858cf9640608a7bdf80b9d973e83efe22e87ca6b655e7e6  apps/runner/src/persistence/agent-bindings.ts
+e37391975351b3cec2946fa326080fd7e5f71812de72b185beb256dbfc9bbc03  apps/runner/test/native-public.test.ts
+ae97711d9cedd828ea626a7a7c45b35bc05eb05da189e9ae41d7cad97da7ebdb  apps/runner/test/native-prefix.test.ts
+9a06b66315f7cc9a6666240834400c9c669b6fad737ae23dc5a122847a842ad3  scripts/fixtures/native-history-adapter.mjs
+1ebcf1131a9fd54392e2c26a841f2c4ec89b534c44b3b05cc5dde53330906eef  scripts/native-history-window.js

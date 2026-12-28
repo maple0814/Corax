@@ -1,6 +1,5 @@
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
-use std::fs::{self, File};
+use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -8,8 +7,8 @@ use std::sync::mpsc;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
-const INVALID: &str = "runtime_invalid";
+use crate::corax_root;
+use crate::runtime_validation::{validate_manifest, validate_ready, verify, INVALID, VERSION};
 const FAILED: &str = "runner_start_failed";
 
 fn random(size: usize) -> Result<String, String> {
@@ -18,20 +17,11 @@ fn random(size: usize) -> Result<String, String> {
     Ok(bytes.iter().map(|x| format!("{x:02x}")).collect())
 }
 
-fn verify(path: &Path, digest: &Value) -> Result<(), String> {
-    if !path.symlink_metadata().is_ok_and(|info| info.is_file()) {
-        return Err(INVALID.into());
-    }
-    let mut reader = File::open(path).map_err(|_| INVALID)?;
-    let mut hash = Sha256::new();
-    std::io::copy(&mut reader, &mut hash).map_err(|_| INVALID)?;
-    if digest != &format!("{:x}", hash.finalize()) {
-        return Err(INVALID.into());
-    }
-    Ok(())
-}
-
-pub fn command(app: &AppHandle, workspace: &Path) -> Result<(Command, Value), String> {
+pub fn command(
+    app: &AppHandle,
+    workspace: &Path,
+    provider_only: bool,
+) -> Result<(Command, Value), String> {
     let root = app
         .path()
         .resource_dir()
@@ -43,35 +33,24 @@ pub fn command(app: &AppHandle, workspace: &Path) -> Result<(Command, Value), St
         || !manifest_file
             .symlink_metadata()
             .is_ok_and(|i| i.is_file() && i.len() == expected.len() as u64)
-        || fs::read(&manifest_file).map_err(|_| INVALID)? != expected
     {
         return Err(INVALID.into());
     }
-    let manifest: Value = serde_json::from_slice(expected).map_err(|_| INVALID)?;
-    if manifest["version"] != VERSION
-        || manifest["protocolVersion"] != 1
-        || manifest["arch"]
-            != if cfg!(target_arch = "aarch64") {
-                "arm64"
-            } else {
-                "x64"
-            }
-        || manifest["platform"] != if cfg!(windows) { "win32" } else { "darwin" }
-    {
-        return Err("unsupported_protocol_version".into());
-    }
+    let manifest = validate_manifest(&fs::read(&manifest_file).map_err(|_| INVALID)?, expected)?;
     let node = root.join(if cfg!(windows) { "node.exe" } else { "node" });
     let runner = root.join("runner.mjs");
     verify(&node, &manifest["node"])?;
     verify(&runner, &manifest["runner"])?;
-    let data = app.path().app_local_data_dir().map_err(|_| FAILED)?;
-    fs::create_dir_all(&data).map_err(|_| FAILED)?;
-    if !data.symlink_metadata().is_ok_and(|info| info.is_dir()) {
-        return Err(FAILED.into());
-    }
+    verify(&root.join("keyring.node"), &manifest["keyring"])?;
+    let data = corax_root::ensure(app, VERSION)?;
     let mut cmd = Command::new(&node);
     cmd.arg("--disable-warning=ExperimentalWarning")
         .arg(&runner)
+        .args(if provider_only {
+            vec!["--provider-only"]
+        } else {
+            vec!["--native-history"]
+        })
         .current_dir(&data)
         .env_clear()
         .stdout(Stdio::piped());
@@ -101,7 +80,7 @@ pub fn command(app: &AppHandle, workspace: &Path) -> Result<(Command, Value), St
     let id = format!("app-{}", random(16)?);
     Ok((
         cmd,
-        json!({"version": VERSION, "protocolVersion":1, "instanceId":id, "projectRoot":data,"workspace":workspace.to_str().ok_or("workspace_invalid")?, "token":random(24)?}),
+        json!({"version": VERSION, "protocolVersion":1, "instanceId":id, "projectRoot":data,"workspace":workspace.to_str().ok_or("workspace_invalid")?, "token":random(24)?, "providerOnly": provider_only}),
     ))
 }
 
@@ -145,20 +124,13 @@ pub fn handshake(child: &mut Child, frame: Value) -> Result<Value, String> {
     let ready = rx
         .recv_timeout(Duration::from_secs(15))
         .map_err(|_| FAILED)??;
-    if ready["status"] != "runner_ready"
-        || ready["mode"] != "desktop"
-        || ready["pid"] != child.id()
-        || ready["instanceId"] != frame["instanceId"]
-        || ready["coraxVersion"] != VERSION
-        || ready["protocolVersion"] != 1
-        || ready["port"] != 4310
-        || !ready["codexVersion"].is_string()
-        || !ready["retained"].is_u64()
-    {
-        return Err("unsupported_protocol_version".into());
-    }
+    validate_ready(
+        &ready,
+        child.id(),
+        frame["instanceId"].as_str().ok_or(FAILED)?,
+    )?;
     Ok(
-        json!({"protocolVersion":1,"version":VERSION,"instanceId":frame["instanceId"],"workspace":frame["workspace"],"token":frame["token"],"secretBearing":true,"port":4310,"codexVersion":ready["codexVersion"],"retained":ready["retained"]}),
+        json!({"protocolVersion":1,"version":VERSION,"instanceId":frame["instanceId"],"workspace":frame["workspace"],"token":frame["token"],"secretBearing":true,"port":4310,"codexVersion":ready["codexVersion"],"retained":ready["retained"],"scope": if frame["providerOnly"].as_bool().unwrap_or(false) { "corax" } else { "workspace" }}),
     )
 }
 

@@ -1,0 +1,46 @@
+# 当前桌面 F1 synthetic 复验
+
+2026-12-28 · macOS arm64 · Node v24.14.1 · Codex 0.177.4 · Corax 0.9.0 · 未冻结工作树
+
+本批只运行固定 synthetic 原生适配器，不读取 `.env`，不调用 `api1`、`model1` 或 `model2`。
+命令如下。
+
+```text
+npm run desktop:smoke -- --f1-window --synthetic
+```
+
+命令退出 0。首窗口完成三轮 A、一轮 B、Runner 重启和 A 组冷开回放。第二窗口完成原组
+续聊、`sleep 2` 只读工具、UI WebSocket 断线、后台工具完成、重连回放和重复回执去重。
+最终输出如下。
+
+```text
+F1 desktop synthetic verified {
+  events: 44,
+  eventCount: 49,
+  other: 8,
+  turns: 5,
+  carriers: 3,
+  nativeHistory: 0,
+  realCodex: false
+}
+```
+
+窗口、Runner、受管原生载体和监听端口均清理通过，两个 workspace 的 History 保留。该
+结果确认本轮修复后的合成桌面 F1 合同，包括持久 History 中保留纯空白助手前导，以及可见
+答案校验只忽略 BLUE 前缀前的空白。它不替代真实 Codex F1、真实 system-tool 写入故障
+矩阵、Windows 或正式发行门禁。
+
+## 2026-12-28 启动连接修复后的复验
+
+再次执行同一命令时，先得到 `timeout_ready`。F1 窗口诊断显示连接状态为 error、项目选择器
+可用、输入框仍禁用、工作区未绑定、启动动画已结束且没有 Runner 启动失败标记。原因是
+1.0 的桌面入口已改为等待用户选择 workspace，但 desktop-smoke 仍预先启动隔离 Runner，UI
+没有在测试窗口连接它。修复将自动连接限定为 `DEV` 且 `VITE_CORAX_WINDOW_TEST=1` 的
+smoke 环境，并使 F1 重开阶段按已有 `.corax` 数据校验项目夹具。普通 UI 仍等待用户选项目。
+
+修复后再次执行 `npm run desktop:smoke -- --f1-window --synthetic`，退出 0。首窗口依次
+完成 `ready → first → second → restart → passed`，RPC 为 first 3、second 1、return 0；
+重开窗口完成 `ready → handoff → stopping → restart → passed`，工具 start/complete 及
+reopen 1 均匹配。最终为 44 条对话事件、49 条全局事件、workspace B 8 条事件、5 轮、3 个
+原生载体、`nativeHistory=0`、`realCodex=false`。两个 workspace History 保留；所有窗口和
+Runner 退出，端口关闭，受管实例目录移除。该次未读取 `.env`，未调用 Provider 或模型。

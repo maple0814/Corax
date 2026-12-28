@@ -1,0 +1,11 @@
+2026-12-25 · 0047 / 0048 / 08-A、08-D · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 工作树 / 0.9.0
+范围：子轮归属冲突拒绝与观测补齐容量变更后的最新开发包。新增顶层 `turnId` 与嵌套 `turn.id` 冲突回归；子轮归属、观测容量和压缩回放定向 15/15。前台合成 400/400 与隔离通知 28/28 见 ../CP10-4/observation-freshness.txt、../CP10-5/child-lineage.txt，计数不相加。
+npm run quality:check 退出 0，974/974，失败、取消、跳过、待定均为零。lint、Prettier、cargo fmt、Runner 与 UI 类型检查、生产构建、敏感信息扫描 1099 文件均通过。npm audit 0 vulnerabilities。主块 901.65 kB（gzip 293.90 kB），仍有体积提示。npm run rust:check、git diff --check 通过。
+npm run tauri:build 退出 0，Corax.app 133040 KiB（约 129.9 MiB）。codesign --verify --deep --strict --verbose=2 通过；ai.corax.desktop，Signature=adhoc，TeamIdentifier=not set。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime -- --lifecycle 退出 0：0.9.0，launches=4，projects=2，policyRestored=true，crashReclaimed=true，unknownRetained=2，turns=0，shutdown=true。
+本包未跑业务五轮；此前真实 Codex 源码标准双轮在 export-recovery-build.txt，不能替代原生子任务实机测试。08-A 未整体通过；正式候选、真实写入、第二工具运行时、完整 F2/F3、人工核图、Windows、正式签名及两平台安装生命周期仍待验。
+SHA-256：
+0a7e2c55e9078ff17cb817c24a0db2af7657d4e4a7ce6956a09e976fdc779216  Corax.app/Contents/MacOS/corax-desktop
+9a68d3b0ca6d8fe66bba7452f276bae584cb4931ba7e6ec2dc2a69d04b61cb0d  Corax.app/Contents/Resources/runtime/runner.mjs
+df97557e71faaf11bd5f67b54c5d556377587024b2338a7db9c7669cc309cb73  apps/desktop-ui/dist/assets/index-Cs5LSU2r.js
+0df0b2d890433d49915b9dea9b3b6148359d8b0d52b72c0114aa7a9970656c88  ../CP10-5/child-lineage.txt

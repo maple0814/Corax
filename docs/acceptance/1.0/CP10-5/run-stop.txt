@@ -1,0 +1,25 @@
+2026-12-24 · macOS arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+02-A、05-B、06-B/C · 整次编排停止，局部通过。隔离执行器、真实调度器与临时 SQLite；桌面调试窗口使用替身，不涉及原生审批和真实模型。
+
+修前：dispatch-load.test.ts 两次分别为 1/2。在执行层直接传入错误的会话对象仍受理；补足校验后，第二次不同请求的取消仍返回成功。正常 SessionService 入口本已按命令组查找。修后：dispatch-load 与 execution 两文件 11/11。两组各 32 × 8 步、混合组 194 次派发，1 组已运行及 7 组排队时取消，错会话、错摘要、旧修订和重复请求均拒绝。命令返回时仍忙且无终图；取消后未启动项 skipped，已启动项 cancelled；各组加一次容量复用后共 33 组，分别两次隔离恢复，逐条核对事件及终图。沿用同一 requestId 的桥接去重和每修订最多一次启动限制。
+
+桌面 run-stop.test.ts 首次 1/3，未决时单步及整次控制仍可用。修后覆盖跨事件、切目标、明确拒绝、未知和迟到结果；测试的 Promise.withResolvers 不符合目标库，改用受控 Promise。最终 node_modules/.bin/tsx --test apps/desktop-ui/test/{run-stop,run-ownership,workflow-retry,agent-monitor}.test.ts apps/runner/test/{execution,dispatch-load}.test.ts → 35/35，失败、取消和跳过均 0，7.108941458 秒。npm run typecheck:desktop-ui、git diff --check 通过。
+
+npm run desktop:smoke -- --continuity：首次 stop_unlocked，补齐隔离客户端遗漏的正常 session.status 查询后通过。新增断线前回调时复现 stop_old_connection；绑定发起连接及当前请求修复后通过。最终中文和英文各核对明确受理、回执未确认两条路径，主停止和 /corax stop 共享等待状态，旧确认、同帧重复请求、过期单步干预、重连前及明确拒绝前的旧回调均不再提交。收到明确拒绝后用户可重新确认，真正的运行终态解除等待。窗口额外挂载真实对话、运行侧栏及 useRunnerConversation，运行事件由替身提供，非真实多实例干预或时延验收。续聊窗口另跑两组 320/768/1440，passed，退出后 gone/portsClosed/removed 均 true。
+
+SHA-256：
+8ce539578bb226eef977283529db1c62f7a208525c709cb4f4953fce09c03f56  apps/runner/src/orchestration/execution.ts
+f6d8fb4b4568b1618559081fc51907c2e3e64d9a5a078224b3c7c78e88d9d81c  apps/runner/test/dispatch-load.test.ts
+ddfa1a872545e655e1b260d7546786ca974158aae511113d2d4669b77886492e  apps/desktop-ui/src/app/use-conversation.ts
+4361a5ecee7ba68e6c2165494950fbfd6e501322d118e79696290f7a37bc8730  apps/desktop-ui/src/app/conversation-state.ts
+2617f6bad8b05a9ce34fd7513c7ee234a5aedfb917fa24544caf886d3ce04c09  apps/desktop-ui/src/app/use-run-stop.ts
+d445d0d3b508f6013760000bf9e1821a550bbe46bce1be2e160000b81ac8d446  apps/desktop-ui/src/components/ConversationView.tsx
+ff366f5fadfc71e1840858ac18f090d946842df72b825bcfa100fb77dafa0773  apps/desktop-ui/src/components/StopButton.tsx
+c7a725e2d77dc0057358f5991275aeb3cc6885e0e9720b4278d41948cd6ae9b2  apps/desktop-ui/src/features/workbench/run-controls.ts
+135675713ca826a9476d70fa4a000d648790d46eb3ddd381fa5acff870ca90a8  apps/desktop-ui/src/features/workbench/run-stop.ts
+2c10daeec2790b7cd84338656e89e0cea3c9af826294c5dcaf6ebf23f7b95003  apps/desktop-ui/src/features/workbench/CoraxCommands.tsx
+8367161ba1d5ee6a138492fdc37df25dc4b4e9af23ad5a80f4dff1087e8a17b1  apps/desktop-ui/src/features/workbench/strings.ts
+d13be71ce5c5f0ca750c41810ac9d9d66139235137e72acf8a29e9b5f2240d71  apps/desktop-ui/test/run-stop.test.ts
+f2f73fe6b67cdeab38149140b8437f3c69be7b3f2250621da53c200de5dcbbc3  apps/desktop-ui/test/run-stop-runner.ts
+b6607032b0178dfccdc8b391c52f969c164281baef7a0098aba2d2a1ad5cb582  apps/desktop-ui/test/run-stop-window.ts
+a913e4568c8f16654277a6186b769feffdcee0ea3bcd6a44e420bbde66feddbe  scripts/continuity-window.js

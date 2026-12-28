@@ -1,0 +1,37 @@
+2026-12-25 · CP10-1、CP10-2、CP10-6 · 导入后从本地组续聊
+
+范围：按 0027、0043 将调试窗口、受管原生替身和 API 替身对齐当前产品。通过用户主动预览和导入，验证同组增量、去重、草稿和来源。用发送旁统一菜单切换原生/API，核对授权预览、临时载体、实际请求及失败恢复。继续验证第二组、模型回执隔离、获批执行和追问回放。
+
+不做：不恢复普通原生 resume，不修改旧协议兼容能力，不放宽权限、审批、工具、数据来源、超时或资产清理边界。不接真实账户，不计入真实多运行时或发行门禁。
+
+条件：非主动导入不查原生列表或正文；所有 resume 拒绝。每次新载体须为本项目、临时、只读、按需审批；切回原生时预览和实收含前段公开问答和 API 回复，排除私有、失败内容。普通打开和发送声明 corax，模型和强度按组隔离，换模型不新增对话；取消、拒绝、迟到事件不得重发。执行须先批后启且只派发一次，回填须主动发送，切组返回同一记录。保留各阶段失败和复验结果。
+
+补充范围：普通桌面权限菜单不展示兼容协议的原生续接能力。中英文模型标签指向当前对话或默认选择；导入提示明确本地续聊及再次导入的时限。验收核对菜单保留主动导入、原生 Plan 和拒绝审批说明；不改变 profile 能力、兼容协议或存储行为。
+
+实测：macOS 27.0.1 arm64，Node v24.14.1，a505f55 + 当前 0.9.0 工作树，调试窗口与真实本机 Runner；原生 stdio 0.177.4 和 Fixture B 为隔离替身。进度名 restart 表示导入阶段完成，不表示进程重启。
+
+失败记录：旧脚本 import_storage 要求持久线程；改走项目主动导入及临时载体后依次遇到 timeout_quick_empty、timeout_text_close（两次）、remote_delta、followup_messages、followup_private_execution、timeout_submitted_closed。快捷提示单列三条及命令入口；通过权限触发器关闭浮层，此项不证明 Escape；本地历史在失败后保留已接收的用户提问，重试预览有一条历史提问、成功切回时有两条，失败的答案不应出现。计划卡也使用 data-message-id，核实摘要在第 4 条执行回执内可查看，禁止在其他消息、回填或模型输入中混入该摘要。已挂载的隐藏弹窗不可接收关闭操作，定位改为当前打开的工作台弹窗。旧协议的重建与迟到回执仍以独立合成输入核验。
+
+npm run desktop:smoke -- --history：exit 0，ready → monitor → first → second → restart → handoff → panels → sources → preferences → passed。受管工作区 dev-window-probe-fc65281b-f710-4dcc-ba7d-c06d441f6950。
+- 第一组 8 次主动预览、6 次显式导入（含一次过期拒绝），替身核对 14 次列表起页、5 次正文读取。含扫描上限、旧响应、更新标题、摘要来源、增量、仅压缩、草稿与去重。第二组另有 1 次主动预览与 1 次导入，2 次列表、1 次正文。普通续聊不访问原生历史，全程拒绝 thread/resume。主动导入窗口不作全程零历史读取证明。
+- 从发送旁的统一菜单选择 fixture-main / medium → Fixture B / fixture-text → fixture-main / medium。第一次为原生 Plan，旧导入线程的迟到事件被隔离。取消、普通确认模拟网络失败、用户重选后授权一次工具读取、切回原生共 4 次交接预览；只在用户确认后调用。首轮 local-first 和切回 local-return 为两个临时只读载体，后者实收首段公开问答、原生回答与 API 回复。未带入私有提示、失败答案或无对应提问的孤立回执。第二组 local-other 显式选择 low → high，推迟回执后切组，两个草稿、模型及逻辑组相互隔离。
+- 两组共 10 次 turn.send，首份编排提案交回主 Agent 后未自动重发。第二份提案批准与启动分开，1 次 run.start、5 条运行事实、终图与回放一致。主动追问使用原组并收到运行事实。双语不支持追加提示、全量实例干预与容量、来源、设置、审批和草稿 helper 已通过，未产生额外 Runner 命令。不是前台延迟样本。
+
+npm run desktop:smoke -- --local-history：exit 0，ready → first → (width320 → width768 → width1440) × 2 → passed。受管工作区 dev-window-probe-6ac6bebe-aeb0-47e2-becd-1e3f9c1c75b6。真实回环退出本地组；合成列表及模型核对中英文、0/5/6/145 条、首屏上限、展开、分页故障恢复、最早组、换项目返回与模型恢复。两个窗口都报告 gone=true、portsClosed=true、removed=true，受管实例已清理，项目历史按规则保留。
+
+源码 SHA-256：
+7cf20f447e04be8bc49bc2a13065f3d1e3362a3ddd32e2f1c5ce973331f955fc  scripts/native-history-window.js
+7f9d68e36b96f911d4f15f600b56433b3642b245490f551c128ccea992ac4359  scripts/fixtures/native-history-adapter.mjs
+bfd6d469343b9d697183a7f5e8a942fa8c85c80fc6f49f94d00ede561ad439b4  scripts/fixtures/native-history-followup.mjs
+8b310e2a0ca713ca35126dba08d2b1485eb3e8a129617bd468eb2fe33a559b36  scripts/fixtures/handoff-provider.ts
+dca53d24130fb3e08d87c794f2f7a3a1b51992d31393623df9d052e988ad3fa3  apps/desktop-ui/test/thread-model-window.ts
+1486980f9bca6b81a280c36a0e9d064a2087aac37fa01f85412784933929af9f  apps/desktop-ui/test/followup-window.ts
+069ed7fd213efd09cd89f1dea10c83b47580f7344558a66d57de030edbd708a0  apps/desktop-ui/test/monitor-window.ts
+6c9acd1ddea1f524cd3fa9935e7552aa0b3f4a1e32a33c704b8eb3504212f42a  apps/desktop-ui/test/rebuild-boundary-window.ts
+1d4576c063a0e1122bf31e4a5843b5c1fa048c225648839cfee0503febf761ac  apps/desktop-ui/test/connection-receipts-window.ts
+63b2ff3af799453c674ee909f288d3e0a8e5c7e49200dbe5fd4eb172c4329b27  apps/desktop-ui/test/model-reconnect-window.ts
+27bbcbdb07a12d32d8a06d9d4b523a7a33b16c0dab1cc88b232ae55d6e431d9d  apps/desktop-ui/test/native-capabilities.test.ts
+7e77531867308f7db1dc6d257cdc70a757b087a4c0726ccca78a58228914d22f  apps/desktop-ui/src/features/workbench/native-capabilities.ts
+f2dd9b93a023c43a278d1ab679c30476d7ecafdb3e0a7a41d4681d4a9efd2319  apps/desktop-ui/src/features/workbench/strings.ts
+09e08de896ab9d1169fe614d8bb8cf45386d849009e04d151cb81c6ecc0140f0  src-tauri/src/desktop_smoke.rs
+dc96b6284363f1cb48744027acd6f784b9a7bda6661be69cb5d201a544fa347a  scripts/desktop-smoke.ts

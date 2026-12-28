@@ -1,0 +1,31 @@
+CP10-1 换模后重开同组续聊合同
+
+范围
+
+- 同一 Corax workspace 对话先完成旧模型轮次，再切换到新模型完成第二轮。
+- 断线或 Runner 重开后，只从 workspace 下的 Corax History 恢复同一 session/thread。
+- 恢复后的第三轮沿用发送旁已确认的新模型，并保留前两轮本地公开消息。
+
+不做项
+
+- 不读取原生 Agent 历史，不调用 `thread/list`、`thread/read` 或 `thread/resume`。
+- 不调用 Provider、真实模型、真实工具或工作区写入，不验证 Windows、真实 Runner 崩溃和发行包。
+- 不把受控 fixture 的模型身份和历史回放结果外推为真实服务端能力。
+
+验收条件
+
+1. 恢复使用原 `sessionId` 和 `threadId`，`historySource` 为 `corax`。
+2. 回放后首轮和第二轮公开本地消息仍存在，顺序不变。
+3. 第三轮 `turn.send` 只发送一次，选择新模型，正文和 session identity 正确。
+4. 选模动作本身不发送请求，也不隐式创建新 session。
+
+证据范围
+
+本记录只证明 Desktop UI 与离线 Runner fixture 的本地历史和选模合同，不代表真实 Provider、真实 Codex 重连或 CP10-1 阶段通过。
+
+本轮结果 · 2026-12-27
+
+- `npm run desktop:smoke -- --local-history` 退出 0，`zh-CN`、`en-US` 和 320/768/1440 宽度检查均通过。
+- 新增 `completed-switch` 场景通过：第一轮使用旧模型，第二轮使用新模型并完成，重开后保留 `first`、`second` 两条本地用户消息，第三轮只发送一次并沿用新模型与原 session。
+- Runner、受管子进程、端口和临时目录清理通过，workspace history 按规则保留。
+- 没有读取 Provider `.env`，没有调用 Provider 或模型，没有重建 Tauri 包。

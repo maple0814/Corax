@@ -1,0 +1,18 @@
+2026-12-24 · macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+01-C/D、08-A～D · macOS 开发包，未冻结发行候选。构建前工作树 109 files changed, 9627 insertions(+), 4462 deletions(-)，另有 576 个未跟踪文件。
+
+npm run quality:check → exit 0。685/685，失败、取消、跳过、待办均 0，38.384814584 秒。ESLint、Prettier、Rust 格式、两套 TypeScript、桌面构建、敏感扫描 809 文件和依赖审计通过，0 漏洞。主包 563.56 kB / gzip 177.41 kB，仍有大于 500 kB 的构建提示。npm run rust:check → exit 0，离线。定向测试 66/66 与历史调试窗口见 ../CP10-1/rebuild-pending.txt。
+npm run codex:smoke -- --workspace . → exit 0。真实 Codex 临时线程两轮，流式增量 [6,6]，streamedTextValidated=true。仅源码临时线程，不能验证专用数据域或原生历史。
+npm run tauri:build → exit 0。Corax.app 132800 KiB。codesign --verify --deep --strict --verbose=2 通过；codesign -dvv 返回 Signature=adhoc、TeamIdentifier=not set。非发行签名或公证。
+npm run desktop:runtime -- --lifecycle → exit 0。两项目 4 次启动，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。仅验生命周期。未重跑实机受审九格、包内单文件任务或跨会话记忆。此前 memory-assembly-build.txt 包内首轮失败与 execution-failure-build.txt 第五轮超时仍未由本包验证。未将本次源码通过记作包内通过。
+
+未完成：专用原生域与官方客户端、原生文件修改和审批、第二实际工具运行时、受审新建实机九格、实机多实例干预、F2 同窗人工核图、Windows 和两平台发行安装升级回退卸载。08-A 正式验收未通过。
+
+SHA-256：
+3d9012a9c1b9c6d97964469bd94ee94dafbe6e172fb8d9c2d76dc3f1f25a998b  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+5178521e3349c82ac86c65068444b4cb098fa071e7747354462b745a7fadc108  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+a781acb3b1abede7da1739df483ced58be8c87eadac2ec8a1c85a7cf1a54ee29  apps/desktop-ui/dist/assets/index-Cs86dpLQ.js
+673bef655186a45d4a242e818e7fd987636b888c8df921ae6b8d47501a1232cb  apps/desktop-ui/dist/assets/index-bZcV0vcI.css
+ef4103ee28cac2dda99e0662211de679d022078327c48006609eb9effb0edda5  scripts/desktop-runtime.ts
+1c9727f687b4345d759277bf65d6ed69ff228a3e1f4184aec5dd2988cbaf7945  scripts/codex-smoke.ts
+53337868baca23d5ef69a1fc2887f2096e35733c89c24f3b647203ec9f151b34  docs/acceptance/1.0/CP10-1/rebuild-pending.txt

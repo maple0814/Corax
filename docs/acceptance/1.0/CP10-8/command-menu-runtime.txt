@@ -1,0 +1,9 @@
+2026-12-24 · macOS arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树
+04-B/C、08-A · 命令菜单开发包单次复验 fail。对照 command-menu-build.txt 的七项 SHA-256 一致；codesign --verify --deep --strict --verbose=2 通过，仍为临时签名。未指定额外执行模型。
+
+npm run desktop:runtime → exit 1。包内 Runner 与真实临时 Codex，项目 A 第一轮在 scripts/desktop-runtime.ts:314 收到 runtime_first_codex_turn_failed，顶层 runtime_check_failed。无细分类别，不按其他冒烟或以往结果归因。没有第二轮、扩展、编排、审阅、新建、校验、导出、确认记忆、新组装配或标记核对、撤销、备份、项目 B 与重启回放。未重发，未运行九格。不能据此断言记忆装配失败。保留此前无模型生命周期通过及其他包的失败。
+
+SHA-256：
+7a0e99c3ea7afe41824f314e75083510bda7ed047262a307e5f094ece4e1250f  docs/acceptance/1.0/CP10-8/command-menu-build.txt
+ef4103ee28cac2dda99e0662211de679d022078327c48006609eb9effb0edda5  scripts/desktop-runtime.ts
+e651a67268383eeb2c269f750edafd9c1baa8cee78de49938429da9c799a4cab  scripts/fixtures/runtime-turn.ts

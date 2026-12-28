@@ -1,0 +1,21 @@
+2026-12-27 · CP10-4 · Corax observation sequence and cumulative-total reset contract
+
+command: node --disable-warning=ExperimentalWarning --import tsx --test apps/desktop-ui/test/agent-projection.test.ts apps/desktop-ui/test/workflow-evidence.test.ts
+observed_result: 19/19 passed.
+
+The ordinary child projection accepted a usage event at Corax seq 4 with
+`total=90` after seq 3 had `total=100`; a late seq 3 event with `total=110`
+was rejected. The reporter projection accepted same-sequence-order usage after
+compaction when the cumulative total repeated (`20`) and when it decreased
+(`10`), and a lower-sequence compaction could not clear the latest reading.
+
+This verifies the local contract from decision 0048: Corax event sequence is the
+only ordering fact available to the projection, so a newer usage observation
+replaces an older cumulative total. It does not prove upstream sample freshness,
+native sampling generations, real runtime behavior, or any model/provider call;
+no `.env` model was loaded.
+
+evidence_path: apps/desktop-ui/test/agent-projection.test.ts
+status: pass
+boundary: local desktop projection contract only; real multi-runtime F3 and
+formal release gates remain separate.

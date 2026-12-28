@@ -1,0 +1,21 @@
+2026-12-24 · 03-A、05-B、06-A/B/C、08-A～D · macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+构建时跟踪差异 105 文件，9029 增、4315 删；未跟踪 521 文件。非干净发行候选。构建后仅变更验收脚本、测试和文档，未改产品源码。上一次开发包的真实五轮见 attempt-detail-build.txt，本包未复跑五轮。
+
+npm run desktop:smoke -- --diagram 首轮与增加核对按钮场景后各一次通过，均 exit=0 / gone=true / portsClosed=true / removed=true。初次的组件和证据摘要见 CP10-6/file-receipts.txt；下列测试文件为补验版本，包含其原有场景。真实调试窗口、合成运行记录。两语言分别将只有写入意图的第 11 号记录挂到带核对能力的工作流面板，核对前零调用。点击两次，仅发两次 workflow.inspect，均为同会话、运行、修订摘要和意图编号 11。第一次注入编号 12 回执，显示无法核实；第二次编号 11 匹配，显示内容相同，仍是写入未确认，并保留不能确定写入者的说明。未读取用户文件或伪造工作流终态。
+
+npm run quality:check 首次退出 0，npm test 单独取数 603/603，通过后构建。追加两项清单故障回归、窗口按钮探针后 npm run quality:check 再次退出 0：605/605，失败、跳过、取消均 0（37.621892 秒）。确实执行 replay 和 receipt_collision 失败留存测试；英文和中文窗口另计。ESLint、Prettier、Rust 格式、两套 TypeScript、生产构建均过。敏感扫描 751 / 761 文件通过，两次依赖审计均 0 漏洞。两次前端产物文件名相同，主包 559.08 kB / gzip 176.04 kB，保留超过 500 kB 提示。
+npm run rust:check 离线通过。npm run codex:smoke -- --workspace . 退出 0；真实原生临时同线程两轮，stdio、deltaCounts=[6,6]、streamedTextValidated=true、stderr=empty。受审写入专项另计，不能用双轮冒烟替代。
+npm run tauri:build 退出 0；macOS 应用包 132784 KiB，codesign --verify --deep --strict --verbose=2 退出 0；Signature=adhoc，TeamIdentifier=not set。不是分发签名或公证。
+npm run desktop:runtime -- --lifecycle 退出 0；两项目四次启动，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。只测包内生命周期，不是 F2 走查或卸载。
+
+未验证：专用账户持久原生冷续、官方客户端可见性、原生工具直接修改已有文件、第二种真实工具运行时、F2 单窗贯穿与人工核图、Windows 和双平台正式安装升级、回退与卸载。保持 0.9.0 开发包，不作发行结论。
+SHA-256（dist 和 app 为本机未纳入版本控制的构建产物）：
+e7b3e599b23d4dfa8a2d561e180a05f5c2e0cb965fe26fa40b0b2e7675fd994c  apps/desktop-ui/test/file-receipts-window.ts
+2617d55e0a45cac9c9437836b60a673815488c8febd914dc3f656aae9924a7ec  apps/desktop-ui/src/features/plan/InspectArtifact.tsx
+f5d2bb5ca2cf9b42bbf64294fa95f380898fee55b8534c8698517af281a507f5  apps/desktop-ui/src/features/plan/FileReceipts.tsx
+2ebb2f4d8180b269b3861b856d20a5bf935e0917ede807f1fcf3a7241a61e28a  apps/runner/test/matrix-project.test.ts
+8d785d369849f11f5779840ac9b31b212517a1ce0a363a9890390c3b3ce14feb  scripts/fixtures/matrix-project.ts
+9a06433d76e32f277b7520108fe78836cc6e3a521384e8d8570e12955dac85bc  scripts/fixtures/delegation-runner.ts
+ee8c7c184cc54100eaeadff5306af3251721eb68080ccac9adcb7d14acfcea13  apps/desktop-ui/dist/assets/index-Ckjh8xEY.js
+673bef655186a45d4a242e818e7fd987636b888c8df921ae6b8d47501a1232cb  apps/desktop-ui/dist/assets/index-bZcV0vcI.css
+d3b49a77b1dc12dde72e1e05263061c6df22311b451395edf9836869e848c070  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop

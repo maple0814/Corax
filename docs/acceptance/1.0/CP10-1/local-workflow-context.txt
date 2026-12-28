@@ -1,0 +1,15 @@
+2026-12-25 · 01-B/C/D、02-C/D、04-C、06-C · 编排结果进入本地续聊
+
+macOS 27.0.1 arm64，Node 24.14.1，npm 10.9.3，a505f55 加未提交工作树。应用仍为 0.9.0，协议 v1，SQLite v3，未发行。范围、非目标和边界见 0030。使用真实 SQLite、SessionService 与合成原生端，不读取个人原生历史，不调用真实模型。
+
+local-workflow-context.test.ts 四项通过。分别构造完成、失败、执行结果未知的批准运行，并用持久化事实恢复终图。在普通轮次结束后关闭并重新创建 Store 和 SessionService，打开原 Corax 对话、预览交接和发送新问题。新载体的实际输入包含原约束、运行终态、步骤证据及产物计数，逻辑 threadId 和对话组不变。原生 list/read/resume 调用计数均为零，两个用户轮次共创建两个临时载体。打开与预览不新增事件，不自动重放任务。
+
+摘要只包含白名单事实。失败与 unknown 分开，工作流总失败仍保留。文件名、步骤标题和说明、执行输出及 Reporter 意见没有进入输入。长回答和工作流事实合计在原始 UTF-8 与 JSON 编码后均不超过 8,000 字节，裁剪明确标记。两次运行只保留最后一份结果，保存图与重新投影的证据号不一致时拒绝。
+
+workflow-context-integrity.test.ts 四项通过。同一消息边界追加 62 份工作流回执后，transfer、reuse-native、legacy-rebuild 的结果与追加前一致，本地模式达到状态上限则拒绝。将最新运行终图替换为不相关事件，SQLite 窗口和旧 Store 分页路径均拒绝，不能用更早运行填补。显式 workflow.unavailable 保留不可用原因，不宣称完成。新的工作流结果推进实际采用的来源游标并使旧交接摘要失效，拒绝后没有新增事件或模型请求。
+
+公开窗口仅在本地模式读取工作流回执及运行终态，仍限最近九个提问或导入边界、每边界 64 条状态和 512 条回答增量。事实先保留预算，单份事实原始和编码内容各最多 6,000 字节。无 publicHistoryWindow 的旧 Store 沿用最多 128 页扫描合同，并不提供 SQLite 的九边界读取保证。workflow.unavailable 表示已保存的缺口回执，不重新证明该缺口原因。完整 History 不删除，不新增资产或授权。
+
+定向命令为 node --import tsx --test apps/runner/test/local-workflow-context.test.ts apps/runner/test/workflow-context-integrity.test.ts apps/runner/test/public-history-window.test.ts apps/runner/test/local-conversation.test.ts apps/runner/test/api-response.test.ts apps/runner/test/provider-handoff-tool.test.ts apps/runner/test/providers.test.ts apps/desktop-ui/test/api-response.test.ts packages/protocol/test/api-observation.test.ts。52/52，fail、cancelled、skipped、todo 均为零。该日志取得于后续窗口夹具增强之前，最终夹具随全仓重新验证。输出 /tmp/corax-workflow-api-targeted.log，SHA-256 为 5dde78e2c093ad35745045b50f4726ae018b88762bc14656a1be3208c29c4963。
+
+macOS 窗口结果与 API 回执联合记录见 CP10-4/api-response.txt，最终门禁和开发包见 CP10-8/workflow-api-build.txt。此次是同进程内重新创建 Store 和 SessionService，不据此认定真实模型跨进程召回、完整 F1/F2/F3 或正式发行通过。

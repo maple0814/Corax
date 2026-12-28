@@ -1,0 +1,23 @@
+2026-12-25 · 0040 修正显式选模后的独立验收 · 01-C、02-C、03-B、04-C、06-C
+
+范围：在新登记的隔离项目中，从 Corax 记录将已审批且完成的单步校验交给另一真实模型。对照 workflow-cold-probe.txt，五份探针代码的 SHA-256 与最后一次离线通过一致。此前失败停在首轮写出前，保留旧凭据。本轮重新验证离线前置后，独立执行一次真实验收，遇错停止。
+非目标：不重用失败项目、重发未知请求、使用原生历史、扩大写权限、接受原生审批或替代第二真实工具运行时和发行门禁。
+条件：一个逻辑组，三个独立进程，两个受限临时载体、两次显式选模、零原生历史调用；审批前启动被拒，审批后只有指定 checksum 执行一次；第二轮无答案提示，按首轮持久图核对随机运行号、终态、步骤证据及已校验数量。第三次启动回放及重复回执均不派发。
+
+npm run codex:local-cold -- --workflow --synthetic · exit 0
+local cold synthetic workflow seed answer, model, input and receipt verified
+local cold synthetic workflow seed shutdown verified
+local cold synthetic workflow resume answer, model, input and receipt verified
+local cold synthetic workflow resume shutdown verified
+local cold synthetic workflow reopen shutdown verified
+local cold synthetic workflow verified groups 1 processes 3 carriers 2 turns 2 native history 0
+
+npm run codex:local-cold -- --workflow · exit 0
+local cold real workflow seed answer, model, input and receipt verified
+local cold real workflow seed shutdown verified
+local cold real workflow resume answer, model, input and receipt verified
+local cold real workflow resume shutdown verified
+local cold real workflow reopen shutdown verified
+local cold real workflow verified groups 1 processes 3 carriers 2 turns 2 native history 0
+
+结果：macOS 27.0.1 arm64、Node 24.14.1、Codex CLI 0.177.4，a505f55 + 工作树，源码 Runner。离线和真实模式各自通过。真实 seed 为 sunhub/gpt-6.2-astra；首次仅产生一份完全匹配的只读提案，未审启动被拒，批准后只校验 probe.txt；五条运行事实与终图吻合。resume 换至 sunhub/gpt-6.3-astra，输入与回放的运行摘要一致，回复精确匹配随机运行号、completed、4、1；重开只回放，两个旧回执和冲突请求均未再派发。各阶段独立临时原生进程已退出，项目历史按 user_data 保留。两个模型同属 Codex，checksum 是确定性执行器。仅此单步运行的源码验证通过，不替代真实多运行时、桌面交接、写入、Windows 或完整发行验收。前次 seed_send input 失败见 workflow-cold-probe.txt。

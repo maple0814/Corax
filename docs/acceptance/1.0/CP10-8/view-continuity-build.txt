@@ -1,0 +1,22 @@
+2026-12-26 · 0067 · 08-A/B/D · macOS 27.0.1 arm64、Node 24.14.1、a505f55 + 未冻结工作树，0.9.0
+
+npm run quality:check exit 0，全仓 1033/1033，失败、跳过、取消、待定均为零。ESLint、Prettier、cargo fmt、两端类型、Vite、敏感扫描 1201 文件、npm audit 零漏洞。主块 911.58 kB，gzip 297.46 kB，仍有超过 500 kB 提醒。npm run rust:check 离线通过。新增桌面断言在质量套件外实跑，分别见 ../CP10-1/filtered-history.txt、../CP10-4/replay-view.txt、../CP10-6/workflow-position.txt 和 ../CP10-7/generation-selection.txt。
+
+npm run codex:smoke -- --workspace . exit 0，真实 Codex 0.177.4 临时只读双轮，delta 7/7，正文校验通过，stderr empty。独立于受控窗口和打包测试。
+npm run tauri:build exit 0，129.98 MiB。codesign --verify --deep --strict --verbose=2、codesign -dv --verbose=4、du -sk 通过，ai.corax.desktop、arm64、Signature=adhoc、TeamIdentifier=not set、133048 KiB。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime -- --lifecycle exit 0，version=0.9.0、launches=4、projects=2、policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。
+
+ioreg 报 CGSSessionScreenIsLocked=Yes，未采集前台延迟。未覆盖真实活动中断、原生已有文件写入与审批、第二真实工具运行时、受审新建九格、完整 F1/F2/F3、人工核图与辅助技术、Windows、正式签名公证及安装回退，08-A～D 未整体通过。
+
+SHA-256（当次快照，后续开发构建会覆盖同路径产物）：
+18450a76b14acd32c8e499a797fa8ecc5e19120fc618a09838620491720cb5c8  /tmp/corax-0072-quality.log
+f06b2bef368b02e7e663146ade099fa55f865443a11a37951e40fe5dd9b3955c  /tmp/corax-0072-rust.log
+4b644b3fc48df2cd2a02a02364f4752da32bccdd21d1e78908657766dda8417e  /tmp/corax-0072-codex.log
+f58da89f6936a86a6aa924132bb4322b7e31fefffe1715fa1e743fe567b9162b  /tmp/corax-0072-tauri.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0072-verify.log
+3d68daaaf0188132ae36b25b51a1166024bec288beba70daa290484e66f243f4  /tmp/corax-0072-sign.log
+7b799fc80a9e5f0498ac42f72550f7edfde164ea9155f032ad18aefcec31c38a  /tmp/corax-0072-size.log
+c66cc3eaea089b7716033359571f8c8d0b0611f434ebe3bf37a72a83ac7a4c55  /tmp/corax-0072-lifecycle.log
+44545d4ed37d25ac858571747dcae6c5d9df72bc6af9e66119075a03f8946056  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+03b099a8823e2d9a75b3cea8ce7ed05de62a918e57a5d6f02b2cc206dee17179  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+c53f1fc1071777b5fc6d1dcc633df6f1bb9ac4c7657b51a8c3c87e852e352d20  apps/desktop-ui/dist/assets/index-CjX7BRWz.js

@@ -1,0 +1,33 @@
+# CP10-1 初始回放缺口后的同组重连
+
+日期：2026-12-27
+平台：macOS arm64
+运行时：Node v24.14.1，Corax 0.9.0
+状态：pass（本机离线合同分项）
+
+## 范围
+
+本分项验证初始 `session.replay` 返回 `replayComplete=false` 后，桌面客户端会关闭当前连接并报告 `event_replay_incomplete`。下一次连接可以重新绑定同一组并成功恢复完整历史。旧 socket 在恢复失败后到达的合法事件不能进入新连接的活动状态。
+
+## 操作与结果
+
+命令：
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test apps/desktop-ui/test/runner-wire.test.ts
+npm run typecheck:desktop-ui
+npx prettier --check apps/desktop-ui/src/runner/client.ts apps/desktop-ui/test/runner-wire.test.ts
+npm run rust:check
+```
+
+结果：
+
+- `runner-wire.test.ts`：16/16 通过
+- `typecheck:desktop-ui`：退出 0
+- Prettier：两个文件均符合格式
+- `rust:check`：退出 0
+- 新增场景核对：首次不完整回放导致连接关闭和稳定错误，重连建立新 socket，同组完整回放成功，旧 socket 迟到事件被丢弃，状态序列为 `connecting → ready → error → connecting → ready`
+
+## 证据边界
+
+本分项使用桌面 UI 的受控 WebSocket fixture。它证明客户端在初始历史不可用后能够 fail-closed 并通过下一次连接恢复同组历史，不证明真实 Codex app-server 会提供可恢复的下一页、真实跨进程恢复时序、真实操作系统副作用、第二真实运行时、Windows、人工桌面走查或 CP10-1 完整阶段验收。完整 CP10-0 至 CP10-8 仍为 0/9，Corax 1.0 尚未正式发行。

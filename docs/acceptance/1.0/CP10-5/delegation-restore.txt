@@ -1,0 +1,36 @@
+2026-12-24 · 04-A/B、05-A/B/C、06-B/C · 同模型并行执行、指定尝试中断与隔离恢复
+macOS 27.0.1 (26A434) arm64，Node 24.14.1，Codex CLI 0.177.4，工作树 a505f55 加未提交改动，Corax 0.9.0，协议 v1，SQLite v3。开发子项通过，非发行结论。
+
+场景：现有本地 Runner、WebSocket、SQLite 和真实临时 Codex。manual / adaptive / parallel 2 / manual report。先逐字段核对只读固定草案、会话、工作区、两个同模型执行配置及重试额度，批准前无派发。原生工具和审批请求均不允许，不读写项目文件。两步输入回执均为空，独立核对固定的两个结果，不导出原始通知、对话、路径、绝对 ID 或凭据。
+
+1. node --import tsx scripts/codex-delegation-restore.ts
+首次 42 条事件；增加重试分支后，最终无重试对照 44 条。两次分别逐条回放，非跨样本比较。最终为一组、两条原生线程、三个不同轮次、零文件。主线程先规划再执行步骤一，独立临时线程执行步骤二。三轮各一次有效用量。
+started dispatch dispatch bound bound succeeded succeeded completed
+2. node --import tsx scripts/codex-delegation-restore.ts --retry
+通过。仅第二步批准一次重试。发出干预时双方都有真实开始通知与绑定且尚未终止。错误运行号被拒绝，第二步第一次尝试收到一次定向重试；原生 interrupt 仅一次且命中该线程与轮次。原生 interrupted 终态先于新轮次开始。重复重试及第二次绑定后旧尝试的停止均收到 run_refused。主线程执行正常成功，无重试；第二步新线程、新轮次成功。终图只有第二步引用第 7 项 retry。三个完成轮次各一次有效用量，首次被中断的尝试无读数，未补零。共一组、三条原生线程、四个轮次、48 条事件，零文件。
+started dispatch dispatch bound bound stopping retry dispatch bound succeeded succeeded completed
+
+两类运行均核对：原生开始/完成与有效用量按线程和轮次关联，逐样本比较最后输入、累计量、窗口上限及委派 origin。热回放逐条等于 WebSocket 事件。history.backup 后确认原进程退出，核对备份回执、摘要和新登记的空目标，未复制 WAL。独立进程以 SqliteStore.claimRunnerProcess 正常接管恢复库，恢复中断数 0，逐条事件和重新投影的终图一致，无新增事件。临时工作区、连接、Codex 与实例清理通过，按回执保留本次 Corax 数据、备份、恢复副本。没有重开原生持久线程。
+桌面测试进程用私有管道接收上述两份流，分别按实时标识和历史标识逐事件调用产品 reducer、实例树、筛选、窗口读数和工作流定位。等待未绑定、绑定后运行、首次事件、用量不串号、结束状态、分别显示已隐藏的每个目标和实时提醒均核对。重试时共四行，旧尝试与替代尝试单独定位。两次投影的实例、事实、图一致。未启动可见 WebView，不作为前台计时、桌面重启或实际点击证明。
+
+3. node --import tsx --test apps/runner/test/{dispatch-recovery,candidate-isolation,thread-ownership}.test.ts apps/desktop-ui/test/{workflow-retry,agent-projection,run-context,run-ownership}.test.ts
+61/61，0 跳过。新增桌面探针的两处 TS7022 在开发阶段分别修复，随后两侧类型检查通过。
+4. npm run quality:check
+lint、格式、541/541（0 跳过）、两侧类型、Vite 158 模块、敏感扫描 660 文件、依赖审计 0 漏洞。保留 538.00 kB / gzip 168.95 kB 构建体积提示。定向套件与全量有交集，1 和 2 为另行显式执行的探针，不计入 541。仅改开发探针、桌面测试和文档，未重打包。
+
+尚缺：原生子任务嵌套、依赖等待前台计时、真实追加指令及主 Agent 读取干预、文件与 Diff、跨运行时、完整 F2 贯穿、专用账户恢复、Windows 和正式安装发行链。矩阵整行状态不提升。
+SHA-256：
+1051cc01760aa9fcef8a990d595f518926e206ae5f88677eda1139ba9ce01239  scripts/codex-delegation-smoke.ts
+6c99f780008706b474a6ac982c59d0dea4858ab28419a4655c81ca72ea18190c  scripts/codex-delegation-restore.ts
+84631c65a2d369678869a2dcc4de602a68b5f390354d2ffa764919fcc021f5c7  scripts/fixtures/delegation-runner.ts
+c5023cd756637df69a2d12cf8d4708f2a507c2c0fcc497372f9653cee1cf2f3f  scripts/fixtures/delegation-observer.ts
+313bd34675c495a3d9062e7e332ad9fd6b487d50bda4a8d17a14a35c7aadd398  scripts/fixtures/delegation-intervention.ts
+6cca12a3750a55b73536f37ee1b4d71877d74ec2227f4e7f30833c0580f942eb  apps/desktop-ui/test/delegation-replay.ts
+0c3986bc574cc3b2e34c8249f3da3f2121a646c9f5818d5bec07ee7e9a308c53  apps/runner/src/codex/candidate.ts
+2004ba71ade0822644f7d895d538b66bca15bf211ce16ce8c5ce6a5e5ff6b7d4  apps/runner/src/orchestration/execution.ts
+0e5afd5fd24ad13bfb71c9260c1e6ca90e0deb33a079dee0d0f0cbab0c1f1321  apps/runner/src/server/agent-observer.ts
+dc6ba4a9c24863e201799fb525fa28b8f47ce81294d99a7ed60975fe88d6646f  apps/runner/src/persistence/recovery.ts
+0be3d89371e5e18b0166d88d91cf068cf323a3da30d911af74ce6aa48934d1dd  apps/desktop-ui/src/app/conversation-reducer.ts
+f33a6ce67d52c4f222d2bdcba4f617f2ff48f2cb6fccbb91442adc7541163ff1  apps/desktop-ui/src/features/workbench/agent-projection.ts
+c9c64293e4d27854dc2206bff78c0f097a12f2f1ef09dbd515492d8e31259546  apps/desktop-ui/src/features/workbench/workflow-attempts.ts
+c5b8bb98b10c6399fc6a41a9086932997b5cc906f5f8d1b8eadd6d70df7e4d28  docs/decisions/0025-workbench-boundaries.md

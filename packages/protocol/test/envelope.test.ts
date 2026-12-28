@@ -37,6 +37,27 @@ test("accepts the supported command shapes and rejects malformed identifiers", (
   );
 });
 
+test("rejects a duplicate executor pair before command admission", () => {
+  const executor = "remote:00000000-0000-4000-8000-000000000001:worker";
+  const command = {
+    type: "turn.send" as const,
+    sessionId: "session-1",
+    text: "/corax orchestrate inspect",
+    executor,
+    secondExecutor: executor,
+  };
+
+  assert.equal(isCoraxCommand(command), false);
+  assert.equal(
+    decodeCoraxRequestEnvelope({
+      version: 1,
+      requestId: "duplicate-executor",
+      command,
+    }),
+    undefined,
+  );
+});
+
 test("limits commands by UTF-8 byte size", () => {
   const accepted = "界".repeat(Math.floor(MAX_COMMAND_TEXT_BYTES / 3));
   const rejected = `${accepted}界`;
@@ -91,6 +112,23 @@ test("bounds session history and replay commands", () => {
   assert.equal(
     isCoraxCommand({ type: "session.open", sessionId: "session-1" }),
     true,
+  );
+  assert.equal(
+    isCoraxCommand({
+      type: "session.open",
+      sessionId: "session-1",
+      historySource: "corax",
+      includeTitle: true,
+    }),
+    true,
+  );
+  assert.equal(
+    isCoraxCommand({
+      type: "session.open",
+      sessionId: "session-1",
+      includeTitle: true,
+    }),
+    false,
   );
   assert.equal(
     isCoraxCommand({
@@ -291,6 +329,61 @@ test("accepts only bounded approval response commands and approval events", () =
     },
   };
   assert.equal(isCoraxEvent(event), true);
+  const restricted = {
+    ...event.payload,
+    canAccept: false,
+    onlyDecision: "decline",
+  };
+  const asymmetric = {
+    ...event.payload,
+    availableDecisions: ["accept", "cancel"],
+  };
+  assert(isCoraxEvent({ ...event, payload: asymmetric }));
+  for (const patch of [
+    { availableDecisions: [] },
+    { availableDecisions: ["accept"] },
+    { decision: "accept" },
+    { availableDecisions: ["accept", "accept", "cancel"] },
+    { availableDecisions: ["accept", "future"] },
+    { availableDecisions: ["cancel"] },
+    { availableDecisions: ["accept", "decline", "cancel", "cancel"] },
+    { availableDecisions: ["accept", "cancel"], onlyDecision: "decline" },
+  ])
+    assert(!isCoraxEvent({ ...event, payload: { ...asymmetric, ...patch } }));
+  for (const [status, decision] of [
+    ["responded", "cancel"],
+    ["cancelled", "accept"],
+    ["expired", "accept"],
+    ["failed", "cancel"],
+  ])
+    assert(
+      !isCoraxEvent({
+        ...event,
+        type: "approval.resolved",
+        payload: { ...asymmetric, status, decision },
+      }),
+    );
+  assert(
+    !isCoraxEvent({
+      ...event,
+      type: "approval.resolved",
+      payload: { ...asymmetric, status: "responded", decision: "decline" },
+    }),
+  );
+  assert(isCoraxEvent({ ...event, payload: restricted }));
+  for (const patch of [
+    { onlyDecision: "accept" },
+    { onlyDecision: null },
+    { canAccept: true },
+  ])
+    assert(!isCoraxEvent({ ...event, payload: { ...restricted, ...patch } }));
+  assert(
+    !isCoraxEvent({
+      ...event,
+      type: "approval.resolved",
+      payload: { ...restricted, status: "cancelled", decision: "cancel" },
+    }),
+  );
   assert.equal(
     isCoraxEvent({
       ...event,

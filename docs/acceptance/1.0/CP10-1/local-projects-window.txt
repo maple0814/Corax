@@ -1,0 +1,28 @@
+2026-12-25 · 0038 · 01-A/C/F、02-C、08-B/C · macOS 27.0.1 arm64，Node 24.14.1，0.9.0 a505f55 加工作树 / 协议 v1 / SQLite v3
+
+npm run desktop:smoke -- --projects。实际 Tauri 调试窗口、侧栏、输入区、模型菜单、选择项目命令、WebSocket、三代受监督 Runner 和两个受管 workspace SQLite。目录选择固定 A → B → A；声明 0.177.4 的原生 stdio 替身仅用于本专项，两个模型均走 Codex 路由，无外部模型、个人历史或原生写入。旧 projects-window.txt 的只读回放及 thread/list 豁免不适用于当前本地恢复。
+
+前两次退出 1。一次 timeout_ready，未确定根因；另一次 timeout_model_choice_11011101000_0_0，菜单显示 Codex · fixture，旧断言只认裸 ID。补充仅含状态位的诊断，按菜单实际标签与发送 ID 分别核对，未延长时限。两次只观察到第一代，portsClosed/removed=true、gone=false，按未完整取证保留外层清单，不能判 clean。
+
+第三次退出 0，窗口 71791，三代 Runner/替身分别 71847/71848、71871/71872、71890/71891。检查清单后另以 SQLite mode=ro&immutable=1（无 WAL）只核对这两个路径：A 1 组、1 线程、4 轮（3 completed、1 interrupted）、2 个不同 temporary 载体、23 事件；B 1 组、1 线程、1 completed、1 个 temporary 载体、7 事件。两库 quick_check=ok，审批均 0，事件正文无对方标记前缀或未发草稿前缀。
+
+增加启动顺序检查和自动只读查库后第四次退出 0。窗口 73219，73286/73288、73309/73310、73328/73330。ready → first → first 5 → second → second 2 → restart → CORAX_PROJECT_RETURN_START → passed → return 2。各进程号仅为观测，不能用作后续清理依据。三代切换检查上一代进程组和清单已退出，最终 gone/portsClosed/removed=true。启动时固定不同受管空目录；第一代运行时登记 A 库设备号和 inode，返回前校验目录、常规文件、清单和同一库身份，退出核对两库不同且仍在。两个 workspace 和数据库均以 user_data 保留。第四次只读查库同样得到 A 4 轮、2 载体、23 事件，B 1 轮、1 载体、7 事件。
+
+A 用户在发送旁选 fixture，首轮随机标记；第二轮流式停止，中断请求待定时禁切换，终态后同组追加支付回调幂等约束。留下未发草稿。B 首开空列表和空草稿，另发独立随机标记。返回 A 时 continuation=local、readOnly=false、openedSession 与 workspace/组/逻辑线程一致；点击新建后空输入、无选中、未创建空组，再点旧组。两次打开页从 0 逐事件对照原始直播，六条消息和可编辑草稿一致。选择 fixture-next 后仍未派发，第四轮手动只问“项目标记和支付约束是什么？”。独立替身从实际 turn/start 单项文本的参考历史核对首轮标记、中断标识、未完成答复、幂等约束和旧答复，提取随机标记回答，窗口比对后确认原组原逻辑线程上仅追加一轮。
+
+Runner 出站与替身收件核对业务方法顺序 5/2/2，仅排除初始化、模型和协作模式目录。原生 thread/list、thread/read、thread/resume 尝试 0；普通 create/open/replay/close/send 显式 historySource=corax。两项目无混组、未发草稿未进观测的请求/事件/回执。node --import tsx --test apps/runner/test/project-window.test.ts apps/runner/test/local-cold-processes.test.ts 7/7，含原生历史、乱序发送、意外审批及缺失或乱序回执的拒绝。该专项未实测原生系统选择器、真实模型、第二工具运行时、Windows、故障替换及完整 F1。开发包另见 CP10-8/local-projects-build.txt。
+
+SHA-256：
+00b1a5f2691a3fdcf03eeb16566cdeff1ed08d3d4efa4d736471fad05de0bb23  scripts/desktop-smoke.ts
+0904d826d779620d9dcf72ac3155196f27f60f767c277ccd2d76b32a40a8588c  src-tauri/src/desktop_smoke.rs
+f6418bf0f0abe0046c0618913075a1f394694d0ffbaaac138d295efb71fe94d8  scripts/observation-runner.ts
+c2d761eb17d4610795398aaaa96772b4ab5f669efc712361377c62142fe4a814  scripts/fixtures/project-probe.ts
+c528a387c0665053f42bf3679aa8f6cfbf44ab430877ed4c50201575d6ad2901  scripts/fixtures/project-window.ts
+f771a010b6e575886676c0bde5ab9f102d679f706326fdeda3d41a7f7df5f1b3  scripts/fixtures/project-adapter.mjs
+f16fe5710c5f78158a24b26b285e6853e8d6a5eee265b16effe0e12c46f8f381  scripts/fixtures/observation-adapter.mjs
+dd5ef7f6014b90fd2c85fae39e491be37d9109aa84d518f3772023a69e8e9ced  scripts/projects-window.js
+46d8684de567c894b8d6c907c78853716f7797def40e4bcb94e4d7b61639128d  apps/runner/test/project-window.test.ts
+f79e45d8790e4e867e19c520afdf37db78cc95e7d49b147427614e57273f0327  /tmp/corax-0038-projects.log
+1f3d63ba3bb8b46a92d4b2e03a21b4ea7c581f19d107bd4a298496402d2ddb4a  /tmp/corax-0038-projects-diag.log
+4e21e0ce6d8a5d6880d7c9a0d5cd04eba8f28eef5c4da47489e06e8827787f16  /tmp/corax-0038-projects-label.log
+6f8f9256f16dbcd3ee563b2a3eed01449c7f4bd389f64689918f3a8d142e12b5  /tmp/corax-0038-projects-guard.log

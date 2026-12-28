@@ -1,0 +1,14 @@
+# CP10-8 · 0044 全部委派模型复核开发包
+
+日期：2026-12-25 UTC。0.9.0 工作树，macOS arm64，Node v24.14.1。此为开发验证，不是正式发行候选。
+
+质量与包验证：
+
+- `npm run quality:check`：957/957，lint、格式、Runner/Desktop 类型、前端构建、敏感扫描 1066 文件、依赖审计 0 漏洞均通过。
+- `npm run rust:check`：离线通过。
+- `npm run tauri:build`：`Corax.app` 129.95 MiB，构建完成。
+- `codesign --verify --deep --strict --verbose=2`：通过；签名为 `adhoc`，未设置 TeamIdentifier。
+- 包内与构建目录 `runner.mjs` SHA-256 均为 `19db1f4df20edd299f6cae48335707d9a4aa4626b75ca87ce9debe23f11c2cd2`。
+- `CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime -- --lifecycle`：四次启动、两个项目、策略恢复、崩溃回收通过；`turns=0`、正常关闭，未知记录保留 2 条。
+
+限制：本轮未补真实多运行时、真实原生写入与权限、Windows、签名公证、安装升级回退卸载、F1/F2/F3 完整贯穿；独立 Codex 标准冒烟的既有 `httpConnectionFailed` 记录仍保留。因此 08-A 与正式发行门禁仍未通过。

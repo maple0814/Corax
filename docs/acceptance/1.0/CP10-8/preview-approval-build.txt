@@ -1,0 +1,16 @@
+2026-12-24 · 01-B/E、02-B/D、08-A～D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+本次工作树含原生历史预览、审批卡和长轮去重变更。初次故障与定向复验见末两项；不覆盖以往失败记录。非冻结候选。
+npm run quality:check  退出 0，440 项全部通过，失败、跳过、取消均 0。确认新预览、协议、回执、卡片和长轮用例进入测试列表。32 组调度正常 256 次、混合 194 次，峰值 3/2/1，释放归零，恢复两次。lint、格式、类型、135 模块构建通过。Vite 主脚本 505.41 kB，gzip 158.00 kB，有超过 500 kB 的拆分提示。敏感扫描 515 文件、审计 0 漏洞。npm run rust:check 及 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过。
+npm run desktop:smoke -- --history  通过。最终长轮去重前，macOS 隔离调试窗口、模拟原生端，断言与结果见预览和审批专项；未测前台 P95。
+npm run codex:smoke -- --workspace .  退出 0，真实临时线程连续两轮、流式文本验证通过，各 6 段，stderr 空。未验证原生持久化或审批放行。
+npm run tauri:build  退出 0，macOS arm64 129.66 MiB，codesign --verify --deep --strict 通过，codesign -dv 为 adhoc，无团队标识。逐一检查包内 12 个常规文件，无读取错误、未发现 30 个调试标记：沿用 history-monitor-build.txt 的 20 项，另加 /test/approval-window.ts、approval_card_scope、approval_card_reason、approval_card_action、approval_card_dispatch、unchanged_title、stale_import、fresh_preview、待重新核对、CORAX_RETURN_F1。
+npm run desktop:runtime -- --lifecycle  退出 0，2 个项目 4 次启动，策略恢复、受管崩溃回收、两次保留未知项、正常退出，零对话轮次。未重测包内模型五轮。
+03-A 固定提案复验仍失败。仍缺专用账户原生历史与同 ID 冷恢复、客户端互通、实机改码与权限、第二工具运行时、真实工具委派和嵌套时延、完整 F2 与独立核验、Windows 及双平台签名安装升级回退卸载和 S0–S4。
+SHA-256：
+91b2b5482c8f4fa9e6d2957ad40cc4710a572ff3951255a58097d708e8d63d01  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+280590ed3992818cec87e87027ed94af0332ac7572ba42224ec895c715d1cd4e  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+0a3d256e654f4a8dfcf342138455d3a1df39269a288dde92c7fe7d9369159d89  scripts/codex-smoke.ts
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+0af44bdf33d88352e243de061d291c7f87dec7f324aefd3ad1b16458cd991029  docs/acceptance/1.0/CP10-1/preview-consistency.txt
+ab3b291331fc54fcfc4c9ad9b5e4365be7fff26bccee7eeacf6491d708d7f6cc  docs/acceptance/1.0/CP10-2/approval-binding.txt

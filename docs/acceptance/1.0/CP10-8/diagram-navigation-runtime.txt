@@ -1,0 +1,19 @@
+2026-12-24 13:32 +0800 · CP10-8 · 实现图键盘导航开发包的真实临时 Codex 五轮复验
+macOS 27.0.1 arm64，Node 24.14.1，codex-cli 0.177.4，Corax 0.9.0 / 协议 v1 / SQLite v3，a505f55 + 未提交工作树。开发验证，未发行。
+
+与 diagram-navigation-build.txt 使用同一包。运行前确认桌面二进制、Runner、验收脚本及构建记录摘要匹配；codesign --verify --deep --strict 通过，仍为 ad hoc 签名；回环端口空闲，没有指定额外执行模型。命令 npm run desktop:runtime，退出 0，耗时 94.042 秒。包内 Node 与 Runner 复制到临时隔离目录，两个空项目；本机真实 Codex，临时线程；非桌面 WebView 操作。此项和 --lifecycle 的零业务四次启动分开记录。
+
+运行结果（仅保留汇总）：
+{"planner":"sunhub/gpt-6.2-sol","executor":["sunhub/gpt-6.2-sol","sha256"],"report":true}
+{"check":"desktop-runtime","version":"0.9.0","turns":5,"extensions":true,"memoryReuse":true,"planReview":true,"execution":true,"checksum":true,"backup":true,"isolatedRestore":true,"replayMatchesSnapshot":true,"plannerAssessment":true,"workspaceIsolation":true,"crashRecovery":true,"unknownRetained":true,"shutdown":true}
+
+证据范围：五轮是用户输入次数，不是总模型调用次数。项目 A 原组两次普通提问都收到流式增量和完成事件；第三轮使用临时 review 扩展，检查资源引用与卸载后的进程、登记状态。第四轮明确要求编排，核对同一组、同一工作区、模型与校验器、两个步骤的依赖、范围、预期产物与零重试。脚本按预置验收条件对不可变修订号和摘要提交 Corax 审阅，提交前与审阅后启动前目录均为空。启动后 A 仅新建 greeting.txt，内容去首尾空白后符合预期，校验步骤的摘要与实际文件字节一致；同一修订再次启动被拒绝。已查完成终态、工作流图、同规划模型意见及脱敏报告。确认项目记忆后在 A 显式新建第二组进行第五轮，收到预期值并撤销记忆。
+备份回执与摘要一致，独立副本完整性检查通过，图快照与原会话关联正确。项目 B 无会话、无工作区文件；模拟该隔离 Runner 崩溃后，重开 A 核对原工作流图及意见各一次，分页回放与运行时快照相同。已确认受管进程退出、崩溃实例回收，专设未知项在回收时保留。
+
+边界：本次验证的是 Corax 受批新建和本地历史回放。没有验证原生授权修改已有文件、持久原生线程冷续和外部客户端互通、独立工具运行时、完整双实例干预与真实写入九格、前台 P95、F2 全程及人工核图、系统输入法与读屏，或 Windows 和双平台正式签名安装升级回退卸载。不能据此将完整验收行或正式发行标记为通过。
+
+SHA-256：
+bb2e024d914ad5aeef616d982a4264d8f00d9264556cdafe0a810f44df0f7024  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+1c563093b78f4e2ec782d89de2ffba857b1c9e6711476f5e04e6a839d8a861bb  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+6e36d7a64c4d0edd142df041b33939cd2be39fc3c4690c86dc05014576402464  docs/acceptance/1.0/CP10-8/diagram-navigation-build.txt

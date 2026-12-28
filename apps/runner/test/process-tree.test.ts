@@ -4,14 +4,19 @@ import {
   existsSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { PassThrough } from "node:stream";
 import test from "node:test";
 import { CodexAppServer } from "../src/codex/app-server.js";
-import { executableCandidates } from "../src/codex/process-tree.js";
+import {
+  executableCandidates,
+  stopProcessTree,
+} from "../src/codex/process-tree.js";
 import { createDevInstance } from "../src/isolation/manifest.js";
 import { startRunnerServer } from "../src/server/index.js";
 
@@ -39,12 +44,46 @@ test("Windows resolves only native executables without using the selected projec
   );
 });
 
+test("a missed signal needs a confirmed exit; never retry the signal", async () => {
+  const cases = [true, false].map(async (exits) => {
+    const signals: unknown[] = [];
+    const child = {
+      pid: 501,
+      stdin: new PassThrough(),
+      exitCode: null as number | null,
+      signalCode: null,
+      kill: (signal?: NodeJS.Signals | number) => {
+        signals.push(signal);
+        if (exits) setImmediate(() => (child.exitCode = 0));
+        return false;
+      },
+    };
+    const stopped = await stopProcessTree(
+      child,
+      {
+        pid: child.pid,
+        parentPid: process.pid,
+        processGroupId: null,
+        startedAt: new Date().toISOString(),
+        cwd: "fixture",
+        executable: "fixture",
+        version: "unknown",
+      },
+      [],
+    );
+    assert(child.stdin.writableEnded);
+    assert.deepEqual(signals, ["SIGTERM"]);
+    return stopped;
+  });
+  assert.deepEqual(await Promise.all(cases), [true, false]);
+});
+
 for (const stubborn of [false, true]) {
   test(
     `verified descendant: ${stubborn ? "forced exit retains recovery receipt" : "TERM completes cleanly"}`,
     { skip: process.platform === "win32", timeout: 10000 },
     async () => {
-      const root = mkdtempSync(join(tmpdir(), "corax-group-"));
+      const root = realpathSync(mkdtempSync(join(tmpdir(), "corax-group-")));
       const executable = join(root, "fake-codex");
       writeFileSync(
         executable,

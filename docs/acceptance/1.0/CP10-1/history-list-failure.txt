@@ -1,0 +1,33 @@
+2026-12-27 · CP10-1 · session.list persistence failure boundary
+
+范围：本地 Runner/SQLite 历史列表合同。`session.list` 的持久化读取失败必须在
+Runner bridge 边界转换为稳定的 `history_unavailable`，不能向桌面泄露原始存储异常，
+也不能伪造成功的空列表。
+
+定向命令：
+
+```text
+node --import tsx --test apps/runner/test/local-conversation.test.ts
+npm run typecheck:runner
+```
+
+结果：
+
+```text
+local-conversation.test.ts：6/6 passed
+Runner TypeScript：passed
+```
+
+实现：`HistoryService.execute()` 的 `session.list` 分支包裹 `listSessions()`、分页和
+游标计算；任意存储异常均返回 `ok: false`、`error.code = history_unavailable`，保留
+已有稳定错误文案。测试注入 SQLite 列表异常，核对错误码和文案。
+
+边界：测试使用隔离 SQLite 和 Runner，不调用真实模型、原生 Agent 或外部 runtime；
+不证明真实异常退出同场、工具断线或 Windows/正式发行门禁。
+
+涉及文件：
+
+```text
+apps/runner/src/server/history-service.ts
+apps/runner/test/local-conversation.test.ts
+```

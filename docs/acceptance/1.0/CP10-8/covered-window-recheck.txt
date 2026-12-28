@@ -1,0 +1,20 @@
+2026-12-26 · 02-B/C、04-A、05-A、07-A、08-B · macOS 27.0.1 arm64、Node 24.14.1、0.9.0 / a505f55 + 工作树
+
+以下为 npm run desktop:smoke -- 加所列参数。Tauri 调试 WebView、受控合成输入，保留 covered-window.txt 的早期失败。各场景退出时 gone/portsClosed/removed=true、历史保留，清理成功不改变断言失败。
+
+--history：0059、0060 均 timeout_quick_close；0061 只记录枚举，quick_close_closed_exit_ending_shown_hidden_blurred_outside，触发器已关闭但退出中的弹层仍挂载，页面隐藏且失焦。快捷提示与权限面板关闭时直接撤下内容。修后 --history exit 0；验证关闭、重开、Escape 回焦、模型和草稿、发送次数不增加且无额外交接。此脚本另含可选原生资料导入，不用于证明纯本地历史零调用。
+--continuity：exit 0，原 timeout_capability_closed 通过；两种语言及 320/768/1440 宽度运行至结束。
+--diagram：首次 exit 1，timeout_large；放大视图挂载时将焦点交给关闭按钮，保留原先的初焦与回焦。修后 exit 0，精确检查放大后的按钮、键盘控制与返回，未延长等待。
+--local-history：exit 0。审批夹具在宽度循环前独立按中英文挂载，失败、取消、孤立失败用不同 itemId，逐条对照 .desk-trail 直属段落和 [data-reading="main:current"][open] 内段落的数量及文案，无操作按钮、未误报 turnStopped。--history 另核对没有发出命令。双语三宽循环验证的是本地列表等场景，非以上审批夹具逐宽实测。后续分页复验见 ../CP10-1/history-page-coverage.txt。
+--observation：exit 1，timeout_foreground_hidden1_focus0_input1_0，零有效样本，04-A/05-A 前台 P95 blocked。没有放宽前台要求，未证明真实解锁前台绘制、系统输入法、读屏和人工核图通过。
+
+SHA-256：
+aba78f157da14b0ef7ea9621240996da22749f31d6fc8d8edae654ba4dc0a5c0  /tmp/corax-0059-history.log
+fa9eeb85877df8cec39eb189934de6e3981fe9d8e469fd196054d50032515186  /tmp/corax-0060-history.log
+a427fcc4741830f7227e827fb84a3a8462b22fdb46fd1af6155f4d985eeeb745  /tmp/corax-0061-history-diagnosis.log
+9fd3ca0de2f3478456c6ab29c266fbe7c1b52e6a67b5794f975b11a55c83e35c  /tmp/corax-0061-history-close.log
+c72663391af23a17f3fe9c950c8a13aeb74b5a49f23bff9d32666778dff9ceb5  /tmp/corax-0061-continuity.log
+912a9644dd9e1e142fbe6d4ae42c30611c13b36bcb07fe6b1a35d9676df0f1e5  /tmp/corax-0061-diagram.log
+92b64dcb1fcf43eb2afc04c829c8b82518498f49faeb40110ebefbb1d7665351  /tmp/corax-0061-diagram-focus.log
+b98ca9939a61d58ed5b69fb843c83475bd6a772e407a6c9be2b80bc107189282  /tmp/corax-0061-local-history.log
+d2226ffd5b9bb6b4c0a10d2c169786b2cd37d191e84bfd837adf42c37bd26c82  /tmp/corax-0061-observation.log

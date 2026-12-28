@@ -1,0 +1,14 @@
+2026-12-24 · 01-A/E、08-B · macOS 27.0.1 arm64，Node 24.14.1，0.9.0 a505f55 + 工作树 / v1 / SQLite v3
+node --import tsx --test apps/desktop-ui/test/{session-labels,window-selection,restore-selection,preferences,monitor-selection}.test.ts apps/runner/test/native-history.test.ts：29/29，零跳过。核对同名、重排、双语、改名、空名、控制与方向字符、超限、伪字段、同号异目录/线程/建立时间、淘汰后再出现与迟到回执。桌面类型与 session-labels 定向 lint 通过。
+npm run desktop:smoke -- --history：desktop 91627，经过首次、增量、重启检查点、交接、面板、来源、偏好，passed。首次失配未导入，刷新重选后预览时间与本机设置一致，成功后同组再选改名、追加公开轮次和纯压缩均核对页头及侧栏。导入第二组后按第一组名称过滤并清空，过滤期间应用请求数不变。两组切回仍对应原编号和题名，8 次发送，0 次 session.create。未写入新的标题存储，未测试跨进程标题保留。
+同一改动后 npm run desktop:smoke -- --projects：desktop 92124，同窗三代，建原生线程、发送与停止合计 5/2/0，保留两个历史库、清理两个空目录；--continuity：desktop 92611，两轮 320、768、1440 宽度通过。以上三次退出 0，gone/portsClosed/removed=true。均为真实 macOS 调试窗口和模拟原生端，不代表官方客户端可见、持久线程/真实账户、系统选择器、读屏、输入法或 Windows 验收。
+SHA-256：
+793b515ee8cc705385c370e9033294979ec46ddc1c93756620ec0680bfbdacd8  apps/desktop-ui/src/app/session-labels.ts
+041a820f08a76e08d1c5ed526632d4d8200e2dcf8cad53ad521eba6cdb22dbab  apps/desktop-ui/src/app/use-session-history.ts
+130a0a2447b5cf1af50fddf61a45f32c8bedb94cc16227d2df4bfd8252416fb3  apps/desktop-ui/src/app/use-conversation.ts
+5ec1e554cdc7e93590f8561cd92b3e287721c1eb9c481340014af6fd0766f2c0  apps/desktop-ui/src/app/App.tsx
+2ab020fc9d0f63a5fd37a56b03e09f2a45cf9cdce7c2d0d7c8fb29266624f3ec  apps/desktop-ui/src/features/workbench/NativeHistory.tsx
+1b482f893294463652128880b9b43055e8ca43dda4c080fcd70b8fbd2c1f073b  apps/desktop-ui/src/components/Sidebar.tsx
+84fde10a449101ddcf240a98d259c4632433b2b5f87e2e2044373e05f4af81fb  apps/desktop-ui/test/session-labels.test.ts
+39c3e131958aff844617515503d56eba196fa4053ca40bcce8b39616d09ee598  apps/desktop-ui/test/thread-model-window.ts
+465db1045147baed09d80205109de28adcbfce379fd81fdc136b7c6bcd13736d  scripts/native-history-window.js

@@ -1,0 +1,16 @@
+2026-12-26 · 0047 补充 · 05-C，关联 04-B、06、07 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 工作树。
+回归复现：挂起真实的 SessionService 发送流程、使用 FakeCodex 和隔离 SQLite，冲突终态导致审批提前过期。原始逻辑还会消费冲突候选、拒绝带合法根的总结者样本、接收冲突 RPC 回执并破坏压缩 ACK 前后关联。先等待模拟 startTurn 确实进入再注入，避免依赖事件循环次数。
+修复后：主轮冲突在压缩缓存、提案、审批和写入前被忽略，合法终态才使未响应卡过期；另走 WebSocket → Runner → stdio 进程替身，冲突后仅一次 decline，回放与实时一致。冲突 RPC 回执不更新模型或绑定候选；候选收到 129 组冲突的轮、线程、项别名也不挤占早到缓冲，不打断正确任务；报告者只接收本轮根。子轮保留直接父轮及原始根限制，缺省或 null 根沿用旧合同。
+node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/{approval-wire,child-lineage,candidate-terminal,observation-capacity,native-compact,thread-ownership,context-inspector,app-server}.test.ts apps/desktop-ui/test/agent-projection.test.ts：103/103，失败、取消、跳过、待定均 0。npm run typecheck 通过。见 ../CP10-4/observation-order.txt。
+只使用隔离测试、模拟原生端与合成窗口。未授权或执行原生写入；真实嵌套时序、未携带根的迟到首报和跨运行时 F3 仍未覆盖。
+SHA-256（仓库相对路径）：
+d9b6c6af7c6832a83236cbf96d34de05aa92297d1d501e9cc82e64ca3b7b4e1d  apps/runner/src/codex/child-lineage.ts
+a17e4d66be0e701422ec809ad7e2ae539ddcef4fca6ee252d1423c2224544abd  apps/runner/src/codex/app-server.ts
+37977ebdec864ce4e18f1339363e19ff5b51c65b459e5e214e8ecc05f92d30b2  apps/runner/src/codex/candidate.ts
+df1c383d824ba6e1ff881ea020e3a50cce8c8c37208de4afbe4c198d051157e4  apps/runner/src/server/session-service.ts
+2a0856b6a466162992cdf91a2d5df9191698bf1ab65158179f621b450b4a3e63  apps/runner/src/server/agent-observer.ts
+05e00ed3bf986f70b88006dbe491b73149b450ba3af362b8f3b35a1ca2103e36  apps/runner/test/approval-wire.test.ts
+ada4e5259163e68d34cbfcdaffbf76dbfcb356b766c3d54fcba4a3ed88af5ded  apps/runner/test/child-lineage.test.ts
+b268c314e86b1217de51f5c7e6eed6b1620dd32a661bb879b823f32f26262c3b  apps/runner/test/candidate-terminal.test.ts
+9708c1d175cbd74bfbb3d9ba876919939737dee7bdd019ef3e82ff5f079b2d50  apps/runner/test/native-compact.test.ts
+ff519e9bd7342311a736dbd27b950b787adcaa76df779cdb57bf33c906d7dc67  apps/runner/test/fixtures/codex-stdio.mjs

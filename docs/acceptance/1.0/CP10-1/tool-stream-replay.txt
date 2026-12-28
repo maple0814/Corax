@@ -1,0 +1,11 @@
+2026-12-27 · CP10-1 工具活动与观测事件断线重放去重 · macOS arm64 / Node v24 / Corax 0.9.0
+
+命令：
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test apps/desktop-ui/test/session-stream.test.ts
+```
+
+结果：9/9 通过。新增场景在同一 session/thread 中先接收工具活动开始帧，再让工具完成帧跨越一个缺口；持久页同时返回相邻 `agent.observed` 帧和同一完成帧，随后再次注入两帧的 live 重复。SessionStream 只交付序列 `1,2,3` 一次，工具开始帧仍是直接事件，回放和重连重叠没有失败或重复副作用。
+
+这项证据只证明桌面 SessionStream 的事件序列、eventId/seq 冲突检查和 replay/live 重叠合同。它不证明真实工具执行、真实队列语义、真实断线时序、第二 Harness、异常退出同场或完整 F1；真实外部 runtime 增量导入仍为 `not_run`。

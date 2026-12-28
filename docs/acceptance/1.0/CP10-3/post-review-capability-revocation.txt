@@ -1,0 +1,11 @@
+2026-12-27 · CP10-3 / 03-C · macOS development worktree · protocol v1 · SQLite v3
+
+Scope: verify that an approved revision is rechecked against current executor capabilities before admission. The local contract test removes the approved `create` capability from the profile passed to `admit`. The Runner integration case removes an approved API executor after review and checks that `run.start` is refused before a worker request or native fallback.
+
+Not covered: a real runtime changing its permissions, a live Provider request, Windows behavior, the 18-case strategy matrix, or full CP10-3 acceptance.
+
+Command: `node --import tsx --test apps/runner/test/plan-admission.test.ts apps/runner/test/providers.test.ts apps/runner/test/dispatch-conflict.test.ts` — **32/32 passed**.
+
+The approved revision with its current profile reduced to `read` fails admission as `unsupported_profile`. In the Runner revocation case, the existing revision is refused as `run_refused`; the only Provider request remains the earlier planner request, `run.fact` remains empty, and native Codex turn count remains zero. Existing dispatch-conflict cases also pass with no fallback after approval or scope rejection.
+
+This is local contract evidence only. It does not claim a real permission change or close 03-C, CP10-3, or any release gate. The tests did not load Provider configuration and made no live Provider/model request.

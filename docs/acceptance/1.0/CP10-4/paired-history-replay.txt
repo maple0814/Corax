@@ -1,0 +1,20 @@
+2026-12-27 · 0113 · macOS arm64，a505f55 + 未冻结工作树，0.9.0 / v1 / SQLite v3。04-A/B、05-A/B/C、06-C、07-A/B 分项。
+
+一、0112 真实 Provider 停机历史，桌面组件静态回放，退出 0。须在仓库根目录、原受管项目仍在且停机时手动执行，不在 npm test 中遍历个人项目：
+TSX_TSCONFIG_PATH=apps/desktop-ui/tsconfig.json node --disable-warning=ExperimentalWarning --import tsx apps/desktop-ui/test/paired-replay.ts dev-local-cold-796ce115-44af-4563-ac93-3a6cc8ab2f0a dev-local-cold-7c2d6ac5-d80d-4ade-a374-5ebde06c1f54 ef03d44f4b79ab8295b7289f6d4b6b00bb4dfacfa62547b88fea781228b69bdd
+
+核对续办清单与原工作区、库、两项产物的身份；WAL 为空、两个 Runner 均 exited，integrity_check=ok。只读 immutable 打开，读取前后库 SHA-256 与命令末参一致，产物摘要与 ../CP10-3/paired-api.txt 一致。未加载凭据、未启动原库恢复、未执行源码、无新模型请求。
+
+22 条持久事件逐条经 decodeEventRow 和 conversationReducer(live=false)；重复输入全组后状态不变。1 主轮、2 执行者、12 条事实、1 终图、1 实现图。zh-CN/en-US 真实 ContextInspector 组件静态渲染，连接与批准修订一致，服务模型与输入/输出/合计逐格对照，无窗口占比：
+主轮 gpt-6.3-astra 1034/853/1887；notify deepseek-v4.1-flash 224/114/338；guard gpt-6.2-sol 5234/45/5279。主轮按 turnId 核对，执行按运行、步骤、尝试和绑定 callId 核对。先派 guard，先收 notify。
+工作流创建回执 #7 对应 notify.js、#10 对应 guard.js（运行内索引，非事件序号）。两份文件按摘要从实现图定位到执行尝试及实例，反查实例文件回到同版对应节点，双语 DiagramReceipts 均提供定位。4 个源码动作、无缺口、tests=unknown，不能推断代码执行或测试通过。
+三个内存反例分别错配首份、第二份、两份 callId，全部进入缺口，错误回执都不展示、报告不能核实；仅错第二份时保留第一份正确用量。首次桌面类型检查 TS18046，改为先校验清单数组与每项结构后通过。
+
+二、独立模拟数据 + 真实 macOS Tauri 调试窗口：npm run desktop:smoke -- --local-history 退出 0，dev-window-probe-429a55d2-dd12-4b1f-a81d-3c9806662eb4。中英文各 320、768、1440，244px 面板，两个运行均为步骤 a、第 1 次、请求 same，连接前缀相同、callId 尾号相同。逐次点击 A → B → A 核对连接、完整调用编号、服务返回模型与三项用量，结束后无操作按钮或百分比，未溢出。exit 0 / gone、portsClosed、removed 均 true，保留测试历史。全仓 quality:check 1,147/1,147，扫描 1,392 个文件、审计 0 漏洞。0114 更新列表后另行复验。
+
+两种证据不拼接成真实三模型窗口、跨运行时实测、完整 F2/F3、人工核图或发行通过。SHA-256：
+apps/desktop-ui/test/paired-replay.ts  26df2afe798ac951b394a7835a9dda96eefd48b1cc65666ae877e63100ab3719
+apps/desktop-ui/test/paired-replay-source.ts  baf6e5a9c613437608685caf668133eac9527655c19837758008392038f6ea5c
+apps/desktop-ui/test/instance-label-fixture.ts  ab57bf0ae8a3dfc1f1ce6f75c65f5745ee27a70296a28ff91649e5a3d9dcfd9b
+apps/desktop-ui/test/api-response-window.ts  58cdb13eb67cd179912d660b139d86fffc17b50b906c8f763ad16523cf21403b
+scripts/local-history-window.js  089a4670a59203ee7c56f0e2276caccba3d5e981659f33c19af7bcfc0dd7975c

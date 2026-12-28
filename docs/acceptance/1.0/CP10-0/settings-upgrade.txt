@@ -1,0 +1,26 @@
+CP10-0 00-B/C · 2026-12-24 · macOS 27.0.1 arm64 · Node 24.14.1
+0.9.0 开发工作树，协议 v1，历史 SQLite v2 → v3，偏好 schemaVersion 1。固定旧代码见脚本 revision。无 CLI 或模型调用。
+node --import tsx scripts/verify-upgrade.mjs   exit 0
+0.9 固定提交的真实旧存储层 + 临时合成数据；两次升级打开和两次旧库副本回退打开。各次 v2 八表逐行相同，工作流重建一致；原版拒读新库，主库摘要不变。三条 legacy 绑定不可直接续写，未创建设置目录。
+workspace=1 conversation=3 thread=3 turn=3 approval=1 snapshot=3 event=11 runner_process=0
+本次备份 SHA-256 792f85b20794b63cb097cb5900dd3bd4dad166e9af87e5703537bf6506cb6f49。已核对回执与副本，测试结束清除临时目录。
+另测 0.9 补充设置契约的合成侧库（旧提交不含该模块）。无设置和已有设置各重开两次：旧作者与 checksum 不转成角色；已有连接和 Plan/Exec 不变，默认建议编排，无独立总结者，agent_policy 零记录。检查历史与设置库的 database/wal/shm 归属和保留策略。隐式凭据或网络调用=0。另主动查空内存凭据三次，同目录相同、异目录隔离。
+旧展示偏好读两次零写入，缺项回退；主动保存一次排除角色、策略，不覆盖其他键。未访问系统凭据或外部历史，未做真实升级安装、外部账户对照或真实凭据迁移。
+node --import tsx --test apps/runner/test/{providers,provider-handoff,native-command-routing}.test.ts apps/desktop-ui/test/preferences.test.ts   pass 16 fail 0 skipped 0
+node_modules/.bin/eslint scripts/upgrade-settings.mjs scripts/verify-upgrade.mjs   exit 0
+
+973dd54b7db7e4e0da1dc4c3bf96451d818ddf63559a4ab2c5195851ecd0089a  scripts/upgrade-settings.mjs
+2f50871177c316429b5133d60bc888811e3d708759d6b1112757041b8f1dcb9d  scripts/verify-upgrade.mjs
+ff3fef14213ce989e711bd8b0f54e5a43efb9d00edc4b6dcd2016ed8ff41d450  apps/runner/src/persistence/database-assets.ts
+7b68479c36f6583619b6a5493cc172eb3475cf77a7e4cee8fac4fe76c31cc55a  apps/runner/src/persistence/sqlite-store.ts
+ea6b14b6d0aa59ae0da405a32b905c70e32724d4ac8903f472190a674504a8ed  apps/runner/src/providers/store.ts
+dfcaa55aeebaa15f0029d67e5be629731bec2be69f75962484c6c2f66c044d9f  apps/runner/src/providers/service.ts
+a11e2aafd42a93eb3f75c3f2a073df67a5b9dba066290113004484c86b7313b5  apps/runner/src/providers/credentials.ts
+99a8c5601565f614cb6477bb04363f5f71614c7dc01643957aca1427ce8dc0ac  apps/desktop-ui/src/features/preferences/model.ts
+d8232a9af40bf9d3eead6e8bd406f663dc5c1a35f37831a16f22aef338e66542  apps/desktop-ui/src/features/preferences/storage.ts
+2bdc196fbfe4609bc106cec33ee744d8543beaeab0d0db242ea2a93357dcfd24  apps/runner/test/providers.test.ts
+a43fdabdddaf0951bbfe058ee229b659d2a8dc1bf1572453455483f02b546539  apps/runner/test/provider-handoff.test.ts
+4bb45eef8d540051064fa4fb69dc61d511c06ce99fcde61ffa6a9156829016d1  apps/runner/test/native-command-routing.test.ts
+81a04b6a7ccd8f6a061eed00aff39b2d253a8eb2cb279bfc3a7b9362a225880b  apps/desktop-ui/test/preferences.test.ts
+
+2026-12-26 · 复验：`node --import tsx scripts/verify-upgrade.mjs` exit 0。固定旧提交 `a505f55b9eb64ecc4c50b447eab878bd9af22c4d`，`originalCounts` 为 workspace=1、conversation=3、thread=3、turn=3、approval=1、snapshot=3、event=11、runner_process=0；upgradeOpens=2、rollbackOpens=2、oldRefused=true、unchanged=true、oldGraphMatches=true、automaticVaultOrNetworkCalls=0、syntheticAccountsIsolated=true、preferenceReadWrites=0。该复验仍是固定旧源码、临时 SQLite 和合成设置，不是已安装 `.app`、真实账户、Keychain 或 Windows 安装升级证据。

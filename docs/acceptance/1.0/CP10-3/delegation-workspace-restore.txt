@@ -1,0 +1,10 @@
+2026-12-26 · 03-B / 06-C · 真实只读委派、workspace 历史及备份恢复
+macOS 27.0.1 arm64，Node v24.14.1，Codex CLI 0.177.4，Corax 0.9.0，a505f55 + 未冻结工作树。
+
+命令：`node --import tsx scripts/codex-delegation-restore.ts`，退出 0。使用新建的隔离 workspace、真实受管 Runner、真实 Codex 和本地 SQLite。脚本不读取个人 Codex 历史，不请求原生工具或审批，也不写项目文件。计划由隔离探针客户端核对后提交审阅；这不是人工点击或可见窗口验收。
+
+提案为两个独立只读步骤，主线程和独立 Codex 线程各执行一个固定摘要任务。准确提案通过字段核对，审批前没有派发；运行事实顺序为 `started → dispatch → dispatch → bound → bound → succeeded → succeeded → completed`。Planner、主线程和独立执行线程各记录一个有效用量样本。一个对话、两个原生线程、三个轮次、42 条事件、一个工作流、零文件。全量事件分页回放逐条一致。
+
+原 Runner 退出并确认 Codex 子进程停止后，独立恢复阶段核验备份回执和摘要，在新建恢复副本上由新 Runner 接管。恢复中断数为 0，全部事件和工作流图与原记录相同，没有新增事件。桌面侧的生产投影 reducer、实例筛选和恢复投影回放通过；未启动可见 WebView。脚本按资产规则保留本次 workspace 历史、备份与恢复副本，受管 Runner、Codex 进程和客户端已关闭。
+
+本记录只证明真实只读分工及本地历史备份恢复子项。它没有文件结果，不能作为 0044 的真实文件执行结果，也不能补算 CP10-3 03-A 受审新建九格或 CP10-6 完整场景通过。

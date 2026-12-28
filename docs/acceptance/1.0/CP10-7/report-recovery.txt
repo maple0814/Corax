@@ -1,0 +1,37 @@
+2026-12-23 / macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 dev / a505f55 + worktree / protocol v1 / SQLite v3 / Codex 0.177.4
+07-B/C/D/E, 08-A/B development verification only. This record identifies a point in a changing worktree, not a release candidate.
+
+Before repair: latest could return a previous success after a new start or an interrupted second turn; the first interrupted turn had no manual report. A replacement directory at the original path with identical file bytes could pass source checks. A simulated Codex exit persisted a failure and exit but omitted the opted-in changes report.
+After repair: node --import tsx --test apps/runner/test/{report-recovery,reporter,implementation-diagram,f2-payment}.test.ts apps/desktop-ui/test/diagram-versions.test.ts: 15/15. Real local SQLite and filesystem, simulated native notifications. Recovery across event pages, cold reopen twice, incomplete workflow, unresolved start, prior success, explicit prior query and deduplication. Replacement root rejected for generation, lookup and acceptance; original restored; separate backup reopened twice. Legacy missing identity: replay, omission and redacted export available; no lookup or acceptance. Exit cases with seven groups: normal, failed, interrupted and abrupt exit after successful file activity produce only the expected local receipts; declined, manual and workflow-only exits do not. Zero candidate calls in this native fixture. No proof of real native writing. F2 Git fixture runs Node tests, no line coverage claim.
+
+npm run desktop:smoke -- --diagram: passed before and after root identity checks. Real macOS debug WebView with a fixed one-turn adapter, isolated V1/V2/revert files controlled by the outer fixture. Search, source, stale opinion, node feedback, compare, zoom, modal focus containment, Escape/restored focus, delayed SVG receipt across versions and nodes, same-conversation draft. Both exits 0, gone=true portsClosed=true removed=true. Exports are user data, not scratch cleanup targets.
+
+npm run quality:check first stopped at formatting of report-recovery.test.ts; next failed in startup/cleanup fixtures passing noncanonical temp paths. Adapted the fixtures to resolve paths like both actual launchers, without weakening root checks. node --import tsx --test apps/runner/test/{app-server,server.lifecycle,runner-late-results,process-tree}.test.ts: 61/61. Final quality:check: 374 passed, 0 failed/skipped; lint, formatting, both type checks, production build, sensitive scan 443 files before this archive, audit 0 vulnerabilities. Groups overlap. npm run rust:check, git diff --check passed.
+npm run codex:smoke -- --workspace .: two temporary native turns, 6/6 deltas, streamed text validated, empty stderr.
+npm run tauri:build: arm64 129.63 MiB. codesign --verify --deep --strict src-tauri/target/release/bundle/macos/Corax.app passed, ad hoc only. 12 regular files: 0 hits for 49 markers (CP10-4/child-turns.txt set plus export_wrong_version, focus_leaked, focus_not_restored, export_wrong_node).
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime: passed on this package. Five turns, sunhub/gpt-6.3-astra planner and assessment; approved greeting.txt creation, sunhub/gpt-6.2-astra candidate plus local sha256. Report, extensions, memory reuse, plan review, execution, checksum, backup, isolated restore, replay match, workspace isolation, crash recovery, unknown retained and shutdown confirmed. Same Codex runtime. No dedicated native history, real native approvals/writes, independent reporter, full Diff, independent F2 review or signed dual-platform distribution verified here.
+SHA-256:
+e58c9bc97b5b696f809b61d83de2db961afbf4c398c56aaade152281a5b7b55e  packages/protocol/src/index.ts
+0cc80e27e34b1312ab2198b3127b476ffbd20548bc189324ad9881468e47e46d  apps/runner/src/orchestration/implementation.ts
+c8781197d649ebc09f595c2eee703a2ec74574b673394c4f4a4e2472738ea083  apps/runner/src/server/runner-history.ts
+55dfc63b33217d96ecea7f2a90c994e3d3d051a3e1706727714e55fe74b9312e  apps/runner/src/server/diagram-evidence.ts
+273eac66f18fa4738d63ee31fb989c3f07d074921530e748893978148e85b1c5  apps/runner/src/server/diagram-service.ts
+4816e5da03fd5a88b8cc0cba6cf8cea5f5176b675934d26a769392db658819f9  apps/runner/src/server/session-service.ts
+c5f3995090b30bfbad3e0762fb37090f7beab44f7249ab7d0000ec75f218498d  apps/runner/test/app-server.test.ts
+7ae917901fc6b56a6acc09ddd4c39314ca485ab92a1e49d7f9c4fa6722cd29e7  apps/runner/test/process-tree.test.ts
+171a22642840e80bb2963b488f23cd96437510cd2685f620f2d182832d9ddb0d  apps/runner/test/runner-late-results.test.ts
+f85fc7811d24f4880026f5c533b03214787e342f4ee4a29e27001a7633893caa  apps/runner/test/server.lifecycle.test.ts
+52d5349c0789b40df4713c1ab78d3e050c756b3e650383fa38a8bb75e7931ca9  apps/runner/test/report-recovery.test.ts
+c54335dbfa92c41d7aff0533d3c42b7d4916161bebfb3e6562b1c5afb33a95c5  apps/runner/test/reporter.test.ts
+b9a5b81baf810d49e9bd944c71499ae67383e7f6d92ea019fed45ffdda6d23c9  apps/runner/test/implementation-diagram.test.ts
+980c527171590675cf887dcc54086454f8f6f3ddd1acec807246bed732e7ae1c  apps/runner/test/f2-payment.test.ts
+53423c799d12050d470f1186c5cf5c9881d894855ba3ac14d051977f26bd2b58  apps/desktop-ui/src/features/workbench/DiagramCanvas.tsx
+849a4bc443cbc20f8ee7433b0d9eca4d2806274842cf9f9ef42bdd1bbff94b2f  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+f8e335376bf169e7abacd8671dec5d7279c76238e0258cfbc683f77dc848c540  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+5498785d21c815608c6937e9597b1afd11bb2b1568faf320fe16da3dedea36b2  apps/desktop-ui/src/features/workbench/diagram.css
+3f2362c77de812fbce76e832aea1483612a0eaa7ca8aa3ac798738d79f23a32a  apps/desktop-ui/test/diagram-versions.test.ts
+3d03512dfdb3bebf009025d7c9f6f156f5c8fc3393213cd1eca2342658620770  scripts/diagram-window.js
+56161fb75369ede5645c66c54b297c30db48cb9a01494aef0016950b11389a4e  scripts/desktop-runtime.ts
+fc4db160e9c27bc28265c07eef8cc33fb9115245d0324bca06dda403e190f1c2  docs/decisions/0025-workbench-boundaries.md
+8702deeb6d7eaf9cd120e762b5a333cf1fd60cdb73a2d3127ff50870957f2f71  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+cb0598c02c39c052a5f5420aa5cfa4d4fa7f926716c55a13ec085a65c44eb826  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

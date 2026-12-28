@@ -1,0 +1,10 @@
+2026-12-26 · 0098 · 01-C/D、02-C、04-B/C 子项。macOS arm64 / Node v24.14.1 / a505f55 + 开发工作树 / v1、SQLite v3。
+
+修前：在隔离 SQLite 用同一问题生成正常完成、失败、停止及已启动后退出四个无公开回答样本。四份摘要全为相同的用户问题，正常完成与重启连 truncated 都相同。合成需脱敏长回复在 8192 个 UTF-16 单元处截到一半；脱敏后摘要长 7628 个单元，末单元 55358，isWellFormed=false。新增测试修前 1 通过（正常对照）、5 失败。
+
+修后：node --import tsx --test apps/runner/test/local-handoff-outcomes.test.ts 6/6。Runner SessionService + 真实 SQLite + 原生与兼容 API 替身，未使用真实账号或远端服务。每组均先选 A，关闭重开，查原消息回执，同组切 B，再确认交给 API。两次预览和打开均无新轮次；原生 list/read/resume 被替换为必失败，调用 0 次。旧交接指纹 binding_changed、无确认 handoff_required，均未请求 API。确认后 API 实收一次；重复命令仍返回同一轮号。原逻辑 threadId 不变，每个 workspace 只有一组。
+
+没有公开正文时，正常完成仅保留问题；失败、停止、已启动但没有结束回执分别另起 Corax: [turn.failed]、Corax: [turn.interrupted]、Corax: [unfinished response]。未冒充助手发言。逐字核对预览与原生 B 输入、重新预览与模拟 API 请求；来源字节数及游标与本地已采用记录相符，重启事件不是模型终态。长问题包含中文、表情、引号和换行，原始及 JSON 编码均不超过 8000 字节，状态完整。独立长回答在偏移 8190 完整保留表情、8191 舍弃越界字符；不补后续增量。原历史 4 段均原样可读。无正文分类、字符边界均未依赖原生历史。
+
+联合回归：node --import tsx --test apps/runner/test/{local-handoff-outcomes,local-conversation,local-unconfirmed-history,public-history-window,local-live-handoff,local-workflow-context,local-same-model,cold-handoff,provider-handoff,provider-handoff-tool,context,recent-history,context-isolation,context-files,live-workflow-guards,workflow-context-integrity}.test.ts
+87/87，0 失败、取消、跳过、待定。含未确认启动排除、迟到启动及部分回复、替身同名跨连接、工作流来源与长历史。独立临时双轮、构建和发行限制见 ../CP10-8/quality-current.txt。不能据此认定真实跨服务接收、真实故障或双平台同一候选已验收。

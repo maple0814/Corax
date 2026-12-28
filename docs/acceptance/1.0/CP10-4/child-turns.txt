@@ -1,0 +1,36 @@
+2026-12-23 / macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 dev / a505f55 + worktree / protocol v1 / SQLite v3
+04-A/B, 05-A/B/C, 08-A development verification. Isolated fixtures. No user history, real child tasks, native control, production writes or other runtime covered.
+
+Regressions before repair:
+node --import tsx --test --test-name-pattern='reused child' apps/runner/test/context-inspector.test.ts: failed. No second child turn events. After the root changed, the delayed first child turn was recorded again under the new root.
+node --import tsx --test --test-name-pattern='nested rows' apps/desktop-ui/test/agent-monitor.test.ts: failed. Old leaf displayed under the second parent turn.
+After repair: node --import tsx --test apps/runner/test/{context-inspector,dispatch-recovery,dispatch-load}.test.ts apps/desktop-ui/test/{agent-monitor,agent-projection}.test.ts: 20/20. Real SQLite + simulated stdio notifications: first turn uses 80, second uses 10 then compacts then 20. Eight event records, one verified root, stale child starts, completions and usage ignored. Parent missing on replay leaves detached child. Mixed and normal loads in CP10-3/load-replay.txt. Groups overlap, do not sum.
+
+npm run desktop:smoke -- --observation: real macOS debug WebView, synthetic F3 delivery at 150 ms intervals. First run timed out at sample 0; cause not established. Added bounded readiness polling, bootstrap timeout, mandatory real frame checks on visible samples, and separate missing-receipt messaging. Rerun passed. Both exits 0, gone=true portsClosed=true removed=true. 400 decoded, 400 visible; same monotonic clock, two animation frames + hit test and external receipt. Each group n=100; p50 / p95 / max in ms:
+main    33.111208 39.532958 59.467375
+alpha   35.206083 40.814417 46.608875
+beta    33.824833 40.675084 45.211750
+status  34.114375 41.209625 44.287541
+Additional untimed assertions: alpha reused without thread/started. running, compacted, usage, completed; 20/200 (10%), total 80. Original three readings reselected; 54 rows, one group, folding and restoring preserved selection. Unknown parent and text claims created no rows. Separate debug-only mount of the actual AgentMonitor in the same WebView with deferred local callbacks: different targets, duplicate click, refusal before late sibling success, exception on another row, reconnect with late refusal, current success. No Runner command sent by this extra fixture. This verifies component behavior, not a real transport interruption or a native intervention.
+
+npm run quality:check: 368 passed, 0 failed/skipped; lint, formatting, both type checks, UI production build, sensitive scan 440 files (before this archive), audit 0 vulnerabilities. npm run rust:check + git diff --check passed.
+npm run codex:smoke -- --workspace .: real temporary Codex 0.177.4, two turns, delta 6/7, streamed text validated, empty stderr; separate from synthetic measurements.
+npm run tauri:build: arm64 129.63 MiB, ad hoc only. codesign --verify --deep --strict src-tauri/target/release/bundle/macos/Corax.app passed. 12 regular files, 0 hits for 45 probe markers: CP10-2/native-plan.txt list of 36 plus CORAX_OBSERVE_F3, verifyInterventions, /test/monitor-window.ts, duplicate_action, intervention_fixture, follow_events, t-next, CORAX_DECODED, CORAX_VISIBLE.
+No packaged five-turn rerun on this build. Original native timing, dedicated account persistence, F2 end-to-end work, Windows and release signing/installation gates outstanding.
+SHA-256:
+af2fc871790219023ca25d08ffdf5b4e985d14670f5ac1bb13524a9feb2a41af  apps/runner/src/server/agent-observer.ts
+ed2000cea500017888c9c27b4f126bd5fde6e5433102c4051349afc3d14f31f5  apps/runner/test/context-inspector.test.ts
+d6efde9f6698e118ef3b7e6c0faafa23d1389745a27bc0d99da2b5fbf4183f02  apps/runner/test/dispatch-recovery.test.ts
+d53621ebb077fea18f5ad282d5a6c666893dcb5debd59cb5bf8b8cf4c5d737a0  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+b5efa60d5583d03e3dce09a75bf83c1ffcea514e8fa26fe3bf881cda1e54aff8  apps/desktop-ui/src/features/workbench/attempt-feedback.ts
+fb04c52f0214951591d97769cc5bd55517ee1a647294f7d67d8bd2f601127a28  apps/desktop-ui/src/features/workbench/agent-projection.ts
+561212ed5786b939aee671dfd18f037c41751511480960f4020b95775bc64dfd  apps/desktop-ui/src/features/workbench/instance-tree.ts
+bae841c083be8ef4265c9c84cbc8f90614e7c5e9bc409841e510571491984750  apps/desktop-ui/src/features/workbench/strings.ts
+523ea9dcfe2f420328a6e790832c3a82fcb4ef1741fe0e89c3d14f913d162f9e  apps/desktop-ui/test/agent-monitor.test.ts
+14e66e73afa274002afa71cd4233bfab6478f9df4626bd0a1e25785686ef93af  apps/desktop-ui/test/monitor-window.ts
+2ff6395ddab1a7e555d5ade91eb96ee1a7d17e895708980353fb7440e6844782  scripts/observation-runner.ts
+407223abeb876d273c13e428d84f75b4308d20f818067e1993aad632b98323b2  scripts/observation-window.js
+cbeaf1049d81fecb8e58f0122461ecf3a175eff3446b055b8e2e0c2ecf964db4  scripts/fixtures/observation-adapter.mjs
+814675525b1408c0eda8c114b653d3b0729f7fe2c6661367aac7d190538395ad  docs/acceptance/1.0/CP10-3/load-replay.txt
+a0e60050b492c1f93497313f1b19958d73f02b34c164f35791f69dd75d1f12da  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+59fefb47dad32a8a587fecb3f015f3bbd9cdcfd606e482b9a1d9ab5b4661704b  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

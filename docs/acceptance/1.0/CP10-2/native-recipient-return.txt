@@ -1,0 +1,22 @@
+2026-12-26 · 0074 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+02-A/C、08-B · npm run desktop:smoke -- --local-history。真实 WebKit 调试窗口，受控客户端和合成目录，未发真实模型请求。
+
+1. 首次退出 1，native_return_identity_native_preview，交接框没有显示完整的原生接收方。修正后退出 0，桌面 64531 / Runner 64553。合并 0075 复验退出 0，桌面 65863 / Runner 65883。三次窗口均 exit=0、gone/portsClosed/removed=true，保留项目历史。首轮断言失败与正常窗口收尾分列。
+2. 中英文分别从 Team A 的 API 旧组改选两个同名 Twin 中的 second，默认 high 改为 low。交接标题和无障碍名称均为本次接收方。依次取消、拒绝预览、明确拒绝启动、受理后失败；每次都回到原 API 接收方，保留正文，可重选 second/low。仅重选不授权、不发消息。各语言 4 次预览、2 次发送，逐次核对 Corax 历史、原组、目标和发送时的确认摘要、模型及档位。此项在窗口调宽前执行，不算三个宽度分别通过。
+3. 同一文本 Agent 从指令面板移除 /plan，普通正文保持不变，命令形正文 /corax orchestrate preserve 保留引用保护。焦点回到输入框，禁止添加原生 Plan，未新增预览或发送。目录撤回模型或档位时不得替换为同名或默认模型，见定向及全仓记录 ../CP10-8/recipient-connections-build.txt。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+b9c7e2e46aead21fa7b2b7b6d71f83b9098cc032dfdd7fec46caea93a84a297c  /tmp/corax-0074-before.log
+08c6b98d41df7720df9249abb45956fc55b8a9f9fdb1d4d6ac1e26bcacc2baa8  /tmp/corax-0074-local.log
+47dd0797bcfd1c4ba39ce6862fe609387436e98bbfa5b058386363cde3a4ace8  /tmp/corax-0074-check.log
+e3bb8701b61e0070852b5033808e92c1c847f2d8e9bd3132a398876cb7386359  /tmp/corax-0075-window.log
+c1e3f6fffb452c73bf09c02e7eff6d78777da4bb55169fcace95646dcafa17e1  docs/decisions/0074-native-handoff-recipient.md
+472cee86d40b17e525b616a67b6771015e505a1dddc114407501d4f9df69c4dc  apps/desktop-ui/src/app/use-conversation.ts
+63abec8571c0c72e0a11d664182292f47c86d7df491640d33deb1e27a8b7d0de  apps/desktop-ui/src/features/workbench/composer-models.ts
+a4beeedfad177481e04d254594b2d6059fd830d1a8ff21c6c6f093a67c0b8c82  apps/desktop-ui/src/features/workbench/use-main-agent.ts
+fb623e11c39f9fe7bb8584ec73708e30fe22f16919ac46c8afa6642080e2fc79  apps/desktop-ui/src/features/workbench/MainAgent.tsx
+759995b3023f3191105f2f29581d0c51f5fe217701c13273d285029dc802af3c  apps/desktop-ui/src/features/workbench/CoraxCommands.tsx
+6654fbda62be1e29c558d164ae4cff061252601be8c271dcdb4e58cc778f6a7e  apps/desktop-ui/test/composer-models.test.ts
+10c99c301a463ce92c56928c86743d01293ccf9a1edb42900177b6170757bc68  apps/desktop-ui/test/follow-model-window.ts
+ffee57d38fbd4b847183fa552399de3e6517394ac5d40e234c898314a561fd62  apps/desktop-ui/test/handoff-options-window.ts
+f356005312fb933df501d94c9f1549837edf8285f5e14674dcfbcb0b1bb76a97  apps/desktop-ui/test/native-return-window.ts

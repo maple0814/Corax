@@ -1,0 +1,16 @@
+2026-12-26 · 0067 · 06-A、08-B · macOS arm64，0.9.0 未冻结工作树
+
+npm run desktop:smoke -- --diagram
+新增工作台切页后，修复前 exit 1，assignment_diff。修复后越过改派检查，首次在下一项 generation_late_choice 停止；两项均修复、扩大离页到达及展开身份检查后全程 exit 0。三次均 gone=true、portsClosed=true、removed=true，保留 workspace 历史。
+
+受管调试窗口，挂载独立的中文工作台、ActivityDrawer 及审阅卡。默认跟随最新，展开步骤后切到「运行 Agent」再回到「工作流」保留同版展开；离页期间出现新修订则显示新版，同号步骤不继承展开。主动选择旧版时即使离页出现新版也保留旧选择，不提供调整。相同编号但摘要变动时停止展示，可明确回到最新。手选最新后切页，改派 join 的依赖 a → b、执行者 exec → main，核对唯一调整目标、修订和摘要；图上 next、b → join · Join、新旧分工和审阅卡都指向待审阅版本。缺父版、断线和只读边界保留。调整使用合成计划和组件回调，未触发窗口额外业务命令，不计作真实审批、执行或完整 F2。
+
+npm run typecheck:desktop-ui 通过。node --import tsx --test apps/desktop-ui/test/{workflow-assignments,workflow-retry,workflow-evidence,workflow-comparison}.test.ts apps/runner/test/{workflow-projection,executor-choice}.test.ts 30/30，零跳过（独立于桌面，含旧审批不能启动新修订、依赖成环拒绝）。
+
+SHA-256：
+4e578a6914d8aa1fa041869ac82a5c42839ffd59cc6c2fad140bb6ecf3f650eb  /tmp/corax-0072-workflow-before.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0072-workflow-types.log
+034901fcecda42ac020349ac4278d1ffc759ad7cda179c128396c18ac9e5dec5  /tmp/corax-0072-workflow-tests.log
+b5119c12d05b06ba4eb549e6b93e354982295f938a0c7026782ab6564cbe3e55  /tmp/corax-0072-generation-before.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0072-diagram-types.log
+f4a2798f1cbc09d659f2cf07ece5bf67f20284de569dfc80de1f7f1f00219fbb  /tmp/corax-0072-diagram.log

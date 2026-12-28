@@ -213,7 +213,9 @@ test("failed version two migration rolls back the schema change", () => {
     created.close();
     const db = new DatabaseSync(path);
     db.exec("ALTER TABLE runner_process DROP COLUMN runner_pid;");
-    db.exec("DELETE FROM schema_migrations WHERE version = 2;");
+    db.exec(
+      "DROP TABLE agent_binding; DROP TABLE turn_receipt; ALTER TABLE conversation DROP COLUMN title_origin; ALTER TABLE conversation DROP COLUMN title; DELETE FROM schema_migrations WHERE version >= 2;",
+    );
     db.exec(`
       CREATE TRIGGER reject_runner_pid_migration
       BEFORE INSERT ON schema_migrations WHEN NEW.version = 2

@@ -1,0 +1,6 @@
+2026-12-23 · macOS arm64 · Node 24.14.1 · a505f55 + 工作树 · v1 / SQLite 3
+node_modules/.bin/tsx --test apps/runner/test/{native-history,session-continuity}.test.ts
+5 pass, 0 fail. SQLite and SessionService, simulated Codex contract (0.177.4).
+Three turns, one group, confirmed interruption; cold reopen with original head; replay and duplicate message have zero dispatch; scoped preview, import deduplication, conflicting heads, permission mismatch, wrong cwd, lost response, legacy preview and binding replacement.
+node_modules/.bin/tsx --test apps/runner/test/{server.lifecycle,app-server,approval-service}.test.ts
+49 pass, 0 fail (including existing regression coverage). npm run typecheck passed.

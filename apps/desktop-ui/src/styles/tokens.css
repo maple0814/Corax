@@ -1,30 +1,30 @@
 :root {
   color-scheme: dark;
-  --color-canvas: #0f0e0d;
-  --color-surface: #141311;
-  --color-surface-raised: #191816;
-  --color-surface-active: #211f1c;
+  --color-canvas: #0b0b0c;
+  --color-surface: #111113;
+  --color-surface-raised: #171719;
+  --color-surface-active: #29292c;
   --color-border: rgba(238, 238, 239, 0.09);
   --color-border-strong: rgba(238, 238, 239, 0.16);
-  --color-ink: #eeeeef;
-  --color-ink-soft: #cdc9c0;
-  --color-muted: #a8a49b;
-  --color-faint: #6e6a62;
-  --color-accent: #7fcdd6;
-  --color-accent-strong: #e8fbfd;
-  --color-accent-ink: #0f0e0d;
+  --color-ink: #f5f5f6;
+  --color-ink-soft: #e1e1e4;
+  --color-muted: #aaaab0;
+  --color-faint: #8e8e94;
+  --color-accent: #8c9efe;
+  --color-accent-strong: #abb8ff;
+  --color-accent-ink: #0b0b0c;
   --color-success: #8fcf9a;
   --color-warning: #e2b86b;
   --color-danger: #ef7d6b;
-  --color-focus: #7fcdd6;
+  --color-focus: #8c9efe;
   --font-ui:
-    "Inter", "Pretendard Variable", "Apple SD Gothic Neo", -apple-system,
-    BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", system-ui,
+    sans-serif;
   --font-body: var(--font-ui);
   --font-mono: "JetBrains Mono", "SFMono-Regular", ui-monospace, monospace;
   --radius-sm: 4px;
   --radius-md: 8px;
-  --radius-composer: 16px;
+  --radius-composer: 18px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -32,14 +32,18 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
-  --sidebar-width: 256px;
-  --chat-max-width: 768px;
-  --header-height: 52px;
+  --hover: color-mix(in srgb, var(--color-ink) 5%, transparent);
+  --bubble: color-mix(in srgb, var(--color-ink) 5.5%, var(--color-canvas));
+  --panel-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+  --menu-shadow: 0 8px 30px rgb(0 0 0 / 10%), 0 1px 3px rgb(0 0 0 / 6%);
+  --sidebar-width: 264px;
+  --chat-max-width: 1280px;
+  --header-height: 48px;
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --color-canvas: #fcfcfd;
-  --color-surface: #f4f4f5;
+  --color-canvas: #fbfbfd;
+  --color-surface: #f2f2f4;
   --color-surface-raised: #ffffff;
   --color-surface-active: rgba(27, 27, 27, 0.1);
   --color-border: rgba(27, 27, 27, 0.075);
@@ -48,11 +52,11 @@
   --color-ink-soft: #3a3732;
   --color-muted: rgba(27, 27, 27, 0.65);
   --color-faint: rgba(27, 27, 27, 0.48);
-  --color-accent: #0b6e7a;
-  --color-accent-strong: #075761;
+  --color-accent: #1e50d7;
+  --color-accent-strong: #143cae;
   --color-accent-ink: #ffffff;
   --color-success: #2f7a3e;
   --color-warning: #8a5a00;
   --color-danger: #bf3a2b;
-  --color-focus: #0b6e7a;
+  --color-focus: #1e50d7;
 }

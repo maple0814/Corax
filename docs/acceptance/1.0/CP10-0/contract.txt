@@ -1,0 +1,6 @@
+2026-12-23 · macOS arm64 · Node 24.14.1 · a505f55 + 工作树 · v1 / SQLite 3
+node_modules/.bin/tsx --test packages/protocol/test/{protocol-compat,envelope}.test.ts apps/runner/test/{history-migration,persistence-faults}.test.ts
+19 passed, 0 failed, 0 skipped. No model requests.
+00-A: v1 replay, metadata, invalid versions/permissions/limits, profile/binding rejection.
+00-B: isolated v2 schema, 3 conversations, turns, pending approval, snapshots and events preserved, 2 opens, 1 backup, digest + restored rows, active owner / rollback / future version.
+00-C: legacy bindings invalid, no new authority.

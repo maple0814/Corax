@@ -1,0 +1,108 @@
+button.ui-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: min(190px, 100%);
+  max-width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px 9px 4px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  text-align: start;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.ui-select > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-select .ui-option-content {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+.ui-select .ui-option-content > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-select > svg {
+  flex: none;
+  color: var(--color-muted);
+}
+.ui-select:disabled {
+  opacity: 0.55;
+}
+.ui-select:is(:hover, [data-popup-open]):enabled {
+  border-color: color-mix(in srgb, var(--color-muted) 54%, var(--color-border));
+}
+.ui-positioner {
+  z-index: 1100;
+  max-width: var(--available-width);
+  outline: 0;
+}
+.ui-popup {
+  box-sizing: border-box;
+  width: max(144px, var(--anchor-width));
+  max-width: var(--available-width);
+  max-height: var(--available-height);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 11px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  box-shadow:
+    0 3px 10px rgb(0 0 0 / 10%),
+    0 1px 3px rgb(0 0 0 / 5%);
+  color: var(--color-ink);
+  outline: 0;
+}
+.ui-options {
+  min-height: 0;
+  max-height: min(340px, var(--available-height));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  scroll-padding: 4px;
+  outline: 0;
+}
+.ui-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  cursor: default;
+  user-select: none;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  outline: 0;
+}
+.ui-option-content {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+.ui-option-content > span:last-child {
+  min-width: 0;
+}
+.ui-option[data-selected] {
+  background: color-mix(in srgb, var(--color-ink) 7%, transparent);
+}
+.ui-option[data-highlighted]:not([data-disabled]) {
+  background: color-mix(in srgb, var(--color-ink) 11%, transparent);
+}
+.ui-option[data-disabled] {
+  color: var(--color-muted);
+  opacity: 0.8;
+}

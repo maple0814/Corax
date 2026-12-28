@@ -8,6 +8,7 @@ export type DesktopLaunch = {
   projectRoot: string;
   instanceId: string;
   token: string;
+  providerOnly?: boolean;
 };
 
 export function decodeLaunch(input: unknown): DesktopLaunch {
@@ -16,7 +17,7 @@ export function decodeLaunch(input: unknown): DesktopLaunch {
   const data = input as Record<string, unknown>;
   const { workspace, projectRoot, instanceId, token } = data;
   if (
-    Object.keys(data).length !== 6 ||
+    (Object.keys(data).length !== 6 && Object.keys(data).length !== 7) ||
     data.version !== CORAX_VERSION ||
     data.protocolVersion !== CORAX_PROTOCOL_VERSION ||
     typeof workspace !== "string" ||
@@ -24,11 +25,13 @@ export function decodeLaunch(input: unknown): DesktopLaunch {
     workspace.length > 4096 ||
     typeof projectRoot !== "string" ||
     !isAbsolute(projectRoot) ||
-    basename(projectRoot) !== "ai.corax.desktop" ||
+    ![".corax", "ai.corax.desktop"].includes(basename(projectRoot)) ||
     typeof instanceId !== "string" ||
     !/^app-[a-f0-9]{32}$/.test(instanceId) ||
     typeof token !== "string" ||
     !/^[a-f0-9]{48}$/.test(token) ||
+    (data.providerOnly !== undefined &&
+      typeof data.providerOnly !== "boolean") ||
     !statSync(workspace).isDirectory() ||
     !lstatSync(projectRoot).isDirectory()
   )
@@ -39,6 +42,7 @@ export function decodeLaunch(input: unknown): DesktopLaunch {
     projectRoot: realpathSync(projectRoot),
     instanceId,
     token,
+    ...(data.providerOnly ? { providerOnly: true } : {}),
   };
 }
 

@@ -1,0 +1,17 @@
+2026-12-24 · 03-B/C、05-B、06-C · macOS 27.0.1 arm64，Node 24.14.1，Codex 0.177.4，Corax 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+范围：0025 的临时工具专项，显式 node --import tsx scripts/codex-analysis-tool.ts --followup。无参仍限两轮。新模式只允许原有提案、独立执行及一次测试客户端编辑后显式发送的普通追问，最多三次真实转发。取桌面投影的四行结果，核对运行与修订、终态 #5 和步骤成功 #4，固定问题要求只回复运行号及终态记录号。对照原生输入、回答、增量、主线程用量、三个实例末值、重复消息回执和 SQLite 回放。普通桌面没有注册此工具。不得自动重发、再执行、触发其他工具、原生审批或写入。
+真实临时线程共六次独立运行，均未通过整条链，每次都清理通过，工作区零文件。以下为探针迭代记录，文件摘要只对应最终脚本。
+1. 初版工具跟踪空，calls/sent 为 0，回执无效；没有细分诊断，原因未知。
+2. 添加分类，草稿原文后追加固定问题。三次转发，草稿核对、普通输入受理、原生输入和回答核对均通过，未到日志核对成功。该版拒绝所有 agent.observed，包含正常主线程用量；未记录具体失败断言。改为只接受本轮本线程、无执行来源的主用量，并核对各实例末值。
+3. 首轮 turn_failed，未调用工具。其后独立 npm run codex:smoke -- --workspace . 普通两轮通过，各 6 段，stderr 空，不能替代本专项。
+4. 同第 2 次的提问，三次转发，受理后未到原生输入和回答核对成功，invalid=false。无法仅凭该值确定失败原因。随后改为只替换首行问题，其余三行证据逐字保留，并细分原生回执检查。
+5. 首轮 turn_failed，未调用工具。
+6. 补充错误类别后首轮 turn_failed:httpConnectionFailed，未调用工具。不能用此类别推断先前各次的原因。
+第 2～6 次报告模型 sunhub/gpt-6.2-sol。第 2、4 次均观察到工具项开始、请求、完成各一次，答复一次。不得拼接成单次通过。
+模拟回归：node --import tsx --test apps/runner/test/{analysis-tool,send-receipts,orchestration-policy,executor-choice,plan-flow}.test.ts apps/desktop-ui/test/{workflow-followup,conversation-reducer,run-context}.test.ts 61/61。其中工具回归 5/5，覆盖追问期间误调工具、迟到请求、同消息改投委派及旧批准重用。另在临时 Node 脚本用 executor-choice 夹具和 prepareFollowup 注入合成用量和原生项，真实 WebSocket 与 SQLite 回读：初次将显式 undefined 的 delivery 与缺字段误判为不同，按值核对后 1/1，1 次主用量、2 段增量、重复回执及回放一致。该次实验不在常规套件计数内。
+结论：真实三轮专项未通过。两轮临时提案既有通过证据独立保留；不证明自动工具回送、持久化、跨客户端或实机写入。03-B/C、05-B、06-C 完整项不升级。
+SHA-256：
+73bf20f5d2156d282a721fab046c9f3ad4c7e6069db084f48fe97f1c88a75691  scripts/codex-analysis-tool.ts
+9820e97c1a92b5bb5d2bac0171c47f28ba9df26be5292d1e601e740a711a4477  scripts/fixtures/analysis-followup.ts
+aa30b6773d62bdc06c84035b5195ae02302d57491c0efbc7dbdc388c5d17cd53  apps/desktop-ui/test/workflow-followup-probe.ts
+bd038f5eaace1477031640277aa8c30c5fc6e12db4bc033d389484da82c05c4c  apps/runner/test/analysis-tool.test.ts

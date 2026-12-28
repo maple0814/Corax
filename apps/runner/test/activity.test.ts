@@ -8,6 +8,8 @@ import {
   type CoraxEvent,
 } from "@corax/protocol";
 import { TurnActivity } from "../src/domain/activity/turn-activity.js";
+import { decodeActivity } from "../src/codex/activity.js";
+import { NativeTestEvidence } from "../src/server/native-test-evidence.js";
 import { openFixture, sendCommand } from "./fixtures/runner-server.js";
 
 const command = {
@@ -17,6 +19,56 @@ const command = {
   exitCode: null,
   truncated: false,
 } as const;
+
+test("only exact native shell invocations produce Node test receipts before redaction", () => {
+  const receipts = new NativeTestEvidence();
+  const invoke = (raw: string, seq: number) => {
+    const activity = decodeActivity(
+      {
+        method: "item/completed",
+        params: {
+          item: {
+            type: "commandExecution",
+            id: `test-${seq}`,
+            command: raw,
+            status: "completed",
+            exitCode: 0,
+          },
+        },
+      },
+      "/workspace",
+    );
+    assert(activity && "tool" in activity && activity.tool.kind === "command");
+    assert(!activity.tool.command.includes("/bin/"));
+    receipts.observe(activity.itemId, seq, activity.tool);
+    return activity;
+  };
+  const inner = "node --test payment.test.mjs";
+  const wrapped = invoke(`/bin/zsh -lc '${inner}'`, 1);
+  const bare = invoke(inner, 2);
+  assert.notEqual(wrapped.commandKey, bare.commandKey);
+  invoke(`/bin/sh -c '${inner}'`, 3);
+  invoke(`/bin/bash -lc '${inner}'`, 4);
+  for (const [i, raw] of [
+    `[PATH] -lc '${inner}'`,
+    `/other/bin/sh -c '${inner}'`,
+    `/bin/zsh -lc '${inner} && true'`,
+    `/bin/zsh -lc '${inner}' > file`,
+    `/bin/zsh -lc '${inner}\n'`,
+    `/bin/zsh -lc 'node --test ../payment.test.mjs'`,
+    `/bin/sh -c 'echo ${inner}'`,
+    `/bin/sh -c '${inner}' additional`,
+    `no\u001b[0mde --test payment.test.mjs`,
+    `${inner}\r`,
+    `/bin/sh -c '${inner}\r'`,
+  ].entries())
+    invoke(raw, i + 5);
+  assert.deepEqual(
+    receipts.receipts.map((r) => r.seq),
+    [1, 2, 3, 4],
+  );
+  assert.equal(receipts.incomplete, true);
+});
 
 test("tool activities bind before broadcast, redact split secrets and replay only the filtered projection", async () => {
   const fixture = await openFixture();

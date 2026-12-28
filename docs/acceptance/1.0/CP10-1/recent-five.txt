@@ -1,0 +1,15 @@
+2026-12-27 · 0114 · 01-A/C/F、02-C、08-B 分项。macOS arm64，a505f55 + 未冻结工作树，0.9.0 / v1 / SQLite v3。原生模型用替身，不访问原生历史或三模型 Provider。
+
+原行为：折叠时最旧的选中组和有动态的旧组挤掉最近对话。按 0114 仅显示排序后的前五条；当前组在更早记录及隐藏动态数独立提示。新旧证据分别保留。
+
+npm run desktop:smoke -- --local-history 退出 0。dev-window-probe-d2173a56-0ca4-4bc3-86d4-1fa75d63f9c6。真实调试窗口，列表为模拟客户端。zh-CN 与 en-US 各 320 / 768 / 1440：0、5、6、145 条、同时间排序、六组同时活动且选中最旧组；收起显示实际前五条，没有错误高亮，提示隐藏的当前组及 1 组动态，展开仍选第六条、无新请求。新头与旧页衔接后六组动态均在折叠范围之外，不挤占空闲的最近记录。第 145 条按编号查找，回项目只读首页 5 条与一次本地打开；展开保留页外选中，翻完后 145 条 ID 唯一。回归翻页失败重试、跨项目迟到和键盘焦点。另复跑 0113 合成执行实例切换。
+
+npm run desktop:smoke -- --projects 退出 0。独立受管项目 dev-window-probe-10a86e30-7645-4c73-b9cd-54de47c5a6f8 与 dev-window-probe-a0fbf142-1223-4866-bcc6-5791af3faf18；真实窗口、三个 Runner、SQLite 与受控原生端。A 6 组 / 10 轮 / 8 载体 / 75 事件，B 1 组 / 1 轮 / 1 载体 / 7 事件。A 第二轮停止后追加约束，创建五个旁组，重选最早对话再切 B；回 A 后原正文和草稿保留，首屏只有最近五组，标题仍是原组。展开后按编号打开第六条、收起，换模发送使该组升到首位，再切组返回并切回原模型追问。原组五轮；回 A 无新建、无历史重派，打开和续聊沿用 historySource=corax。两次窗口退出均 gone / portsClosed / removed = true，项目与历史保留。
+
+不是在第 145 条上换模，不代替真实原生异常退出组合、Windows、完整 F1 或发行。SHA-256：
+apps/desktop-ui/src/features/desk/attention.ts  7df6809c20809d8815708a0040298fdfcc5fce569f0bee2a0f111b18e8f1edcf
+apps/desktop-ui/src/features/desk/strings.ts  3d9f33380f700cefbafb6a2e8c05bc8a1d9cd1af591e6deca7f4c93a836b06c6
+apps/desktop-ui/src/components/Sidebar.tsx  8b8b86f97cde5471ba61e2c134bcd6e9655e6bdf79dc28833979dee4e90ac336
+apps/desktop-ui/test/local-history-window.ts  02bf281facef0699d7594c3bb07a0f21e461886bf805010a150dfcd04dbb48e2
+apps/desktop-ui/test/project-history-window.ts  80e00b914e33b1e9d32befebf59b7164938941822f8e1751d6eef1c15ec87491
+scripts/projects-window.js  84fb4d698ef3e6fa5272c12838b516e85d5e716d6ed940ac30eef00ca5021f6b

@@ -1,0 +1,17 @@
+2026-12-27 · CP10-8 外部用户资产保留分项 · macOS / Node v24.14.1 / Corax 0.9.0 / 隔离临时目录
+
+命令：
+
+```text
+npm run desktop:runtime -- --lifecycle
+```
+
+结果：退出 0。
+
+```text
+{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"externalUserDataRetained":true,"turns":0,"shutdown":true}
+```
+
+生命周期脚本在应用根目录之外创建受管的 `user_data` receipt、SQLite 主文件、WAL/SHM 文件和 sentinel，连续启动/退出四轮 Runner，在每次启动和退出后按字节核对五项资产仍存在且内容不变。临时根目录由脚本统一清理；没有读写真实用户目录、凭据或模型，也没有覆盖正在运行的 bundle。
+
+该分项证明的是本地生命周期/清理路径不会误删已登记的外部用户资产。它不证明真实版本安装器、SQLite WAL 恢复、正式签名/公证、Windows 安装升级/回退、卸载器或双平台发行门禁；完整 CP10-8 仍未通过。

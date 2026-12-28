@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Waiting for chat Mermaid checks</title>
+    <style>
+      body #results {
+        height: 100%;
+        overflow: auto;
+        padding: 16px;
+        font: 14px/1.5 sans-serif;
+      }
+      #results {
+        display: grid;
+        gap: 12px;
+      }
+      #results section {
+        width: min(100%, 900px);
+        margin-inline: auto;
+        padding: 8px;
+      }
+      .message-assistant {
+        max-width: 900px;
+      }
+      .message-assistant .message-content pre {
+        overflow: auto;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      #results {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    </style>
+  </head>
+  <body>
+    <main id="results"></main>
+    <script type="module">
+      import React from "react";
+      import { createRoot } from "react-dom/client";
+      import { MessageContent } from "../src/components/MessageContent.tsx";
+      import { ModalBackground } from "../src/components/ui/ModalBackground.tsx";
+      import { translate } from "../src/i18n/index.ts";
+
+      import "../src/styles/tokens.css";
+      import "../src/styles/global.css";
+      import "../src/styles/conversation.css";
+      const cases = [
+        [
+          "flowchart",
+          `flowchart TD
+  A[用户选工作区、主 Agent 和模型] --> B[桌面 UI 发送版本化命令]
+  B --> C[Runner 校验会话、绑定、能力和输入]
+  C --> D{原生对话还是编排}
+  D -->|普通消息或原生指令| E[组装本轮 Context]
+  E --> F[调用所选主 Agent]
+  D -->|显式委派或 /corax 编排命令| G[Planner 生成 PlanDraft]
+  G --> H[生成绑定范围与身份的不可变 Revision]
+  H --> I[用户审阅、修改、批准或拒绝]
+  I -->|批准| J[Runner 再次校验后启动 Run]
+  J --> K[Scheduler 按依赖和并发派发步骤]
+  K --> L[Harness 执行并记录 Run facts]
+  F --> M[事件写入本地 History]
+  L --> M
+  M --> N[UI 实时更新或断线后补放事件]`,
+        ],
+        ["sequence", "sequenceDiagram\nAlice->>Bob: Hello\nBob-->>Alice: Hi"],
+        ["class", "classDiagram\nclass Animal\nAnimal : +String name"],
+        ["state", "stateDiagram-v2\n[*] --> Idle\nIdle --> Done"],
+        ["er", "erDiagram\nCUSTOMER ||--o{ ORDER : places"],
+        [
+          "gantt",
+          "gantt\ntitle Schedule\ndateFormat YYYY-MM-DD\nsection Work\nBuild :a1, 2026-01-01, 1d",
+        ],
+        ["pie", 'pie title Share\n"One" : 40\n"Two" : 60'],
+        ["journey", "journey\ntitle Journey\nsection Start\nOpen app: 5: User"],
+        [
+          "gitGraph",
+          "gitGraph\ncommit\nbranch develop\ncheckout develop\ncommit",
+        ],
+        ["mindmap", "mindmap\nroot((Root))\n  Branch\n    Leaf"],
+        ["timeline", "timeline\ntitle Timeline\n2026 : Started\n2027 : Done"],
+        [
+          "quadrant",
+          "quadrantChart\ntitle Priorities\nx-axis Low --> High\ny-axis Low --> High\nquadrant-1 Focus\nItem: [0.8, 0.8]",
+        ],
+        [
+          "requirement",
+          "requirementDiagram\nrequirement Req {\nid: 1\ntext: Renders\nrisk: low\nverifymethod: test\n}",
+        ],
+        [
+          "c4",
+          'C4Context\nPerson(user, "User")\nSystem(app, "Corax", "Desktop")\nRel(user, app, "Uses")',
+        ],
+        [
+          "xychart",
+          'xychart-beta\ntitle "Trend"\nx-axis [A, B]\ny-axis "Value" 0 --> 10\nline [1, 5]',
+        ],
+        ["block", "block-beta\ncolumns 2\nA B"],
+        ["packet", 'packet-beta\n0-7: "Version"\n8-15: "Type"'],
+        [
+          "architecture",
+          "architecture-beta\ngroup api(cloud)[API]\nservice app(server)[App] in api",
+        ],
+        [
+          "radar",
+          "radar-beta\ntitle Radar\naxis A, B, C\ncurve First { 1, 2, 3 }",
+        ],
+        ["kanban", "kanban\nTodo\n  task1[Task]"],
+        ["sankey", "sankey-beta\nSource,Target,5\nTarget,Done,5"],
+        ["treemap", 'treemap\n"Root"\n  "A": 10\n  "B": 20'],
+        [
+          "venn",
+          "venn-beta\nset A[Alpha]:10\nset B[Beta]:8\nunion A,B[Both]:2",
+        ],
+        ["treeview", "treeView-beta\nroot\n  child"],
+        ["ishikawa", "ishikawa\nEffect\n  Cause"],
+        [
+          "cynefin",
+          'cynefin-beta\ncomplex "Market research"\nclear "Standard pricing"\ncomplex --> clear : "Pattern"',
+        ],
+        ["wardley", "wardley-beta\ncomponent Kettle [0.57,0.45]"],
+        ["json", 'json\n{\n  "name": "Apple"\n}'],
+        ["usecase", "usecase-beta\nactor User --> Login"],
+        ["zenuml", "zenuml\nAlice->Bob: Hello"],
+        ["agentflow", "agentflow\nA[Start] --> B[Finish]"],
+        ["eventmodeling", "eventmodeling\ntf 01 evt Started"],
+        ["railroad", 'railroad-beta\nstart = terminal("hello");'],
+        ["info", "info"],
+      ];
+      const params = new URLSearchParams(location.search);
+      const language = params.get("lang") === "zh-CN" ? "zh-CN" : "en-US";
+      document.documentElement.lang = language;
+      document.documentElement.dataset.theme =
+        params.get("theme") === "dark" ? "dark" : "light";
+      const t = (key) => translate(language, key);
+      const resultsRoot = document.getElementById("results");
+      const examples = [
+        "flowchart TD",
+        "  A[用户输入 / 选择模型] --> B[Desktop UI]",
+        "  B --> C[Corax command envelope]",
+        "  C --> D[Runner Bridge 解码与幂等]",
+      ];
+      const pair = [
+        "Corax",
+        "",
+        "```mermaid",
+        ...examples,
+        "```",
+        "",
+        "Markdown",
+        "",
+        "```mermaid",
+        cases[1][1],
+        "```",
+      ].join("\n");
+      createRoot(resultsRoot).render(
+        React.createElement(
+          ModalBackground,
+          { element: resultsRoot },
+          React.createElement(
+            "section",
+            { className: "message-assistant message-block", id: "paired" },
+            React.createElement(
+              "div",
+              { className: "message-body message-content" },
+              React.createElement(MessageContent, {
+                text: pair,
+                query: "",
+                markdown: true,
+                t,
+              }),
+            ),
+          ),
+          ...cases.map(([name, source]) =>
+            React.createElement(
+              "section",
+              {
+                key: name,
+                "data-diagram": name,
+                className: "message-assistant message-block",
+              },
+              React.createElement("h2", null, name),
+              React.createElement(
+                "div",
+                { className: "message-body message-content" },
+                React.createElement(MessageContent, {
+                  text: ["```mermaid", source, "```"].join("\n"),
+                  query: "",
+                  markdown: true,
+                  streaming: false,
+                  t,
+                }),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      const deadline = Date.now() + 45000;
+      let failedSafety = false;
+      const unsafeCases = [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><image href="https://example.invalid/a.png"/></svg>',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path onload="alert(1)"/></svg>',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><foreignObject/></svg>',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><style>g{fill:url(https://example.invalid/x)}</style></svg>',
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10001 8"></svg>',
+      ];
+      import("../src/features/conversation/chat-mermaid.ts").then(
+        ({ validatedSvgWidth }) => {
+          failedSafety = unsafeCases.some(
+            (svg) => validatedSvgWidth(svg) !== undefined,
+          );
+          document.documentElement.dataset.safety = failedSafety
+            ? "failed"
+            : "passed";
+        },
+      );
+      const check = () => {
+        const rows = [...document.querySelectorAll("[data-diagram]")];
+        const results = rows.map((row) => {
+          const image = row.querySelector(".chat-diagram-image");
+          const viewport = row.querySelector(".chat-diagram-viewport");
+          const imageBounds = image?.getBoundingClientRect();
+          const viewportBounds = row.getBoundingClientRect();
+          const fallback =
+            row.querySelector(".chat-diagram-status")?.textContent !==
+            t("chatDiagramRendering");
+          const centered =
+            !!imageBounds &&
+            !!viewportBounds &&
+            Math.abs(
+              (imageBounds.left +
+                imageBounds.right -
+                viewportBounds.left -
+                viewportBounds.right) /
+                2,
+            ) <= 1;
+          return {
+            diagram: row.dataset.diagram,
+            status: image
+              ? image.complete &&
+                image.naturalWidth > 0 &&
+                image.naturalHeight > 0 &&
+                image.clientWidth > 0 &&
+                image.clientHeight > 0
+                ? "pass"
+                : "image_pending"
+              : fallback
+                ? "fallback"
+                : "rendering",
+            width: image?.naturalWidth ?? 0,
+            height: image?.naturalHeight ?? 0,
+            centered,
+            noInnerVerticalScroll:
+              !!viewport && viewport.scrollHeight <= viewport.clientHeight + 1,
+            previewTrigger:
+              viewport?.matches('button[aria-haspopup="dialog"]') &&
+              viewport.getAttribute("aria-label") === t("chatDiagramEnlarge"),
+            fits:
+              !!viewport &&
+              viewport.scrollWidth <= viewport.clientWidth + 1 &&
+              row.scrollWidth <= row.clientWidth + 1,
+            toolbarButtons: row.querySelectorAll(".chat-diagram-toolbar button")
+              .length,
+          };
+        });
+        const layoutPassed = results.every(
+          (result) =>
+            result.centered &&
+            result.noInnerVerticalScroll &&
+            result.fits &&
+            result.previewTrigger &&
+            result.toolbarButtons === 2,
+        );
+        if (
+          results.length === cases.length &&
+          resultsRoot.scrollWidth <= resultsRoot.clientWidth + 1 &&
+          document.documentElement.dataset.safety &&
+          results.every((result) => result.status === "pass") &&
+          layoutPassed
+        ) {
+          document.title =
+            (failedSafety ? "chat-mermaid-result " : "chat-mermaid-pass ") +
+            JSON.stringify(results);
+          return;
+        }
+        if (
+          Date.now() >= deadline ||
+          (results.length === cases.length &&
+            document.documentElement.dataset.safety &&
+            results.every(
+              (result) =>
+                result.status !== "rendering" &&
+                result.status !== "image_pending",
+            ))
+        ) {
+          document.title = "chat-mermaid-result " + JSON.stringify(results);
+          return;
+        }
+        setTimeout(check, 100);
+      };
+      setTimeout(check, 100);
+    </script>
+  </body>
+</html>

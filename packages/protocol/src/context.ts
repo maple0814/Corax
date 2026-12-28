@@ -1,3 +1,5 @@
+import { memoryScopes, type MemoryScope } from "./memory.js";
+
 // Only provenance and accounting cross the bridge; rule text is never a payload.
 export const contextSources = {
   request: {
@@ -61,6 +63,30 @@ export type ContextAudit = {
   fragments: ContextFragment[];
 };
 export const contextBudget = 96 * 1024;
+// The fragment's project scope is an assembly boundary, not a memory owner.
+export function isContextMemoryScopes(
+  value: unknown,
+  audit: ContextAudit,
+): value is MemoryScope[] {
+  if (
+    !Array.isArray(value) ||
+    !value.length ||
+    value.length > memoryScopes.length
+  )
+    return false;
+  const expected = memoryScopes.filter((scope) => value.includes(scope));
+  return (
+    expected.length === value.length &&
+    expected.every((scope, i) => value[i] === scope) &&
+    audit.fragments.some(
+      (f) =>
+        f.source === "memory" &&
+        f.state === "included" &&
+        !f.truncated &&
+        !f.redacted,
+    )
+  );
+}
 function count(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }

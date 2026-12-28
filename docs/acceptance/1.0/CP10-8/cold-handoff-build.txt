@@ -1,0 +1,22 @@
+2026-12-25 · 08-A/B/D · 冷启动按接收方恢复，macOS arm64 开发包，未发行
+macOS 27.0.1 arm64 / Node 24.14.1 / npm 10.9.3 / a505f55 + 工作树，协议 v1，SQLite v3。命令摘要为 stdout 后接 stderr 的 SHA-256。保留失败尝试，不保存原始控制台日志。
+1. npm run quality:check 第一次退出 1：strings.ts 双语提示未换行，按仓库 Prettier 修正。输出 07935240e3b3f85fecc9d1e4bd7dbae6472435c70d1d55742132f1585e71af5d
+2. 重跑退出 134：805/805、类型、构建、扫描通过，末步 npm run security:audit 进程 Abort trap: 6，原因未定。输出 3422d1262b1aebf7a1f069871fcc670daee76e2bdfcba398a381cd37f6ddfef8
+3. npm run security:audit 单独复查退出 0，0 漏洞。输出 ec56263ba3478523953c65f414b8f6df865566f9f7a13d4095d58d947e162c4f
+4. npm run quality:check 全量复验退出 0：805/805，fail/cancelled/skipped/todo 均 0。含新发现的 cold-handoff.test.ts 13 项，前一批 792 项。定向 96 项与全仓重叠。lint、格式、类型、构建、敏感扫描 897 文件、审计 0 漏洞。主 JS 585.20 kB，保留超过 500 kB 的提示。输出 9df3d612a64e635d6ab99795ef05c32f90b870d89f1fc0ecbb3b806a5a73dfaf
+npm run rust:check → 离线退出 0。输出 33d24fcc729781e7242d11743f9d6ec9354b2158920c1f6dd2dea769758a2d3f
+git diff --check → 退出 0，无输出。
+npm run desktop:smoke -- --continuity → 退出 0。ready / first / second / restart，320、768、1440 各两次，passed。gone、portsClosed、removed 均为 true。输出 f40e5d5ef1fca9b280e8c1cd71e993e2a948ecb2e69be4f7cccdb64b05e0ec61。调试窗口使用模拟原生端；历史窗口及冷续用例范围见 CP10-2/cold-handoff.txt。
+npm run tauri:build → 退出 0，arm64，du -sk 132816 KiB。输出 912ee3d34d66a9d7e16439d2a1cc608c076eda51b98cbe3ad8e79ff2367a44ba
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Corax.app → 退出 0。输出 f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca
+codesign -dv --verbose=4 src-tauri/target/release/bundle/macos/Corax.app → 退出 0，Signature=adhoc，TeamIdentifier=not set。输出 c586af3f414b1240ca9ace7461e96304bf42fb82878cea539cc1472797ad0fba
+npm run desktop:runtime -- --lifecycle → 退出 0，launches=4 projects=2 policyRestored=true crashReclaimed=true unknownRetained=2 turns=0 shutdown=true。输出 65095c5aad133ea27039b6f000bd92eade94dc6d043f1b30d7108f3b967dc45e
+08-D：plutil 核对 CFBundleShortVersionString=0.9.0、CFBundleIdentifier=ai.corax.desktop。根、Runner、桌面、协议 package.json，src-tauri/tauri.conf.json、Cargo.toml 均为 0.9.0。说明已区分原生待续接、普通文本交接和外部更新需明确同步。
+限制：此前源码真实双轮首轮 httpConnectionFailed 未重发；未做包内业务轮、真实受审新建矩阵或前台采样。真实持久冷续、官方客户端互通、原生写入与审批、第二工具服务、完整 F2、独立人工审图、F3 前台时延、Windows、同候选签名公证与安装/升级/回退/卸载和 S0–S4 仍待验。08-A 未通过，未发行。
+关联证据、说明和产物 SHA-256：
+220b534d02ebd76cb755336c1d2d977980687a498b50f21028a7ff669fc5bb17  docs/acceptance/1.0/CP10-2/cold-handoff.txt
+c0be17c4ae7f494aee3129b4d70654edc6aa4d0bba828d12d5a89de39c67d0c9  docs/README.md
+b9abf39687072724d97355686b65a08f6f1fe622ac078f477b6e3c72a761331f  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+8254e71afdf9f01e7636fe8db9670f1eab6ef8060ed16e2f98a20ef22022c568  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+dac10198535a04621403d53aabadd683158a005736a2e5d73c909887917f423a  apps/desktop-ui/dist/assets/index-BSMYIM--.js
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css

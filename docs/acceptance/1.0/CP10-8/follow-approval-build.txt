@@ -1,0 +1,15 @@
+2026-12-26 · 0051、0052、0035 · 08-A/D · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0 开发包
+npm run quality:check exit 0，988/988，失败、取消、跳过、待定均 0。新增四项（原连接失效不替换、取消回执不推断中断、命令和文件在只读边界禁止允许）均在全仓实际执行。lint、Prettier、cargo fmt、两端 TypeScript、Vite、敏感扫描 1118 文件、npm audit 0 vulnerabilities；主块 905.79 kB，gzip 295.24 kB，仍有超过 500 kB 提示。定向选模与会话 43 项、审批 21 项包含在总数中。git diff --check 通过。
+npm run tauri:build exit 0，Corax.app 129.97 MiB，du -sk 133040 KiB。codesign --verify --deep --strict --verbose=2 通过；codesign -dv --verbose=4：ai.corax.desktop / Signature=adhoc / TeamIdentifier=not set。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime -- --lifecycle exit 0：version=0.9.0，launches=4，projects=2，policyRestored=true，crashReclaimed=true，unknownRetained=2，turns=0，shutdown=true。未在包内执行业务轮。
+此前 0050 批次的离线 Rust 和真实 Codex 源码双轮见 context-reading-build.txt。本批次只调整桌面与夹具，未重发真实模型请求。扩展本地历史窗口通过；--history、--continuity、--diagram 未完整通过，锁屏、失败与复验情况见 covered-window.txt。08-A/B 未整体通过，第二真实工具运行时、原生写入与拒绝、完整 F1/F2/F3、人工核图、系统输入法及读屏、Windows、双平台正式签名安装升级回退等未满足，未发行。
+SHA-256（本机临时日志、制品与相关证据）：
+4bfc70aa2d3fcc76d5d70997a143191fdae9a8347a5167b7034c7af9bb475738  /tmp/corax-0052-quality.log
+955a50a122b7b7c78096f701ec30c9a7088ce16677056d300ffc337cd364e72a  /tmp/corax-0052-build.log
+de3a0cc3fc606f05903ad5dd79f2cf038dd7e1d0f62c06ccb31ab78d893272fc  /tmp/corax-0052-lifecycle.log
+db49f15b841171e03d4d85028ec31cba5c34cf9eae7371b90ce1beb30e81fe1b  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+6d33815fc806722ded4df2de19bfd3cd906e1566a21590d6e63595dd247bea23  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+1e7deba84378851cb8320cb2f0d16cdaeb9daae37659518b2c1c50d65c125a33  apps/desktop-ui/dist/assets/index-UXtFfKaJ.js
+03d6bd6c2113a98382bdc8afac44dfe61d267028a93960200dbaf4c91a74f53c  docs/acceptance/1.0/CP10-2/follow-model.txt
+e372f4f24f78f5c643833a67d362dab2cd5341d85373acbf09d808b9b3226665  docs/acceptance/1.0/CP10-2/approval-feedback.txt
+097c80d3ba26c37f04dc09de6c2c16c045ccb3e9170f9e965628dcde5b51ab76  docs/acceptance/1.0/CP10-8/covered-window.txt

@@ -1,0 +1,9 @@
+check_id: CP10-1-F1-real-current
+requirement: 在真实 Codex 桌面路径中验证同组停止、历史恢复、换模续聊、工具断线回放、Runner 重启、workspace 隔离和退出清理
+environment_and_version: macOS arm64; Corax 0.9.0; Codex 0.177.4; 工作树未冻结
+command_or_manual_steps: npm run desktop:smoke -- --f1-window --real
+expected_result: f1-window 与 f1-reopen 两个窗口动作全部通过，RPC 序列、History 前缀、进程、端口和实例目录均通过核验
+observed_result: F1 smoke 启动修复后的 synthetic 全贯穿通过，见 `desktop-f1-synthetic-current.txt`。此前一次真实批次使用本机第三方 `magpie` Provider，完成 A 三轮（含主动停止）、B 一轮和 A 重开后的只读工具轮；两个窗口与各自的进程、端口、实例清理均报告通过，A/B History 只读审计通过，但外层缺少 `CORAX_F1_RPC reopen 1` 并以 exit 1 结束。随后新增脱敏诊断的低频真实复验在第一窗口失败：没有 `CORAX_WINDOW ready`，以 `timeout_before_ready` 结束；Runner observer 计数为 `requests=3, threads=0, turns=0, history=0, inputs=0, echoes=0, completed=0`，工具尚未启动。该次也以 exit 1 结束，详见 `desktop-f1-diagnostic-followup.txt`。因此最新真实 F1 仍 `blocked`，而 reopen 的工具终态原因也仍未细分。此前相同 `safeEnvironment()` 下 app-server/model-list 已返回 30 个模型，包括 F1 所需的 `sunhub/gpt-6.2-astra` 与 `sunhub/gpt-6.3-astra`；默认 Codex 登录不是本机 Provider 的前置条件。
+evidence_path_or_hash: `desktop-f1-diagnostic-followup.txt` 保存最新失败的阶段、有限原因和计数；`desktop-f1-local-provider-current.txt` 保存此前真实多轮结果、Provider 预检和 reopen 缺回执诊断；`/tmp/corax-f1-real-current.log` 保留早期 `timeout_stream` 历史结果。最新完整命令为 `npm run desktop:smoke -- --f1-window --real`，退出码 1。
+status: blocked
+notes: 用户无需登录 Codex：本机第三方 Provider 已由真实 app-server/model-list 和此前 F1 模型调用验证可用。真实 F1 当前同时保留两种运行时失败证据：一批走完 A/B/reopen 后缺少 reopen RPC 回执，另一批第一窗口没有 ready、未进入对话/工具轮。有限工具原因码由固定 fixture 核验，但最新真实运行没有走到该观察器；先查明 readiness/启动握手，再决定是否安排新的低频真实复验。不得把 synthetic、只读 History 或事后进程退出检查折算成完整真实 F1 通过。

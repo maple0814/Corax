@@ -1,8 +1,32 @@
-import { runEnded } from "@corax/protocol";
-import { invoke } from "@tauri-apps/api/core";
+import { uncertainSend } from "./conversation-state.js";
+import { supports } from "@corax/protocol";
+import {
+  composerSelection,
+  composerBinding,
+} from "../features/workbench/composer-models.js";
+import { useThreadModel } from "../features/workbench/use-thread-model.js";
+import { draftScope } from "../features/workbench/draft-binding.js";
+import {
+  approvalAvailable,
+  offersDecision,
+} from "../features/workbench/approval-projection.js";
+import { useRunStop } from "./use-run-stop.js";
+import { useComposerContext } from "./use-composer-context.js";
+import {
+  canSubmitAgent,
+  composerAgent,
+} from "../features/workbench/composer-agent.js";
+import { useProviders } from "./use-providers.js";
+import { useMainAgent } from "../features/workbench/use-main-agent.js";
+import type { AgentPolicy } from "@corax/protocol";
+import { selectedWorkspace } from "../runner/workspace.js";
+import { WindowSelection } from "./window-selection.js";
+import { reloadTarget } from "./import-selection.js";
+import { useWindowDrafts } from "./use-window-drafts.js";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -11,45 +35,99 @@ import {
 import type {
   ApprovalDecision,
   CoraxCommand,
-  ModelOption,
+  CoraxCommandResultEnvelope,
   ModelSelection,
+  UserInputAnswers,
 } from "@corax/protocol";
 import {
   conversationReducer,
   initialConversationState,
   type RunnerCommandType,
 } from "./conversation-reducer.js";
-import {
-  CoraxRunnerClient,
-  packaged,
-  type RunnerState,
-} from "../runner/client.js";
+import { CoraxRunnerClient, type RunnerState } from "../runner/client.js";
+import { storageApi } from "../runner/storage.js";
 import { useSessionHistory } from "./use-session-history.js";
 import { failureKey, type TranslationKey } from "../i18n/index.js";
+import { refreshHistoryForLiveEvent } from "./history-refresh.js";
 
 export function useConversation() {
   const runner = useMemo(() => new CoraxRunnerClient(), []);
+  return useRunnerConversation(runner);
+}
+
+export function useRunnerConversation(runner: CoraxRunnerClient) {
   const sendInFlightRef = useRef(false);
+  const closing = useRef(false);
   const stopInFlight = useRef(false);
+  const approvalsInFlight = useRef(new Set<string>());
+  const userInputsInFlight = useRef(new Set<string>());
   const [conversation, dispatch] = useReducer(
     conversationReducer,
     initialConversationState,
   );
   const conversationRef = useRef(conversation);
   conversationRef.current = conversation;
-  const [runnerState, setRunnerState] = useState<RunnerState>("connecting");
+  const [runnerState, setRunnerState] = useState<RunnerState>("disconnected");
+  const [replaying, setReplaying] = useState(false);
+  useEffect(() => runner.onReplayChange(setReplaying), [runner]);
   const [failure, setFailure] = useState<TranslationKey>();
   const [workspaceFailure, setWorkspaceFailure] = useState<TranslationKey>();
   const [workspaceSelecting, setWorkspaceSelecting] = useState(false);
   const workspaceSelectionInFlight = useRef(false);
   const [workspace, setWorkspace] = useState<string>();
-  const [gitBranch, setGitBranch] = useState<string>();
   const [codexVersion, setCodexVersion] = useState<string>();
+  const {
+    gitBranch,
+    policy,
+    setPolicy,
+    receivedProfile,
+    models,
+    apiEnabled,
+    resetContext,
+    refreshComposerContext,
+  } = useComposerContext(runner);
+  const profile =
+    runnerState === "ready" && !workspaceSelecting
+      ? receivedProfile
+      : undefined;
   const instance = useRef<string | undefined>(undefined);
+  const [runnerId, setRunnerId] = useState<string>();
+  const storage = useMemo(
+    () =>
+      !workspaceSelecting &&
+      workspace &&
+      runnerId &&
+      (runnerState === "ready" || runnerState === "error")
+        ? storageApi(runner, workspace, runnerId, runnerState === "ready")
+        : undefined,
+    [runner, workspace, runnerId, runnerState, workspaceSelecting],
+  );
+  const [selectionHistory] = useState(() => new WindowSelection());
+  const { draft, setDraft, edit, watchEdits, refill } = useWindowDrafts(
+    workspace,
+    runnerId,
+    conversation,
+  );
+  useLayoutEffect(() => {
+    if (workspace && runnerState === "ready" && !conversation.selectionBlocked)
+      selectionHistory.remember(workspace, conversation);
+  }, [
+    workspace,
+    runnerState,
+    selectionHistory,
+    conversation.sessionId,
+    conversation.threadId,
+    conversation.selectionBlocked,
+  ]);
   const {
     sessions,
     setSessions,
     refreshSessions,
+    sessionPage,
+    loadMoreSessions,
+    searchMessages,
+    renameSession,
+    sessionTitlesSupported,
     restore,
     restoring,
     invalidate,
@@ -59,11 +137,17 @@ export function useConversation() {
     dispatch,
     setRunnerState,
     setFailure,
+    selectionHistory,
   );
   const { sessionId, turnId } = conversation;
-  const lastFact = conversation.facts?.at(-1);
-  const running =
-    !!lastFact && !runEnded(lastFact) && !conversation.historyReadOnly;
+  const runStop = useRunStop(
+    runner,
+    conversation,
+    workspace,
+    runnerId,
+    runnerState === "ready" && !workspaceSelecting,
+  );
+  const running = !!conversation.activeRun && !conversation.historyReadOnly;
   const isBusy =
     running ||
     conversation.sessionCreationUnknown ||
@@ -71,85 +155,148 @@ export function useConversation() {
       conversation.turnStatus,
     );
   const canStop =
-    running || (Boolean(turnId) && conversation.turnStatus === "running");
-  const [draft, setDraft] = useState("");
-  const [executor, setExecutor] = useState("");
-  const [apiEnabled, setApiEnabled] = useState(false);
-  useEffect(() => {
-    setExecutor("");
-  }, [workspace]);
-  const [models, setModels] = useState<ModelOption[]>([]);
-  const [modelSelection, setModelSelection] = useState<
-    ModelSelection | undefined
-  >();
+    runnerState === "ready" &&
+    (running
+      ? runStop.canStop
+      : Boolean(turnId) && conversation.turnStatus === "running");
+  const scope = draftScope(workspace, runnerId, conversation);
+  const {
+    providers,
+    providerError,
+    providerBusy,
+    manageProvider,
+    resetProviders,
+  } = useProviders(runner);
+  const {
+    threadModel,
+    modelSelection,
+    setModelSelection,
+    accepted,
+    compactReady,
+  } = useThreadModel(
+    runner,
+    workspace,
+    runnerId,
+    runnerState === "ready" && !workspaceSelecting,
+    conversation,
+  );
 
-  const refreshComposerContext = useCallback(async (): Promise<void> => {
-    try {
-      const [workspaceResult, modelsResult] = await Promise.all([
-        runner.command({ type: "workspace.status" }),
-        runner.command({ type: "models.list" }),
-      ]);
-      if (workspaceResult.ok) setGitBranch(workspaceResult.gitBranch);
-      if (modelsResult.ok && modelsResult.models) {
-        setApiEnabled(!!modelsResult.apiEnabled);
-        setModels(modelsResult.models);
-        setModelSelection((current) =>
-          current &&
-          modelsResult.models?.some((model) => model.id === current.id)
-            ? current
-            : undefined,
-        );
-      } else {
-        setModels([]);
-        setModelSelection(undefined);
+  const mainAgent = useMainAgent(
+    runner,
+    conversation,
+    setDraft,
+    scope,
+    draft,
+    runnerState === "ready" && !workspaceSelecting,
+    {
+      models,
+      setModelSelection,
+      modelSelection,
+      threadModel,
+      policy,
+      providers,
+      providerBusy,
+      busy: isBusy,
+    },
+  );
+  const connect = useCallback(
+    async (selected?: string, reconnect = false) => {
+      try {
+        await runner.connect(selected, reconnect);
+        return true;
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message === "unsupported_protocol_version"
+        )
+          setFailure("protocolMismatch");
+        return false;
       }
-    } catch {
-      setModels([]);
-      setModelSelection(undefined);
-    }
-  }, [runner]);
-
-  const connect = useCallback(async () => {
-    try {
-      await runner.connect();
-      return true;
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        error.message === "unsupported_protocol_version"
-      )
-        setFailure("protocolMismatch");
-      return false;
-    }
-  }, [runner]);
+    },
+    [runner],
+  );
 
   const openSession = useCallback(
-    async (selected: string) => {
+    async (selected: string, expectedThread?: string) => {
       if (
         runnerState !== "ready" ||
         isBusy ||
         sendInFlightRef.current ||
+        closing.current ||
+        workspaceSelectionInFlight.current ||
         restoring.current
       )
         return;
-      setDraft("");
-      await restore({ sessionId: selected });
+      const knownThread = sessions.find((s) => s.id === selected)?.threadId;
+      if (expectedThread && knownThread && expectedThread !== knownThread) {
+        setFailure("historyUnavailable");
+        return;
+      }
+      await restore({
+        sessionId: selected,
+        threadId: expectedThread ?? knownThread,
+      });
     },
-    [runnerState, isBusy, restore, restoring],
+    [runnerState, isBusy, restore, restoring, sessions],
   );
 
+  const loadTranscriptOlder = useCallback(async () => {
+    const current = conversationRef.current;
+    const sessionId = current.sessionId;
+    const threadId = current.threadId;
+    const beforeSeq = current.transcriptBeforeSeq;
+    if (
+      !sessionId ||
+      !threadId ||
+      beforeSeq === undefined ||
+      current.transcriptComplete ||
+      runnerState !== "ready" ||
+      restoring.current ||
+      workspaceSelectionInFlight.current
+    )
+      throw new Error("transcript_unavailable");
+    const guard = runner.connectionGuard();
+    const runnerIdAtStart = runner.instanceId;
+    const result = await runner.command({
+      type: "session.transcript",
+      sessionId,
+      threadId,
+      beforeSeq,
+    });
+    const latest = conversationRef.current;
+    if (
+      !guard() ||
+      runner.instanceId !== runnerIdAtStart ||
+      latest.sessionId !== sessionId ||
+      latest.threadId !== threadId ||
+      latest.transcriptBeforeSeq !== beforeSeq ||
+      !result.ok ||
+      result.sessionId !== sessionId ||
+      result.threadId !== threadId ||
+      !result.transcript ||
+      result.transcript.beforeSeq === beforeSeq
+    ) {
+      setFailure("historyUnavailable");
+      throw new Error("transcript_unavailable");
+    }
+    dispatch({
+      type: "transcript_page",
+      mode: "prepend",
+      page: result.transcript,
+    });
+  }, [runner, runnerState, dispatch]);
+
   useEffect(() => {
-    runner.onEvent((event, historical) => {
-      dispatch({ type: "runner_event", event });
+    runner.onEvent((event, historical, direct) => {
+      dispatch({ type: "runner_event", event, live: !historical, direct });
       if (historical) return;
-      if (
-        event.type === "session.started" ||
-        event.type === "session.status" ||
-        event.type === "turn.completed" ||
-        event.type === "turn.failed" ||
-        event.type === "turn.interrupted"
-      )
-        void refreshSessions().catch(() => setFailure("historyUnavailable"));
+      void refreshHistoryForLiveEvent(
+        event,
+        historical,
+        refreshSessions,
+        runner.connectionGuard(),
+        setFailure,
+      );
       if (event.type === "runner.exited") {
         invalidate();
         setFailure("codexExited");
@@ -157,29 +304,64 @@ export function useConversation() {
       }
     });
     runner.onState((state, detail) => {
-      if (state !== "ready") {
+      if (state === "ready") {
+        setRunnerState("ready");
+      } else {
         invalidate();
+        resetContext();
         setRunnerState(state);
       }
       if (state === "error" && !document.documentElement.dataset.coraxFailure)
         setFailure(
-          detail === "unsupported_protocol_version"
-            ? "protocolMismatch"
-            : "couldNotConnect",
+          detail === "workspace_invalid"
+            ? "workspaceInvalid"
+            : detail === "runner_shutdown_incomplete"
+              ? "runnerShutdownIncomplete"
+              : detail === "workspace_selection_failed"
+                ? "workspaceSelectionFailed"
+                : detail === "unsupported_protocol_version"
+                  ? "protocolMismatch"
+                  : detail === "event_replay_incomplete"
+                    ? "historyUnavailable"
+                    : "couldNotConnect",
         );
       if (state !== "ready") return;
+      const providerOnly = runner.providerScopeReady;
       const cold = instance.current !== runner.instanceId;
+      resetProviders();
+      if (providerOnly) {
+        // The application-level provider connection deliberately has no
+        // workspace, Codex thread, History, Context, or Memory lifecycle.
+        // Clear any stale workspace projection before exposing provider
+        // settings, then stop at the provider list read.
+        setSessions([]);
+        dispatch({ type: "runner_changed" });
+        conversationRef.current = initialConversationState;
+        instance.current = undefined;
+        setRunnerId(undefined);
+        setWorkspace(undefined);
+        setCodexVersion(undefined);
+        resetContext();
+        setFailure(runner.retained ? "retainedReceipts" : undefined);
+        setWorkspaceFailure(undefined);
+        void manageProvider({ type: "provider.manage", action: "list" });
+        return;
+      }
       if (cold) {
+        setSessions([]);
         dispatch({ type: "runner_changed" });
         conversationRef.current = initialConversationState;
       }
       const connectedId = runner.instanceId;
+      setRunnerId(connectedId);
       setWorkspace(runner.workspace);
       setCodexVersion(runner.codexVersion);
       setFailure(runner.retained ? "retainedReceipts" : undefined);
       setWorkspaceFailure(undefined);
-      void refreshComposerContext();
-      void restore({ cold }).then((ready) => {
+      void manageProvider({ type: "provider.manage", action: "list" });
+      refreshComposerContext();
+      const replacement = cold && instance.current !== undefined;
+      void restore({ cold, replacement }).then((ready) => {
         if (ready) instance.current = connectedId;
       });
     });
@@ -192,7 +374,6 @@ export function useConversation() {
     };
     window.addEventListener("corax-startup-failure", startupFailure);
     if (document.documentElement.dataset.coraxFailure) startupFailure();
-    else if (packaged) setRunnerState("disconnected");
     else void connect();
     return () => {
       window.removeEventListener("corax-startup-failure", startupFailure);
@@ -202,20 +383,45 @@ export function useConversation() {
   }, [
     runner,
     connect,
+    manageProvider,
+    resetProviders,
+    resetContext,
     refreshComposerContext,
     refreshSessions,
+    setSessions,
     restore,
     invalidate,
+    // `providerScopeReady` is read from the runner at ready time; the client
+    // object itself remains stable and is already a dependency above.
   ]);
 
+  const reconnecting = useRef(false);
   const reconnect = useCallback(() => {
+    if (
+      workspaceSelectionInFlight.current ||
+      closing.current ||
+      reconnecting.current ||
+      restoring.current
+    )
+      return;
+    reconnecting.current = true;
     dispatch({ type: "clear_error" });
     setFailure(undefined);
     runner.disconnect();
-    void connect();
-  }, [connect, runner]);
+    void connect(undefined, true).finally(() => {
+      reconnecting.current = false;
+    });
+  }, [connect, runner, restoring]);
   const selectWorkspace = useCallback(async (): Promise<boolean> => {
-    if (workspaceSelectionInFlight.current) return false;
+    if (
+      reconnecting.current ||
+      workspaceSelectionInFlight.current ||
+      closing.current ||
+      restoring.current ||
+      sendInFlightRef.current ||
+      isBusy
+    )
+      return false;
     workspaceSelectionInFlight.current = true;
     setWorkspaceSelecting(true);
     setWorkspaceFailure(undefined);
@@ -225,20 +431,18 @@ export function useConversation() {
       instance.current = undefined;
       dispatch({ type: "runner_changed" });
       conversationRef.current = initialConversationState;
-      setDraft("");
       setSessions([]);
       setWorkspace(undefined);
-      setGitBranch(undefined);
       setCodexVersion(undefined);
-      setModels([]);
-      setModelSelection(undefined);
+      resetContext();
+      setRunnerId(undefined);
       setFailure(undefined);
       setRunnerState("disconnected");
     };
     try {
-      await invoke<string>("choose_workspace");
+      const selected = selectedWorkspace(await runner.chooseWorkspace());
       clearWorkspace();
-      return await connect();
+      return await connect(selected);
     } catch (error) {
       const code =
         typeof error === "string"
@@ -272,7 +476,16 @@ export function useConversation() {
       workspaceSelectionInFlight.current = false;
       setWorkspaceSelecting(false);
     }
-  }, [connect, runner, setSessions, invalidate]);
+  }, [
+    connect,
+    runner,
+    setSessions,
+    invalidate,
+    resetProviders,
+    resetContext,
+    restoring,
+    isBusy,
+  ]);
   const invokeCommand = useCallback(
     async (commandType: RunnerCommandType, command: CoraxCommand) => {
       try {
@@ -292,31 +505,88 @@ export function useConversation() {
     [runner],
   );
 
-  const createSession = useCallback(async (): Promise<string | undefined> => {
+  const createSession = useCallback(async () => {
     const result = await invokeCommand("session.create", {
       type: "session.create",
+      historySource: "corax",
     });
-    return result?.ok && typeof result.sessionId === "string"
-      ? result.sessionId
+    return result?.ok && result.sessionId && result.threadId
+      ? { sessionId: result.sessionId, threadId: result.threadId }
       : undefined;
   }, [invokeCommand]);
 
+  const canCompact =
+    compactReady &&
+    supports(profile, "compact") &&
+    !!sessionId &&
+    conversation.main === "codex" &&
+    !modelSelection;
   const sendTurn = useCallback(
     async (
       text: string,
-      selection: ModelSelection | undefined = modelSelection,
+      choice: ModelSelection | undefined = modelSelection,
+      executor?: string,
+      secondExecutor?: string,
     ): Promise<void> => {
+      const { selection, unavailable } = composerSelection({
+        models,
+        main: mainAgent.selected,
+        continuation: conversation.continuation,
+        threadModel,
+        choice,
+        text,
+      });
+      const agent = composerAgent(
+        text,
+        mainAgent.selected,
+        supports(profile, "plan"),
+        providerBusy ? undefined : providers,
+        policy,
+        canCompact && !selection,
+      );
       if (
         !text.trim() ||
+        (draft && draft !== text) ||
+        !mainAgent.selected ||
+        !canSubmitAgent(agent, executor, secondExecutor, providers) ||
+        unavailable ||
         text.trim() === "/plan" ||
         !workspace ||
         conversation.historyReadOnly ||
         runnerState !== "ready" ||
         isBusy ||
+        closing.current ||
+        workspaceSelectionInFlight.current ||
         sendInFlightRef.current
       )
         return;
       sendInFlightRef.current = true;
+      const connected = runner.connectionGuard();
+      const current = () =>
+        connected() &&
+        !workspaceSelectionInFlight.current &&
+        !restoring.current &&
+        scope ===
+          draftScope(
+            runner.workspace,
+            runner.instanceId,
+            conversationRef.current,
+          ) &&
+        workspace === runner.workspace;
+      const unchanged = watchEdits();
+      let target;
+      try {
+        target = await mainAgent.authorize(selection);
+      } catch (e) {
+        if (current()) {
+          mainAgent.reset(selection);
+          setFailure(failureKey(e instanceof Error ? e.message : undefined));
+        }
+      }
+      if (!target || !current() || !unchanged()) {
+        sendInFlightRef.current = false;
+        return;
+      }
       const cleanText = text.trim();
       const messageId = crypto.randomUUID();
       dispatch({
@@ -325,66 +595,117 @@ export function useConversation() {
       });
       setDraft("");
       try {
-        const activeSessionId = sessionId ?? (await createSession());
-        if (!activeSessionId) return;
-        await invokeCommand("turn.send", {
+        const created = sessionId ? undefined : await createSession();
+        const activeSessionId = sessionId ?? created?.sessionId;
+        if (
+          !activeSessionId ||
+          !connected() ||
+          workspaceSelectionInFlight.current ||
+          restoring.current
+        ) {
+          if (unchanged()) refill(text, created);
+          return;
+        }
+        const active = created
+          ? draftScope(workspace, runnerId, created)
+          : scope;
+        if (created && target.main === "codex" && selection)
+          setModelSelection(selection, active);
+        mainAgent.sending(active, messageId, text, unchanged, selection);
+        const result = await invokeCommand("turn.send", {
           type: "turn.send",
+          historySource: "corax",
           sessionId: activeSessionId,
           messageId,
           text: cleanText,
-          ...(executor && /^\/plan\s/.test(cleanText) ? { executor } : {}),
-          ...(selection ? { selection } : {}),
+          ...target,
+          ...(executor ? { executor } : {}),
+          ...(secondExecutor ? { secondExecutor } : {}),
+          ...(target.main === "codex" && selection ? { selection } : {}),
         });
+        if (result?.ok && target.main === "codex" && selection)
+          accepted(selection);
+        if (result && !result.ok && !uncertainSend(result.error?.code))
+          mainAgent.rejectSend(messageId);
       } finally {
         sendInFlightRef.current = false;
       }
     },
     [
       createSession,
-      executor,
+      draft,
+      setDraft,
+      refill,
+      watchEdits,
+      canCompact,
+      mainAgent,
+      policy,
+      profile,
+      providers,
+      providerBusy,
       invokeCommand,
       isBusy,
+      accepted,
+      scope,
+      runnerId,
+      setModelSelection,
+      models,
       modelSelection,
       runnerState,
+      runner,
+      restoring,
       conversation.historyReadOnly,
+      conversation.continuation,
+      threadModel,
       sessionId,
       workspace,
     ],
   );
 
   const stopTurn = useCallback(async (): Promise<void> => {
-    if (sessionId && running && lastFact) {
-      try {
-        const result = await runner.command({
-          type: "run.cancel",
-          sessionId,
-          revisionId: lastFact.revisionId,
-          hash: lastFact.hash,
-        });
-        if (!result.ok) setFailure("runRefused");
-      } catch {
-        setFailure("runRefused");
-      }
+    const current = conversationRef.current;
+    if (
+      !canStop ||
+      !sessionId ||
+      current.sessionId !== sessionId ||
+      restoring.current ||
+      workspaceSelectionInFlight.current
+    )
       return;
-    }
-    if (!sessionId || !turnId || !canStop || stopInFlight.current) return;
+    if (running) return runStop.cancel(current);
+    if (
+      !turnId ||
+      current.turnId !== turnId ||
+      current.activeRun ||
+      stopInFlight.current
+    )
+      return;
     stopInFlight.current = true;
     await invokeCommand("turn.interrupt", {
       type: "turn.interrupt",
       sessionId,
     });
     stopInFlight.current = false;
-  }, [canStop, invokeCommand, sessionId, turnId, running, lastFact, runner]);
+  }, [canStop, invokeCommand, sessionId, turnId, running, runStop, restoring]);
 
   const respondToApproval = useCallback(
     async (approvalId: string, decision: ApprovalDecision): Promise<void> => {
+      const state = conversationRef.current;
+      const request = state.approvals.find((a) => a.approvalId === approvalId);
       if (
         !sessionId ||
-        conversation.historyReadOnly ||
+        sessionId !== state.sessionId ||
+        turnId !== state.turnId ||
+        !request ||
+        !offersDecision(request, decision) ||
+        approvalsInFlight.current.has(approvalId) ||
+        workspaceSelectionInFlight.current ||
+        workspace !== runner.workspace ||
         restoring.current ||
-        runnerState !== "ready"
+        !approvalAvailable(state, request, runnerState === "ready", profile)
       )
         return;
+      approvalsInFlight.current.add(approvalId);
       dispatch({ type: "approval_response_requested", approvalId, decision });
       try {
         const result = await runner.command({
@@ -402,28 +723,116 @@ export function useConversation() {
           approvalId,
           message: "approvalResponseUnknown",
         });
+      } finally {
+        approvalsInFlight.current.delete(approvalId);
       }
     },
-    [runner, sessionId, conversation.historyReadOnly, runnerState, restoring],
+    [runner, sessionId, turnId, workspace, profile, runnerState, restoring],
+  );
+
+  const respondToUserInput = useCallback(
+    async (
+      inputId: string,
+      answers: UserInputAnswers,
+    ): Promise<CoraxCommandResultEnvelope> => {
+      const state = conversationRef.current;
+      const request = state.userInputs.find((item) => item.inputId === inputId);
+      const refused = (code: string): CoraxCommandResultEnvelope => ({
+        version: 1,
+        kind: "result",
+        requestId: inputId,
+        ok: false,
+        error: { code, message: "User input response was not sent" },
+      });
+      if (
+        !sessionId ||
+        sessionId !== state.sessionId ||
+        !request ||
+        request.status !== "pending" ||
+        request.turnId !== turnId ||
+        state.turnStatus !== "running" ||
+        state.historyReadOnly ||
+        userInputsInFlight.current.has(inputId) ||
+        workspaceSelectionInFlight.current ||
+        workspace !== runner.workspace ||
+        restoring.current ||
+        runnerState !== "ready"
+      )
+        return refused("user_input_not_available");
+      userInputsInFlight.current.add(inputId);
+      try {
+        return await runner.command({
+          type: "user_input.respond",
+          sessionId,
+          inputId,
+          answers,
+        });
+      } catch {
+        return refused("user_input_delivery_unknown");
+      } finally {
+        userInputsInFlight.current.delete(inputId);
+      }
+    },
+    [runner, sessionId, turnId, workspace, runnerState, restoring],
   );
 
   const newConversation = useCallback(async (): Promise<void> => {
-    if (isBusy || restoring.current || runnerState !== "ready") return;
-    if (conversation.historyReadOnly) {
+    const threadId = conversation.threadId;
+    if (
+      workspace !== runner.workspace ||
+      runnerId !== runner.instanceId ||
+      sessionId !== conversationRef.current.sessionId ||
+      threadId !== conversationRef.current.threadId ||
+      isBusy ||
+      sendInFlightRef.current ||
+      closing.current ||
+      workspaceSelectionInFlight.current ||
+      restoring.current ||
+      runnerState !== "ready"
+    )
+      return;
+    if (
+      conversation.historyReadOnly ||
+      conversation.continuation === "resume"
+    ) {
+      runner.clearSelection();
       dispatch({ type: "reset" });
       return;
     }
     if (sessionId) {
-      const result = await invokeCommand("session.close", {
-        type: "session.close",
-        sessionId,
-      });
-      if (!result?.ok) return;
+      const local = conversation.continuation === "local";
+      if (local && !threadId) {
+        setFailure("historyUnavailable");
+        return;
+      }
+      closing.current = true;
+      try {
+        const result = await invokeCommand(
+          "session.close",
+          local && threadId
+            ? {
+                type: "session.close",
+                sessionId,
+                historySource: "corax",
+                threadId,
+              }
+            : { type: "session.close", sessionId },
+        );
+        if (result?.ok) runner.clearSelection();
+      } finally {
+        closing.current = false;
+      }
     } else {
+      runner.clearSelection();
       dispatch({ type: "reset" });
     }
   }, [
+    runner,
+    workspace,
+    runnerId,
+    conversation.threadId,
     conversation.historyReadOnly,
+    conversation.continuation,
     dispatch,
     runnerState,
     restoring,
@@ -433,8 +842,86 @@ export function useConversation() {
   ]);
 
   return {
-    executor,
-    setExecutor,
+    profile,
+    canCompact,
+    policy,
+    diagram: async (command: import("@corax/protocol").DiagramCommand) => {
+      if (
+        command.sessionId !== conversationRef.current.sessionId ||
+        runnerState !== "ready"
+      )
+        throw new Error("session_changed");
+      const id = runner.instanceId;
+      const result = await runner.command(command);
+      if (
+        id !== runner.instanceId ||
+        command.sessionId !== conversationRef.current.sessionId
+      )
+        throw new Error("session_changed");
+      return result;
+    },
+    adjust: async (command: import("@corax/protocol").Adjustment) =>
+      command.sessionId === sessionId &&
+      runnerState === "ready" &&
+      !conversation.historyReadOnly &&
+      !isBusy &&
+      (await runner.command(command)).ok,
+    steer: async (command: import("@corax/protocol").SteerCommand) =>
+      command.sessionId === sessionId &&
+      runnerState === "ready" &&
+      !restoring.current &&
+      !workspaceSelectionInFlight.current
+        ? runStop.steer(conversationRef.current, command)
+        : ("denied" as const),
+    intervene: async (command: import("@corax/protocol").AttemptCommand) =>
+      command.sessionId === sessionId &&
+      runnerState === "ready" &&
+      !restoring.current &&
+      !workspaceSelectionInFlight.current &&
+      runStop.intervene(conversationRef.current, command),
+    savePolicy: async (
+      next: AgentPolicy,
+    ): Promise<TranslationKey | undefined> => {
+      mainAgent.invalidateHandoff();
+      const connected = runner.connectionGuard();
+      const result = await runner.command({ type: "policy.set", policy: next });
+      if (!connected()) return "notConnected";
+      if (!result.ok || !result.policy)
+        return result.error?.code === "reporter_unavailable"
+          ? "reporterUnavailable"
+          : "provider_storage";
+      setPolicy(result.policy);
+    },
+    mainAgent,
+    historyRunnerId: runner.instanceId,
+    workbenchCommand: (command: import("@corax/protocol").ContinuityCommand) =>
+      runner.command(command),
+    reloadConversation: async (
+      id: string,
+      current: () => boolean,
+      title?: string,
+    ) => {
+      const connected = runner.connectionGuard();
+      const list = await refreshSessions();
+      if (
+        current() &&
+        connected() &&
+        workspace === runner.workspace &&
+        sessionId === conversationRef.current.sessionId &&
+        !closing.current &&
+        !sendInFlightRef.current &&
+        !restoring.current &&
+        !workspaceSelectionInFlight.current
+      ) {
+        if (conversation.threadId !== conversationRef.current.threadId)
+          throw new Error("history_unavailable");
+        await restore(reloadTarget(id, title, list, sessions, conversation));
+      }
+    },
+    providers,
+    providerBusy,
+    providerError,
+    manageProvider,
     apiEnabled,
     exportReport: async (runId: string) => {
       if (!sessionId) throw new Error("missing_session");
@@ -467,6 +954,7 @@ export function useConversation() {
               revisionId: view.revision.revisionId,
             })
           ).ok;
+        const connected = runner.connectionGuard();
         const result = await runner.command({
           type: "plan.review",
           sessionId,
@@ -474,8 +962,15 @@ export function useConversation() {
           hash: view.revision.hash,
           revisionId: view.revision.revisionId,
         });
+        if (
+          !connected() ||
+          conversationRef.current.sessionId !== sessionId ||
+          workspaceSelectionInFlight.current ||
+          restoring.current
+        )
+          return false;
         if (result.ok && decision === "revision_requested")
-          setDraft((previous) => previous || "/plan ");
+          setDraft((previous) => previous || "/corax orchestrate ");
         return result.ok;
       } catch {
         return false;
@@ -487,23 +982,40 @@ export function useConversation() {
       return result.extension;
     },
     memory: async (input: import("@corax/protocol").MemoryCommand) => {
+      const current = runner.connectionGuard();
+      if (
+        runnerState !== "ready" ||
+        workspaceSelectionInFlight.current ||
+        sessionId !== conversationRef.current.sessionId ||
+        workspace !== runner.workspace ||
+        (!input.native && !input.executor)
+      )
+        throw new Error("memory_refused");
       const result = await runner.command({
         ...input,
-        ...(executor ? { executor } : {}),
         ...(sessionId ? { sessionId } : {}),
       });
-      if (!result.ok || !result.memories) throw new Error("memory_refused");
+      if (
+        !current() ||
+        sessionId !== conversationRef.current.sessionId ||
+        !result.ok ||
+        !result.memories
+      )
+        throw new Error("memory_refused");
       return result.memories;
     },
+    storage,
     backupHistory: async () => {
       const result = await runner.command({ type: "history.backup" });
       if (!result.ok || !result.backupName) throw new Error("backup_failed");
       return result.backupName;
     },
     runnerState,
+    replaying,
     failure,
     workspaceFailure,
     workspaceSelecting,
+    providerRunnerReady: runnerState === "ready" && runner.providerScopeReady,
     dismissFailure: () => {
       setFailure(undefined);
       setWorkspaceFailure(undefined);
@@ -511,19 +1023,40 @@ export function useConversation() {
     workspace,
     gitBranch,
     models,
+    threadModel,
     modelSelection,
-    setModelSelection,
+    setModelSelection: (next?: ModelSelection) => {
+      const change = composerBinding({
+        conversation,
+        providers: providerBusy ? undefined : providers,
+        models,
+        main: mainAgent.selected,
+        threadModel,
+        choice: modelSelection,
+        text: draft,
+      }).change(next);
+      if (!change) return;
+      mainAgent.choose(change.target, change.native);
+    },
     codexVersion,
-    conversation,
+    conversation: runStop.view,
     sessions,
+    sessionPage,
+    loadMoreSessions,
+    searchMessages,
+    renameSession,
+    sessionTitlesSupported,
     dispatch,
     isBusy,
     canStop,
     draft,
-    setDraft,
+    setDraft: edit,
+    onExecutorChange: mainAgent.invalidateHandoff,
     sendTurn,
     openSession,
+    loadTranscriptOlder,
     respondToApproval,
+    respondToUserInput,
     stopTurn,
     reconnect,
     selectWorkspace,

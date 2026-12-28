@@ -1,0 +1,9 @@
+2026-12-23 macOS arm64 / Node 24.14.1 / dirty main / 0.9.0
+node --import tsx scripts/verify-upgrade.mjs -> exit 0
+source: git archive a505f55b9eb64ecc4c50b447eab878bd9af22c4d (0.9 Store, admission and protocol); synthetic records under fresh temporary root only
+v2 rows: workspace 1, conversation 3, thread 3, turn 3, approval 1, snapshot 3, event 11, runner_process 0
+v3 twice: rows equal, graph equal, legacy bindings invalid generation 1; one verified backup
+old Store opening v3: persistence_schema_newer_than_runner; main database file digest unchanged
+isolated backup v2 opened twice by old Store: equal rows, graph, integrity ok
+backup sha256 during run: 832f31366c4cafe2d55558c550a3218c30fd70ab0338dc5b381cb175a7db263b
+Test artifacts removed. New random IDs/paths mean each run has a new digest. No installed binary was exercised.

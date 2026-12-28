@@ -1,0 +1,59 @@
+.agent-identity-badge {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+.agent-identity-badge > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-mark {
+  display: inline-block;
+  flex: 0 0 auto;
+  overflow: visible;
+  color: var(--color-muted);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.65;
+}
+.agent-mark-codex {
+  color: #f7f7fa;
+}
+.agent-mark-codex rect {
+  fill: #19191e;
+  stroke: none;
+}
+.agent-mark-codex path {
+  stroke-width: 1.45;
+}
+.agent-mark-claude {
+  color: #c76532;
+  stroke-width: 1.8;
+}
+.agent-mark-deepseek {
+  color: #3877d7;
+  stroke-width: 1.7;
+}
+.agent-mark-deepseek circle {
+  fill: color-mix(in srgb, #3877d7 10%, var(--color-surface-raised));
+}
+.agent-mark-glm {
+  color: #07856e;
+}
+.agent-mark-glm rect {
+  fill: color-mix(in srgb, #07856e 11%, var(--color-surface-raised));
+  stroke: none;
+}
+.agent-mark-api {
+  color: #697587;
+}
+.agent-mark-unknown {
+  color: var(--color-muted);
+}

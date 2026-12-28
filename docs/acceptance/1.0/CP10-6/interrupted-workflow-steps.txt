@@ -1,0 +1,16 @@
+2026-12-26 · 0097 · 03-D、04-C、05-A/B、06-B/C、07-D、08-C 子项
+macOS 27.0.1 arm64 / Node v24.14.1 / a505f55 + 未冻结工作树 / 0.9.0 / v1 / SQLite v3
+
+复现：旧实现对重试、派发样本返回 state=interrupted + evidence=8/9，第二次绑定样本的步骤卡显示「已中断」。只有整组有中断回执。修改后，保持图中原始事实号，桌面步骤显示「未记录步骤终态」；同组换模发送 state=unknown + lastObservation，不把最后观察号表示成步骤终态。已有 executor_unknown 仍有自己的事实号。
+
+命令：node --import tsx --test apps/runner/test/dispatch-crash.test.ts apps/runner/test/local-workflow-context.test.ts apps/runner/test/workflow-context-integrity.test.ts apps/runner/test/workflow-overlap.test.ts apps/desktop-ui/test/workflow-crash-recovery.test.ts apps/desktop-ui/test/workflow-projection-recovery.test.ts apps/desktop-ui/test/followup-provenance.test.ts
+联合 30/30，通过，零取消、跳过或待定。含既有 9 种单步退出，新增三种并行重试时点。真实 Runner 子进程自发 SIGKILL，内联 FakeCodex，不调用真实模型。启动前登记，退出核验 PID、阶段、信号、调用数与进程组消失。仅清理一次性测试根。批准前启动被拒；只读计划顺序 later、guard、notify，终图顺序 guard、later、notify；later 依赖 guard。相同模型的 notify 成功 #6，guard 第一次请求停止 #7、重试 #8，later 从未派发。下列均为 run.fact 编号：
+
+落库后退出         最后观察   整组中断   dispatch 数 / 替身调用数     第二次尝试
+retry-queued       retry #8      #9           2 / 2               无
+retry-dispatch     dispatch #9  #10           3 / 2               已派发未绑定
+retry-bound        bound #10    #11           3 / 3               按第二次绑定定位实例，结果未知
+
+每种两次重开，工作区仍只有 .corax；一份独立 SQLite 备份校验摘要并重开两次，事件与图逐项一致。每次只一条 runner_restart 整组终态、一张持久图；拒绝旧运行启动、旧干预，迟到完成通知无效。测试端限制每次只返回一条事件，逐游标通过 WebSocket 重放，含分开的整组终态与图；核对桌面批准顺序、终图顺序、实例映射、重试、跳过和中英文追问。不推断依赖失败。打开、重放与预览零新载体和轮次。第二次重开后显式选 other，在原逻辑线程发一个新问题；替身收到一次，history 与预览逐字相同，无执行正文或运行时线程身份。无再次委派。
+
+独立窗口：npm run desktop:smoke -- --diagram 通过，dev-window-probe-5ead875f-444b-46f1-8812-4debd6d7331f，diagram ready / first / second / passed，exit 0，gone、portsClosed、removed 均 true，workspace history_retained。受控中英文卡片和追问使用合成写入意图 #11、整组中断 #12；步骤没有终态，写入未确认，预览不自动填入，点击后草稿完全相同。此处不是三次强退现场，也不代表真实服务异常退出、真实 F2 或桌面正式发行。

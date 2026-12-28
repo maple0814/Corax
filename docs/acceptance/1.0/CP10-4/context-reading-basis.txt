@@ -1,0 +1,29 @@
+2026-12-26 · 0050 · 04-A/B、05-A、08-B · macOS 27.0.1 arm64 / Node 24.14.1 / Codex CLI 0.177.4 / a505f55 + 未冻结工作树
+范围：运行 Agent 和上下文共用同一实例的记录。只解释已解码的公开数据；未增加协议、存储、权限或原生历史调用。下列桌面窗口均使用隔离夹具或合成数据，不是实机 F3。
+Runner：node --import tsx --test apps/runner/test/context-inspector.test.ts 8/8。真实 WebSocket 与 SQLite、原生替身：缺报和原生 0 分离，缺失/空上限不算占比，非法空输入、空累计或零上限不采纳，保留输入大于上限的实报值。压缩前旧样本不能复活，不写入原生私有载荷。
+定向：node --import tsx --test apps/desktop-ui/test/{agent-monitor,agent-projection,run-context,api-response,session-stream,runner-wire}.test.ts apps/runner/test/{context-inspector,live-native-context,observation-retention,native-compact}.test.ts 59/59，npm run typecheck 通过。最终补齐提示修复后由全仓重新覆盖，见 CP10-8/context-reading-build.txt。
+npm run desktop:smoke -- --history：改动前 exit 1 reading_contextwindowmissing；加入终态场景后 exit 1 reading_selection，夹具改用递增时间并显式选择同一实例，再测 history2、最终 history3 均 exit 0。双语断言覆盖 400/399 字节向上取整均约 100、来源裁剪、缺上限、101/100、0、85%、旧样本、断线、补齐、压缩时间、新样本和已结束不再等待。
+npm run desktop:smoke -- --continuity：exit 1 timeout_gap_stale，修正首条用量前事件补齐仅显示估算、未提示当前读数不能核实；保留原断言和时限。continuity2 exit 0。npm run desktop:smoke -- --local-history exit 0。两入口均有两组 320/768/1440 记录，含重启续聊或本地选模与历史；不等于系统输入法、读屏或 Windows 验证。
+npm run desktop:smoke -- --observation（合成，原有单次请求聚焦及可见性检查）：补齐提示修正前 exit 0，独立一批 400/400，main/alpha/beta/status 各 100，P95 分别 42.117542/41.202209/41.964292/43.065042 ms。修正后 observation2 exit 1 lost_focus；单独前台诊断 foreground exit 1 timeout_foreground_hidden1_focus0_input1_0（起测窗口隐藏且无焦点，0 样本）。最终版前台计时 blocked，不拼接样本或沿用上一批 P95。上述所有调试窗口的退出记录均为 exit:0、gone/portsClosed/removed:true，工作区历史保留；窗口清理成功不代表场景通过。
+SHA-256（本机运行日志为临时文件，源码为仓库相对路径）：
+5dfeae6948b7d2817a35f6b19d667a3af9c09a7b208b1527445b42a90ce0731f  /tmp/corax-0050-pre-runner.log
+395011b990dadbf5bc3b24d21e7479bb2261e155dbeff9f9884604170bdd3bac  /tmp/corax-0050-pre-history.log
+a71cb7ddb6dabbb723e3682a695e6d1c9d5f7459d775c1700fdb7a2f27696428  /tmp/corax-0050-targeted.log
+d435a8c8965b0382963b88d2509043d6217e22217915a16dc82dc49bb3e4254e  /tmp/corax-0050-types.log
+1c74d876a29d02e45ea6d4d033e9ef7f5b0620cdd8b937ef8cbf169e7ebe87c1  /tmp/corax-0050-history.log
+2a5ad7c9be9effc6b52528bd4987a61371629656e05898d294637bec7fb3e63a  /tmp/corax-0050-history2.log
+c46ecbf3b90d51c17c586e61f2a267df21f2880a18867bddc18cd5fc8b6cc40d  /tmp/corax-0050-observation.log
+97da94c71b77d1cd6f6f457194295b8d87a8842abfa66dd687f60bc20daaf378  /tmp/corax-0050-continuity.log
+938ab6434c976a3a9a4106744db555ffb9ea88a4a4e99b45a1d6235720a52a96  /tmp/corax-0050-continuity2.log
+14659d114c50deb7f05cba805653f6801c2016759ff296a97b87167cc2a5ebd8  /tmp/corax-0050-history3.log
+948c3482c8d123c5908a22f8efdb99ccc7cdce313eee67b64b3e40399f9b012e  /tmp/corax-0050-local.log
+3ffe2ecce5a8b10733a7cb5b823bf7a57e4ebf5726cf5db9ad503b438873a41a  /tmp/corax-0050-observation2.log
+e4d94e679fb9dd52e7e572a93106acd4ae7791ff5333a59defb0fd4cf1427c4f  /tmp/corax-0050-foreground.log
+bc82222e4e362e5c2044ebda853f5d4dc8b8a3e945e6bd6df6d877e644b12ac0  docs/decisions/0050-context-reading-basis.md
+d8e6452b31486fdc07399a414f351e0591fdde48aa4fcea70e20c4ec7196eb1a  apps/desktop-ui/src/features/workbench/context-reading.ts
+78ce87c34a578d355eca3cfb03ee72c432bf3b9eaa7c0117fddaee6b21832e5d  apps/desktop-ui/src/features/workbench/ContextInspector.tsx
+2872fcf2dba98aec50bfa439729a1a8c3edb35aad504cc1ccc6400ed1fe6fabc  apps/desktop-ui/src/components/ContextSources.tsx
+12a1ad2704bc4b52c4d400d40bec74667c08e38517b891e80620d1e81aa198da  apps/desktop-ui/src/features/workbench/strings.ts
+e136c8d2c2dc78df1063c832d005af7bae7ffff148a9d75f74b1eb2d5454ca37  apps/desktop-ui/test/context-window.ts
+7c9b120cdfad3bbbd36de69413e3c9a94b59babf9907804a5782c0115a976d51  apps/desktop-ui/test/live-readings-window.ts
+8560fb8545deb578c73d77dee5371f60dffbb0f361bbb0b2ca540fe277147266  apps/runner/test/context-inspector.test.ts

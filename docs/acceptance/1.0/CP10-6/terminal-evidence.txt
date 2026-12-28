@@ -1,0 +1,18 @@
+2026-12-24 · 06-C、07-D、08-B · macOS 27.0.1 arm64 · Node 24.14.1 · a505f55 + 未提交工作台改动 / 0.9.0 / v1 / SQLite v3
+发现：桌面终态图曾漏核对修订文字和无尝试的步骤身份；总结页只按运行编号取图和意见，审阅卡只匹配修订作者。Runner 已按批准的版本生成，未修改服务、回执、存储或权限。
+node --import tsx --test apps/desktop-ui/test/{workflow-evidence,workflow-retry,agent-projection,workflow-assignments}.test.ts apps/runner/test/workflow-projection.test.ts  21/21、零跳过。npm run typecheck:desktop-ui 通过。
+合成回放：合法的重试、失败与跳过可核对。替换标题、描述、模型、执行器、跳过耗时、失败码、变更列表、审批范围或缺执行者快照时禁止显示终态图。旧无快照提案仍可回看。未匹配选择的总结模型、运行、修订、摘要的意见丢弃。缺首条事实、图重复、计数不符、伪造产物引用、跨组及原生同号不展示关联工作流。Runner 子集验证独立 SQLite 的调整及重审。
+npm run desktop:smoke -- --diagram  通过，exit=0 gone/portsClosed/removed=true。真实调试 WebView、受管固定模拟原生端。合成记录显示正确的独立模型和意见；标题冲突时隐藏工作流与意见并提示，保留静态图文件；切为同编号原生记录不借用工作流。仍包含三版图和分工修订窗口断言。没有真实 Agent 修改、原生写入或独立人工图审查，不代替全量 F2。
+
+34b9ad2da5288ea1d9e6a480fce27dcd8f11bcec7b8e8cd90d9267e5aa713171  apps/desktop-ui/src/components/ConversationView.tsx
+b54a4eacf7f9b3c496e6d6a94bcce0832901fd62cd17fb55c806f13552321f17  apps/desktop-ui/src/features/plan/PlanReview.tsx
+81a5a1e7a9ccfda55f02455eb8f6af1ef1add3b16c80fd266e5533cbfa359cce  apps/desktop-ui/src/features/workbench/workflow-projection.ts
+96f6d2aea8b2d2f0fbf18645ee125d18ad7f53dd71cab01b592519887fc03508  apps/desktop-ui/src/features/workbench/workflow-evidence.ts
+ba4b57c26c87027fa84b0e840b9d1974f96ba6050585a669d1b1ebe1a14fab70  apps/desktop-ui/src/features/workbench/WorkflowPanel.tsx
+fdf97517b3899131bd1d6361f988335e0f3dc47fb942db26ec2e75db6c8b3205  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+dcbe1fc6485cc5fcffc2064001172ac9766b85bb271ec45c245716e6f29640d8  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+1a9134cfe72bad21fa85a1310d1802b34bcea16ca59eb4f660c437b1f9203454  apps/desktop-ui/test/workflow-evidence-fixture.ts
+4c3a2312402a9928b752f72f78a79bd7960f16a62a236494fac629c8b54ef3a5  apps/desktop-ui/test/workflow-evidence.test.ts
+45a9f3c61d9dbeea17c8699b30e7d7041bc1f567cd14133690fedbe1ef170874  apps/desktop-ui/test/workflow-retry-window.ts
+81af34d86781379655a255b682d3e3da638f0d862169cef53684a332935c1f69  apps/desktop-ui/test/agent-projection.test.ts
+48a07671f119683ed2bdd5ab4add50203e16616ff12c5ddd73a775e8d77b0882  apps/runner/src/persistence/workflows.ts

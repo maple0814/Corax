@@ -1,0 +1,7 @@
+2026-12-27 · CP10-4 · Runner shutdown during a pending `read_summary_v1` second packet
+
+`node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/cold-handoff.test.ts`：17/17 通过，无失败、取消或跳过。
+
+新增场景先确认首包 `item.completed` 已持久化，再调用真实 Runner `stopRunner()` 关闭路径（包含 session drain、provider Abort、transport 和 persistence 清理），而不是只断开客户端 WebSocket。关闭路径取消第二个 provider 请求；同一 SQLite 冷重开后，原轮次只保留 `turn.started → item.completed → turn.failed`，没有 `agent.observed`、`message.delta` 或重复 provider 请求，首包回执仍可回放，`lastMain` 没有推进，原生调用为 0。回放还核对持久化会话状态为 `failed`，并在同组冷恢复后重新取得交接确认、成功提交下一轮，证明旧 active slot 已释放。停机恢复的终态按当前 Runner 合同记录为 `turn.failed`，不把首包误报成交接成功。
+
+该证据验证本地 Runner/SQLite/Abort 清理合同，不证明真实 Chat Completions 服务撤销计费、远端会话清理、第二真实运行时或双平台行为。

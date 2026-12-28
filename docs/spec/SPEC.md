@@ -4,7 +4,7 @@
 
 **状态：Normative / 强制规范**
 
-**规范修订版本：0.6**
+**规范修订版本：1.0**（增加 [1.0 版本边界](../decisions/0024-native-agent-workbench.md) 和 [原生 Agent 用户输入请求](../decisions/0142-native-user-input-requests.md)；0.x 运行权限不变）
 
 本文中的 `MUST`、`MUST NOT`、`SHOULD`、`SHOULD NOT` 和 `MAY` 具有规范含义。任何安装器、探针、Runner、编排器、Harness adapter、插件、桌面壳、更新器或未来的远程组件，都必须遵守本文。
 
@@ -12,7 +12,7 @@
 
 ## 0. 产品范围、版本和术语
 
-Corax 是一个单 Agent 入口的桌面编排系统。用户只和一个顶级编排 Agent 交互；执行模型和进程是该编排器调度的执行资源，不构成互相协作、互相拥有状态的 Agent 团队。Corax MUST NOT 把“多个执行配置”实现为未经编排器和用户授权的 peer-agent 网络。
+Corax 是以一个长期对话为入口的桌面工作台。0.x 的编排路径由顶级 Agent 调度执行资源；[1.0](../PLAN_1.0.md) 规划支持用户选择主 Agent、直接使用原生能力和可选编排。Corax MUST NOT 把“多个执行配置”实现为未经编排器和用户授权的 peer-agent 网络。
 
 首个可交付版本以一个本地 Codex app-server Harness 为唯一外部 Agent 执行基准。首版 MUST NOT 宣称支持 Claude Code、Grok CLI、DeepSeek API worker 或其他 Harness。后续接入其他模型提供方或 Harness，必须由独立版本计划、能力清单、适配器决策和测试矩阵批准。首版只接入 Codex 不得成为把 Codex 原始协议提升为 Corax 公共协议的理由。
 
@@ -35,7 +35,7 @@ Corax 是一个单 Agent 入口的桌面编排系统。用户只和一个顶级�
 
 所有模型输出、Harness 输出、工作区文件、skill、MCP 响应和历史内容都属于不可信输入。模型生成的计划是提案，不是副作用授权。
 
-支持计划审阅的版本 MUST 满足以下条件：
+0.x 的计划审阅及 1.0 由 Corax 调度的受控工作流 MUST 满足以下条件：
 
 1. Planner 可以读取获准的 workspace/context 并生成 `PlanDraft`，但 MUST NOT 获得工作区写能力。
 2. 可执行计划必须固定为不可变 `PlanRevision`，包括 workspace scope、ExecutionProfile、capability、依赖、验收标准、超时和 retry policy，并计算稳定 hash。
@@ -49,13 +49,24 @@ Corax command 的 `requestId` 是逻辑命令的幂等键，客户端超时后�
 
 0.1 尚未实现 PlanRevision/ApprovalGate。0.1 MUST 固定 `read-only` sandbox，并不得以 `on-request` 策略、TUI 文本或未经人工处理的 approval notification 推导出工作区写入授权。审批 UI 和安全 profile 切换的门禁见 [PLAN_0.2.md](../PLAN_0.2.md)。
 
+### 0.1.1 1.0 原生操作与委派的版本边界
+
+仅适用于 [0024](../decisions/0024-native-agent-workbench.md) 目标。原生写入路径启用前，MUST 完成开发入口与适配器决策对齐、真实权限和审批探针、工作区隔离与清理验收。没有对应能力证明时 MUST 拒绝该组合，不能通过提示词或自动回应审批模拟权限。0.x 和隔离探针仍执行原有限制。
+
+- 原生回合由用户选定的原生 Agent 按可核验的工作区、模式及权限执行。原生工具请求只转交原生审批，不要求另造 Corax 计划。MUST 记录授权来源、实例、轮次、审批归属与实际可观察的操作；缺失证据明确标记，不能宣称完整。切换、重启或导入不得沿用未决授权。
+- 在 [0142](../decisions/0142-native-user-input-requests.md) 固定范围内，原生 Agent 发起的 `user_input` 是对话交互，不是权限请求。答案只能回给同一 session、thread、turn、item 和原生问题，不得被解释为 sandbox、工具审批、Corax 计划批准或工作区副作用授权。
+- Corax 派发的工作区副作用，包括编排期间由主 Agent 认领的实现步骤，仍受 §0.1 约束。自动委派不等于写入批准。只读、原生 Plan、仅编排等限制 MUST 在相应角色与子任务上执行；不得通过换身份、切换路径或重试扩大权限。
+- 选择顶层 Agent 只能使用已登记实例的已验证能力。上下文交接、外部历史导入及 Reporter 读取源码须按作用域和接收方控制。原生历史和凭据属于外部资产，MUST NOT 直接修改外部索引、接管其他客户端的活动写入或自动清理外部线程。
+
 ## 0.2 工作区与执行副作用边界
 
 workspace、Git 工作树、项目文件和 Harness 生成的代码始终是用户数据。用户在 Corax 中选择 workspace，只表示在该目录内按当前版本权限开展工作，不转移资产所有权。
 
 0.1 MUST 使用显式 workspace 路径和只读 sandbox。不得允许 Runner、Planner 或 UI 通过 path、symlink、junction、工作目录切换或 fallback 参数越过已选择 workspace；无法规范化或验证 workspace 时必须拒绝启动。
 
-按 [决策 0009](../decisions/0009-desktop-composer.md)，桌面分支信息只允许 Runner 在所选工作区内有界读取 Git 指针与 HEAD；无法验证归属时省略分支。模型菜单只可选择当前 Codex app-server 返回并经 Runner 验证的模型及推理强度，不得借选择参数传入路径、权限、审批、Provider 或任意配置。选择不能提升权限，也不能改变用户的全局配置。
+按 [决策 0009](../decisions/0009-desktop-composer.md)，桌面分支信息只允许 Runner 在所选工作区内有界读取 Git 指针与 HEAD；无法验证归属时省略分支。0.x 的 Codex 模型菜单只可选择当前 Codex app-server 返回并经 Runner 验证的模型及推理强度，不得借选择参数传入路径、权限、审批、Provider 或任意配置。选择不能提升权限，也不能改变用户的全局配置。
+
+在 1.0，发送按钮旁的统一模型菜单可以列出已登记且经 Runner 验证的原生与 API 模型；连接身份参与模型引用和路由，模型切换只改变后续调用，Corax 本地 History 仍是同组续聊来源。该规则见 [0027](../decisions/0027-corax-conversation-and-model-selection.md)。普通 Corax `resume` 不回到原生 Agent 的 `thread/list`、`thread/read` 或 `thread/resume`；原生历史读取只允许用户主动导入或显式兼容入口。0.x 的 Codex-only 菜单规则不应被解释为 1.0 的完整 provider 目录，也不能把 workspace `.env` 当作桌面 Runner 的凭据来源。
 
 后续允许写入的版本必须为每个 Run/Step 持久化：
 
@@ -86,7 +97,7 @@ Context 组装失败、预算溢出或来源损坏必须产生可诊断状态。
 
 ## 0.4 RunEvent 和 WorkflowGraph 证据
 
-在提供计划、Run 或流程图的版本中，持久化的 PlanRevision 和 RunEvent 是工作流事实来源。WorkflowGraph 是从计划依赖、实际状态事件、外部执行结果和验证证据投影生成的只读视图。
+对 Corax 编排运行，持久化的 PlanRevision 和 RunEvent 是工作流事实来源。WorkflowGraph 是从计划依赖、实际状态事件、外部执行结果和验证证据投影生成的只读视图。以下关联要求适用于该编排路径：
 
 - UI MUST NOT 仅凭临时网络事件、到达顺序或模型最终文字猜测节点状态和依赖；
 - 事件至少关联 `conversationId`、`planRevisionId`、`runId`、`stepId`、`eventId`、单调 `seq`、时间和来源 Harness；
@@ -94,6 +105,8 @@ Context 组装失败、预算溢出或来源损坏必须产生可诊断状态。
 - 事件丢失、序号缺口或持久化失败时，流程图必须显示 `incomplete`/`unknown` 并触发恢复，不能显示为完整成功；
 - 模型总结不能取代可验证的事件或工具证据；
 - 重启恢复后必须按持久化事件重建 graph，不能因为 UI 重开而重放执行。
+
+1.0 无编排的原生回合只投影已持久化的可观测事实，用工作区、对话、实例、轮次和有序事件标识关联，不虚构批准、任务依赖或 Agent。每个实例的上下文计量 MUST 区分实测、记录、估算、不可用。预期图不得标记为实际执行；实现时序图或业务流程图 MUST 绑定源码版本和证据来源，区分静态关系、运行证据、模型推断和过期引用。图表确认不构成执行授权。渲染和导出不得运行不可信脚本、加载外部内容或越权读取文件。
 
 0.1 只有单会话和 turn 事件，不得宣称已提供完整实现流程图。完整 graph projection 的版本范围见 [DEVELOPMENT_PLAN.md](../DEVELOPMENT_PLAN.md)。
 
@@ -134,6 +147,14 @@ Runner 的本地桥接必须满足：
 - 0.1 的 command、result、error 与 event 都必须携带协议版本 1。未经解码、版本不匹配、无关联 ID 或过长的命令必须在 dispatch 前拒绝；不能关联的解析错误仅作协议诊断。bootstrap 和 WebSocket 路由不接受查询参数。
 - Codex 进程启动、初始化、认证、协议和运行失败必须通过稳定错误码传递；不得转发认证原文。入站服务端请求不得当作同 ID 的 RPC 响应，0.1 不批准任何工具请求。无法确认的执行结果继续阻止重放。
 - 在 spawn 后、初始化 RPC 前登记进程实际 identity。正常关窗优先通过父子管道 EOF 让 Runner 排空并关闭；重复关闭共享同一结果。进程组 identity 丢失或必须强杀时，即使随后观察到进程已消失，也必须保留清单和脱敏失败记录，不得报告正常退出。
+
+### 0.6.2 桌面 UI 偏好
+
+桌面 UI 可以在 Tauri WebView 的本地存储中保存明确列出的非敏感显示偏好。该存储只允许包含界面语言、输入发送快捷键、时间显示方式、会话列表排序、主题模式、内置配色、对比度、对话宽度、系统默认、跟随界面或已选择的本机字体族名和字号、代码换行、浮层不透明度、推理强度显示、侧栏分区可见性、停止前确认和动效偏好。存储键必须带 Corax 专属命名空间和 schema 版本；读取必须限制字节数、校验版本并逐字段解码有限枚举、布尔值或有步长和上下限的整数。字体字段另按 [0034](../decisions/0034-system-fonts.md) 允许带 local: 前缀的单个受限字体族名，匹配当前系统清单后才可生效；清单、别名、搜索词及字体路径不得持久化。格式无效或版本未知时使用安全默认值，不执行存储内容。
+
+此项数据归类为 `scope=user`、`owner=user_data` 的应用偏好。不得把 Provider/API 密钥、凭据引用、工作区路径、对话内容、History、Memory、命令、模型响应或执行权限写入 UI 偏好存储。写入失败不能阻止当前窗口应用选择；界面必须提示重启后无法保留该更改。恢复外观默认值只能重置外观字段，不能触碰 Provider、History、Memory、工作区数据、其他 WebView 存储或系统凭据。
+
+普通应用卸载和升级保留用户偏好数据。应用内清理只能按准确的 Corax schema key 处理；不得按 origin 下的全量 WebView 存储、目录名或宽泛匹配删除数据。Corax 不得注册宿主插件、启动项、shell hook、协议、额外进程或网络监听来保存这些偏好。
 
 ## 1. 核心不变量
 
@@ -301,6 +322,10 @@ Runner 正常退出只能在以下条件全部成立后标记实例清理成功�
 
 停止 app-server 时，POSIX Runner 必须按启动时记录的 PID、进程组 ID、规范可执行文件路径、启动时间和父进程 identity 发送信号，并等待整个进程组消失；只等待直接子进程退出不够。Windows 的等效进程树监管属于 0.4 桌面交付，必须使用 Job Object 或经验证的等价机制。超时或 identity 无法确认时保留 manifest 和失败状态，不得猜测性地按进程名、端口或旧 PID 清理。Tauri 开发壳可以在限定宽限期后终止本次受管 Runner 进程组，但该回退不能被记录为 app-server 清理成功；退出证据仍须独立检查 manifest、listener 和 app-server 进程组。
 
+### 6.3 · 1.0 实现核验资产
+
+实现快照、用户核验意见和来源摘要属于对应工作区历史事件，按历史备份和保留策略管理；不保存原始源码、私有推理或凭据。用户主动导出的 `report-<uuid>.mmd` 和 `report-<uuid>.svg` 与 JSON 报告同属 `user_data/run_report`，必须先登记独立 `.receipt`，再独占创建，校验摘要。卸载默认保留，明确彻底删除时按原有用户数据资产核验规则处理，归属或内容未知不删。渲染器只使用有界结构和本地文本；不得执行用户代码、加载远程资源或根据模型输出打开文件。手动分析仅在用户选定文件范围内；自动分析仅使用已验证的产物，读取时重新核对版本和工作区。未验证分支不可标成通过。
+
 ## 7. 平台资产清理
 
 ### macOS
@@ -332,6 +357,12 @@ Corax 只能删除自己追加的精确路径、精确变量或带边界标记�
 - Codex 的登录 token、全局配置和历史状态默认保留；删除 Codex 资产不属于 Corax 卸载；
 - 凭据删除失败、远端撤销不可达或状态未知时，卸载结果必须为 `PARTIAL` 或 `pending_revocation`，不能报告 `CLEAN`；
 - 备份是独立资产，除非用户明确选择销毁，不得随卸载自动删除。
+
+### 8.1 用户配置的模型提供方
+
+用户主动添加的 Provider 只可由 Runner 使用。设置命令通过已有受鉴权桥传递 Key；禁止在日志、回传、历史、配置库、报告、URL、命令行、Web 存储中保存 Key。凭据仅写入 macOS Keychain 或 Windows Credential Manager 的 Corax 专属服务；身份绑定配置库位置、连接 UUID 和规范化地址。新增前持久化意图并拒绝覆盖未知凭据；读回核验，移除或更新前记录清理意图，删除后核验。失败须保留待清理记录并提供重试，不能明文回退。卸载时保留用户配置，彻底清理必须按登记身份逐项移除本地凭据，不撤销提供方账户或外部 Key。凭据库不可用或身份不明则保留并报告。Provider 目录和角色是独立用户配置，不进入历史备份。
+
+仅允许用户指定的 HTTPS 地址（本机环回也可 HTTP），不得自动跟随重定向。变更目的地址不得携带旧 Key。模型目录、Plan 和 Exec 结果均须有界解码；执行模型更换、连接替换须重新审批。用户选择 API Plan 表示允许向该服务发送规划上下文和验收证据，不授权工具或工作区写权限。
 
 ## 9. Workspace 修改
 

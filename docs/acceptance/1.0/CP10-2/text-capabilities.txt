@@ -1,0 +1,18 @@
+2026-12-24 · 00-A、02-A/C/D、08-B · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 开发工作树 / v1 / SQLite v3
+node --import tsx --test apps/desktop-ui/test/{composer-agent,handoff-decision}.test.ts apps/runner/test/{provider-handoff,native-command-routing}.test.ts   9/9 无跳过
+同名其他连接、同连接移除模型或目录尚未返回：不允许改发其他主 Agent，本地面板命令可用。原生能力缺失、纯文本 /plan、/review、/compact、/skill 阻止；引文当普通文本。另测交接撤回、迟到回执和断线。
+npm run typecheck:desktop-ui 与本次产品代码、窗口脚本定向 eslint 通过。
+npm run desktop:smoke -- --history   passed，exit=0 gone/portsClosed/removed=true
+真实调试 WebView；受管模拟原生端 0.177.4、内存文本提供方与偏好，无真实账户和外部请求。导入后用恢复模型发送一轮原生 Plan。在另一份已有 /plan 草稿上选择文本 Agent；中英文均核对权限菜单/标题/Escape、读屏名称、锁定模型、无原生推理档位、原生模式不可发送。移除前缀后保留正文；尝试本地技能被阻止；切回后恢复 Codex 入口。此段交接请求 0、累计仍 1 次发送、提案 0。随后取消、离线、重试和切回合计 4 次交接预览、累计 4 次发送，左侧一组。无新增工作区或工具权限。真实第二工具运行时、持久原生账户和读屏软件走查未验证。
+
+d18bc4113a8f63a829add002af876e728b960becd1d5dadc66aff11ae81d16f8  apps/desktop-ui/src/app/use-conversation.ts
+68647e18d4dcfde366ed0aedbf07b00f6672990a4bbb1d4cd98251b790fcf6fd  apps/desktop-ui/src/components/ConversationView.tsx
+b2fc3eb0c9f9824389980f21d1844b92e06f7062d20bb06aefdd5885d832f2c6  apps/desktop-ui/src/components/StopButton.tsx
+35230d262cc7b2d9ef3330ee4f11656d04b76675ca4c04b7f468c73b0ea13df5  apps/desktop-ui/src/features/workbench/MainAgent.tsx
+51c5729d8b1671220073fa5f98fe97da62270986fce0aa87244429e855fe1898  apps/desktop-ui/src/features/workbench/ComposerPermissions.tsx
+a4d7e170cc3d52504103627a67a808a4d0f5b104e715df6f309f6a5382bb685a  apps/desktop-ui/src/features/workbench/composer-agent.ts
+93e91e1967adef860428945aa5185c42b299236296aa34697c6d363af62cd7c0  apps/desktop-ui/src/features/workbench/strings.ts
+1a8ef8bd6d046422604460857545da1ac39fab39d057347fc7a3052a6dd85c5d  apps/desktop-ui/test/composer-agent.test.ts
+709e7af295ab84165efc15dfdbfadf27936075b1964dffc18165ae36fdaf9626  scripts/native-history-window.js
+b811914d183149e120dbae80d1fdb2987190f2cf76c3708e05cf4a18a8de23f9  apps/runner/src/server/turn-admission.ts
+05ed9138671873fbc6aa1f7f3487174627a8e1f3d83a3cc4b40a186dcd032cea  packages/protocol/src/agent-routing.ts

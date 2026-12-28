@@ -1,0 +1,20 @@
+2026-12-24 · 03-A/B、04-A、08-A～D · macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+构建前 git diff --shortstat：107 文件，9329 增、4372 删；未跟踪 543 文件。不是干净发行候选。参考 ../CP10-3/planning-budget.txt（规划预算、隔离异常与审批前拦截）。
+
+npm run quality:check 初次因探针收尾的两处 preserve-caught-error 停止；定向 Runner 类型检查发现替身的事件端口与实例字段不完整。修正后定向检查通过，下一次全量的格式检查提示 matrix-native.ts，格式化后全量退出 0。629/629，失败、取消、跳过、待办均 0，35.934278 秒。ESLint、Prettier、Rust 格式、两套 TypeScript、桌面构建、敏感扫描、依赖审计均过，0 漏洞。主包 559.80 kB / gzip 176.30 kB，保留大于 500 kB 的提示。
+npm run rust:check 退出 0，cargo check --offline。
+npm run codex:smoke -- --workspace . 退出 0。真实临时线程同组双轮，stdio，deltaCounts=[6,6]，streamedTextValidated=true，stderr=empty。
+npm run desktop:smoke -- --continuity 退出 0。真实调试窗口、隔离替身，同组两轮及重开，320 → 768 → 1440 两组完成，gone/portsClosed/removed=true。
+npm run tauri:build 退出 0，macOS Corax.app，132792 KiB。codesign --verify --deep --strict --verbose=2 通过，Signature=adhoc，TeamIdentifier=not set，不是分发签名或公证。
+npm run desktop:runtime -- --lifecycle 退出 0。两项目四次启动，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。
+npm run desktop:runtime 同包另跑一次，退出 0。真实临时 Codex 和包内 Runner，turns=5。受审两步方案在隔离甲项目新建一个 greeting.txt 并作独立本地摘要校验，乙项目为空；角色、目标、依赖和零重试在批准前检查，重复启动遭拒。extensions、memoryReuse、planReview、execution、checksum、backup、isolatedRestore、replayMatchesSnapshot、plannerAssessment、workspaceIsolation、crashRecovery、unknownRetained、shutdown 均 true。重开工作流和评估逐项与快照相符。该项由测试客户端审阅，不是原生工具批准、人工点击或完整 F2 同窗确认。
+
+未通过的发行条件包括：真实专用数据域冷恢复和官方客户端互通、原生改已有文件与审批、第二种真实工具运行时、03-A 受审新建实机九格（旧批 fail，未重跑）、实机多实例干预、完整 F2 同窗与独立人工核图、Windows 和双平台分发签名、安装升级回退卸载。未作 1.0 发布结论。
+
+SHA-256：
+1a2818be049c0ac67b633fff4e5f1190c7939980dff5dc2742e7b91db2f740e4  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+97e04745e0a1f0c05d501dea46b691ec1bca4ecc303163ae354e966fb6afdd55  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+e66cc1757fd55e3281fcc2d63371bed9cea559c9a6ea119fa71d08c80e601a5a  apps/desktop-ui/dist/assets/index-CSIbCYeB.js
+673bef655186a45d4a242e818e7fd987636b888c8df921ae6b8d47501a1232cb  apps/desktop-ui/dist/assets/index-bZcV0vcI.css
+701f2c8eb51e8e21c0dfa5273ff58b30539dfc7b1b2cadaa092d315a313624da  docs/acceptance/1.0/CP10-3/planning-budget.txt
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts

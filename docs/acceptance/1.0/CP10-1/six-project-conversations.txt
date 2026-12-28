@@ -1,0 +1,31 @@
+2026-12-26 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0 / v1 / SQLite v3
+0069 · 01-A/C/F、02-C、05-C、08-A/B · npm run desktop:smoke -- --projects
+同一 macOS 调试主窗口，固定受管项目 A、B，三代真实 Runner，原生端为隔离替身。通过新建和发送产生记录，不预写库。未用真实选目录器或真实模型，非完整 F1、Windows 或发行验证。
+
+首轮命令退出 1，窗口 39309 报 timeout_reply_11011111001_1_1。应用退出码 0，gone=false、portsClosed=true、removed=true，进程回收未判通过。旁组替身原先只接受裸问题，实际新组也带项目参考头。修正为精确比对固定参考头、workspace 值、Current user request: 和本次问题；仍拒绝任何夹带的历史，未加时或变更产品。
+复验命令退出 0，窗口 39996，Runner 40026 → 40049 → 40070。ready → first → second → restart → CORAX_PROJECT_RETURN_START → passed。业务 RPC 15/2/2，逐个与独立回执匹配，thread/list、thread/read、thread/resume 尝试均为零。退出 gone、portsClosed、removed 均 true；保留两项目和两库。
+
+1. A 在发送旁选择 fixture，首组记录标记、流式停止、补约束，留下未发草稿。主动新建五次并分别发送。五组时无更多，六组时只列最近五组；展开倒序六组无重复，选中最早一组。B 只有自己的一轮，未继承 A 的选择、展开或草稿。
+2. 返回 A 时首屏 limit=5 不含原组，按记忆的本地编号打开，折叠五行中第 5 行为原组。新建退出选择未发不建组，展开按原游标 limit=20 仅补一组。再次打开第六条、收起仍选中，两次核对原组回放和草稿。选 fixture-next 时零派发，手动追问才启动新载体，收到原组三轮公开上下文（含中断部分、标记和约束），无旁组、B 或未发草稿。原组原逻辑线程置顶，第四轮只发送一次。核对旧、新 reviewer 的父轮、读数及侧栏过滤。
+3. 退出后 SQLite 只读 quick_check 和分组核对通过。A 六组九轮（8 完成、1 中断）、七个临时载体、69 事件，其中 6 个 agent.observed；原组四轮两载体，旁组各一轮一载体。B 一组一轮一载体、7 事件。两库零交叉、零审批。
+保留的 workspace：dev-window-probe-99dd1f6a-c8cc-47b1-8cf8-da8b26de7003、dev-window-probe-3a502c67-8b77-48a3-9cb8-9854289621bc。
+
+node --import tsx --test apps/runner/test/{f2-payment,project-window,local-close}.test.ts：13/13，零跳过。npm run typecheck:desktop-ui 退出 0。
+npm run quality:check 退出 0：lint、格式、1042/1042（零跳过，含两项 F2 与逐请求回执守卫）、两端类型、UI 生产构建和敏感扫描通过，audit 0 漏洞。保留 Vite 大块提示。两份记录引用同一次定向与全仓结果，不累加。仅改测试、调试探针和文档，未重跑 0068 的真实模型或打包验证。
+
+SHA-256（本次快照，/tmp 为当次本机日志）：
+88596b3b3bcb49104c0ee1aa6ca7b28e977dff5db885646f647594b2aa9a7c55  /tmp/corax-0074-projects.log
+f9595d6fe7cfcb81c5a4f774ae221cea868738e5882b8629ab6fad5be4817ec7  /tmp/corax-0074-projects-context.log
+02d757015b30f415c1bd858f18973f032c7f5a66554a94120bd302c8d9a1389e  docs/decisions/0069-project-history-walkthrough.md
+d5d974a1da07a883e3a35dcbd6e7a816f10dfbf4398220876a5ece8696589c1f  apps/desktop-ui/test/project-history-window.ts
+4b3e67f8e5f14cf6ad34f723249d26f68ff8bfb044c6f11646577ae560648e4d  apps/desktop-ui/test/project-monitor-window.ts
+057c9280661eee52a65bb2804ac85365230d8189a25ac19a42f4e8e810a892d1  scripts/projects-window.js
+78e811e0e444e90fae889d477dbeab8fcd4e07da91ad9b041f62653fe33fafb0  scripts/fixtures/project-adapter.mjs
+7eba8185492084446945d196942a139b2bdd8a684252344fbc0f89f0b4df18b2  scripts/fixtures/project-probe.ts
+7a556c39d71638398467b3b1baf4feaddeb2b758f3b1b6d55b16537bf831eb35  scripts/fixtures/project-window.ts
+c28833bb820c19ff3a43e6d2c372057d8011a1a7939b010d85301cf7e20dfb3c  scripts/desktop-smoke.ts
+46d8684de567c894b8d6c907c78853716f7797def40e4bcb94e4d7b61639128d  apps/runner/test/project-window.test.ts
+8505c7174f046fc3c6390cc294338ced5c53b6413074e157500a89c26d189311  apps/runner/test/local-close.test.ts
+a574f6e8cf35686a7298d4e8b04cc4d36b6ba92a7d7e49992f40201e6092856c  /tmp/corax-0074-targeted.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0074-types.log
+47a3c207d3cacdb16918eadfb6995f20ae2da6ad0ffe5ff7880efe825b944441  /tmp/corax-0074-quality.log

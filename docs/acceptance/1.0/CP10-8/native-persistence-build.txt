@@ -1,0 +1,18 @@
+2026-12-24 · macOS arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+00-A、01-C/D/F、08-A～D · Codex 线程保存方式开发包。构建前 git diff --shortstat：109 files changed, 9794 insertions(+), 4521 deletions(-)，另有 604 个未跟踪文件。未冻结正式候选。
+
+npm run quality:check → exit 0，715/715，失败、取消、跳过和待办均 0，39.344455666 秒。已核对三条新增保存方式测试、旧库重建和两条真实进程树退出用例实际执行。ESLint、Prettier、Rust 格式、两套 TypeScript、构建、敏感扫描（837）与依赖审计通过，0 漏洞。npm run rust:check → exit 0。定向 33/33、历史及续聊窗口见 ../CP10-1/native-persistence.txt。
+dist/assets/index-HtUvGd-D.css   62.84 kB │ gzip: 13.13 kB
+dist/assets/index-DSFf7TQZ.js   575.63 kB │ gzip: 180.95 kB。仍提示单块超过 500 kB。
+npm run tauri:build → exit 0。Corax.app 132800 KiB，codesign --verify --deep --strict --verbose=2 通过。Signature=adhoc、TeamIdentifier=not set，非发行签名与公证。
+npm run desktop:runtime -- --lifecycle → exit 0。{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+08-A 未通过。此前源码首轮 httpConnectionFailed，此前包内首轮失败原因未明，本次未重发真实请求。跨会话记忆、专用原生域和官方客户端、原生写入审批、第二工具运行时、受审新建九格、多实例干预、F2 同窗人工走查、Windows 和双平台发行验证仍缺。
+
+SHA-256：
+2dc759e1f624659bccb762257874a43e0ae3cdb320b5a50a90cdb67f4b04ac94  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+4a4db1f4437900c53b5b7c725627d2995f4b645fb9781512eea6bc177887c343  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css
+59bd82114e6187e739752ced341cefb9993e4a0979e09651d4218672e9a696db  apps/desktop-ui/dist/assets/index-DSFf7TQZ.js
+ef4103ee28cac2dda99e0662211de679d022078327c48006609eb9effb0edda5  scripts/desktop-runtime.ts
+6ae9ec26b0aa09c74fcd53d366fa5462cee2a761508b0ab9e812a5c837ed6c91  docs/acceptance/1.0/CP10-1/native-persistence.txt
+379f6c6f655ae42c26abdf21ffc95ea452255fe64d132835b82a9e58083de495  docs/acceptance/1.0/CP10-8/attempt-feedback-build.txt

@@ -1,0 +1,33 @@
+2026-12-24 · 03-A · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 / sunhub/gpt-6.3-astra · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+真实临时原生线程与本机 WS、Runner、SQLite。每格新建受管空目录及进程，并行 1，报告手动。每格：普通请求、编排请求（规划 + 单步执行）。普通请求一轮，不产生计划、运行或图。手动模式含普通触发词但须用显式指令才编排；建议和自动用同一自然语言触发。无 @ 或执行者参数，规划输入提供固定的、预填执行角色的只读单步提案。不能据此判断开放式自主分工质量。
+首版 SHA-256 3fdb77913006d6c7f156e7e613b2bc7eed055f4c0138995a8e00e7b32b77a3e7（脚本）；受管夹具见末尾。
+node --import tsx scripts/codex-policy-matrix.ts auto/coordinate
+node --import tsx scripts/codex-policy-matrix.ts manual/coordinate manual/adaptive manual/selfFirst suggest/coordinate suggest/adaptive suggest/selfFirst auto/adaptive auto/selfFirst
+以上两次退出 0。依实际执行顺序，每格普通轮和规划轮均为主线程。codex 表示同一受管进程内的独立线程，main 表示复用主线程；local_user 为测试客户端发出 Corax 审阅，不是原生审批。自动仅适用于无文件的受限独立分析。
+组合                    批准来源       执行者    原生轮次    提交与回放事件   文件
+ auto/coordinate        policy_auto    codex      3             65          0
+ manual/coordinate      local_user     codex      3             51          0
+ manual/adaptive        local_user     main       3             56          0
+ manual/selfFirst       local_user     main       3             55          0
+ suggest/coordinate     local_user     codex      3             50          0
+ suggest/adaptive       local_user     main       3             52          0
+ suggest/selfFirst      local_user     main       3             54          0
+ auto/adaptive          policy_auto    codex      3             52          0
+ auto/selfFirst         local_user     main       3             54          0
+首轮九格、18 场景、27 原生轮次、489 事件。每格只有一个组、一个修订和一个完成图；手审格未批准时尝试启动得到 run_refused；每格批准后 5 个有序运行事实，单次绑定与原生起止身份一致，回放逐项一致。未收到工具动作或原生审批，工作区检查点均为空，所有受管清理通过。无写入者；未监控任意瞬时文件系统活动。另见 policy.txt、executor-choice.txt 和 CP10-8/workbench-verification.txt 对模拟模型文件代理及批准后单文件的独立记录。
+复验：将前两轮模型和手动审批放行检查提前到发送前，保留完整固定草案、角色和作用域校验。
+node --import tsx scripts/codex-policy-matrix.ts suggest/coordinate auto/selfFirst
+中间版（按阶段标签变更回推，非当场采集）546320d8f6213956b25c08c475e3de9fa5821e959d9bcb454c9537d7a81ae840。第一格通过，local_user、codex、3 轮、56 事件、0 文件；第二格退出 1，阶段 revision。不得倒推具体字段。
+node --import tsx scripts/codex-policy-matrix.ts auto/selfFirst
+细分阶段版 a62bd7462427d2bbc3bc8d0cce7fe970657c472cba77c7c46d6f78f0ae393887。退出 1，revision_draft，未记录字段差异。
+同一命令，白名单诊断版见末尾。退出 1，revision_draft，摘要不同、风险 1 条、步骤 1 条；差异字段 title、description、acceptanceCriteria、retryPolicy。未发送审阅或执行请求。三次复验均在首个失败处停止，清理通过。无自动重启或放宽断言。
+判定：fail（固定样本复验）。实测模型不能稳定原样返回样本；并未由此证明分工策略错误。首轮不能代替新版复验，也未验证原生写入、跨运行时、真实工具委派或完整 F2。没有放行原生审批、读写个人历史或记录正文。
+
+2026-12-26 本地复核：`node --import tsx --test apps/runner/test/matrix-diagnostics.test.ts` 5/5 通过。该测试覆盖安全诊断、等待回执、原生故障分类、拒绝不匹配草案和 carrier 模型门禁，不包含旧实机输入，也没有重放或解释上述 `revision_draft` 失败。旧输入原文未保存在当前夹具中，因此旧输入失败继续保留，03-A 不提升为通过。
+
+SHA-256（诊断版及关联源文件）：
+be98b11f6c41cb3eee3d5b54d4afc63589e19d071a71270158c0dcbb59c1600f  scripts/codex-policy-matrix.ts
+70f3d874918cbeee4ea245984523c0ac42fb90a80ad8916096c36579d89904ef  scripts/fixtures/delegation-runner.ts
+68162a31aa9214c8835740e03b0c341a52b4079d786ef96596c4f30bd0332667  apps/runner/test/orchestration-policy.test.ts
+5257c8ece9ad507e537a71224922ffb7b317290611a71111713b427bbd0f303c  apps/runner/src/orchestration/policy.ts
+f68b3e92ca58e3cb2755d961d4287c2f6e599efb1495888b43b5c4d013d664c9  apps/runner/src/orchestration/planner.ts

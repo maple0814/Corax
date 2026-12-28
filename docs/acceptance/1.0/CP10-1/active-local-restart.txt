@@ -1,0 +1,29 @@
+2026-12-26 · 0065 · CP10-0/1/2/8 · macOS 27.0.1 arm64，Node 24.14.1，a505f55 + 未冻结工作树，0.9.0
+
+仅新增验收脚本与测试。真实的三个 Runner 进程、回环 WebSocket、独立 SQLite 和两个固定离线 stdio 替身。模型名为夹具标签，不访问实际模型、个人工作区或原生历史。与 0033 的真实 Codex 零轮握手分开，不运行已停止的真实矩阵。
+
+node --import tsx --test --test-name-pattern='active Corax turn' apps/runner/test/native-restart-probe.test.ts
+首次及脱敏定位 exit 1：seed-history，首轮命令未携带固定目录需要的 medium 档位；补齐后 exit 1：测试漏算真实的 turn.starting。按既有协议增加启动前事件断言后 exit 0，6 → 14 条事件，合成回答为 continued。失败项目、清单与日志保留；三次分阶段 typecheck:runner 均通过。
+
+node --import tsx --test apps/runner/test/{native-restart-probe,local-unconfirmed-history,local-cold-processes,runner-owner-recovery,runner-native-lifecycle,local-cold-probe,local-cold-observer,public-history-window}.test.ts
+增加打开期禁止业务 RPC、IPC 边界和四条回执核对后 37/37。再逐字比对交接内容并补入两个中断点，39/39，失败、跳过、取消和待定均为零。最终合成回答回显收到的固定公开历史，流式片段多一条，6 → 15 条事件。事件数只作观测，核验按实际回放内容、身份和顺序进行。
+
+00-B、01-D：首轮只有 turn.starting、turn.started 和流式部分回答，无终态。登记暂停意图并核实身份后 SIGSTOP 原生替身、原 Runner 自发 SIGKILL。端口关闭且崩溃清单仍在；旧 PID 和组尚在，第二 Runner 在候选启动前拒绝 persistence_native_process_active，owner、组、线程、轮次、事件、绑定和回执逐项不变。核对原组长、恢复原组并等 PID 与组消失后，第三个 Runner 才可接管。
+
+01-B/C、02-C：接管时原组、线程、首轮均由 running 转 interrupted，第一代绑定 detached；原事件不变，仅新增一条 session.status(interrupted,runner_restart)。两次本地打开和旧消息回执查询均命中原轮，改相同编号的正文得 request_id_conflict，历史及在线事件未增加。父子进程确认前禁止业务 RPC；每个成功开服的 Runner 只允许两项握手及显式发送后的 model/list、thread/start、turn/start 各一次，原生历史 RPC 零次。实际观察两个 turn/start。B 收到同组原提问和标注 [unfinished response] 的已落库部分回答，逐字核对。重查新回执没有再发。最终一组一逻辑线程，两代不同临时只读载体、两轮（interrupted、completed），两条载体及两条发送回执与实际编号匹配。
+
+08-C：首轮放行前触发 SIGINT 监听器，续轮放行确认后触发 SIGTERM 监听器，分别只保留零轮和一轮；核对监听器恢复、进程组消失、已启动端口关闭及历史保留。属于离线监听器注入，不是向真实客户端投递中断。正常路径两个 owner 已退出，恢复实例短期目录消失，崩溃清单和工作区历史保留。不能推断真实模型活动异常、自然 EOF、包内任务或 Windows 行为。
+
+08-A：npm run quality:check exit 0，1030/1030，失败、跳过、取消、待定均为零。lint、格式、两端类型、Vite、敏感扫描 1189 文件、npm audit 零漏洞通过；主块 910.63 kB，gzip 297.11 kB，保留体积提醒。仅验收增量，未重发真实模型请求或重打包；此前开发包见 ../CP10-8/routing-replay-build.txt。未冻结候选，双平台发行门禁未通过。
+
+SHA-256：
+4c316a1dd978bffa560e718e876df8cfbe72de491200a42cb53850994076e5ab  /tmp/corax-0070-active.log
+1c47cb6e81f9969ff71c05fe57345c48f261981f53ce43722ca66082d922fcf7  /tmp/corax-0070-diagnostic.log
+5098674678b10e6585162f1cb3995a7a711c9d58204da806c8c1104adc5b733f  /tmp/corax-0070-types.log
+79da8c7b8a598f80ed348a2f1fb28b97c9ac7204b0ae0e3c3bc09c1c79c2def8  /tmp/corax-0070-active-2.log
+36b5eb05de78d8f34c9ba816d59c233b0af4db5f36d08ffbba3ce4cd3c814742  /tmp/corax-0070-active-3.log
+5098674678b10e6585162f1cb3995a7a711c9d58204da806c8c1104adc5b733f  /tmp/corax-0070-types-2.log
+222406666ff563f7c70d07d36b7434deb673ff5376cf1a2b8dd1356e3608ebc2  /tmp/corax-0070-focused.log
+5098674678b10e6585162f1cb3995a7a711c9d58204da806c8c1104adc5b733f  /tmp/corax-0070-types-3.log
+4bb1e693a74f442c069e0ee24d4dfe085667d1d0805b2d60b4285333837c7dff  /tmp/corax-0070-focused-2.log
+2769bf0c78de61027f20723af7ce7a274dfd4dbe993cfc44be1e40170b157e02  /tmp/corax-0070-quality.log

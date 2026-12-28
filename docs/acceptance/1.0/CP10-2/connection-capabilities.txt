@@ -1,0 +1,18 @@
+2026-12-24 · 00-A、02-A/C/D、08-B · macOS 27.0.1 arm64 · Node 24.14.1 · a505f55 + 未提交工作台改动 / 0.9.0 / v1 / SQLite v3
+node --import tsx --test apps/desktop-ui/test/{native-capabilities,composer-agent,handoff-decision}.test.ts apps/runner/test/native-command-routing.test.ts  12/12
+npm run typecheck、git diff --check  通过。
+模拟 Codex 0.177.4，固定受管夹具与真实 macOS 调试窗口，无真实提供方调用。不增加权限、原生持久化或模型派发。纯函数覆盖空能力、错误运行时、握手缺失、版本冲突、非法组合、重复能力及双语标签。
+npm run desktop:smoke -- --continuity  通过。临时线程的只读菜单显示拒绝或取消、通知类能力，不显示历史支持。断开时隐藏旧版资料和原生 Plan，重连后恢复。Esc 关闭并将焦点还给按钮。后台完成、无效游标、流式中断和原组三轮均通过。
+npm run desktop:smoke -- --history  通过，exit=0 gone/portsClosed/removed=true。模拟持久历史和内存文本端。用恢复模型发送原生 Plan；文本主 Agent 中英文菜单均不沿用 Codex 能力。相同草稿切回检查英文原生菜单的版本、导入、尝试恢复、审批限制，再切文本时无残留。能力核对段累计发送 1、交接预览 0、提案 0；后续取消、离线、再次确认及切回后累计 4 次预览、4 次发送，原组保留。
+不证明专用账户恢复、原生扩展、写入或第二真实工具运行时。关联 text-capabilities.txt、native-plan.txt。
+
+5621773d0ee2d803d8cddae8ef7c1871cef82576a4ba556088e04774f58bb273  apps/desktop-ui/src/app/App.tsx
+31343a80a44520a7181ebf70a497a3d4bade719032211154aef1ea649fd372e8  apps/desktop-ui/src/app/use-conversation.ts
+46172f5c7c849bafe60877fe5c1fa4b4268bc692537a9fde37e3bf294a4e7dca  apps/desktop-ui/src/components/ConversationView.tsx
+d0a0e065f4d238d5d136753730e91f4fd899b70992ec1cb33b160b9cf16df635  apps/desktop-ui/src/features/workbench/ComposerPermissions.tsx
+24bd984b491b9ee920929f8446fd300f065782cc0cf30a939bf588107b893c0f  apps/desktop-ui/src/features/workbench/native-capabilities.ts
+582abce0e1e58926ed4a80483e12153fa41a76f2ab793ef01399c2cca4841569  apps/desktop-ui/src/features/workbench/strings.ts
+397db136751cd1697ede2eb9dfd8429e687c15dcfd856970d632c4d038d30b15  apps/desktop-ui/src/features/workbench/workbench.css
+80dd5282780ac5e8c4c0998924d036f7fa81484db113f7268657339fdf049572  apps/desktop-ui/test/native-capabilities.test.ts
+fbe95339664a4777274be13ab00c802e2b6856d35ba9f8ab9f81519d7c24277b  scripts/continuity-window.js
+84d6f9570d64102cc2961f859888a991707c772c7ae75fd9f0d8b9e4cf3ff308  scripts/native-history-window.js

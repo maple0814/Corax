@@ -263,7 +263,7 @@ test("session.started records only the selected workspace and current conversati
   }
 });
 
-test("approval responses are bound to the active thread, turn, and item", async () => {
+test("one-time accept ignores an unapplied native policy amendment", async () => {
   const fixture = await openFixture();
   try {
     const session = await sendCommand(fixture, "approval-session", {
@@ -302,7 +302,7 @@ test("approval responses are bound to the active thread, turn, and item", async 
       approvalEvent.event as { payload: Record<string, unknown> }
     ).payload;
     assert.equal(approval.kind, "command");
-    assert.equal(approval.canAccept, false);
+    assert.equal(approval.canAccept, true);
     assert.equal(
       approval.command,
       "printf CORAX_APPROVAL_PROBE > corax-approval-probe.txt",
@@ -322,33 +322,21 @@ test("approval responses are bound to the active thread, turn, and item", async 
       approvalId: approval.approvalId as string,
       decision: "accept",
     });
-    assert.equal(response.error?.code, "approval_scope_not_supported");
-    assert.equal(fixture.codex.serverResponses.length, 0);
-    assert.equal(
-      (
-        await sendCommand(fixture, "decline", {
-          type: "approval.respond",
-          sessionId: session.sessionId!,
-          approvalId: approval.approvalId as string,
-          decision: "decline",
-        })
-      ).ok,
-      true,
-    );
+    assert.equal(response.ok, true);
     assert.deepEqual(fixture.codex.serverResponses, [
-      { id: 41, result: { decision: "decline" } },
+      { id: 41, result: { decision: "accept" } },
     ]);
     const resolved = await resolvedPromise;
     assert.equal(
       (resolved.event as { payload: Record<string, unknown> }).payload.decision,
-      "decline",
+      "accept",
     );
 
     const replay = await sendCommand(fixture, "approval-second-decision", {
       type: "approval.respond",
       sessionId: session.sessionId!,
       approvalId: approval.approvalId as string,
-      decision: "decline",
+      decision: "accept",
     });
     assert.equal(replay.error?.code, "approval_already_resolved");
     assert.equal(fixture.codex.serverResponses.length, 1);
@@ -473,7 +461,9 @@ test("approvals outside the active turn and unsupported roots fail closed", asyn
 });
 
 test("manifest failure during shutdown retains the instance for recovery", async () => {
-  const root = mkdtempSync(join(tmpdir(), "corax-shutdown-manifest-test-"));
+  const root = realpathSync(
+    mkdtempSync(join(tmpdir(), "corax-shutdown-manifest-test-")),
+  );
   const workspace = join(root, "workspace");
   mkdirSync(workspace);
   const instance = createDevInstance({
@@ -523,7 +513,7 @@ test("Runner shutdown reports an app-server that did not stop and retains its ma
 });
 
 test("listener manifest update failure closes the bound listener and stops Codex", async () => {
-  const root = mkdtempSync(join(tmpdir(), "corax-startup-test-"));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "corax-startup-test-")));
   const workspace = join(root, "workspace");
   mkdirSync(workspace);
   const instance = createDevInstance({
@@ -565,7 +555,9 @@ test("listener manifest update failure closes the bound listener and stops Codex
 });
 
 test("Codex process manifest update failure stops Codex before returning startup error", async () => {
-  const root = mkdtempSync(join(tmpdir(), "corax-process-manifest-test-"));
+  const root = realpathSync(
+    mkdtempSync(join(tmpdir(), "corax-process-manifest-test-")),
+  );
   const workspace = join(root, "workspace");
   mkdirSync(workspace);
   const instance = createDevInstance({
@@ -600,7 +592,9 @@ test("Codex process manifest update failure stops Codex before returning startup
 });
 
 test("failed cleanup retains the manifest when Codex cannot stop", async () => {
-  const root = mkdtempSync(join(tmpdir(), "corax-stop-failure-test-"));
+  const root = realpathSync(
+    mkdtempSync(join(tmpdir(), "corax-stop-failure-test-")),
+  );
   const workspace = join(root, "workspace");
   mkdirSync(workspace);
   const instance = createDevInstance({
@@ -632,7 +626,9 @@ test("listener bind failure stops the started Codex process and removes this ins
   );
   const address = occupied.address();
   assert.ok(address && typeof address !== "string");
-  const root = mkdtempSync(join(tmpdir(), "corax-bind-failure-test-"));
+  const root = realpathSync(
+    mkdtempSync(join(tmpdir(), "corax-bind-failure-test-")),
+  );
   const workspace = join(root, "workspace");
   mkdirSync(workspace);
   const instance = createDevInstance({

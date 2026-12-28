@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import type { CoraxEvent } from "@corax/protocol";
+import { MAX_REPLAY_BYTES, type CoraxEvent } from "@corax/protocol";
 import { SqliteStore } from "../src/persistence/sqlite-store.js";
 
 function idleSession(
@@ -104,6 +104,36 @@ test("SQLite persistence uses migrations, WAL-compatible history, and idempotent
     assert.equal(reopened.listEvents("session-1", 1).events.length, 0);
     reopened.close();
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a durable user message moves a session to the front before turn/start", () => {
+  const root = mkdtempSync(join(tmpdir(), "corax-message-order-test-"));
+  const store = new SqliteStore(join(root, "data", "history.sqlite"));
+  try {
+    store.saveSession({
+      ...idleSession(root, "message-order", "message-thread"),
+      createdAt: "2026-12-26T01:00:00.000Z",
+      updatedAt: "2026-12-26T01:00:00.000Z",
+    });
+    store.appendEvent({
+      version: 1,
+      eventId: "message-order-event",
+      seq: 1,
+      type: "message.created",
+      sessionId: "message-order",
+      threadId: "message-thread",
+      occurredAt: "2026-12-26T01:01:00.000Z",
+      payload: { messageId: "message-1", role: "user", text: "send now" },
+    });
+    const row = store
+      .listSessions(root)
+      .find((item) => item.id === "message-order");
+    assert.equal(row?.updatedAt, "2026-12-26T01:01:00.000Z");
+    assert.equal(row?.status, "idle");
+  } finally {
+    store.close();
     rmSync(root, { recursive: true, force: true });
   }
 });
@@ -260,6 +290,56 @@ test("event replay is bounded and exposes an exact continuation sequence", () =>
     assert.equal(second.hasMore, false);
     store.close();
   } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("UTF-8 byte budget splits replay before the event count limit without losing a delta", () => {
+  const root = mkdtempSync(join(tmpdir(), "corax-replay-utf8-"));
+  const store = new SqliteStore(join(root, "history.sqlite"));
+  try {
+    const session = idleSession(root);
+    store.saveSession(session);
+    store.saveTurn({
+      sessionId: session.id,
+      threadId: session.threadId,
+      turnId: "turn-1",
+      status: "running",
+      startedAt: session.createdAt,
+    });
+    const source = Array.from({ length: 95 }, (_, i) =>
+      event(session.id, i + 1, session.threadId, "message.delta", {
+        delta: `${i + 1}：${"中".repeat(4000)}。`,
+      }),
+    );
+    for (const item of source) store.appendEvent(item);
+    const bytes = (events: CoraxEvent[]) =>
+      Buffer.byteLength(JSON.stringify(events));
+    assert.equal(MAX_REPLAY_BYTES, 512 * 1024);
+    let cursor = 0;
+    let pages = 0;
+    while (cursor < source.length) {
+      const result = store.listEvents(session.id, cursor);
+      assert.deepEqual(store.listEvents(session.id, cursor), result);
+      const { events, hasMore } = result;
+      assert.ok(events.length && bytes(events) <= MAX_REPLAY_BYTES);
+      for (const row of events) {
+        assert.equal(row.previousSessionSeq, cursor);
+        assert.equal(row.seq, cursor + 1);
+        assert.equal(row.eventId, source[cursor]!.eventId);
+        assert.deepEqual(row.payload, source[cursor]!.payload);
+        cursor = row.seq;
+      }
+      assert.equal(hasMore, cursor < source.length);
+      if (hasMore) {
+        const next = { ...source[cursor]!, previousSessionSeq: cursor };
+        assert.ok(bytes([...events, next]) > MAX_REPLAY_BYTES);
+      }
+      pages++;
+    }
+    assert.equal(pages, 3);
+  } finally {
+    store.close();
     rmSync(root, { recursive: true, force: true });
   }
 });

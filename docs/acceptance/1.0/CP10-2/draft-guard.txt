@@ -1,0 +1,14 @@
+2026-12-24 · 01-A、02-C、08-B · macOS 27.0.1 arm64，Node 24.14.1，Corax 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3，调试窗口，原生替身 0.177.4，内存文本提供方
+范围：0025 同组草稿与迟到交接。已有未发送正文时快捷提问不应抢发或清空。等待主 Agent 交接时编辑，旧异步预览和确认应作废，显式重提才可发送。没有新授权、额外项目持久化或外部服务。
+npm run desktop:smoke -- --history，第一次在 filter_dispatch 失败；原断言同时检查搜索期间新增命令和标题，不能仅凭错误名判断是哪种。新组未绑定的文案可早于会话模型查询出现。现在先等第二组确实发起 session.status，之后所有请求均计入，另断言标题不变。中间测试代码使用 ES2023 findLast 导致桌面类型检查失败，已改用 ES2022 操作。未提高计时阈值。
+第二次在内存客户端复现 draft_sent_old：同组等待 agent.handoff 回执时编辑，交付迟到预览并确认，客户端确实多发一次且草稿已清空。旧快捷提问的覆盖路径由代码检查发现，未实际向替身发送快捷提问。
+修复后第三次命令退出 0，history passed。空输入框打开快捷提问三项可用，保持菜单打开时输入后显示草稿提示，三项均禁用，点击无发出且原文仍在。内存客户端先验证新组首发拒绝和同组重试，再验证已切组、重建、关闭、加载中编辑、等待确认时改动后回到同文。旧确认均未新增派发，最后一次主动重提和新确认才交付编辑后文本、目标、同组和指定摘要。共一次创建、五次预览、三次发送；外层 WebSocket 命令未增加。历史导入、真实窗口内模拟交接取消、离线后显式重试与切回、标题搜索及模型选择检查通过。三次均核对进程退出、端口关闭、受管临时实例清理。
+node --import tsx --test apps/desktop-ui/test/{handoff-decision,workflow-followup,composer-agent,conversation-reducer,window-selection,restore-selection}.test.ts：36/36，失败、取消、跳过均 0。npm run typecheck:desktop-ui 通过。
+结论：pass（指定窗口及内存交错子集）。未以此替代真实工具运行时交接、系统输入法、读屏或原生持久恢复。
+SHA-256：
+ea12d13ab711c2f116313d6392fe918b8b59bd560e6b23e2988317b8954d49b0  apps/desktop-ui/src/app/App.tsx
+7a2ddf53b05de3f8e3d990df0e29a50a6300c3b79d2950079acd179e8b7bb9cb  apps/desktop-ui/src/app/use-conversation.ts
+9bd27e54e66d0b6970c50eac5a037a9dff8622b18733142f24e950f760bc705a  apps/desktop-ui/src/features/workbench/MainAgent.tsx
+beee8b842fd13c22ad2d54efb3807e7a8decb62564cfcaf1ab4d191e4b20faec  apps/desktop-ui/test/draft-binding-window.ts
+dca9a2c585c93237e9acac948830e9578d738fca08f766f1489b4a89716cf5b4  apps/desktop-ui/test/thread-model-window.ts
+709db3b24ebbabfe2894fa6c64897c2f289c2fa83602f6f2661191dd8261f259  scripts/native-history-window.js

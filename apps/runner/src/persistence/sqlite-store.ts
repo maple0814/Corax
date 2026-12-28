@@ -1,8 +1,9 @@
+import { steeringHistory } from "./steering-history.js";
 import { projectWorkflow, exportReport } from "./workflows.js";
-import { backupHistory } from "./backup.js";
+import { backupHistory, verifyBackup, type VerifiedBackup } from "./backup.js";
 import { DatabaseSync } from "node:sqlite";
-import { readPlanBefore } from "./plan-history.js";
-import { type CoraxEvent, isCoraxEvent } from "@corax/protocol";
+import { readExecutorReturn, readPlanBefore } from "./plan-history.js";
+import { type CoraxEvent, isCoraxEvent, isSessionTitle } from "@corax/protocol";
 import type {
   PersistenceStore,
   PersistedEventPage,
@@ -10,12 +11,20 @@ import type {
 } from "./store-port.js";
 import { boundedJson, integer, text, optionalText } from "./sqlite-values.js";
 import { SchemaMigrations } from "./migrations.js";
+import { AgentBindings } from "./agent-bindings.js";
+import { recordPublicReceipt } from "./native-sequence.js";
 import { DatabaseAssets } from "./database-assets.js";
 import { EventProjectionWriter } from "./event-projection.js";
 import { SessionRepository } from "./session-repository.js";
 import { RunnerRecovery } from "./recovery.js";
 import { readRecentHistory } from "./recent-history.js";
-export { workspaceDatabasePath } from "./session-repository.js";
+import { readPublicHistoryWindow } from "./public-history-window.js";
+import { decodeEventRow } from "./event-row.js";
+import { basename, dirname, join, resolve } from "node:path";
+export {
+  providerDatabasePath,
+  workspaceDatabasePath,
+} from "./session-repository.js";
 const MAX_REPLAY_EVENTS = 256;
 const MAX_REPLAY_BYTES = 512 * 1024;
 
@@ -27,6 +36,7 @@ export class SqliteStore implements PersistenceStore {
   private readonly projection: EventProjectionWriter;
   private readonly sessions: SessionRepository;
   private readonly recovery: RunnerRecovery;
+  readonly bindings: AgentBindings;
 
   constructor(path: string, options: { maxPageCount?: number } = {}) {
     this.path = path;
@@ -34,11 +44,16 @@ export class SqliteStore implements PersistenceStore {
     this.receiptPath = assets.receiptPath;
     this.db = new DatabaseSync(path);
     try {
-      this.db.exec("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;");
+      const migrations = new SchemaMigrations(this.db, () =>
+        backupHistory(this.db, path),
+      );
+      this.db.exec("PRAGMA foreign_keys = ON;");
+      migrations.apply();
+      this.db.exec("PRAGMA journal_mode = WAL;");
       const journal = this.db.prepare("PRAGMA journal_mode;").get();
       if (!journal || journal.journal_mode !== "wal")
         throw new Error("persistence_wal_unavailable");
-      new SchemaMigrations(this.db).apply();
+      this.bindings = new AgentBindings(this.db);
       this.projection = new EventProjectionWriter(this.db);
       this.sessions = new SessionRepository(this.db, this.projection, () =>
         this.latestSequence(),
@@ -93,6 +108,13 @@ export class SqliteStore implements PersistenceStore {
   latestPlan(sessionId: string) {
     return readPlanBefore(this.db, sessionId);
   }
+  executorReturn(sessionId: string) {
+    this.assertReplayCursor(sessionId, 0);
+    return readExecutorReturn(this.db, sessionId);
+  }
+  steeringHistory(session: string, run: string) {
+    return steeringHistory(this.db, session, run);
+  }
   workflow(session: string, run: string) {
     return projectWorkflow(this.db, session, run);
   }
@@ -104,16 +126,34 @@ export class SqliteStore implements PersistenceStore {
     return backupHistory(this.db, this.path);
   }
 
-  latestSequence(): number {
-    const row = this.db
-      .prepare("SELECT COALESCE(MAX(seq), 0) AS seq FROM event")
-      .get();
+  verifyBackup(name: string): VerifiedBackup {
+    this.assertOpen();
+    if (!name || name !== basename(name) || !name.endsWith(".sqlite"))
+      throw new Error("backup_asset_invalid");
+    const folder = resolve(dirname(this.path));
+    return verifyBackup(join(folder, name), basename(folder));
+  }
+
+  latestSequence(sessionId?: string): number {
+    this.assertOpen();
+    const sql = "SELECT COALESCE(MAX(seq), 0) AS seq FROM event";
+    const row =
+      sessionId === undefined
+        ? this.db.prepare(sql).get()
+        : this.db.prepare(sql + " WHERE session_id = ?").get(sessionId);
     return row ? integer(row, "seq") : 0;
   }
 
   appendEvent(event: CoraxEvent, projection: EventProjection = {}): void {
     this.assertOpen();
     if (!isCoraxEvent(event)) throw new Error("persistence_invalid_event");
+    if (
+      projection.sessionTitle !== undefined &&
+      (event.type !== "turn.completed" ||
+        !event.threadId ||
+        !isSessionTitle(projection.sessionTitle))
+    )
+      throw new Error("persistence_invalid_session_title");
     const payload = boundedJson(event.payload, "event_payload");
     this.db.exec("BEGIN IMMEDIATE;");
     try {
@@ -138,7 +178,63 @@ export class SqliteStore implements PersistenceStore {
       }
       if (event.seq !== this.latestSequence() + 1)
         throw new Error("persistence_event_sequence_gap");
+      const initial = projection.initialImport;
+      if (initial) {
+        const { binding, contextSnapshot } = initial;
+        if (
+          event.type !== "history.imported" ||
+          !event.threadId ||
+          event.turnId ||
+          event.itemId ||
+          binding.generation !== 1 ||
+          binding.state !== "detached" ||
+          binding.persistence !== "persistent" ||
+          binding.head !== undefined ||
+          binding.conversationId !== event.sessionId
+        )
+          throw new Error("binding_invalid");
+        this.sessions.saveInTransaction(
+          {
+            id: event.sessionId,
+            threadId: event.threadId,
+            workspace: initial.workspace,
+            status: "idle",
+            createdAt: event.occurredAt,
+            updatedAt: event.occurredAt,
+            contextSnapshot,
+            binding,
+          },
+          true,
+        );
+      }
       this.projection.assertEventOwner(event);
+      if (projection.sessionTitle !== undefined && event.threadId)
+        this.sessions.setGeneratedTitleInTransaction(
+          event.sessionId,
+          event.threadId,
+          projection.sessionTitle,
+        );
+      if (
+        projection.resume ||
+        (event.type === "session.status" &&
+          event.payload.reason === "native_resumed")
+      ) {
+        const pending = projection.resume;
+        if (
+          !pending ||
+          pending.state !== "resuming" ||
+          pending.persistence !== "persistent" ||
+          event.type !== "session.status" ||
+          event.payload.reason !== "native_resumed" ||
+          event.payload.status !== "idle" ||
+          event.sessionId !== pending.conversationId ||
+          event.payload.generation !== pending.generation ||
+          event.turnId ||
+          event.itemId
+        )
+          throw new Error("binding_changed");
+        this.bindings.transition(pending, "active");
+      }
       const result = this.db
         .prepare(
           `INSERT INTO event
@@ -161,6 +257,22 @@ export class SqliteStore implements PersistenceStore {
       if (Number(result.changes) !== 1)
         throw new Error("persistence_event_append_rejected");
       this.projection.applyEventProjection(event);
+      if (projection.publicReceipt !== undefined)
+        recordPublicReceipt(
+          this.db,
+          this.bindings.latest(event.sessionId),
+          event,
+          projection.publicReceipt,
+        );
+      if (projection.importDigest !== undefined) {
+        if (event.type !== "history.imported")
+          throw new Error("binding_invalid");
+        this.bindings.recordImport(
+          event.sessionId,
+          event.payload.head,
+          projection.importDigest,
+        );
+      }
       if (projection.approval) this.sessions.saveApproval(projection.approval);
       if (projection.snapshot)
         this.projection.saveSnapshotInTransaction(
@@ -181,7 +293,7 @@ export class SqliteStore implements PersistenceStore {
     return readRecentHistory(this.db, sessionId, threadId);
   }
 
-  listEvents(sessionId: string, lastSeq: number): PersistedEventPage {
+  private assertReplayCursor(sessionId: string, lastSeq: number) {
     this.assertOpen();
     if (!Number.isSafeInteger(lastSeq) || lastSeq < 0)
       throw new Error("persistence_invalid_last_seq");
@@ -194,9 +306,17 @@ export class SqliteStore implements PersistenceStore {
       !stream ||
       (stream.count !== 0 && stream.first !== 1) ||
       stream.count !== (stream.last ?? 0) ||
-      lastSeq > integer(stream, "count")
+      lastSeq > integer(stream, "count") ||
+      (lastSeq !== 0 &&
+        !this.db
+          .prepare("SELECT 1 FROM event WHERE session_id = ? AND seq = ?")
+          .get(sessionId, lastSeq))
     )
       throw new Error("event_replay_incomplete");
+  }
+
+  listEvents(sessionId: string, lastSeq: number): PersistedEventPage {
+    this.assertReplayCursor(sessionId, lastSeq);
     const rows = this.db
       .prepare(
         `SELECT event_id, seq, type, session_id, thread_id, turn_id, item_id, payload_json, occurred_at
@@ -206,23 +326,7 @@ export class SqliteStore implements PersistenceStore {
     const events: CoraxEvent[] = [];
     let totalBytes = 2;
     for (const row of rows.slice(0, MAX_REPLAY_EVENTS)) {
-      const payload = JSON.parse(text(row, "payload_json")) as unknown;
-      if (!payload || typeof payload !== "object" || Array.isArray(payload))
-        throw new Error("persistence_invalid_event_payload");
-      const candidate = {
-        version: 1,
-        eventId: text(row, "event_id"),
-        seq: integer(row, "seq"),
-        type: text(row, "type") as CoraxEvent["type"],
-        sessionId: text(row, "session_id"),
-        threadId: optionalText(row, "thread_id"),
-        turnId: optionalText(row, "turn_id"),
-        itemId: optionalText(row, "item_id"),
-        occurredAt: text(row, "occurred_at"),
-        payload: payload as Record<string, unknown>,
-      } satisfies CoraxEvent;
-      if (!isCoraxEvent(candidate))
-        throw new Error("persistence_invalid_event");
+      const candidate = decodeEventRow(row, events.at(-1)?.seq ?? lastSeq);
       const eventBytes =
         Buffer.byteLength(JSON.stringify(candidate)) + (events.length ? 1 : 0);
       if (events.length > 0 && totalBytes + eventBytes > MAX_REPLAY_BYTES)
@@ -235,13 +339,43 @@ export class SqliteStore implements PersistenceStore {
     return { events, hasMore: rows.length > events.length };
   }
 
+  publicHistoryWindow(
+    sessionId: string,
+    threadId: string,
+    includeWorkflows = false,
+  ) {
+    this.assertOpen();
+    return readPublicHistoryWindow(
+      this.db,
+      sessionId,
+      threadId,
+      includeWorkflows,
+    );
+  }
+
   saveSession(...args: Parameters<PersistenceStore["saveSession"]>) {
     this.assertOpen();
     return this.sessions.saveSession(...args);
   }
+  renameSession(...args: Parameters<SessionRepository["renameSession"]>) {
+    this.assertOpen();
+    return this.sessions.renameSession(...args);
+  }
+  searchMessages(...args: Parameters<SessionRepository["searchMessages"]>) {
+    this.assertOpen();
+    return this.sessions.searchMessages(...args);
+  }
+  transcriptPage(...args: Parameters<SessionRepository["transcriptPage"]>) {
+    this.assertOpen();
+    return this.sessions.transcriptPage(...args);
+  }
   listSessions(...args: Parameters<PersistenceStore["listSessions"]>) {
     this.assertOpen();
     return this.sessions.listSessions(...args);
+  }
+  findSession(workspace: string, id: string) {
+    this.assertOpen();
+    return this.sessions.findSession(workspace, id);
   }
   saveTurn(...args: Parameters<PersistenceStore["saveTurn"]>) {
     this.assertOpen();

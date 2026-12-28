@@ -1,0 +1,22 @@
+2026-12-23 CST | 01-B/D/E, 02-C, 08-A | macOS arm64 | Node 24.14.1 | Corax 0.9.0 development | protocol v1 | SQLite v3
+Baseline a505f55b9eb64ecc4c50b447eab878bd9af22c4d + uncommitted Runner, protocol, UI, tests and documentation. No frozen candidate.
+Local temporary directories; mock Codex and text API, real SessionService and SQLite; reducer replay, not a window test. No native user history or credentials. No native permission changes.
+node_modules/.bin/tsx --test apps/runner/test/{session-continuity,rebuild-recovery,native-history,import-recovery,provider-handoff}.test.ts apps/desktop-ui/test/{rebuild-replay,conversation-reducer}.test.ts
+36 passed, 0 failed, 0 skipped; overlapping subsets 28/15/12 are not additive. Earlier test-only typecheck failures TS7022/TS7006 (event list) then TS2550/TS7006 (findLast/withResolvers) resolved with typed events and compatible iteration/promises. Full gate below includes corrected tests.
+Rebuild: explicit thread/start rejection and auth rejection release only their intent. Wrong method, malformed ID, lost response, changed instance and SQLite snapshot abort retain intent. No second dispatch, no extra group. Each case reopened twice. Success: exactly one history_rebuilt, new generation and matched receipt. Older six-field events replay; malformed and mixed bindings refused.
+Import: a real trigger rejecting the first history.imported insert leaves zero conversation, thread, binding, snapshot and event rows. Cold reopen then two explicit imports give one conversation and one event. A late increment cannot replace an invalidated head. Failed/interrupted native turns excluded, head and excerpt gap retained.
+Cold rebuild: external public text plus local completed request matches the preview exactly on the first native turn, including cursor; no second injection on restart. Excludes internal envelopes, planner pairs, interrupted request and another group. Empty and escaped summaries under 65536-byte request stay within 96 KiB. UI rebuild timestamp survives next turn and replay, clears on switching/reset.
+npm run quality:check PASS: lint, format, 263/263 tests (0 skipped), both typechecks, 111 Vite modules, sensitive scan 380 files no findings, npm audit 0 vulnerabilities.
+npm run rust:check PASS; git diff --check PASS; npm run tauri:build PASS, Corax.app 129.60 MiB.
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Corax.app PASS; codesign -dv: adhoc, no TeamIdentifier. Main executable SHA-256 c2db31854483b0ed6dedfb478522d27e430209445af4ff6a662e6c2870699629.
+Not tested here: real persistent account, authoritative native invalidation signal, official client, new bundle runtime, Windows, release signing, installation, upgrade, rollback and uninstall.
+Selected source SHA-256:
+963b16d6748ff3f5c0f4fa49ea0382004801afe1d378d1bfe133ae4202251753  apps/runner/src/server/continuity.ts
+581454bcd98099b1dbe0aacbc6e91ffb1c615f208c9c57d3fef9066f785a9b41  apps/runner/src/server/native-import.ts
+96a13ce9421fbb6c40cd9d013942cd7dd4774cf8d6d6ae0f049315bbb6aeb21b  apps/runner/src/context/public-history.ts
+4af0257aac163f636a2ef61f073c59463579fc8296f168595f5b227fb2473100  apps/runner/src/context/assembler.ts
+9627bda16fdb334f059c6bbf1dbc5be524c31de49618e6e1eb8b2352d57e1e79  apps/runner/src/persistence/agent-bindings.ts
+6b4c007d54f82523ddfbd769cb5d3ad9c928c3de7f78b454213d1d40fa2e3cfd  apps/runner/src/persistence/sqlite-store.ts
+fb7738798c2beee15fea69bc32009e35e97934e5e123bb6c50d6860b5803e2e9  apps/runner/test/import-recovery.test.ts
+6b941d0f7c8fa4d418178b47cef708cd526a4dbfba518aaee182c4334abf705f  apps/runner/test/rebuild-recovery.test.ts
+6d1113dfcb175abf2f9047a86f010008e9cdaaeafba561f46db4371a675bbd68  apps/desktop-ui/test/rebuild-replay.test.ts

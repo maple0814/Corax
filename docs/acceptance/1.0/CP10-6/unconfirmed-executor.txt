@@ -1,0 +1,29 @@
+2026-12-24 · 04-A、05-A/B/C、06-B/C · 执行结果未确认与前台复验
+macOS 27.0.1 (26A434) arm64，Node 24.14.1，Codex CLI 0.177.4，Corax 0.9.0，协议 v1，SQLite v3。a505f55 + 未提交工作树，归档前跟踪差异 101 文件、8658 增、4161 删，未跟踪 430 文件。非冻结候选。
+问题：步骤记录为 failed、原因严格等于 executor_unknown 时，编排失败并不证明执行者已停止、已失败或没有接手。旧版把请求重试后的未知结果写成“步骤 1 · 失败 #7”。模拟相邻步骤在成功正文中含同名字样，不能仅凭字符串把它也改为未知。
+1. node --import tsx --test --test-name-pattern='unconfirmed executor' apps/desktop-ui/test/workflow-followup.test.ts：修前目标用例 0/1。修复后 node --import tsx --test apps/desktop-ui/test/{workflow-followup,workflow-retry,workflow-evidence,workflow-comparison,run-ownership,agent-projection}.test.ts apps/runner/test/{dispatch-recovery,candidate-isolation}.test.ts：46/46。桌面类型检查通过。
+2. npm run desktop:smoke -- --diagram：通过，退出 0，gone=true portsClosed=true removed=true。macOS Tauri 调试窗口，中英文合成运行。核对实时节点和终图，第一次尝试请求重试 #6、结果未知 #7，没有新的派发。兄弟步骤成功 #8，整体失败 #9。保留尝试定位和追问证据号，详情不恢复停止或重试；未知原因代码不当作错误正文。未改调度、授权、存储、独立报告模型输入或导出格式。没有在实机制造执行失联。
+3. npm run desktop:smoke -- --observation：独立调试窗口 + F3 固定合成适配器。退出 0，gone=true portsClosed=true removed=true。400 次依序解码、400 次前台可见，逐实例轮换。与此前未取得可见焦点的失败分开；本次未放宽聚焦或可见性检查。Runner 解码后至前台双帧、命中和外部确认，同机单调时钟；每列按 100 项排序取第 50、95、100 项，单位 ms。
+series   n      p50         p95         max
+main    100   34.602083   40.199042   42.277666
+alpha   100   34.165167   40.989250   49.009459
+beta    100   34.948083   41.155791   43.011375
+status  100   34.400833   40.384792   42.404583
+状态的 100 项包含在 400 项中。四组均满足 1000 ms 阈值，仅为当前调试窗口合成事件的前台显示延迟，不是包内性能、物理刷新时间、真实模型/原生嵌套延迟、跨运行时或 Windows 证明。
+SHA-256：
+972ec844ddfb36a06a8076fad3619c75d92ad8992346cc8a4dd562a43133b3d4  apps/desktop-ui/src/features/workbench/workflow-attempts.ts
+a2717ae1129c33cc479bfd39f1fc94bc6ff189a3a4d01aba3931d0d85bfa8287  apps/desktop-ui/src/features/workbench/agent-projection.ts
+6dc922e48ea8c0f076aa6ea2e913f610ef187b4178c63c3bc1a71d9719f727d8  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+3fbf900ca51899b1e013c436504950f752f1db0be388198753aef5f8cbb0c9b1  apps/desktop-ui/src/features/workbench/AttemptEvidence.tsx
+d1f3f84d5f8c8fb2decc22e3b8a8097f46df1265c8b4d87099f55073b24e209a  apps/desktop-ui/src/features/workbench/WorkflowPanel.tsx
+b555feae7aa911a3f618540014634bbb4ae63519c229e3af3e22e4e49f816a1f  apps/desktop-ui/src/features/workbench/workflow-followup.ts
+e301c4e714eaea4d28da28ae0eec20aa58a01d793c45d0c3b9cd39d27b7a6fcf  apps/desktop-ui/src/features/workbench/strings.ts
+90dbe60df07ae00b61630b4bb3a966e77ffbacceed3e2156db7c6ed13cd659ae  apps/desktop-ui/src/features/plan/Workflow.tsx
+0a1be4fdd56f7bd07b58029eabcd90378489638740ab0923012c8ed119bb92f8  apps/desktop-ui/test/workflow-retry-fixture.ts
+4d9821d04c4173903daa95a3df1828ab0ffd8540e759c4f28c8f30e310c32978  apps/desktop-ui/test/workflow-followup.test.ts
+2550bf3ab0f55d39d6e0b7efa75fe859da9487693207d288d738f7f0c74de975  apps/desktop-ui/test/workflow-retry-window.ts
+f061b9d4fc933a20914313541885670fbb19093358198da0751f222b306f8865  scripts/fixtures/observation-adapter.mjs
+0fb47f62ecdb32f69cf0344459514bfe096a224d86202563098f41a46cfc5322  scripts/observation-window.js
+b041a659dfd8efef98ad87a6c7db7849f417eeb1075908f94f4e85dd35e41993  scripts/observation-timings.ts
+39269553d1dd82c13cbe309a28a551afb18fc5cf4cf7a6c17ef92ed4109748f8  scripts/observation-runner.ts
+7813610b8924447483d7086d3d883422c43af84482ef8aee4b2a1f95f83b248d  docs/decisions/0025-workbench-boundaries.md

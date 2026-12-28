@@ -1,0 +1,18 @@
+2026-12-24 · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+01-E · 模拟 Codex 持久记录，真实本机 Runner、WebSocket、SQLite 与 macOS 调试窗口。未访问个人历史。
+初次定向失败：新请求不被旧协议接受，首次导入得到 session_not_found；解码后重列时标题变化仍未拒绝。加入两处同规则比对后复验：
+node --import tsx --test packages/protocol/test/native-preview.test.ts apps/runner/test/native-preview.test.ts apps/runner/test/native-history.test.ts apps/runner/test/native-public.test.ts apps/runner/test/import-recovery.test.ts apps/runner/test/session-continuity.test.ts apps/runner/test/resume-isolation.test.ts
+31/31。仅带原生 ID 或再带实例的旧命令仍可解码。新版附预览时须带实例、ID 一致、三字段完整。首次选中后改名即拒绝，零正文读取；读取响应时间变化时拒绝，零新增会话、绑定或历史事件。已导入后外部增量和读取期间再次改名均不推进原游标；重新选择后重复导入共一组、两次历史事件，零原生新建或发送。
+npm run desktop:smoke -- --history  退出 0。关闭后的迟到列表未覆盖截断提示；选择旧标题后窗口显示变化并清空列表，没有自动打开组或派发。主动刷新重选、改名无增量、更新有增量依次成立。6 次列举、4 次导入（1 次拒绝）、3 次打开；仅 2 个导入事件。首次追问以模拟原生 Plan 续接；交接、返回、提案和自主核验后仍 1 组，0 次 session.create。正常退出、端口关闭、临时项移除。
+窗口验证在本批后续审批长轮去重前完成。新版预览只比对本机可见的原生 ID、脱敏标题和秒级更新时间，不能辨识三者相同的正文变化。未证明真实账户冷恢复、外部互通或原生写入。
+SHA-256（本批结束时）
+00160d285c48c30174944a4107b8068918e86d497e3d80e8178d3320c99d3a14  packages/protocol/src/continuity.ts
+ee67ad74f25b24be88cd3f3b2400b52249c49558d2549ef79ac318dd5104179c  packages/protocol/test/native-preview.test.ts
+c55bc99ef5408cc90ebf831b465ef927d4338c6c0945090a10bef8a27c4c37ef  apps/runner/src/codex/native-history.ts
+db8de2cd1436ea7227c2b976d6dd84f3a9198d2d7ca1d2501e5c6e874ae229cb  apps/runner/src/server/continuity.ts
+8b20e78fe72e55690bb82f2a3aeaff2431936151551563913bf73ab7bbaed0fe  apps/runner/src/server/native-import.ts
+2b32943d725bfec8a36ac37629958c223b5846d42e1e5ad3c95934080f89fac3  apps/runner/test/native-preview.test.ts
+3bd268febe6ae53fbfe8f559c5a0454a9708db0f256824fd14a0c520e8798aeb  apps/desktop-ui/src/features/workbench/NativeHistory.tsx
+acd0dabe2ec18e06757d31dcfbc9d79d8c67d6313ee15d86c0c57c9d59884e1a  apps/desktop-ui/src/features/workbench/strings.ts
+dade0200316d16d74b51a7594b377a31bb2f86a00f5679d6d667402379b8d85b  scripts/fixtures/native-history-adapter.mjs
+c21d9264554b871aa6e67c3e36dbfce9f0fc3cc95d40da480a1ec2339843546e  scripts/native-history-window.js

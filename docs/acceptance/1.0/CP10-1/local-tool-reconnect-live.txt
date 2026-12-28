@@ -1,0 +1,27 @@
+# CP10-1 真实只读工具断线重连
+
+2026-12-27 · 0133 · CP10-1 / 01-B · Corax 0.9.0 · `a505f55` + 未冻结工作树 · macOS arm64 · Node v24.14.1 · Codex CLI 0.177.4
+
+## 范围
+
+重跑此前失败的真实只读工具断线场景。一个隔离 Runner 和临时 Corax 对话启动一轮 `sunhub/gpt-6.2-astra`，WebSocket 在工具活动期间断开，工具完成后新连接打开同一 Corax 对话并读取补放事件。测试不写工作区文件，也不读取个人历史。
+
+## 命令
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx scripts/codex-local-tool-reconnect.ts --live
+```
+
+## 结果
+
+- 退出码为 0；工具在原连接断开期间完成，重连后从前缀 36 条恢复 8 条事件。
+- `turns=1`、`tools=1`、`historyRpc=0`、`duplicateReceipts=2`、`gapRepaired=true`。
+- 重放同一请求、缺省请求 ID 的重复查询和使用新请求 ID 查询同一消息都返回原轮次；异文请求被拒绝。原生调用列表只有一次 `thread/start` 和一次 `turn/start`。
+- 断线前后核对工作区均只含 `.corax`。Runner 与客户端正常关闭；隔离项目历史按探针既定策略保留，实例清单中的两项 WebSocket 客户端均为 `removed`。
+- 本批使用一次真实 Codex 临时只读轮。项目 `.env` Provider 请求数为 0。
+
+同批无模型检查：`apps/runner/test/local-tool-wire.test.ts` 为 **1/1**；`npm run desktop:runtime -- --lifecycle` 退出 0，四次启动、两个隔离项目、策略恢复、崩溃回收、未知资产保留、外部用户数据保留及正常关闭均通过，业务轮数为 0。`.env` 只读结构检查通过，请求计数为 0，检查未输出配置值。
+
+## 尚未覆盖
+
+这是一个真实 Codex 只读工具的隔离 Runner 分项证据。它不覆盖同一桌面窗口的 F1 五步贯穿、真实写入副作用去重、第二工具运行时、Windows 或发行门禁。此前 0130 失败批次保留为历史证据，不与本次成功拼接为整行通过。CP10-1 的完整 F1 和 1.0 整阶段验收仍未通过。

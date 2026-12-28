@@ -1,0 +1,20 @@
+2026-12-27 · CP10-7 静态分析不支持结构的缺口处理
+
+范围：仅改进受限 JS/TS 静态流程分析对未支持控制流的标记方式。简单可核验条件和 `&&` / `||` 短路保持现有图结构；无法表达的条件以 `unknown` 显示并设置 `source_partial`。循环、`switch`、标签及动态作用域结构会使该文件的动作分析整体停止，避免把分支或迭代路径压成线性顺序。未扩展 optional call、空值合并或逻辑赋值的支持范围。
+
+验收：比较条件不能显示成其左值名称；循环与 `switch` 不得输出循环体动作或其后的伪连续路径；受支持的短路、异步判重、异常捕获、可选调用缺口、源码定位、过期拒绝和安全导出保持通过。
+
+验证：
+
+```text
+node --import tsx --test apps/runner/test/implementation-diagram.test.ts apps/runner/test/diagram-async.test.ts apps/runner/test/compound-guard.test.ts
+exit 0 · 11/11
+
+npm run quality:check
+exit 0 · 1,254/1,254
+ESLint、Prettier、Rust 格式检查、Runner/Desktop UI TypeScript、Vite production build、敏感扫描（1,548 个文件，无发现）和 npm audit（0 vulnerabilities）通过。
+```
+
+构建主 chunk 为 958.43 kB，保留超过 500 kB 的提醒。未调用 Provider 或模型；此项是本机静态分析边界回归，不代表真实 F2、独立人工核图、双端离线打开或 CP10-7 整行验收通过。
+
+2026-12-27 补充：`implementation-diagram.test.ts` 现在直接覆盖 `DoWhileStatement`、`LabeledStatement` 与 `WithStatement`。每个样例都要求设置 `source_partial` 并丢弃该文件的动作，防止循环体、标签块、动态作用域及其后续动作被输出为线性流程。联合定向命令仍为 **11/11**，没有调用 Provider 或模型。此补充不改变完整 F2、人工核图、双端离线导出或 CP10-7 阶段状态。

@@ -1,0 +1,19 @@
+2026-12-26 · 0070 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+07-A/E、08-B · 条件的两个结果都汇入同一相邻节点。
+node --import tsx --test apps/runner/test/diagram-directions.test.ts 修复前 5/6。分析 if (ok) {} finish(); 后 Mermaid 和 SVG 均有 yes、no 两条边，但路径都是 M132 93V109H132V123，标签重叠。修复后共享布局仅让一条边直达节点顶部，另一条从外列进入右侧，边的方向、名称和目标不变。验证原始源码分析结果、两种导出、独立 SVG 端点与文字间距。另核对 8/16/31 层嵌套连线不穿节点。定向 68 项含本用例，命令与计数见 ../CP10-8/visible-status-build.txt。
+
+npm run desktop:smoke -- --diagram 退出 0，窗口 44716，ready → first → second → passed。独占登记的 callback.js 在 audit 中含上述空分支。窗口选中条件，列表两条中文分支均指向 finish；读取两条 SVG 文字的实际非空边界，互不相交；测量两条箭头终点分别位于 finish 上边及右边中点。三版切换、源码、失效、回退与意见仍通过。gone、portsClosed、removed=true，保留 workspace 历史。原生端为替身，真实 Runner 只读分析，未运行该函数。
+
+独立的既有 F2 导出在停服后经 xmllint 和 librsvg 离线重开。多文件 V1 时序 2450×1372、流程 555×1372，V2 时序 2630×1564、流程 555×1564；单文件 V2 时序 1370×860、流程 555×860。六份均非本次空分支例，未把其外部渲染记到新样本。未跑第三方 Mermaid，非人工审图、真实改码或完整 F2。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+5cb08919520972e2180ab1dd1d182307cc0aa2b65e388b62698610caa275358b  /tmp/corax-0075-before-flow.log
+43ed3a7835cc0e57535c6591877063e22a2445b5ca2a8445fbceb265903da401  /tmp/corax-0075-targeted.log
+5e1a1b9550d6bcae6f891eff659316100abc081f806d1f61de18b2076e59d785  /tmp/corax-0075-diagram.log
+9a43098ea13a3ce9ff70358da167ab30fa43dccca999828a70db1469ffc70775  docs/decisions/0070-visible-status-and-branches.md
+9994450c17f5a444f67a8763e4b764d8d476be4a8333c91b0ce2c11cd66d23e6  packages/protocol/src/diagram-layout.ts
+375e0f0c4a9f957c2d5061a91c09a545c30f34ca78367c2d23fceb7de4bd05c2  apps/runner/test/diagram-directions.test.ts
+555b23f13270fc9b5c4010f39e8b682c6ef665b183f3732064ac98a97374b3fe  apps/runner/test/fixtures/svg-connections.ts
+d307d4a41aef5414ac059736f605de2e3dfe5b795d4949c30aa569f1f4661967  apps/desktop-ui/test/diagram-branches-window.ts
+6e079def49fb7e8d9597f6e4cfe6680c63c562373155dd8266509ec67c3c8f4e  scripts/diagram-window.js
+a2df27e51b06d7670ef4c9573cf1d3abcb7dd1b59abb51db5a4aff58766428bd  scripts/fixtures/diagram-project.ts

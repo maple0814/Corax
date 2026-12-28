@@ -1,0 +1,19 @@
+2026-12-25 · 01-A/B/C/D、02-C/D、04-C · 长历史续聊与终态模型沿用
+
+macOS 27.0.1 arm64，Node 24.14.1，npm 10.9.3，Codex 0.177.4，a505f55 加未提交工作树。版本仍 0.9.0，协议 v1，SQLite v3，未发行。依据 0029，不改变原生权限、交接授权、资产归属或原生历史兼容入口。
+
+发现的问题分别为长会话从头扫描事件超过 128 页后抛出 event_replay_incomplete，以及 local 会话仅在 completed 更新 lastNativeSelection，导致新模型被中断或失败后普通追问回填更早模型。均由隔离夹具确认，不声称观察到真实模型故障。
+
+public-history-window.test.ts 五项通过。第一项使用真实 SQLite 和 SessionService、合成原生端，在一个会话中保存 33,000 条有效回答增量。关闭有界窗口后，旧兼容扫描确定抛出 event_replay_incomplete；恢复窗口并重开后，agent.handoff 预览和新的本地追问成功，保留原逻辑 threadId、需求标记和上下文来源上界。预览不新增事件，仅创建两个临时执行载体和两个轮次，重复消息返回旧 turnId。原生 list/read/resume 与工作区索引接口调用次数均为零。该项重开使用同进程的独立 store/SessionService，四个真实 Runner 进程的旧独立证据仍见 local-history.txt，不将两者混为本次跨进程真实模型结果。
+
+其余四项覆盖四种上下文模式与旧存储合同对照、completed/failed/interrupted 三种终态在 1,100 条增量后仍正确保留、十二轮只保留最近八轮、未启动请求、原始及 JSON 编码内容各不超过 8,000 字节。对更早记录注入线程错配或删除事件仍拒绝，保留的非法公开记录也不能生成空摘要或部分成功回执。最近九个提问/导入边界，每边界前 512 条增量和最多 64 条状态记录构成读取上限，超额增量标明裁剪并保留真实终态，超额状态拒绝。工具活动不占公开窗口，完整 History 不删除。连续未完成或压缩边界可能挤出更早的有效轮次，该裁剪限制明确保留。
+
+terminal-model-selection.test.ts 一项逐一验证 completed/interrupted/failed 后保存模型 B 和推理档位，同时拒绝已终结旧轮、其他对话及非法档位覆盖。它直接调用 reducer，不将其称为完整连接回放实测。已有过滤、回放与迟到回执回归随全仓执行。
+
+定向命令为 node --import tsx --test apps/runner/test/public-history-window.test.ts apps/runner/test/local-conversation.test.ts apps/runner/test/provider-handoff.test.ts apps/runner/test/native-public.test.ts apps/desktop-ui/test/terminal-model-selection.test.ts。22/22，fail/cancelled/skipped/todo 均为零。该次输出在新增零原生接口调用计数断言之前取得，之后全仓检查执行了最终断言。输出 /tmp/corax-history-window-targeted.log，SHA-256 为 2c0634e4d26df218eec6d688a78c89cdafb469e9be1854c6c69d1e0f72c86fa4。
+
+npm run desktop:smoke -- --local-history 退出 0。真实 macOS Tauri 开发窗口、真实 useRunnerConversation 和 ConversationView，SyntheticServer 与固定客户端。先以 A 完成，然后分别让 B interrupted、C failed，再执行普通发送，检查捕获命令的 selection.id、effort、sessionId。B 与 C 为不同模型，失败测试不能依赖前一个中断场景已保存 B。另保留显式手选阻止 /compact、撤销后只对同组发送压缩且不带模型/执行者/交接的断言。它注入合成终态验证实际桌面发送参数，没有向真实模型发停止、失败或压缩请求。
+
+窗口包含中文和英文各 320/768/1440 宽度的最近五条及旧历史分页，出现 ready、first、两套 width320→width768→width1440、passed。exit=0、gone=true、portsClosed=true、removed=true。dev-window-probe-1cc4a2c4-2808-45ae-befb-0422215a659b 的用户历史按 user_data 保留，受管运行资源已清理。日志 /tmp/corax-history-window-desktop.log，SHA-256 为 952de33caf495b113936b9379ab27e12fadacb14c6e72f97223c092ed13f38eb。
+
+产品代码、质量门禁和新 macOS 包见 CP10-8/public-history-window-build.txt。真实模型跨进程召回、异常退出、第二真实工具运行时、完整 F1/F2/F3、人工核图、Windows 和正式发行另验。

@@ -1,85 +1,242 @@
-import { useState, type ReactElement } from "react";
+import { Button } from "@base-ui/react/button";
+import { DeskBar } from "../features/desk/DeskBar.js";
+import { useDesk, useDeskScroll } from "../features/desk/use-desk.js";
+import { panels } from "../features/desk/resources.js";
+import { RecordView } from "../features/desk/Records.js";
+import { Plans } from "../features/desk/PlanDocument.js";
+import { Trajectory } from "../features/desk/Trajectory.js";
+import {
+  ImplementationPanel,
+  type DiagramApi,
+} from "../features/workbench/ImplementationPanel.js";
+import {
+  WorkflowPanel,
+  type Adjust,
+} from "../features/workbench/WorkflowPanel.js";
+import type { FollowupDraft } from "../features/workbench/followup-draft.js";
+import {
+  AgentMonitor,
+  type MonitorApi,
+} from "../features/workbench/AgentMonitor.js";
+import {
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type Ref,
+} from "react";
+import type { Instance } from "../features/workbench/agent-projection.js";
+import { useDiagramReturn } from "../features/workbench/use-diagram-return.js";
+import { useInstanceFocus } from "../features/workbench/use-instance-focus.js";
+import { conversationScope } from "../app/window-selection.js";
+import {
+  rememberMonitor,
+  selectedMonitor,
+  type MonitorSelections,
+} from "../features/workbench/monitor-selection.js";
 import type { ConversationUiState } from "../app/conversation-state.js";
-import type { LocalizedView } from "../app/workbench.js";
+import {
+  paneSizes,
+  type LocalizedView,
+  type WorkPanel,
+} from "../app/workbench.js";
 import { ActivityEntry } from "../features/activity/ActivityEntry.js";
+import { closeUnconfirmed } from "../features/activity/projection.js";
 import { HistoryDetails } from "./HistoryDetails.js";
+import { PaneDivider } from "./PaneDivider.js";
 import { Icon } from "./Icon.js";
 
-type Props = LocalizedView & { conversation: ConversationUiState };
+export type MonitorHandle = {
+  open: (item: Instance) => void;
+  openByKey: (key: string) => boolean;
+};
 
-const activeTurnStatuses = new Set([
-  "starting",
-  "running",
-  "interrupt_requested",
-  "start_unknown",
-]);
-
+type Props = LocalizedView & {
+  monitorRef?: Ref<MonitorHandle>;
+  workspace: string | undefined;
+  conversation: ConversationUiState;
+  panel?: WorkPanel;
+  diagram?: DiagramApi;
+  setPanel: (panel?: WorkPanel) => void;
+  active: boolean;
+  api: MonitorApi;
+  providers?: import("@corax/protocol").ProviderSettings;
+  adjust?: Adjust;
+  followup?: Omit<FollowupDraft, "workspace">;
+};
 export function ActivityDrawer({
+  monitorRef,
+  workspace,
   t,
   language,
   conversation,
+  panel,
+  setPanel,
+  active,
+  api,
+  providers,
+  adjust,
+  diagram,
+  followup,
 }: Props): ReactElement {
-  const [open, setOpen] = useState(false);
-  const active = activeTurnStatuses.has(conversation.turnStatus);
-  const label = open ? t("closeActivity") : t("activity");
-  return (
-    <section
-      className={`activity-drawer ${open ? "is-open" : ""} ${active ? "is-active" : ""}`}
-      aria-label={t("activity")}
-    >
-      <button
-        className="activity-drawer-toggle"
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        aria-controls="codex-activity-drawer"
-        aria-label={label}
-        title={label}
-      >
-        <span className="activity-toggle-icon">
-          <Icon name="activity" size={18} />
-        </span>
-        <span className="activity-toggle-count">
-          {conversation.activities.length.toString().padStart(2, "0")}
-        </span>
-      </button>
-      <div
-        className="activity-drawer-body activity-list"
-        id="codex-activity-drawer"
-        role="dialog"
-        aria-label={t("activity")}
-        aria-hidden={!open}
-      >
-        <div className="activity-drawer-heading">
-          <div>
-            <strong>{t("activity")}</strong>
-            <small>{active ? t("working") : t("ready")}</small>
-          </div>
-          <button
-            type="button"
-            className="activity-drawer-close"
-            onClick={() => setOpen(false)}
-            aria-label={t("close")}
-            title={t("close")}
-          >
-            <Icon name="close" size={15} />
-          </button>
-        </div>
-        {conversation.sessionId && (
-          <HistoryDetails
-            key={conversation.sessionId}
-            conversation={conversation}
-            t={t}
-            language={language}
-          />
-        )}
-        {conversation.activities.length === 0 ? (
+  const [choices, setChoices] = useState<MonitorSelections>(() => new Map());
+  const [reveal, setReveal] = useState<string>();
+  const scope = conversationScope(workspace, conversation);
+  const trip = useDiagramReturn(scope, conversation, panel);
+  const rows = conversation.instances ?? [];
+  const selected = selectedMonitor(choices, scope, rows);
+  function choose(key: string, revealTarget = false) {
+    if (!scope) return;
+    setChoices((previous) => rememberMonitor(previous, scope, rows, key));
+    setReveal(revealTarget ? scope : undefined);
+  }
+  function openInstance(key: string) {
+    if (!scope) return;
+    focusInstance(key);
+    choose(key, true);
+    setPanel("agents");
+  }
+  const [initialWidth, setInitialWidth] = useState(paneSizes.right.initial);
+  useLayoutEffect(() => {
+    if (reveal && (reveal !== scope || !panel)) setReveal(undefined);
+  }, [panel, scope, reveal]);
+  const open = !!panel;
+  const desk = useDesk();
+  const width = desk?.state.width ?? initialWidth;
+  const setWidth = desk?.resize ?? setInitialWidth;
+  const scroll = useDeskScroll(open);
+  const focusInstance = useInstanceFocus(scroll, panel, scope, selected);
+  useImperativeHandle(monitorRef, () => ({
+    open(item) {
+      // A row retained by a previous render cannot redirect the current drawer.
+      if (rows.includes(item) && !item.end && item.firstSeq)
+        openInstance(item.key);
+    },
+    openByKey(key) {
+      const item = rows.find((x) => x.key === key);
+      if (!item || item.role !== "child" || item.end || !item.firstSeq)
+        return false;
+      openInstance(item.key);
+      return true;
+    },
+  }));
+  const wide = open && desk?.state.wide;
+  const resource = open ? desk?.current?.resource : undefined;
+  const record = resource && resource.kind !== "panel" ? resource : undefined;
+  const current = api.connected && !api.replaying;
+  const draft =
+    !active && scope && workspace && followup
+      ? { workspace, ...followup }
+      : undefined;
+  const docProps = {
+    c: conversation,
+    workspace,
+    t,
+    language,
+    connected: current,
+    threshold: api.threshold,
+  };
+  const drawer = useRef<HTMLElement>(null);
+  const previous = useRef<WorkPanel | undefined>(undefined);
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const container = drawer.current;
+    const activeElement = document.activeElement;
+    if (!container) return;
+    if (panel && !previous.current) {
+      opener.current =
+        activeElement instanceof HTMLElement ? activeElement : null;
+      // Explicit keyboard navigation may move focus, monitor notices must not.
+      if (
+        activeElement?.matches(
+          ".panel-toggle, .activity-drawer-toggle, .composer-context, .desk-link",
+        )
+      )
+        container
+          .querySelector<HTMLElement>('.surface-options [aria-pressed="true"]')
+          ?.focus({ preventScroll: true });
+    } else if (!panel && previous.current) {
+      if (
+        container.contains(activeElement) ||
+        activeElement === document.body
+      ) {
+        const target = opener.current;
+        if (
+          target &&
+          target !== document.body &&
+          target.isConnected &&
+          target.offsetWidth
+        )
+          target.focus({ preventScroll: true });
+        else
+          container
+            .closest(".corax-main")
+            ?.querySelector<HTMLElement>(".panel-toggle")
+            ?.focus();
+      }
+      opener.current = null;
+    }
+    previous.current = panel;
+  }, [panel]);
+  const label = t(panel === "activity" ? "closeActivity" : "activity");
+  const activities = current
+    ? conversation.activities
+    : closeUnconfirmed(conversation.activities);
+  const items =
+    panel === "evidence" ? activities.filter((a) => a.execution) : activities;
+  const title = panel ? panels[panel][1] : "workPanels";
+  const monitor = () => (
+    <>
+      {trip.origin && (
+        <Button
+          type="button"
+          className="diagram-return"
+          onClick={() => setPanel("implementation")}
+        >
+          {t("diagramReturn")}
+        </Button>
+      )}
+      <AgentMonitor
+        key={scope}
+        conversation={conversation}
+        providers={providers}
+        workspace={workspace}
+        openDiagram={(position) => {
+          trip.leave(position);
+          setPanel("implementation");
+        }}
+        t={t}
+        language={language}
+        api={{ ...api, connected: current }}
+        contextOnly={panel === "context"}
+        reveal={!!scope && reveal === scope && !!selected}
+        selected={selected}
+        select={choose}
+      />
+
+      {panel === "context" && !conversation.sessionId && (
+        <p>{t("contextUnrecorded")}</p>
+      )}
+    </>
+  );
+  const activity = () => (
+    <>
+      {conversation.sessionId && panel === "activity" && (
+        <HistoryDetails
+          key={conversation.sessionId}
+          conversation={conversation}
+          t={t}
+          language={language}
+        />
+      )}
+      <div className="activity-list">
+        {items.length === 0 ? (
           <div className="activity-empty">
-            <Icon name="activity" size={17} />
-            <span>{t("activityEmpty")}</span>
+            {t(panel === "evidence" ? "noEvidence" : "activityEmpty")}
           </div>
         ) : (
-          conversation.activities.map((activity) => (
+          items.map((activity) => (
             <ActivityEntry
               key={activity.id}
               activity={activity}
@@ -88,6 +245,98 @@ export function ActivityDrawer({
             />
           ))
         )}
+      </div>
+    </>
+  );
+  const views: Record<WorkPanel, () => ReactElement> = {
+    agents: monitor,
+    context: monitor,
+    activity,
+    evidence: activity,
+    plans: () => <Plans {...docProps} />,
+    trajectory: () => <Trajectory {...docProps} />,
+    implementation: () => (
+      <ImplementationPanel
+        key={scope}
+        conversation={conversation}
+        workspace={workspace}
+        origin={trip.origin}
+        open={(key, from) => {
+          trip.leave(from);
+          openInstance(key);
+        }}
+        t={t}
+        language={language}
+        api={current ? diagram : undefined}
+        draft={current ? draft : undefined}
+        busy={active}
+      />
+    ),
+    workflow: () => (
+      <WorkflowPanel
+        key={scope}
+        workspace={workspace}
+        draft={draft}
+        t={t}
+        language={language}
+        connected={current}
+        conversation={conversation}
+        inspect={diagram}
+        adjust={adjust}
+        open={openInstance}
+      />
+    ),
+  };
+  return (
+    <section
+      ref={drawer}
+      style={{ "--monitor-width": `${width}px` } as React.CSSProperties}
+      className={`activity-drawer ${wide ? "is-maximized" : ""} ${open ? "is-open" : ""} ${active ? "is-active" : ""}`}
+      aria-label={t("workPanels")}
+    >
+      {open && !wide && (
+        <PaneDivider side="right" t={t} width={width} setWidth={setWidth} />
+      )}
+      <Button
+        className="activity-drawer-toggle icon-button"
+        type="button"
+        onClick={() => setPanel(panel === "activity" ? undefined : "activity")}
+        aria-expanded={panel === "activity"}
+        aria-controls="codex-activity-drawer"
+        aria-label={label}
+        title={label}
+      >
+        <Icon name="activity" size={16} />
+      </Button>
+      <div
+        className="activity-drawer-body"
+        id="codex-activity-drawer"
+        aria-label={t(title)}
+        aria-hidden={!open}
+      >
+        {panel && <DeskBar t={t} panel={panel} setPanel={setPanel} />}
+        {panel && api.connected && api.replaying && (
+          <p role="status" className="observation-sync">
+            {t("observationSync")}
+          </p>
+        )}
+        <div
+          className="panel-scroll"
+          ref={scroll}
+          role="tabpanel"
+          id="desk-content"
+          aria-label={t(title)}
+          key={JSON.stringify([
+            desk?.scope ?? scope,
+            record ? desk?.current?.id : panel === "context" ? "agents" : panel,
+          ])}
+        >
+          {record ? (
+            <RecordView {...docProps} address={record} />
+          ) : (
+            panel && views[panel]()
+          )}
+        </div>
       </div>
     </section>
   );

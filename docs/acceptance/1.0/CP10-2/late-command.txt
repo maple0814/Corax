@@ -1,0 +1,79 @@
+2026-12-25 · 01-B、02-C/D · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / a505f55 + 工作树
+同一条消息的启动和终态先于发送命令回执时，以已核实终态为准。验收覆盖已完成、中断、失败之后返回明确拒绝，以及未观察到终态的普通拒绝。按发送编号检查同组消息、接收方、草稿和命令数；不新增协议、权限、持久化、外部请求或重试。
+真实调试窗口；内存客户端按同一请求编号先提交启动和终态，最后交付明确拒绝。保留普通首发拒绝、回填后编辑并清空及未知后成功等对照。
+修前：
+npm run desktop:smoke -- --history → exit 1
+history created {
+history ready
+history first
+history second
+history restart
+history handoff
+history panels
+history sources
+history preferences
+history reason early_revived_completed_interrupted
+history failed
+history { exit: 0, gone: true, portsClosed: true, removed: true }
+Corax desktop smoke incomplete
+修后：
+npm run desktop:smoke -- --history → exit 1
+history created {
+history ready
+history first
+history second
+history restart
+history handoff
+history panels
+history sources
+history preferences
+history reason timeout_default_refused
+history failed
+history { exit: 0, gone: true, portsClosed: true, removed: true }
+Corax desktop smoke incomplete
+node --import tsx --test apps/desktop-ui/test/send-replay.test.ts apps/desktop-ui/test/conversation-reducer.test.ts apps/desktop-ui/test/window-selection.test.ts apps/desktop-ui/test/handoff-decision.test.ts apps/desktop-ui/test/runner-wire.test.ts apps/runner/test/main-default.test.ts apps/runner/test/provider-handoff.test.ts apps/runner/test/send-receipts.test.ts apps/runner/test/late-send.test.ts → exit 0
+ℹ tests 50
+ℹ pass 50
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+npm run typecheck:desktop-ui → exit 0
+
+node_modules/.bin/eslint apps/desktop-ui/test/draft-clear-window.ts apps/desktop-ui/src/app/use-conversation.ts apps/desktop-ui/src/features/workbench/use-main-agent.ts → exit 0
+
+0375dece8144f7f44b131df53f46d7974b25d7ad99f57aef0e7006eac9ea394d  apps/desktop-ui/test/draft-clear-window.ts
+3ebe21abbf4da75baceedccba098e3e4142d84d47df4106fd58127857fe79bbc  apps/desktop-ui/src/app/use-conversation.ts
+0d19ac00857aa88b28b8b65ed634ce83c5a849f982e006fc5940ee67b0ff5090  apps/desktop-ui/src/features/workbench/use-main-agent.ts
+4087d01fef9b6df0bba24cb40da3626e199f5bdb69d4222fa38b9b3ff267dbc8  apps/desktop-ui/src/app/conversation-reducer.ts
+本记录不证明持久原生互通、原生写入或真实跨运行时。
+
+2026-12-25 · 普通拒绝对照修正后
+明确拒绝回到 idle 后按发送编号核对，已确认的运行和终态不被迟到的拒绝覆盖。输入框有手动编辑则不回填。
+npm run desktop:smoke -- --history → exit 0
+history ready
+history first
+history second
+history restart
+history handoff
+history panels
+history sources
+history preferences
+history passed
+history { exit: 0, gone: true, portsClosed: true, removed: true }
+node --import tsx --test apps/desktop-ui/test/send-replay.test.ts apps/desktop-ui/test/conversation-reducer.test.ts apps/desktop-ui/test/window-selection.test.ts apps/desktop-ui/test/handoff-decision.test.ts apps/desktop-ui/test/runner-wire.test.ts apps/runner/test/main-default.test.ts apps/runner/test/provider-handoff.test.ts apps/runner/test/send-receipts.test.ts apps/runner/test/late-send.test.ts → exit 0
+ℹ tests 50
+ℹ pass 50
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+npm run typecheck:desktop-ui → exit 0
+
+node_modules/.bin/eslint apps/desktop-ui/test/draft-clear-window.ts apps/desktop-ui/src/app/use-conversation.ts apps/desktop-ui/src/features/workbench/use-main-agent.ts apps/desktop-ui/src/app/conversation-reducer.ts → exit 0
+
+c767d65e014e49dcaf8c3869964b582b2f6351883f112e18a1d16fe5e40b45d3  apps/desktop-ui/test/draft-clear-window.ts
+2dea87d8c64a7e53b30360d59831f6b6a8b5d2b9d79927abee2ee939d8555460  apps/desktop-ui/src/app/use-conversation.ts
+f44eeacc92d494440f8273e27706028f1847ad9ad0b10e53e090372966a22757  apps/desktop-ui/src/features/workbench/use-main-agent.ts
+7fe9e560ddc495ddbe0498003dbe99cfbeb7d95ff124f5e4e5054f43df413a9a  apps/desktop-ui/src/app/conversation-reducer.ts
+本记录不证明持久原生互通、原生写入或真实跨运行时。

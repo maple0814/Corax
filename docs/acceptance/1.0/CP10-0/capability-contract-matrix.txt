@@ -1,0 +1,28 @@
+2026-12-27 · CP10-0 00-A 本地能力契约组合补测
+
+范围：核对协议 profile 解码、macOS/Windows 共用的桌面 profile 投影和 Runner command 边界。使用合成 profile 与回环 Runner，不连接外部 Agent、Provider 或模型。
+
+覆盖：
+
+- 协议逐一检查 21 种声明能力。只有 `resume` 依赖 `history`，只有 `workspaceWrite` 依赖 `approvals`；缺少各自前置能力时拒绝，满足前置后接受。全能力 profile 接受，缺少任一前置能力的 profile 拒绝。
+- 桌面逐一核对 21 种能力都能通过有效 profile 解码，`supports()` 与 profile 一致；仅八种已展示的原生能力产生标签，未展示能力不隐式启用 UI 操作。
+- Runner 回环协议将每一种能力伪装成客户端提交的 turn profile，21 种输入都以 `invalid_command_envelope` 拒绝。既有断言继续确认只读 profile 查询没有启动 turn、发送原生请求或答复审批。
+
+验证：
+
+```text
+node --import tsx --test packages/protocol/test/protocol-compat.test.ts apps/desktop-ui/test/native-capabilities.test.ts apps/runner/test/workbench-wire.test.ts
+exit 0 · 8/8
+
+npm run typecheck
+exit 0 · Runner 与 Desktop UI TypeScript 检查通过
+
+npm run format:check
+exit 0
+
+npm run quality:check
+exit 0 · 1,254/1,254
+敏感扫描 1,548 个文件无发现，npm audit 0 vulnerabilities。
+```
+
+这是 00-A 的本机能力契约分项，不覆盖真实运行时全部能力组合、Windows 等价实测或 CP10-0 整行验收。没有读取 `.env`，没有调用 Provider 或模型。

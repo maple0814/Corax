@@ -1,0 +1,21 @@
+2026-12-24 · Corax 0.9.0 / a505f55 + 未提交工作树 · macOS arm64 / Node 24.14.1 / 协议 v1 / SQLite v3
+07-A/B/C/E、08-B 局部 · 两版 F2 图形、界面导出顺序与真实文件逐项核对。仅调试构建和固定支付项目，真实 Tauri WebView、Runner、SQLite、外层 Node 测试及 SVG 离线渲染，原生端为固定替身。关联 payment-window.txt。
+CORAX_VERIFY_SVG=1 npm run desktop:smoke -- --payment
+窗口实际读取 SVG 路径首尾坐标、虚实线型、泳道标题及节点文字，按独立预期核对调用和返回方向、分支端点及文本列表。核对步骤类型、编号、符号和文件行号。已在选择 V2 时进行键盘定位和 170% 缩放后复核。未记录聊天原文、真实路径或用户源码。
+每版分别顺序点击时序 Mermaid、时序 SVG、流程 Mermaid、流程 SVG。调试窗口核对每条指令的版本、视图、格式和显示回执，Rust 调试代码限定文件名与阶段。外层按实际回执顺序而非文件内容决定预期视图，与该次实例目录中的已登记导出清单对照，停服后检查文件、回执摘要、全部 Mermaid 文本和 SVG 连接及脱敏。四份 SVG 经 xmllint --nonet 及 rsvg-convert 离线重开。此轮未重复调用第三方 Mermaid 渲染器，先前独立渲染见 mermaid-offline.txt。
+V1 真实 Node 用例 2 过 1 败（重复回调按预期失败，exit 1）；模拟测试回执 #6、图 #9、意见 #10。20 节点、15 流程边、13 泳道、4 导出。流程 555×1372、时序 2450×1372。
+V2 真实 Node 用例 3 过 0 败（exit 0）；模拟测试回执 #15、图 #18、意见 #19。23 节点、18 流程边、14 泳道、4 导出。流程 555×1564、时序 2630×1564。通知失败仅静态分支，不报告已执行。
+payment、payment-replay 和单独回归 npm run desktop:smoke -- --diagram 均 exit 0、gone/portsClosed/removed 均 true。重开 1 组、2 轮、19 事件，新增 0，原库未变。受管源码清退，用户数据保留。
+定向检查首次发现一个废弃导入，清理后通过。cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过；npm run quality:check 退出 0，562/562，失败、跳过、取消均 0。两组调度各 32 运行，256/194 次尝试，峰值 3/2/1、剩余 0。两端类型、lint、格式、构建、扫描（704 文件无发现）与依赖审计（0 漏洞）通过。164 模块，549.71 kB，超过 500 kB 的警告仍在。此增量只改测试与调试入口，未重打包，生产包见 ../CP10-8/imported-messages-build.txt。
+未验证真实 Agent 对现有文件写入、完整同窗编排、人工核图、Windows 或正式发布。
+
+SHA-256：
+12c8fe16f3e5f8f3c05e0cef4c18242697561d9d32e6304c74d13296244404a3  apps/desktop-ui/test/payment-drawing-window.ts
+50eee16cc93dcdb845bf71e4313540b67cf440fc21680cf86a0794c01b99923c  scripts/payment-window.js
+d98c7ba0552f6d81e58addb30ef25f9faed2e6cb633849c65c5896bb2efb8e37  scripts/desktop-smoke.ts
+7410de47e65a8baa1545b1df61c55a5fd3e87e9aed6f0f0611649622483962f4  src-tauri/src/desktop_smoke.rs
+64949d9124438c21963651d098c1b47f9877cae86de7f862faaf132335be0d8c  scripts/fixtures/payment-project.ts
+2f7606425b616c6cc09a0cd5021e4daebbfefc9e0c437e8b60503fcbdecab27d  scripts/fixtures/payment-results.ts
+5141d85f91ab949ba903e1137ce1e6ce7c66e4232fdf3c02c52b084df32ac101  apps/runner/test/fixtures/payment-expectations.ts
+42cdb9d2221f99bc8586c2fbbe6175af06e64d58a63fd511d9bd15b3207b8b97  apps/runner/test/fixtures/diagram-reopen.ts
+f93a60cccd9cf6fab2c35c3d3fb2d50493337f6df38762c1bbd0a43797ac5729  docs/acceptance/1.0/CP10-6/workflow-overlap.txt

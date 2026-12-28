@@ -1,0 +1,17 @@
+2026-12-24 · 03-B/C · 主线程提交待审分析，手动 / 仅编排 / 手动总结 · macOS 27.0.1 arm64，Node 24.14.1，Codex 0.177.4，0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+范围和期望：0025 主线程只读委派工具取证，codex-analysis-tool v1。只给测试显式构造的临时主线程注册一个提案工具。受管空目录，真实临时 app-server、本地 Runner、WebSocket 和 SQLite。独立候选使用临时只读线程。固定文本任务；禁止从回复正文替代提案，禁止原生审批、文件、重试、自动派发和跨服务。审批来自测试客户端，不是人工验收。
+node --import tsx scripts/codex-analysis-tool.ts，首轮退出 0。一次开始、一次工具请求、一次答复、一次完成；一组、两个线程，按绑定计两轮，5 条执行事实、47 条事件逐项回放一致，零文件，清理通过。首轮未单独记录模型或全部原生起止。下列指纹为加严后复验版本。
+加严后同命令退出 0，sunhub/gpt-6.2-sol。实际送出两次 turn/start，收到主线程开始、结束，独立线程开始、结束，编号和状态逐条匹配。仅主线程注册，工具项开始 → 请求 → 完成，固定参数与请求号、回执一致，各一次。规划完成时仅一份未审修订。提前启动 run_refused，无派发。核对角色、固定单步与空范围后，测试客户端按原修订及哈希批准一次；独立候选派发前再次核对模型、步骤、空输入。只读、零重试。started → dispatch → bound → succeeded → completed，5 条连续事实、一个完成节点、无产物，结果符合固定期望。一组、两线程，43 条事件与回放一致，无消息增量或工具回执正文、原生审批或其他工具活动。工作区零文件，连接、受管进程和两套实例清理通过。
+node --import tsx --test apps/runner/test/{analysis-tool,executor-choice,orchestration-policy,plan-flow,app-server,thread-ownership}.test.ts，76/76，零失败、取消、跳过。npm run typecheck:runner 和本次修改的 TS 文件 eslint 通过。早期 74 项及中间 24 项与本组重叠。
+模拟原生端：stdio 查验显式启用时仍不向持久线程或未核实域注册；原域恢复不会让未注册线程获得工具。真实本地桥和 SQLite 核对 9 组异常请求、13 组文本/收据/终态/实例异常（含用户停止后晚到完成和仅终态出现的工具），另验模型变化、注册失效、普通聊天、批准前及拒绝后零执行。均不作为真实持久实验。
+结论：pass（固定输入、真实临时工具提案和批准后独立分析子集）。普通桌面未启用。未验证持久线程工具、结果送回主线程、其他工具操作、开放式分工、真实跨运行时、递归、原生写入和写入者九格，03-B/C 整行仍 not_run。
+SHA-256：
+825e95500a5e629bf246b1b599d27106c9f5b67bddbc4809b9a9fb22f04054da  apps/runner/src/codex/analysis-proposal.ts
+fcaab1a83cfa8adecf6f123c74573d2ec9301532a7f2e8e90ad74bf18e55865f  apps/runner/src/codex/app-server.ts
+db1c33c935b7ee4a3889babf21e31a0f6d1996323ab367ce798b43bfd775ded6  apps/runner/src/orchestration/planner.ts
+f1098422dec0e5c4729eeb0be4cefd0c6b69a83189f446a57283e0bc94dfe33a  apps/runner/src/server/turn-admission.ts
+f51359cb9fd71ab8c22d329f9ee1e96348a6d2c53727b8c5d2260322ce7a93b9  apps/runner/src/server/session-service.ts
+2b3a2b2d09e73fe1c9853ca407e35eda89d01776f5f18470607c34fb3a5adbe2  apps/runner/test/app-server.test.ts
+83cdaeafd740fcaf2b01c551a43e2cd1850a30ee30e0bd3da15385ea258fd3c0  apps/runner/test/analysis-tool.test.ts
+84631c65a2d369678869a2dcc4de602a68b5f390354d2ffa764919fcc021f5c7  scripts/fixtures/delegation-runner.ts
+5c4095178342173810c3b414bc6c1ac55a660e38b132adb7fdcf76e2352b26ab  scripts/codex-analysis-tool.ts

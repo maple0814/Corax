@@ -1,0 +1,15 @@
+2026-12-24 · 07-A/B/C/E · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 开发工作树 / v1 / SQLite v3
+修复前：与、或、空值合并、可选调用均显示为顺序调用；异常边 2 → 1 时前台比较为空。
+node --import tsx --test apps/runner/test/{implementation-diagram,f2-payment,reporter}.test.ts apps/desktop-ui/test/diagram-versions.test.ts   13/13，零跳过。定向 eslint 与 npm run typecheck 通过。
+与、或、嵌套、汇合、返回和异常目标核验；不支持的可选调用、空值合并与逻辑赋值有分析缺口。Mermaid 数字边与语法一致。同一行重复调用不可交换异常目标；跨文件前移、仅变行号不误报。相同捕获名改投另一处理器时有移除和新增。另测静态 F2、独立临时 Git 测试实际退出码与模拟通知、脱敏导出、目录替换和重复恢复。
+npm run desktop:smoke -- --diagram   passed，exit=0 gone/portsClosed/removed=true
+真实调试 WebView 和模拟端。外层按登记的单个文件提供三版，检查简单短路条件及右支层级、第二版新增重复保护、消失的异常边有对应行号和捕获目标、仍受保护的调用未误报。旧图失效、源码、意见、回退和导出回执均复验，只有一轮模拟对话。单独合成的工作流回归也通过。未执行图中源码，不计为真实 Agent 改码、测试覆盖、独立人工复核或双平台发行验收。
+
+9c89ea241c7a9714d54a0c762e25743e84e0dd309d17467b4644b3723cd3ee86  apps/runner/src/orchestration/implementation.ts
+16047407d86a5f19cd5590532b63d7b1e264970378d281f8c2cda31570a6b26e  apps/runner/src/orchestration/source-analysis.ts
+5d8b27e9abd945f2050c04f07b3562a680505b7cca494065a885ff16f781e7ad  apps/desktop-ui/src/features/workbench/diagram-changes.ts
+aa6c0a5f52c27d451b75867724079107381cec2c808f5297d8e4cd090e5f0642  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+121cf7add70df43d1c87337ec4632733ffe3b246d84b79ad4b57c80d5e5fb23c  apps/runner/test/implementation-diagram.test.ts
+e3dbea996a090cb4c9d35c5f4b741c7449cf191ecc12b6c96b57308bbfde8c7d  apps/desktop-ui/test/diagram-versions.test.ts
+afbf7d94142186ff97a6de054ef05158e3ccb6948c0ad3118589259ed25cc300  scripts/fixtures/diagram-project.ts
+0b808902ea7f6074ac5eaf2c3a34cd52c97619635de2de97e7f59a2513a1508a  scripts/diagram-window.js

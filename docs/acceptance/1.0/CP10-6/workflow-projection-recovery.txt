@@ -1,0 +1,10 @@
+check_id: CP10-6-06-C-AUTO
+requirement: 比较持久化工作流快照、冷重开重建结果与 Desktop UI 可访问节点
+command: node --import tsx --test apps/desktop-ui/test/workflow-projection-recovery.test.ts
+environment_and_version: macOS development workspace, Node 24.14.1, Corax 0.9.0 working tree, isolated temporary SQLite databases
+expected_result: 完整终态恢复后 graph、projectFlow.final 和 Workflow accessible markup 一致；恢复拒绝事件经桌面 reducer 和 revisionEvidence 后显示不一致状态，且不显示完整图节点或 evidence；序号冲突、event ID 冲突和 malformed run fact 不生成完整 graph
+observed_result: 3/3 passed. 原库连续两次冷重开、恢复后独立备份和恢复前独立备份均保持 facts、持久化 graph、projectFlow.final、节点 ID、依赖链接、状态、模型和 evidence 一致；恢复前备份只新增一个 workflow.graph 事实。重复 index、纯 index gap、错 hash、错 revision、未知 step 和越出 workspaceScope 的 malformed run fact 均产生 workflow.unavailable(graph_inconsistent)，不生成 workflow.graph，store.workflow 抛 graph_*；event ID 冲突和 seq gap 在 append 阶段拒绝。5 类恢复拒绝事件均经 conversationReducer → revisionEvidence → WorkflowStatus，渲染不一致提示且 workflowStepsVisible 为 false。隔离固定原生适配器的 `npm run desktop:smoke -- --diagram` 退出 0，窗口、Runner、端口和受管夹具清理通过，隔离历史保留；没有真实模型调用。
+evidence_path_or_hash: apps/desktop-ui/test/workflow-projection-recovery.test.ts; docs/decisions/0086-workflow-projection-recovery.md
+status: pass
+
+boundary: 这是 06-C 的仓内自动化子项。真实 F2、多运行时、完整双平台桌面走查、Windows、安装升级卸载和正式发行门禁仍按验收矩阵保持 not_run 或 blocked。

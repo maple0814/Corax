@@ -1,0 +1,18 @@
+2026-12-24 · macOS arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+05-B、06-B/C、08-A～D · 单步干预回执开发包。构建前 git diff --shortstat：109 files changed, 9743 insertions(+), 4519 deletions(-)，另有 599 个未跟踪文件。未冻结正式候选。
+
+npm run quality:check 首次 exit 1，711/712，42.859571666 秒。process-tree.test.ts:141 强制退出场景中清理状态已为 PARTIAL，检查进程组未得到预期 ESRCH；原因未确认。node --import tsx --test apps/runner/test/process-tree.test.ts 单独 4/4。未修改退出策略、断言或并发参数，原命令复验 exit 0，712/712，失败、取消、跳过和待办均 0，38.480310583 秒。核对四条新增单步回执测试与两条真实后代退出测试均实际执行。ESLint、Prettier、Rust 格式、两套 TypeScript、构建、敏感扫描与依赖审计通过，0 漏洞。npm run rust:check → exit 0。定向 28/28、历史和续聊调试窗口见 ../CP10-5/attempt-feedback.txt。
+dist/assets/index-B3plWy-g.css   62.65 kB │ gzip: 13.09 kB
+dist/assets/index-DaDWhRnf.js   572.40 kB │ gzip: 179.97 kB。仍提示单块超过 500 kB。
+npm run tauri:build → exit 0。Corax.app 132800 KiB，codesign --verify --deep --strict --verbose=2 通过。Signature=adhoc、TeamIdentifier=not set，非发行签名与公证。
+npm run desktop:runtime -- --lifecycle → exit 0。{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+08-A 未通过。此前源码首轮 httpConnectionFailed，此前包内首轮失败原因未明，本次未重发真实请求。跨会话记忆、专用原生域和官方客户端、原生写入审批、第二工具运行时、受审新建九格、多实例干预、F2 同窗人工走查、Windows 和双平台发行验证仍缺。
+
+SHA-256：
+2156705de6acc355dd984cacc62e52770b0626d7b6649e75c0c0449e94a9e272  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+ed48631d4c8cd235ec6f9cf0274488d1f323f1f36ead4acc781294b60b8e2dac  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+178ae5bc029aded2b353840bc144a5c138b9a83f027f462f88323407897efac5  apps/desktop-ui/dist/assets/index-B3plWy-g.css
+8e1f2a22c63f4485100124c75ae4f3449f734a24a5d1ffa17241282994471047  apps/desktop-ui/dist/assets/index-DaDWhRnf.js
+ef4103ee28cac2dda99e0662211de679d022078327c48006609eb9effb0edda5  scripts/desktop-runtime.ts
+20d5d94fd8858ffcf7712999f41ef20ef2a42f92347d013a50c48300070ce184  docs/acceptance/1.0/CP10-5/attempt-feedback.txt
+d12825f8bc0d89a96dd089121a0d1df17b29c1b566b47da53a3bbf3db97d7b23  docs/acceptance/1.0/CP10-8/run-stop-build.txt

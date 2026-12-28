@@ -1,0 +1,16 @@
+2026-12-26 · macOS arm64 / Codex CLI 0.177.4 / Node v24.14.1 / a505f55 + 未冻结工作树
+
+02-B · 真实 Codex 原生文件与命令审批的隔离探针。四条路径各在独立的一次性临时 workspace 触发一次请求，未打开网络监听；thread 使用 `ephemeral: true`、`approvalPolicy: on-request`、`sandbox: read-only`。
+
+- `npm run probe:codex-approval:allow-file`：收到 `item/fileChange/requestApproval`，`grantRoot=null`，答复 `accept`，终态 `completed`，`writeVerified=true`。
+- `npm run probe:codex-approval:cancel-file`：收到同类文件请求，答复 `cancel`，终态 `interrupted`，未写入。
+- `npm run probe:codex-approval:allow-command`：收到 `item/commandExecution/requestApproval`。工作区、精确命令、命令类型、环境标识和允许决策检查均通过，额外权限检查通过，答复 `accept`，终态 `completed`，`writeVerified=true`。
+- `npm run probe:codex-approval:cancel-command`：收到同类命令请求，答复 `cancel`，终态 `interrupted`，未写入。
+
+四次探针都返回 `processStopped=true`、`workspaceRemoved=true`、`manifestRemoved=true`。每个创建或修改的目标仅位于一次性临时 workspace，按探针 manifest 清理。
+
+这是原生 Codex app-server 直接审批路径，没有经过 Corax Runner、审批投影或桌面 UI。探针处理新建文件，不覆盖 02-B 要求的既有 F2 文件、真实测试运行、拒绝/过期/重复回执组合。因此只增加真实原生审批的局部证据，02-B 整行仍为 `blocked`。
+
+SHA-256：
+`f69b042fc5d99e5cc4badc311179196b304a8e270e50e73c8755ac55435df001`  `scripts/codex-approval-probe.ts`
+`57453eb33187dea3ab7391fbfaa34b38aded52b1cd0ba09dc74757ec8632bad9`  `scripts/probe/approval-evidence.ts`

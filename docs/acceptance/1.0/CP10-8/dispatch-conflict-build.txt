@@ -1,0 +1,13 @@
+2026-12-24 · 01-A、02-C/D、03-C、08-A～D · Corax 0.9.0 / a505f55 + 工作树 / macOS arm64 / Node 24.14.1 / Codex 0.177.4 / v1 / SQLite v3
+npm run quality:check：595/595，失败、取消、跳过均 0。ESLint、格式、两套 TypeScript、生产构建、敏感信息扫描（720 文件）和依赖审计（0 漏洞）通过。164 模块，主包 550.75 kB，仍有 500 kB 体积提示。git diff --check、npm run rust:check、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过。交接及冲突验收分别见下列文件。构建后仅调整独立测试客户端的提问和诊断，另列定向检查。
+npm run tauri:build 退出 0，Corax.app 132784 KiB（du -sk）。codesign --verify --deep --strict --verbose=2 通过，Signature=adhoc，TeamIdentifier=not set。包内 Runner 包含 requireVacant，两个可执行产物摘要均已变化。
+npm run desktop:runtime -- --lifecycle 退出 0：{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}。本包只测生命周期，未用此步骤代替包内业务交互。
+npm run codex:smoke -- --workspace . 源码专项退出 0：status=ok，transport=stdio，turns=2，deltaCounts=[6,6]，streamedTextValidated=true，清理无失败。普通真实临时线程同组双轮通过；此前 CP10-1/temporary-transport.txt 的失败保留，不据此判断彼时原因。此项不能证明持久冷恢复、官方客户端互通或第二工具运行时。
+本次不含 Windows、正式签名、公证、安装升级卸载和回退；不升版、不作发行结论。
+SHA-256：
+a0d5433f097ff0e2d01e3f63cb3194caaa247ca6745e50c5bddecd576e5a62b2  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+71f4663f94eb7ecc8d1e7f8dc7b28e06171021598c7fa903987d7561e26ff83e  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+1c9727f687b4345d759277bf65d6ed69ff228a3e1f4184aec5dd2988cbaf7945  scripts/codex-smoke.ts
+03b137cf5a7ace1b351e2e6e2eaca4805976acf5c1b6c6a51c64d7562f56d396  scripts/fixtures/smoke-turn.ts
+76b43c4a3f464628074c5243c669be0ba6f4d2be3022044efd796abb01ff624f  docs/acceptance/1.0/CP10-2/handoff-options.txt
+52d248821a903a72864bbc8b93406cd1f32b68f7eb0edcd11844e79a0b906a73  docs/acceptance/1.0/CP10-3/dispatch-conflict.txt

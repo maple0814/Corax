@@ -1,0 +1,17 @@
+2026-12-24 · 01-B/D · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+范围：Corax 历史选择、明确拒绝及原组恢复。只核对本地会话流身份，不替代原生持久 ID 或授权范围核对。未访问个人历史。
+node --import tsx --test apps/desktop-ui/test/restore-selection.test.ts apps/desktop-ui/test/rebuild-replay.test.ts apps/desktop-ui/test/session-stream.test.ts apps/desktop-ui/test/conversation-reducer.test.ts
+初版 27/27；补列表线程核对、成功或拒绝的错线程回执均停止、统一切换草稿处理后 28/28，失败/取消/跳过均为 0。npm run typecheck:desktop-ui 通过。
+冷启动无组与手动选择分别注入 session_scope_mismatch、session_scope_unverified、session_not_found。没有当前组时禁止隐式发送，仍可打开其他组；有当前组时不替换当前选择及草稿，不回放拒绝组。未知拒绝、重连拒绝、回执跨组、错线程、缺只读位均视为恢复失败。过期响应不切换。重连相同绑定使用原游标，不隐式新建或重发。此部分为恢复函数、状态机与流测试，不冒充完整冷启动窗口走查。
+npm run desktop:smoke -- --continuity
+两次通过（补列表校验前后）。实际 macOS 调试窗口和受管 Runner，模拟临时原生端；ready / first / second / restart / passed；exit=0，gone/portsClosed/removed=true。原组三轮：断线补查、停止确认、继续追问；随后在传输发送处拦截一次 turn.send 和一次 session.open，分别返回 session_not_found、session_scope_unverified，未将两条故障请求交给后端。发送保持暂停，重新打开后草稿、三轮消息、建组和发送数量一致。没有第四次模型调用。非真实原生失效、占用或 CLI 互通证据。
+SHA-256：
+b3b9e37444fb64497703ee11b2ead2573ef0dfa5739db10669351906ef236705  apps/desktop-ui/src/app/restore-selection.ts
+74bab758719bb586f91d5b50da53fd48e72c47bfb68b9b6ffb2086fdc270c03e  apps/desktop-ui/src/app/use-session-history.ts
+9885a8136504da9658e74338101d04bd4178871a8322ed199e4a0e6ae14fe3e6  apps/desktop-ui/src/app/use-conversation.ts
+5d2af6130cb2cc45a9d3f5e112bf9fc16394f2bd36877f717414a816800d2ab3  apps/desktop-ui/src/app/conversation-reducer.ts
+40f5d0af02184397bcc04fdcd4630f83cf15d17265dfad0431683ccd9bf48011  apps/desktop-ui/src/app/conversation-state.ts
+9bc894eb1e4b23f07d2508d6bc92405c7ad68cea538610e9f4279222e0f0e0be  apps/desktop-ui/src/app/App.tsx
+555b78df4b3a07bd1a8c5e434c17fd66b466b20c2846d5e36c4397566fd39982  apps/desktop-ui/src/features/workbench/strings.ts
+af7cec22558554e3b6b130badd8c42b5ca4ad12420481d02cf77c17f99895311  apps/desktop-ui/test/restore-selection.test.ts
+57b45d86b3fb85975c49e6a53ef367a15109d5b312dda963f5594a4371b20055  scripts/continuity-window.js

@@ -1,0 +1,52 @@
+2026-12-23 / macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / Corax dev 0.9.0 / protocol v1 / SQLite v3 / a505f55 + existing changes
+04-A/B、05-A/B/C、07-D、08-A/B 开发子项。非同一冻结候选，无个人聊天、真实原生编号、源码或凭据入档。
+
+真实临时调用：node --import tsx scripts/codex-delegation-smoke.ts --reporter
+第一版验证独立模型回执和绑定：44 事件。加入独立观察后复验：52 事件与 SQLite 分页回放完全一致，一组、三个临时线程、四轮。仅接受固定双步骤、无文件、无重试、无提前派发的提案。批准后 sunhub/gpt-6.3-astra 主线程与同模型独立候选各执行一个步骤；主线程也是规划者。sunhub/gpt-6.2-astra 仅总结一次，独立线程与轮次，输入核对编号化事实，返回可解码的非空意见。规划、主执行、独立候选、独立总结各 1 次真实用量，独立绑定与用量先于意见，无工具类活动通知，工作区始末均空，cleanup verified。仅核实本地请求、响应及身份关联，不证明厂商内部执行或实际费用，不计第二运行时。
+
+本地与模拟：node --import tsx --test apps/runner/test/{independent-reporter,report-recovery,context-inspector}.test.ts apps/desktop-ui/test/agent-projection.test.ts 首轮 24/24，扩展后 agent-projection 10/10，providers 7/7，子集重叠。旧六字段策略、未知域、错误版本、跨服务编排拒绝与普通 API 聊天，目录失效、身份改变、无绑定/相撞、非法输出不回退。用户审阅后改设置不换接收者，模拟输入不含用户正文、步骤名和结果文本。实库重开两次仅补一条孤儿脱离；主轮、已完成及旧版意见隔离，压缩和错序读数不复活，错误版本或模型不覆盖。无真实服务中断、写权限、原生历史、审批放行或厂商计费实证。
+
+npm run desktop:smoke -- --observation：失败两次 timeout_usage_0。第二次诊断 ws22_in1_sel1_dom6_400_506_pct2_fg0：收到首条，超时时页面已是第 6 个主读数、非前台。新增起测门禁后两次未满足前台条件；第二次 timeout_foreground_hidden1_focus0_input1_0。前台 P95 本次 blocked，未产生可采信计时；未更改频率、连续样本、可见性或门槛。退出均为 0，gone/portsClosed/removed 均 true，探针返回 1。
+npm run desktop:smoke -- --history：macOS 真实调试 WebView，合成原生端与内存文本服务。选独立总结、关设置再开、改手动清空、再选、审阅、交回、原组追问通过。最后单独挂载真实侧栏，用模拟观察及回执核对独立读数 10/40、累计 75、断线标旧隐藏占比、恢复、无停止和重试、零额外命令。退出 0，gone/portsClosed/removed 均 true。仅核对 DOM 和命令，不计可见性和时延，不等于窗口直连真实总结模型。
+
+npm run quality:check 首次 387/387 后桌面夹具 TS2367，改为对比操作前的请求数。复验 lint、格式、387/387（跳过 0）、双端类型、生产构建、扫描 447 个文件、审计 0 漏洞。之后仅扩展非计时窗口挂载，定向 ESLint、桌面类型和 --history 通过。npm run rust:check，cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke，git diff --check 通过。npm run codex:smoke -- --workspace . 两轮 7/7 片段，文本符合、stderr 空。
+npm run tauri:build：arm64 开发包 129.64 MiB，codesign --verify --deep --strict 通过，签名 ad hoc。12 个常规文件未检出 58 个标记（report-recovery.txt 的 49 个，加 reporter_review, reporter_panel_dispatch, independent reporter usage samples:, reporter_lost, reporter_control, reporter_stale, fixture-summary, focus_ack, foreground_lost）。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime：本包五轮通过。sunhub/gpt-6.3-astra 规划与原作者验收，6.2 独立候选，获批单文件、sha256、报告、扩展、记忆、备份、隔离恢复、回放、崩溃恢复、未知保留和关停均通过。该包内场景使用默认总结，独立模型的真实四轮见上。未验 Windows、双平台签名、安装、升级、回退、卸载及完整贯穿。
+SHA-256：
+4aac43d8b4ddee74b21179982ac7e37660382670204d4270f85efd7c91156e0c  packages/protocol/src/policy.ts
+24797177d966653fac1d024429c0cf9f234142ca425f62cafd2518bdb1d83835  packages/protocol/src/plan.ts
+c024605e1217bc1dcc5b76246b8b2442e1edf991f75bf4c183f3c98f04cadfe8  packages/protocol/src/workbench.ts
+5fbc29854046b304adbb91a078f44643b9e2fcbcb08754d6a6d810feaec11f6f  packages/protocol/src/observation.ts
+5f7fcbe0671450555d302c4956ea545549782a30609db84cad14383134b29eb0  packages/protocol/src/index.ts
+38ccf829eeaad255b4f60e7905f9e91be52fe452fa33e2780f664bd1fbbd6cb6  apps/runner/src/codex/profile.ts
+9c95b390233a052a8ca418c7cfde09291d1c4f4d904d6b38056465b58eb27036  apps/runner/src/domain/plan/admission.ts
+27603862dc06a8596a48fd62a83eb63c94994e2568625c9ad61bfc4223edeb11  apps/runner/src/orchestration/assessment.ts
+16ef5c425085d5eaf2ad23eb1012c78aeaae18124311cef2ac1bb00419623b3b  apps/runner/src/orchestration/independent-reporter.ts
+2004ba71ade0822644f7d895d538b66bca15bf211ce16ce8c5ce6a5e5ff6b7d4  apps/runner/src/orchestration/execution.ts
+98f3083a41c93c7dc284f7ec44cbe9a7abec9095bf86096cf554dd04472ef31b  apps/runner/src/server/session-service.ts
+b811914d183149e120dbae80d1fdb2987190f2cf76c3708e05cf4a18a8de23f9  apps/runner/src/server/turn-admission.ts
+873e6bb2d3290676ebab66b679f515e7d24717fa2dcd77b2888de1c014e4fbee  apps/runner/src/server/agent-observer.ts
+dc6ba4a9c24863e201799fb525fa28b8f47ce81294d99a7ed60975fe88d6646f  apps/runner/src/persistence/recovery.ts
+26fc71ec00f34c1f9bd6d4bb255e30e90ef9f061cd79076b791b9fc660f07040  apps/runner/test/independent-reporter.test.ts
+2bdc196fbfe4609bc106cec33ee744d8543beaeab0d0db242ea2a93357dcfd24  apps/runner/test/providers.test.ts
+b326776be95cc41dc6fe464b05758e8e9f0d37c80f2ba66a33c513acfd5ab662  apps/runner/test/report-recovery.test.ts
+51eb180758f905b9fc7ff2da13ef1c8d8ac79af7c4050f1d78f0dd1e06524d37  apps/desktop-ui/src/app/conversation-reducer.ts
+00d15dcf4ec068a538d3eb1602bbc00065219dad8babad610a5825d87466c722  apps/desktop-ui/src/app/use-conversation.ts
+e43e02a96bcf53059692cecebdee0241ac153fb46ccaa67818fa2e28c0418561  apps/desktop-ui/src/features/workbench/PolicyPanel.tsx
+9280ab894429badd519eacdad983ecf5f8d92ca40ae7363df3b2756401d58792  apps/desktop-ui/src/features/workbench/strings.ts
+a2076b600a32bbaeff8fae635aa34620ea06827e6d6547516e200e888763d6bc  apps/desktop-ui/src/features/workbench/ContextInspector.tsx
+fb96b972e84b82877c034279bb1584547cad5618839f8028488b2ea3cfdf5be8  apps/desktop-ui/src/features/workbench/agent-projection.ts
+f20bb9f286b21f37a7043c70a83bd98e441952f2b9e4e76997344540743a1c10  apps/desktop-ui/src/features/workbench/reporter-projection.ts
+5ed1e01d4a116d383dc726d5843134dcdda581deaf03a8d9b042fea6fa0363c0  apps/desktop-ui/src/features/plan/PlanReview.tsx
+ce87a2e6fdc472bf6de8579c2c21158854ab09aff2d47d64b6b1d9096ae80909  apps/desktop-ui/src/i18n/index.ts
+fb2d682260f69eb6737b2b2bfc27797740486bc750d4e97137af1be40b20d620  apps/desktop-ui/test/agent-projection.test.ts
+090cb449de23adb563d50309651ea91b4d03c4d597d82c657a2e94ceb6b37dc9  apps/desktop-ui/test/monitor-window.ts
+99ee3fee1c3dea594c95192527e2a3a05984d0de3a4214269e8b87e253dc8a10  scripts/codex-delegation-smoke.ts
+081dd616018b967c6e21101471e9dd8ac010972a939055fad524635a4e4029a2  scripts/fixtures/delegation-runner.ts
+ebe2713be6930ae99adaf10e8a1033827fb013e32bea0016b94dde666c15fa79  scripts/fixtures/handoff-provider.ts
+f696f342549b491294e219d4835e2514e77a6105cdd28c7602ec15c0ad2bb406  scripts/native-history-window.js
+ffaffbbf05b6482e3ee8d46ee122258ae5029d5812d8be65428f905299a66478  scripts/observation-runner.ts
+b6eba389effa7106010f8991137af4216c556023de38148f8020cc147cb994ea  scripts/observation-window.js
+8936addea0a6318eb892b8a5b645aa2b69c0af64a6032c580ba63619ea8d92b0  src-tauri/src/desktop_smoke.rs
+2ba7339afa0ecdb957e19d40da5fecde1f861aa9c8b4b11d992449699ce22844  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+91f7d6a05a3f4d15b30a80165fcd0668619e2acf17641a9aff11abba255ed9e0  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

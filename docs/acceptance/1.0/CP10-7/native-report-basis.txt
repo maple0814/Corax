@@ -1,0 +1,26 @@
+2026-12-26 · 0099 · 05-B、07-A/B/C/D、08-B 子项。macOS arm64 / Node v24.14.1 / a505f55 + 未冻结工作树 / 0.9.0 / v1 / SQLite v3。
+
+范围：用户可对同组仍有起止回执的原生主轮首次生成报告。默认最近一次运行，按轮次生成和查看已有版本是两个操作。文件变更和测试回执取自所选轮，静态源码取自生成时的工作区。重开后报告仍有此提示；不推断当时的文件内容或测试覆盖。见 [0099](../../../decisions/0099-native-report-basis.md)。
+
+node --import tsx --test apps/runner/test/report-recovery.test.ts packages/protocol/test/native-report-basis.test.ts apps/runner/test/f2-payment.test.ts apps/runner/test/report-activity-limit.test.ts apps/runner/test/implementation-diagram.test.ts apps/runner/test/native-compact.test.ts：36/36，零失败、取消、跳过、待定。初版手工压缩事件未通过存储的绑定校验，改在现有压缩夹具走实际发送路径，启动确认前后两种时序都拒绝按压缩轮生成，历史无新增。
+
+隔离 SQLite 多页首轮 fix 修改 service.mjs 并记录 payment.test.mjs 退出 0，之后三轮无变更。重开后首次指定 fix 只关联原文件与测试；latest 仍为 last，零变更，测试未知。再次重开后重复指定 fix 返回原版，不写新事件；源码改为 debit 后新建版本，保留原测试；恢复原文再定位首版。轮号错配、任一边界错位、重复起止、API、无结束、同号工作流均拒绝，未新增报告。协议拒绝 latest 携带范围及无效快照回执。
+
+npm run desktop:smoke -- --diagram：修前和修后均通过。回焦修复后 dev-window-probe-03f7d4c3-be0b-45d0-8663-212a15460e82。中英文合成同名模型 #1–#4、#7–#10，排除 API、压缩、子实例、运行中、重复轮。按较早轮次生成，核对起止、无新增版本时定位、等待期间另选版本、错误轮次回执、裁剪后提示和重现。忙碌、断开和选择缺失均禁止生成。这部分是受控状态与回执。
+
+npm run desktop:smoke -- --payment-resume：真实桌面、回环 Runner、SQLite、隔离项目和固定 Agent 替身。两次在第二个窗口的 Esc 回焦处失败：dev-window-probe-68507ab9-453a-4cb4-8ba2-a35a550325aa 为 toggle_focus；dev-window-probe-aa7450be-00e8-40f3-b05e-69b897d0fac8 定位为 toggle_focus_basis。放大图使用自身回焦逻辑，关闭重复的默认回焦后，原检查通过（#23、170%、Esc 还原焦点，无额外命令）。
+
+修后 dev-window-probe-f1b6cd99-ba55-47e3-8c95-42f5f01e345b 四个窗口 exit 0。V1 使用最近运行，fixture 测试 #6 两过一败，报告 #9、遗漏 #10。重开原组，消息 #11、启动 #13，fixture-next 使用 Corax 历史至 #8，90 字节。V2 显式选择第二轮，核对 WebSocket 轮号、起止序号和返回的版本、时间与依据。测试 #15 三过零败，报告 #18、认可 #19。两版流程图节点 20/23、边 15/18，时序图泳道 13/14，各导出四份，八份文件与八份回执。原库和备份分别重开，均为一组两轮 19 条事件，新增 0，替身 RPC 0，原库未改变。窗口均退出并关闭端口。
+
+补充 npm run desktop:smoke -- --diagram：第一次扩展时窗口脚本重复声明变量，dev-window-probe-055aa07b-f0d7-43a0-bb08-1c87ac2c71f6 在 script_not_started 退出；改名后 node --check、两个脚本的 ESLint 和 Prettier 通过。dev-window-probe-1b91a51e-e38f-4cb8-8808-ffadf387c46e，桌面 27961、Runner 28008、替身 28010，exit 0，gone、portsClosed、removed 均为 true。两轮同模型，三次默认生成只取第二轮，测试均 unknown。保留第二版的修订草稿，用户首次选第一轮生成第四版，记录的 previous.test.js 退出 0 和序号均匹配首轮模拟工具回执，源码摘要与生成时的第三版一致。切至第二版再请求首轮，两次版本回执完全一致，回到第四版。共 5 次生成，4 条创建事件，一组 2 轮、2 次发送；草稿原样保留。模拟工具没有执行命令。
+
+两种窗口均不替代真实 F2 全程。既有 [真实窗口超时](test-receipt-boundaries.txt) 保留，不重发，不计独立人工核图、系统辅助技术、Windows 或正式发行。
+
+$TMPDIR/corax-0099-gates-wCcaTF/ 当次日志 SHA-256（stdout 后接 stderr）：
+ba245d3faac7d0ebb8ea09dd224bfc39eac761adf7d1cf943bcb92a697f588ed  diagram.log
+31274cf30e69554cbee253fd6366c679783af9501fd628f02b84f1e394940b73  payment.log
+7647c0957c8b8f9254935e0b43764588df0ae8a23ac44eb82430a9dee5708dfc  payment-focus.log
+7572410ca620d0b3eee095cf840c55a6c551b4bdba9cdaaa6761dc543ee637f5  payment-fixed.log
+63195f6a76a83e6d6f4be572453b6195b26db67243e94915ca9a80a7566566e6  diagram-fixed.log
+097e9803787460f067eabdccdf3947be93d3460fccc3806791e70b91d2f16a3d  diagram-prior.log
+afddfdf13a54b0ab327f889e47d388c5b6d295ad1570c4f2cd40925c8e4920a3  diagram-prior-checked.log

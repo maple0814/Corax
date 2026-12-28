@@ -1,0 +1,17 @@
+2026-12-26 · 01-A/B、02-C/D、08-B · 0060 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树
+
+node --import tsx --test apps/runner/test/local-selection-admission.test.ts apps/desktop-ui/test/composer-models.test.ts
+修前 3/7。原生和名为 Codex 的 API 连接、原生目录中的两个同名模型无法从显示名区分；冷启动未预热目录时并发发送返回 model_not_available，旧组无效选择占满 32 个名额后新请求遭 session_limit。
+
+node --import tsx --test apps/runner/test/{local-selection-admission,local-cold-processes,local-conversation,local-close,cold-handoff,storage,command-preflight,local-selected-matrix,thread-model}.test.ts apps/desktop-ui/test/composer-models.test.ts
+修后先跑上述 Runner 九个文件，49/50。并发替身在 await 后取共用计数器，两个线程返回同一编号，Runner 按预期拒绝绑定（session_create_uncertain）。替身在等待前固定各自编号，续聊夹具透传选择；保留生产绑定检查。完整命令 55/55。核对四进程同组续聊、上下文和去重，不预热模型目录。并发复用目录读取，失效选择不改投、不占住未进入执行的名额；已提交回执不依赖目录。普通恢复只查 Corax 记录。
+
+npm run desktop:smoke -- --local-history exit 0。真实 macOS 调试窗口、合成目录和发送端。默认五条，展开并打开第六组；同名目标在菜单、发送旁按钮、无障碍名称和交接确认中可区分。核对取消、再选及实际发出的连接和模型；不靠显示名路由。列表中英文各 320/768/1440 三宽，同名交接单独按中文检查。gone/portsClosed/removed 均 true，保留 workspace 历史 dev-window-probe-2f88613a-f3d5-45b0-9230-6147cfe04332。
+
+不计为第二真实工具运行时、真实原生写入、Windows 或正式发行。
+
+SHA-256：
+eb0eb35c053056118f99437d13d577942881b45f97eee874735f2b0506549506  /tmp/corax-0064-before.log
+fc2f66c467dda557cc1d315449f779df5ad4acf2716a269ba5daee22b2438713  /tmp/corax-0064-runner.log
+3905991cfdcb31835ad9026591bf9befd82dee5ecc75a7dbb542a3fb6fbdac8d  /tmp/corax-0064-selection.log
+dece9637363c99b36abf84d8e48b4c8a15d563be21d4f991cece3d80f5125ff1  /tmp/corax-0064-local-history.log

@@ -1,0 +1,20 @@
+2026-12-24 · 07-B/D · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+修正前 report-activity-limit 两例均失败（false !== true）：第 33 项已产生 activity_limit，原生报告未标明证据不全。
+node --import tsx --test apps/runner/test/{report-activity-limit,reporter,activity,report-recovery,f2-payment,implementation-diagram}.test.ts apps/desktop-ui/test/{activity,workflow-evidence,diagram-versions}.test.ts  修正后 32/32，无跳过。模拟原生端和临时 SQLite。已有成功文件动作、没有已确认变更分别验证：超限不能推断改动，自动与手动按同一终态去重，后续 32 项未超限，无额外模型调用。
+npm run typecheck  首次新测试递归推断 TS7023 等，显式标注事件列表返回类型后退出 0。
+npm run desktop:smoke -- --diagram  退出 0，ready、first、second、passed，gone/portsClosed/removed 均 true。macOS 调试窗口、模拟原生端及固定 F2 三版；中英双语合成三轮同号工具各 32 项，首轮另有超限诊断，命令展开核对事件 2、4。后两轮挤出明细后仍保留原报告与测试回执，不混入后轮记录；来源不可核对时明确提示。
+未验证真实原生改码、完整 F2 走查、独立审查、Windows 或发行；联合门禁和开发包另记。
+SHA-256：
+83258113854a22c83af35afe112b26bc7a17ce795cc2ab64fc3586447a97e985  apps/runner/src/server/diagram-evidence.ts
+0a6f34600f8c65e6c5bdd95526dd3a5c809f88ae70340523f7268a2b6c1b81a0  apps/runner/test/report-activity-limit.test.ts
+cc1de981073357c9e09b4d2c63323fbefb1cca1844e685d7cee72838cc90e4ef  apps/desktop-ui/src/features/activity/projection.ts
+70e5806535f3042a55912de516203404303cd63d5c0afa46dcb2fb6fca76394b  apps/desktop-ui/src/app/conversation-reducer.ts
+a9eda87335c15701b147d4e71c4bb7ea7aff99effa4de64fc3e7c2d8f3466c49  apps/desktop-ui/src/features/workbench/agent-projection.ts
+1e5342fbd54cc80d938b9a7bc45776aa6faef662d2406e3f9f53ca3e6ec0d3fb  apps/desktop-ui/src/features/workbench/NativeActivity.tsx
+4cc8c609cc79ff4bff27a60a28652b93fade89f1c123e37e37f3bd14bddb4a7e  apps/desktop-ui/src/features/workbench/NativeReportRecord.tsx
+393bafb37739a90bc3b7cc5a346502ed9e1bf851fb2d4fe6bb7fcd23cdd1b572  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+2357b01d73654626328d95cb7c48aed0d6b52e06142278c551cd9ef304300d60  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+5530f3d8dd0bb54a5372e9f3f330564211a66d92e3cf0bde8be457c72ac14531  apps/desktop-ui/src/components/ActivityDrawer.tsx
+bd81dae9b90d9f969e0ebaf8b673cb92eca6738643501506a7fd84ffcdb923bd  apps/desktop-ui/test/native-report-fixture.ts
+492cd225ee465a8363dd68bb93df9b85805cf84cea680514ea8bd415a3880fc7  apps/desktop-ui/test/activity.test.ts
+af728bf339754d9d5e812a33f801cfcef19bb9f14c8ec5a18908f12096cb41d3  apps/desktop-ui/test/workflow-retry-window.ts

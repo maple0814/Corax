@@ -1,0 +1,17 @@
+2026-12-27 · CP10-3 · API 请求中断后的 Runner 恢复
+
+范围：用隔离 workspace 和合成 OpenAI-compatible Provider 覆盖有序关闭与不可捕获进程终止。所有凭据由临时测试 vault 保存，退出清理整个测试根目录。Provider 场景不从 `.env` 加载连接，不调用外部网络、真实 Provider 或模型。
+
+不做项：不改生产恢复逻辑、权限、协议或数据库 schema；不推断远端服务是否已接收或完成请求；不把本地 HTTP 回调替身折算为第二真实 Harness 或策略矩阵通过。
+
+验收条件：worker POST 回调已进入后，隔离 Runner 收到真实 `SIGKILL`；两次重启保持原 `callId` 和中断状态，无第二次 dispatch、POST、retry、成功回执或工作区写入；旧批准修订不能续跑。桌面工作流回放将被中断的 API 绑定尝试明确显示为“结果待核对”，并关联原 `callId` 和中断记录；不得把绑定回执误显示成成功或自动重试。
+
+有序关闭：Provider 的 worker 请求回调进入后保持未完成，等待 Runner shutdown 的 AbortSignal；在 `bound(callId)` 后停止 Runner 并重开同一历史库。原 `callId` 保留，尝试只有一次 `dispatch`、一次 `bound` 和一次 `cancelled`，Run 恢复为 `interrupted`。同一批准修订再次启动被拒，没有第二次 POST、`retry` 或 `succeeded`。`apps/runner/test/providers.test.ts` 定向 **16/16**。
+
+SIGKILL：`apps/runner/test/dispatch-crash.test.ts` 的子进程先完成 API planner 响应、通过审批并 dispatch API worker。测试 transport 收到 `POST /v1/chat/completions` 且模型为 `worker` 时，同步记录故障点后由 Runner 子进程向自身发送 `SIGKILL`，请求没有响应。父进程确认实际信号为 `SIGKILL`、worker POST 计数为 1、Runner 进程组退出，然后使用共享的临时测试 vault 连续启动两个 Runner。
+
+每次启动都从同一 SQLite 恢复相同事件序列，原 `bound(callId)` 存在且仅一条，终态是 `interrupted`；没有第二个 `dispatch`、`retry`、`succeeded` 或 Provider POST。相同批准修订的再次启动被拒，workspace 目标文件不存在且未变化。Runner crash 定向 **10/10**。
+
+桌面回放：`workflow-retry.test.ts` 将同一 run 的 API `bound(callId)` 与 Runner 重启产生的 run 级 `interrupted` 事实关联。工作流尝试显示“API 结果待核对”，保留原 `callId` 并指向中断记录号；中英文断言通过。该呈现只表达本地没有终态回执，不推断远端是否收到或完成请求。
+
+边界：SIGKILL 发生在合成 `fetch` 已收到请求参数的回调中，这证明本地 dispatch 与恢复时序，不证明任何远端服务实际接收或完成请求。桌面显示的“待核对”是对绑定与中断事实的保守投影，不是远端回执。真实服务端对“已接收但响应未知”的处理、第二真实 Harness、03-A 九格和正式发行仍待验。真实三 Provider 请求另见 [paired-api.txt](paired-api.txt)，本轮没有重放这些调用。

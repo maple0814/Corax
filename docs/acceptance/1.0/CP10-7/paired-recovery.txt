@@ -1,0 +1,20 @@
+2026-12-26 · 0109 · macOS arm64，a505f55 + 未冻结 0.9.0，协议 v1、SQLite v3。01-B/C、02-B、05-B/C、06-C、07-B/C、08-B/C 的受控分项。
+
+npm run desktop:smoke -- --paired-recovery。真实 Tauri 调试窗口、Runner、SQLite、两文件独占新建、原生审批 UI、备份和隔离重开。API 和原生端均为离线替身，不加载真实 Provider 配置、原生历史、凭据或真实模型；首次启动的目录、规划以及两个执行请求均由本地替身回复。原生替身只读观察固定产物，不能运行命令、联网或写文件。只对新建受管样例生效；不同批次不共用历史。
+
+首批 dev-window-probe-ca5b87f5-dea6-4a7e-9dbd-a6bbd97ad388，exit 0。七次独立桌面进程，日志 SHA-256 938979169fbc11579e2e9b18b7ce31f9a395685db0bf8a5a1fba9d96a2408dc1。进程与端口均回收，样例和历史保留。
+1–5. 在同一组完整运行 0108：发送旁选主模型及两个同名不同连接的执行者；重开后手动批准修订 80962bea1bbc18b033b81cd2813d9fd2eab52993546f9b1f5644e00c681a9747，单独开始执行。切换两名并发执行者，回看各自调用号、返回模型与用量。#21 工作流，#22 编排实现图，#23 指出遗漏；取消交接后重选、确认，#24–28 原生问答。第五次启动确认原组、原图和问答，前 22 条不变，共 28 条。未复用 0108 的库。
+6. 从原组再发独立请求，只修改 guard.js。#29 用户消息，#30 上下文截止 #28，原生适配器收到项目名、原提案、运行号、未记录测试标记、修订引用及上一轮答复。#31 新临时载体 pair-revision，轮次 pair-edit、模型 fixture。#32 文件活动 guard-edit 只涉及 guard.js。#33 请求单次原生文件审批，实际点击允许，#34 同组同轮同活动同审批号 accept/responded。未再次批准或启动编排。外层测试器核对事件前缀、内容、登记文件身份和描述符后才写入固定 V2，不执行模型生成代码。替身观察到 V2 摘要后才发 #35 文件完成和 #36 轮次完成。
+第六次启动续：#37 原生实现图 093cca13-8353-4bf3-b8fc-66ad2c41c674 的依据为 pair-edit。唯一更改 guard.js 关联 #35；notify.js 没有本轮更改回执。#38 认可 guard.js 第 3 行的条件节点（索引 3）。切换两版，分别显示「编排运行」和「原生轮次」与各自依据，V1 仍为遗漏，V2 仍为认可。差异仅含 guard.js 的静态节点；跨进程取整份 Diff 返回 diff_unavailable，V1 查看旧源码返回 evidence_stale，V2 显示 if (!claimed) return false;。第六次启动末从桌面发起一次备份。
+7. 第七次启动只从当前项目唯一有效的登记回执取得备份，校验 SHA-256 和文件身份，复制到全新独立数据目录 pair-recovery。未复制 WAL、设置或凭据，工作区仍指向原样例。原组重开核对两名执行者、旧回答、工作流、两版图、意见及源码边界；远程连接 0、凭据与 API 调用 0、原生业务 RPC 0、新增事件 0，无自动重发。原库、设置及两产物身份与摘要不变。
+
+退出后独立以 mode=ro&immutable=1 复查三库，无非空 WAL，integrity_check 均为 ok，均为一组、一条逻辑线程、38 条逐行一致的事件。源库 SHA-256 2f7446430f374afd13494ef4306b56b5140d58faafa2f1bcca78ee6aec44b210；backup-ca12102b-a48c-4a42-8f74-8cf932c0938f.sqlite 为 c25299190fbb170ed2389ac89e356495d5ee59598aeb9bcfafd74386f265a331，隔离副本打开前与备份同摘要，退出后为 00060f5e659de727a377bfe49aa2267414e92f09e98d20a291928ca39923572f。比较事件内容，不要求 SQLite 文件打开后字节一致。
+guard.js V2 SHA-256 b86cde6c75dfdf5bba0e85c9cc0a29fae886f4a570328590cc38c0a7a1a40486；notify.js e0b08bca33227bf6313eb4873b8ae78cd7c2fa34b4b701b87bc2c95eaf0f7279。
+
+测试边界：独立 Node 只对内置常量验证 (seen,claimed)=(false,true)、(true,true)、(false,false)，V1 返回 true,false,true，V2 返回 true,false,false。没有实现或实测并发原子认领本身，也未测通知失败。两版图 tests=unknown，未将外部检查当作原生命令或覆盖证明。
+
+独立回归：--payment-resume，dev-window-probe-8b40c960-925a-4cb5-b2d3-6812303a7013，exit 0，四次启动；V1 预期 2/3、V2 3/3，八份导出及回执保留。原库和备份均回放 19 行、增加 0。日志 SHA-256 6bc7a55af2ba0fb3f50befc8042e1e1f44b2cb8829eb98aea80520ddce35e891。--diagram，dev-window-probe-694bac03-1825-4b12-a524-eb6b8d0fb2b8，exit 0，日志 SHA-256 416755a5e9d48edaac7b3d2fc5bcfa3cafeb04526b9ba5d55a0593ab7df522da。均为离线桌面场景。
+
+加强检查后第二批 dev-window-probe-72a312b7-12b9-4f93-9236-28a89d864eb4，exit 1，timeout_revision_view。只读复核 37 条事件，V2 已生成且有 8 个动作，未写入认可、未备份、未恢复。history.sqlite SHA-256 f71911b8a533ce58caff64908f3a33e874868c38eb2c5029f71042dd23c23726，日志 112d03639e6097e4b461518ab7a6dd83c37b081c83f6b49c1557753cb97518c5。测试错误地在 UML 和流程图中都等待 rect。DiagramCanvas 仅在 flow 渲染矩形，sequence 使用有向连线。修正检查为识别当前视图、所选箭头和流程图条件节点，未改绘图语义；保留失败库，不在旧库续跑。
+
+修正后第三批 dev-window-probe-11867a5c-7702-4383-968e-aeb8fafd765b，exit 0，完整七次启动均正常退出。修订 8afd8d473c8e1a12e5724df9af3e252f64c7c12a3da81a30f91fe7c99e668a78，备份 SHA-256 0becdf590380e077d1edf604bf2e09bdf6f1e6ef90930412c58a440770956fe7，日志 93a3bc7fd468c8dd6fb742815ad7864274b162ea5f53a8133c50eb2148c40d60。保留前 28 条，原库、备份、隔离恢复均为同一组 38 条。修订和恢复时分别核对两版图；V2 同一条件切换至 UML 有选中箭头，切回业务流程图保留选中条件，矩形数等于动作数。原库、设置、备份无非空 WAL。即使首次检查信号延迟到达，仍须在第二次信号核实完整批准回执才能写入。未把这些受控结果合并为真实 F2、第二工具运行时、人工核图、Windows 或发行通过。

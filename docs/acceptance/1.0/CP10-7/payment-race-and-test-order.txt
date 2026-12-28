@@ -1,0 +1,43 @@
+0118 · 2026-12-27 · 06-C、07-B/C/D/E 开发分项 pass。macOS arm64，a505f55 + 未冻结工作树，Corax 0.9.0 / Node 24.14.1 / 协议 v1 / SQLite v3。见 docs/decisions/0118-payment-race-and-test-order.md。
+
+测试顺序
+node --import tsx --test apps/desktop-ui/test/native-test-trace.test.ts：4/4。先测后改和再次测试逐条区分；同一份报告两文件同号、无编号、同号测试、早于测试、工作流步骤、轮次外记录、预览消失和跨组均核对。只有该版原生文件变更证据晚于测试退出回执才提醒。无提示不代表覆盖或最新。
+npm run desktop:smoke -- --diagram：exit 0。dev-window-probe-bce67e94-42da-499c-9ad1-f9e481119a93。受控双语界面，原生轮次中断时 #4 测试退出 0、#8 文件变更，折叠时提示可见，展开仍可查测试输出；裁剪后仍保留顺序提示，换版不串用。无新增查询或自动测试。
+
+CORAX_VERIFY_SVG=1 npm run desktop:smoke -- --paired-retry-recovery：exit 0。
+项目 dev-window-probe-9bb8c878-4ca6-4b74-91af-46fb295ddbb4。七次独立 macOS 桌面启动，实际窗口、Runner、WS、文件与 SQLite；模型、原生审批通知和写入方均为离线受控夹具。未加载 .env 或调用真实三模型。批准修订 hash a928763e672f4f61ac5492c24454feea930e5ceae0e41b8d2e6a7f5790e4ce24。guard/1 在写意图前中止、guard/2 和 notify/1 各独占新建一份，16 条运行事实、2 次重连；V1 意见、换模追问与重开后 32 条事件。另一次单独原生批准后，外层只对登记且逐字节核实的 guard.js 写入固定 V2；未给生产编排增加改写能力。
+
+两版分别在隔离 Node 进程跑相同 7 个场景。执行的是与已登记产物核对一致的内置定义，不执行项目文件、服务输出或第三方脚本。入口用有效标记模拟签名检查，内存集合模拟原子认领，两个请求在读取后让出一次调度，固定重现并发窗口。每组独立核对回执、认领、记账、尝试通知、成功投递和排队的 ID 序列。
+情形                            V1 入账/尝试/投递/入队     V2 入账/尝试/投递/入队
+无效签名                        0/0/0/0                    0/0/0/0
+首次                            1/1/1/0                    1/1/1/0
+同 ID 串行重复                  1/1/1/0                    1/1/1/0
+不同 ID 并发                    2/2/2/0                    2/2/2/0
+同 ID 并发                      2/2/2/0                    1/1/1/0
+通知失败后串行重放              1/1/0/1                    1/1/0/1
+同 ID 并发且通知失败            2/2/0/2                    1/1/0/1
+V1 两个并发重复样例均只认领一次却返回两次 ok，属预期复现，不是业务正确；V2 返回 ok、duplicate。测试器独立对照不属于原生工具执行；两图 tests 均保持 unknown。图只分析 guard 和 notify 两个谓词，不推断入口、记账与通知之间的跨文件调用或测试覆盖。
+
+在第六次启动的同一桌面窗口中，分别选中工作流图 #26（4 节点）和原生图 #41（8 节点）。按实际命令的会话、版本、视图和格式核对 8 份独立导出及回执。逐行核对 4 份 Mermaid 的参与者、消息、节点、边和分支；未在本批调用第三方 Mermaid 渲染器。另 4 份 SVG 由独立路径解析器核对箭头和文字，xmllint --nonet 及 rsvg-convert 离线重开：V1 时序 650×348、流程 555×348；V2 时序 650×604、流程 555×604。恢复前后原导出与回执共 16 项文件身份及摘要相同，恢复目录不复制报告和连接，不重发、不新增事件。
+
+备份 SHA-256 74c9f48433c7b76bfd490600b0daa835ce93088e710072de51bd6a6da90d6c82。结束后只读核对原库、备份、pair-recovery/history.sqlite：SELECT * ORDER BY rowid 的 JSON 数组摘要三者相同（非整库字节等同）。
+event 42 行 SHA-256 29cc7e3262260fc75c21573164e0b0694620d4d5447a07936dd7a7f738256c97
+turn_receipt 5 行 SHA-256 a24ac0f53cbb5cfac3b26af9c9fa0bed7385d6498aae6e1bc433811d0612e9da
+
+回归：CORAX_VERIFY_SVG=1 npm run desktop:smoke -- --payment：exit 0。独立项目 dev-window-probe-79985739-20c6-4e0d-bbaf-2ac56499b29d。原多文件支付夹具两版、8 份导出及回执，原库与备份各重开，19 个事件、一个对话、两轮，无新增事件，原始记录不变。此批与同组重试分列。
+
+未替代同一真实 Git 项目五步贯穿、真实异构运行时、实际数据库事务、独立人工核图、完整报告策略矩阵、Windows 或正式发行。无正式账户或用户项目数据。开发包见 ../CP10-8/quality-current.txt。
+
+关键文件 SHA-256：
+47bf5a80371fb76cd161e30ba1bc5360dee5e59e339df1b936be9c3af5b56461  apps/desktop-ui/src/features/workbench/native-test-trace.ts
+ab6e843646fdbe13984f3ef5dc3f5a3c85f96599c5fcf6fa81b21bac8cf708db  apps/desktop-ui/src/features/workbench/ReportTests.tsx
+435ad185f715cd2eea46790427a32da5691deb34d543974a94c3fb9c2bda5b97  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+8b273f850e67cb971bf0d0f09cef54cd000bcfaafc99df2bbc5c06a16c18c6ae  apps/desktop-ui/src/features/workbench/diagram.css
+453f18290a1a48cefec1cbf9c14ff82388039ea4f244714bf5799fd208a32f12  apps/desktop-ui/test/native-test-trace.test.ts
+0d4b9cfaca3039079eda225c402e96aebd08baf601d7422dff8305b6594831ae  apps/desktop-ui/test/native-basis-window.ts
+09f0fbece714ad3d11f6a4ca99bbe23639d7737c180ed4d61bbdf39852fe0196  apps/desktop-ui/test/paired-recovery-window.ts
+c2084d8cb2069114ab7dc48558528afd4ce57ddb310464de041328882a91efdc  scripts/fixtures/paired-payment.ts
+583718b7575ee17473906a26e3b13a180c40845fffa0a6e070acd2dbd9a2b8c2  scripts/fixtures/paired-exports.ts
+4bc36e6fbe59d0be3a69c472dcfdd4504a0b18aa69d8346348d9f65cb3f4eed3  scripts/fixtures/paired-recovery.ts
+9e4f4ceb34ddee9ce3a254f8c8b9efc5954f26a9c12cabc1776c6818fb4482b2  scripts/desktop-smoke.ts
+4d8083e967dd54af19d17fef22fb92ffa44cca000e84d03defcdae5f96a097b2  src-tauri/src/desktop_smoke.rs

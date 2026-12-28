@@ -1,0 +1,14 @@
+2026-12-24 · 07-C、08-A～D · 实现图键盘导航 macOS 开发包
+macOS 27.0.1 arm64，Node 24.14.1，Codex 0.177.4，Corax 0.9.0，协议 v1，SQLite v3，a505f55 + 未提交工作树。归档前跟踪差异 101 文件、8648 增、4158 删，未跟踪 420 文件。未冻结或更改版本。
+npm run quality:check 退出 0：541/541，失败、取消、跳过均 0。两组各 32 个运行，尝试 256/194，峰值 3/2/1，剩余 0、复用 1、两次恢复 33。lint、格式、两端类型与构建通过，扫描 653 文件无发现，审计 0 漏洞。Vite 158 模块，主脚本 538.00 kB，gzip 168.95 kB，仍有超过 500 kB 的拆分提示。
+npm run rust:check 和 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过。另跑 --payment（含隔离重开）、--diagram 窗口，见 CP10-7/diagram-navigation.txt。npm run codex:smoke -- --workspace . 通过：临时同线程两轮，增量 6/6，stderr 空。
+npm run tauri:build 通过。Tauri 报告 129.70 MiB，包内 12 个常规文件共 135913950 字节。file：Mach-O arm64；codesign -dv --verbose=4 为 adhoc、TeamIdentifier 未设置；codesign --verify --deep --strict --verbose=2 为 valid on disk、satisfies its Designated Requirement。逐文件按原始字节扫描以下 19 项调试标记，零命中：
+search_entry;space_located;conversion_activate;pan_return;keyboard_dispatch;diagram-keys-window;payment-replay-window;no-such-node;payment.test.mjs;payment-replay;payment node_test;payment-window.js;CORAX_WINDOW_REASON;CORAX_VIEW_F2;CORAX_OBSERVE_F3;payment-replay created;unexpected_payment_module;CORAX_SMOKE_CASE;CORAX_FOLLOWUP
+npm run desktop:runtime -- --lifecycle 退出 0：launches=4 projects=2 policyRestored=true crashReclaimed=true unknownRetained=2 turns=0 shutdown=true。本次为包内生命周期，未将旧包真实五轮算入。仍缺完整实机委派、原生持久冷续与写入、前台 P95、人工核图、真实输入法与读屏、Windows 与双平台签名安装升级回退卸载。开发构建不能作为正式发行。
+
+SHA-256：
+bb2e024d914ad5aeef616d982a4264d8f00d9264556cdafe0a810f44df0f7024  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+1c563093b78f4e2ec782d89de2ffba857b1c9e6711476f5e04e6a839d8a861bb  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+a56c90db1f86a237e3c69ce4d974172c0b2ac3ace7eca087f87dc20ba4c3dc76  docs/acceptance/1.0/CP10-7/diagram-navigation.txt

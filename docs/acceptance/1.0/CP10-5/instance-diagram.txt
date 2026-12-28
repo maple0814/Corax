@@ -1,0 +1,40 @@
+2026-12-25 · 05-B、07-B/C、04-A、05-A、08-B · 文件回执与源码位置
+macOS 27.0.1 arm64，Node 24.14.1，Codex CLI 0.177.4，Corax 0.9.0，协议 v1，SQLite v3，a505f55 + 工作树。下列命令摘要为 stdout 后接 stderr 的 SHA-256；未保存原始控制台日志。
+
+1. npm run desktop:smoke -- --diagram，新增双语调试窗口检查、产品修改前退出 1，attempt_diagram_link_missing。c5e798e93996c1f9146fc1702d31a4576da65a2aea2167c64aca03cc2732adea
+修正后退出 0，ready / first / second / passed。8fa103435b9d1027a590e67b5c13ca2a8111e1e70bf212812b73c95c294561e3
+窗口内另挂载生产 ActivityDrawer 和 reducer，使用 17 条合成工作流事实，中文及英文、历史只读、断开连接。经工作流第二次尝试 #13 进入实例，意图 #11 无入口，创建 #12 仅一个入口。绕过其他运行的新图，打开匹配版本的第 2 个节点 check.js:18，选中时序视图并聚焦此节点。校验器 #16 从独立校验 #15 也可定位。日志缺口时仍显示文件，无定位按钮，有本地化说明。既有返回原图和关闭失效用例仍通过。此段不调用源码接口，窗口外层另验源码与差异；不据此推断真实模型执行了代码。
+
+2. node --import tsx --test apps/desktop-ui/test/{instance-diagram,artifact-attempts,workflow-evidence,workflow-retry,workflow-comparison,run-ownership,monitor-selection,diagram-versions,agent-monitor}.test.ts
+退出 0，40/40，失败、取消、跳过、todo 均 0。ca9c8bea0efe12934d87eda16ac75774c8060d6bd0a596c720d59de002e6de71
+新增 5 项，覆盖同模型兄弟与重试、按事件而非时钟排序、没有本文件节点、同号原生图、重复图或修订、错组、错项目、实例裁剪、旧绑定、缺批复、回执动作及身份和摘要冲突。npm run typecheck:desktop-ui 退出 0。db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c
+
+3. 隔离集成复核（node --import tsx --input-type=module，临时标准输入探针，退出 0，不计入全仓测试数）
+openFixture + approvedSteps，手动总结，临时项目的 Corax 计划通过测试客户端批准。FakeCodex 一次候选调用返回 helper.ts、task.ts，由 Runner 文件代理新建，后续 checksum 独立核对两文件。经 WebSocket 显式以 task/helper、helper/task 顺序两次生成图。将 SQLite 本组日志交给另一个 Node 进程逐条 isCoraxEvent 校验，按 runner_event 回放到只读 conversationReducer，逐实例执行 instanceDiagrams。
+实测：23 个事件，3 个实例，1 个计划，13 个运行事实，1 份终图。两文件的四条回执均指向第二版：
+角色        事实号  文件        行号  node（从 0 起）
+delegated   5      helper.ts   1     0
+delegated   7      task.ts     1     3
+local       10     helper.ts   1     0
+local       11     task.ts     1     3
+使用返回的版本和 node 3 显式请求 diagram.source，源码与夹具对应行一致。diagram.diff 对相邻同内容版本返回 changes=[]。仅替换该临时项目 task.ts 后，两命令都返回 evidence_stale。再次查询 SQLite，全部事件与浏览前深比较相等。候选调用仍为 1。关闭后临时根目录已移除。此项实际通过 Runner、WebSocket、SQLite、桌面投影和读接口，不是原生审批、实机模型、非空差异或同窗 F2。
+
+4. npm run desktop:smoke -- --continuity 退出 0，ready / first / second / restart，320、768、1440 各两轮，通过。dada339b076ec2abc1ed3f81ba110d15a3452064356559cf5a1ebdd39c787525
+这是独立的续聊、窗口和运行监控回归；没有将它计作上述实现图在三种宽度的人工复核。
+5. npm run desktop:smoke -- --observation（合成 F3）退出 1，not_visible_usage_0；首条用量两帧后可见性或匹配未通过，0 条确认，具体原因未知。e224057c1956a47c122ad7e092d331300fe67b2c1debcbdec6e3af80720df572
+在 WebView 的失败路径增加固定诊断后复验，退出 1，外层原生窗口报告 lost_focus，未取得完整样本数，不能推断第一次失败也为失焦。3f33148df28a1d0f032e3dc1d1556a9369502eef8ff587600f1eca4e02261aec
+没有把两次运行拼接或引用旧样本计算 P95。仍须同轮、前台可见、逐条匹配、四组各 100 条，04-A、05-A 本轮计时 blocked。以上桌面调试窗口每次退出均核对 gone=true、portsClosed=true、removed=true，外层失败与进程正常退出分开记录。
+
+相关文件 SHA-256：
+18fa1092646c8aa6cf4aac6a998077f42bd893ca613985d3c4fb3c1373736b7f  apps/desktop-ui/src/components/ActivityDrawer.tsx
+7970b7d0abed5a2dcda82af035dc6b00da82a27c01104b3f5ce5756f0d956850  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+6fd7f6a072aecd706cb0b9fb1167e067dc9a3d001a8b467d679511ca442816e1  apps/desktop-ui/src/features/workbench/InstanceFiles.tsx
+66e34f4738676363869223c89ba2e96915d48291734e263330a77072a65173ef  apps/desktop-ui/src/features/workbench/instance-diagram.ts
+66f94a9cd11b6cbf23dd122e3e0811fcccf71ba38480e0f8f17ba29af59b3bfb  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+269676b5bac833b49084fc9089acc6a959775dca418b03dd3f17e8ac044b782a  apps/desktop-ui/src/features/workbench/workflow-evidence.ts
+b501f403127d16dba98ab500a0db88cd78d4773c099d4023200d74730741b15b  apps/desktop-ui/src/features/workbench/use-diagram-return.ts
+468f28c8a306d5b51e39c59d9730858d44e96bdb2b4bebb94a318e0cb1b25cc0  apps/desktop-ui/test/diagram-return-window.ts
+d4afffbc2453b0ad42ee7338baf565f0e9193b1ae3f33f221b9f77fff863c2e1  apps/desktop-ui/test/instance-diagram.test.ts
+dc2ad4932dfe693872ee7a1bc79541899a1a4926a613eaee9eacbb840cfd83b3  apps/desktop-ui/test/artifact-attempt-fixture.ts
+44793f54d2ea01a8ebca437e5f98c90473a3430cd7fbc00d89ca094cbce5326a  scripts/observation-window.js
+b041a659dfd8efef98ad87a6c7db7849f417eeb1075908f94f4e85dd35e41993  scripts/observation-timings.ts

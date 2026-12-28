@@ -1,0 +1,23 @@
+2026-12-26 · 0071 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+02-C、08-B · npm run desktop:smoke -- --local-history。真实 macOS WebKit 调试窗口，受控客户端、合成连接及回执，未请求真实 API。连接检查在中文默认窗口，后续历史回归覆盖中英文 320/768/1440，不能把后者算作每个连接的宽度覆盖。
+
+1. 相同模型 same 分别属于 Team A 和含两个空格的 Team  A。首次命令退出 1：follow_ambiguous_menu_follow_menu，WebKit 的 innerText 无法区分。冲突名加编号后首次复验退出 0。追加按屏幕文字查找，命令退出 1：follow_search_recipient_connection_filter，第二个连接仍被漏掉。搜索按同样的显示规则比较后复验退出 0，窗口 51993、Runner 52018。各次窗口退出 gone、portsClosed、removed 均 true，历史保留。
+2. 设置列表、项目默认、规划和执行角色与发送旁菜单能对上连接，搜索 Team A 可见两条；按钮及无障碍名称匹配所选项。原生同名和名为 Codex 的 API 连接仍可辨认。切换及恢复不触发预览或发送，不丢草稿。手动发送，确认框接收方与预览目标一致；核对一次预览、一次发送、完整连接引用和 Corax 原组。
+3. 定向测试覆盖共享 UUID 前缀、目录重排、兼容字符、已有名称占用短编号和原生重名。归一化只用于显示比较与搜索，未改连接、模型标识或路由。定向与全仓结果见 ../CP10-8/model-identity-build.txt。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+1c9ac466c94737261f81ff77a835fa7431b50222eeb7e4884baac53e25d7d3bc  /tmp/corax-0071-pre-label.log
+15f26a318569a8582b0966fc1a93e4e4cecc2d66dc98cc3769eee436426fb792  /tmp/corax-0071-local.log
+1497001a3fcb33c80c4cc0da97c07c11cbc6a0f1082902aa86ffbbe089ed718b  /tmp/corax-0071-pre-search.log
+3bc4da33b6f7d891b459df0dd286e5136472ec06ddb27efbd9f36de05f073646  /tmp/corax-0071-local-final.log
+df92351f9e6d5fb002b86e4b88b00d3e73abc5ead104190d14ffafd55d490bd4  docs/decisions/0071-model-identity-and-return.md
+7142bfba11dfb3224b64e16dd0b269d1bccef363399828f994edf5ae804bd1df  apps/desktop-ui/src/features/providers/model-label.ts
+40bcfa25d63d2363b16d5460598d162f4368eb7cffb2d19cb077c0558cd61194  apps/desktop-ui/src/features/providers/ProviderPanel.tsx
+d0a54b605c696cb45a78950054a02c9c21cea004ad6b037bfa80e1526e26faea  apps/desktop-ui/src/features/providers/RolePicker.tsx
+5f1e517a274259bd45f41f3f22eac0b025628ac39e0c11a41435b1ca40f04fe2  apps/desktop-ui/src/features/providers/DefaultAgentPicker.tsx
+3407802fbef2e8e76e0ab69f2567818cdb5ebf0ef54324e77ad93b93171a71bd  apps/desktop-ui/src/features/workbench/MainAgent.tsx
+9f838436e130720c2511f3e45d7b37db2367eb1c9a57e8235ae8f9704e81dea3  apps/desktop-ui/src/features/workbench/composer-models.ts
+561803b1c1aa95440fbb8a90b66f5578b646cc97c89faf960d429c35891c4bc3  apps/desktop-ui/src/components/ComposerModel.tsx
+a756918cba85186dcf499748064897493fdc0d899d5d744f41e6871579311d5e  apps/desktop-ui/test/composer-models.test.ts
+797f58040c6668f980d903cf2f123a33a3aa33de0440fba67ca3886e8080eb4a  apps/desktop-ui/test/follow-model-window.ts
+033a14f72d9fe40754e215fc225909eb9785e96f3e75837202c455dcab5b6967  apps/desktop-ui/test/connection-label-window.ts

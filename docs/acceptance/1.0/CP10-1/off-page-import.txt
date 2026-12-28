@@ -1,0 +1,26 @@
+2026-12-26 · 0085 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+01-E/F · 用户单独导入没有增量的旧记录，返回组不在首页的情况。普通续聊继续只读取 Corax 本地历史。
+
+npm run desktop:smoke -- --local-history 修正前退出 1，桌面 275 / Runner 332，history_unavailable_import_five。隔离客户端模拟无新事件的导入回执，六条记录只加载最近五条，原逻辑查不到第六条。进程端口已回收，history_retained。
+修正后同命令退出 0，桌面 983 / Runner 1046。first 前核对：过期回执不跳转；首次和已选中再次导入均只刷新一次本地首页、一次按原组号 session.open（historySource=corax）。前者取得页外摘要和标题，分页游标仍有效。展开后再次打开，标题更新，稳定编号与未发送草稿保留；仅六个不同组号，未发送或申请交接。该场景直接驱动生产 hooks；随后独立双语列表覆盖 320/768/1440 宽度、145 条、迟到分页和项目切换。
+npm run desktop:smoke -- --history 退出 0，桌面 1508 / Runner 1529。受控原生替身验证窗口显式导入、标题变化、重复导入不重复写入、已确认增量及原组回放，依次 ready、monitor、first、second、restart、handoff、panels、sources、preferences、passed。这个窗口验证首页导入，未使用真实外部账户。两个复验窗口均 exit=0、gone/portsClosed/removed=true，history_retained。
+
+node --import tsx --test apps/desktop-ui/test/{restore-selection,history-pages,session-labels,handoff-decision}.test.ts 退出 0，21/21。无摘要、只读或非本地、错项目、错组、创建时间或逻辑线程变化均不得回放页外目标；首页旧回执兼容。重建不能因导入例外而忽略原组核验。npm run typecheck:desktop-ui 退出 0。合并全仓及开发包见 ../CP10-8/selection-import-build.txt。
+
+SHA-256（合并工作树当次快照；/tmp 为本机日志）：
+87adb0761ce66d140e1c10e458a40b6975f06e9d3dce0ad205192c1222b29bea  /tmp/corax-0085-before.log
+de36d0c568074155b9d044835007f449d7881ac1632b9cff72041d7aba238460  /tmp/corax-0085-focus.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0085-type.log
+083f5ddbc7f152c00c8fd8273882de215a5264f85cacac80a4b1e592432240a1  /tmp/corax-0085-local.log
+45330d42df7acb96c3bca354f67ee0e3ba17dcd7a68f31e1873e452050a5b7e2  /tmp/corax-0085-history.log
+d42e7b3d59da80f13c4a4fe948d77a4cab96ecd0516b8f7e7f576ed865aedfce  docs/decisions/0085-off-page-import.md
+258a3b83d919357379770fe28214563d466144d7de9b68a0304ed8d355340327  apps/desktop-ui/src/app/import-selection.ts
+013200098c75f1f725840e4cbe652d7e4db5561944391763a61d4c7faec3c859  apps/desktop-ui/src/app/restore-selection.ts
+9ad63eb729015f3115e4b8b39518b95892155abda1f1f88a43028d7a7ce8b7a7  apps/desktop-ui/src/app/use-conversation.ts
+ee66d15c5f252610e3d79893620b551982702986fe8310c9d4ad6ec383af012a  apps/desktop-ui/src/app/use-session-history.ts
+32af83de2cfdf00a6d5a5173ce4556c8e5e40ce53b87768a69468b7a4be4dda3  apps/desktop-ui/test/restore-selection.test.ts
+1e8dddf0ba1691ebbecf623986e7a9d932a69d2dab62f7180627d7a9b83f967d  apps/desktop-ui/test/off-page-import-window.ts
+7cc4c6d159a01f216c06af09da5d97bef239ae5f8bd9371d627144680225be37  apps/desktop-ui/test/follow-model-window.ts
+b9589306234f0aab7a43d6031c80aa34f48c7664b161913c5f3e4d7500693a0c  apps/desktop-ui/test/local-history-client.ts
+089a4670a59203ee7c56f0e2276caccba3d5e981659f33c19af7bcfc0dd7975c  scripts/local-history-window.js
+e18ad824a3fe7cdd24f09fb635bae8196bfaf0962e297bf2ae55f589ae33ba43  scripts/native-history-window.js

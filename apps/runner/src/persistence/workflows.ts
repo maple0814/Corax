@@ -1,10 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { realpathSync, writeFileSync, renameSync } from "node:fs";
 import {
   type WorkflowIssue,
   isRunFact,
+  consistentAttempts,
   isWorkflowGraph,
   runEnded,
   type WorkflowGraph,
@@ -13,6 +14,7 @@ import {
   type RunFact,
 } from "@corax/protocol";
 import { comparisonBefore } from "./workflow-diff.js";
+
 import { digest } from "../domain/plan/admission.js";
 import { readPlanBefore, InvalidPlanHistory } from "./plan-history.js";
 import { text, integer, boundedJson } from "./sqlite-values.js";
@@ -82,6 +84,13 @@ export function projectWorkflow(
   const { hash: recordedHash, ...revision } = rev;
   if (digest({ revision, bindings: view.review.bindings }) !== recordedHash)
     throw new InconsistentRun("graph_hash");
+  if (
+    !consistentAttempts(
+      rev.draft.steps,
+      events.map(({ f }) => f),
+    )
+  )
+    throw new InconsistentRun("graph_receipt");
   const remaining = new Map(rev.draft.steps.map((s) => [s.stepId, s]));
   const nodes: WorkflowNode[] = [];
   const artifacts: WorkflowArtifact[] = [];
@@ -266,9 +275,17 @@ export function exportReport(
     JSON.stringify(g) !== JSON.stringify(projectWorkflow(db, session, run))
   )
     throw new Error("invalid_report");
+  return writeReport(path, "json", JSON.stringify(publicReport(g), null, 2));
+}
+export function writeReport(
+  path: string,
+  format: "json" | "mmd" | "svg",
+  body: string,
+  readDigest = fileDigest,
+) {
   const dir = dirname(path);
   if (realpathSync(dir) !== dir) throw new Error("invalid_directory");
-  const name = `report-${randomUUID()}.json`,
+  const name = `report-${randomUUID()}.${format}`,
     file = join(dir, name),
     receipt = file + ".receipt";
   const intent = {
@@ -280,17 +297,34 @@ export function exportReport(
     secretBearing: false,
   };
   const opts = { flag: "wx", mode: 0o600 } as const;
+  const finish = (
+    result: { status: "failed" } | { status: "created"; sha256: string },
+  ) => {
+    writeFileSync(
+      receipt + ".tmp",
+      JSON.stringify({ ...intent, ...result }),
+      opts,
+    );
+    renameSync(receipt + ".tmp", receipt);
+  };
   writeFileSync(
     receipt,
     JSON.stringify({ ...intent, status: "planned" }),
     opts,
   );
-  writeFileSync(file, JSON.stringify(publicReport(g), null, 2), opts);
-  writeFileSync(
-    receipt + ".tmp",
-    JSON.stringify({ ...intent, status: "created", sha256: fileDigest(file) }),
-    opts,
-  );
-  renameSync(receipt + ".tmp", receipt);
-  return name;
+  try {
+    writeFileSync(file, body, opts);
+    const sha256 = readDigest(file);
+    if (sha256 !== createHash("sha256").update(body).digest("hex"))
+      throw new Error("report_mismatch");
+    finish({ status: "created", sha256 });
+    return name;
+  } catch (error) {
+    try {
+      finish({ status: "failed" });
+    } catch {
+      // Keep the intent and any conflicting file for inspection. Never unlink by name.
+    }
+    throw error;
+  }
 }

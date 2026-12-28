@@ -1,0 +1,5 @@
+2026-12-27 · 0123 · CP10-1 / 01-C、02-C、04-B/C · Runner 与 SQLite 定向回归
+
+决策：../../../decisions/0123-history-truncation.md。修复 apps/runner/src/context/public-history.ts：已确认启动且匹配同一轮的 failed/interrupted 只有在正文、历史窗口或预算确实省略内容时才设 truncated；无正文轮次保留 Corax 状态说明并仍不自动改投。transfer/reuse-native/legacy-rebuild、未确认发送、内部材料、历史窗口超限和 UTF-16/字节裁剪保持原语义。
+
+验证：apps/runner/test/local-handoff-outcomes.test.ts、context、public-history-window、local-unconfirmed、workflow 和 cold handoff 合计 54 项定向测试通过；新增 retained failed/interrupted、transfer 丢弃、live-local 空投影、后续超长及后续失败状态断言。使用 0122 真实 A 库只读回放：398 条事件 SHA-256 2389d38af8d2d649b2582d5d39d269a0117fe875f9c9bfff0f68aebe43c20e84 未变；中断回复正文 1559 字符、历史 2112 字节、throughSeq 368 均未变；原先历史 context fragment truncated=true 的误报修正为 false，实际提交正文与来源长度不变。未重发模型。

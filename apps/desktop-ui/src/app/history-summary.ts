@@ -15,14 +15,16 @@ export function historySummary(state: ConversationUiState): string {
           (message) => message.role === "assistant",
         ).length,
       },
-      recentRuns: state.runs.map((run) => ({
-        status: run.status,
-        sequence: run.sequence,
-      })),
+      recentRuns: state.runs
+        .filter((run) => run.status !== "unconfirmed")
+        .map((run) => ({
+          status: run.status,
+          sequence: run.sequence,
+        })),
       recentApprovals: state.approvals.map(({ kind, status, decision }) => ({
         kind,
         status,
-        decision,
+        decision: status === "requested" ? undefined : decision,
       })),
       context: state.context?.fragments.map(
         ({ source, bytes, state, redacted, truncated }) => ({

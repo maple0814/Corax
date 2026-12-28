@@ -1,0 +1,30 @@
+# 2026-12-27 · 当前包、支持矩阵与说明摘要复核
+
+## 范围
+
+复核当前 macOS 开发包回执与公开支持说明的对应关系。包回执记录的应用版本为 0.9.0，bundle ID 为 `ai.corax.desktop`，架构为 arm64，签名为 ad-hoc。该包不是冻结候选或正式发行包。
+
+包内资产摘要、签名完整性和四次零业务轮生命周期以 [macos-package-current.txt](macos-package-current.txt) 为准。工作树质量检查以 [quality-current.txt](quality-current.txt) 为准。包验证和源代码质量验证属于不同批次，不能合并成冻结候选结论。
+
+## 公开说明核对
+
+- [COMPATIBILITY.md](../../../COMPATIBILITY.md) 的当前 macOS 开发包行链接最新包内生命周期和质量记录，并明确发行限制。
+- [docs/README.md](../../../README.md) 的开发包位置、workspace 历史、启动和检查命令与当前开发流程一致。
+- [1.0 验收总览](../README.md) 的 08-D 索引列出当前包、当前质量门禁，并将旧 package-guide 保留为历史记录。
+- 此前 [package-guide.txt](package-guide.txt) 是 2026-12-25 的历史摘要，不能代表本次文档状态。
+
+## 摘要
+
+该项核对更新了当前 macOS 开发包行和 08-D 证据入口。下面的 SHA-256 清单已在 0140 文档整理后刷新，记录本次复核时的字节快照。后续追加会改变摘要，应重新核验；清单不包含本文件自身。
+
+```text
+51814c239203ab9b385e3e93eb81394702001cefacc8a4595269ae96b134b94b  docs/README.md
+a235b05ea6a6ae5e716f4093ca2cfcfa79290d016890bcfdd6f1f0e8ed326360  docs/COMPATIBILITY.md
+82d9a976f8af9dc3aa4f042ce0be94528b2017070173a37addccca97ab840d33  docs/acceptance/1.0/README.md
+893ccbe3eee8b7ea3fa9fc16a9ed45fdf1359c5a87872b96f58e3fa879027f4e  docs/acceptance/1.0/CP10-8/macos-package-current.txt
+842399aa75c898775bb20fb60482e2272553e7cf51cc7a2f8f20be9e3f4cda6d  docs/acceptance/1.0/CP10-8/quality-current.txt
+```
+
+## 尚未覆盖
+
+正式候选、Windows、专用账户、正式签名与公证、真实安装器升级和回退，以及同一候选的双平台安装、恢复、卸载和资产保留仍未通过。08-D 整行验收仍未通过，1.0 阶段状态不变。

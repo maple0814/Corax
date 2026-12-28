@@ -1,0 +1,30 @@
+2026-12-23 | 01-B, 08-A | macOS arm64 Darwin 27 | Node v24.14.1 | Corax 0.9.0 dev | protocol v1 | SQLite v3
+Base a505f55b9eb64ecc4c50b447eab878bd9af22c4d + pre-existing and current uncommitted changes. Follow-up to send-receipts.txt. Local SQLite, localhost WebSockets, fixed synthetic stdio adapter (advertised 0.177.4, not an installed CLI); registered initially empty probe workspace, read-only temporary thread. No personal history, model calls or tool execution.
+node_modules/.bin/tsx --test apps/runner/test/{send-receipts,persistence,server.lifecycle}.test.ts apps/desktop-ui/test/{session-stream,send-replay,conversation-reducer}.test.ts
+65/65, zero skipped. Two interleaved sessions: live and replay predecessor chains agree; cross-session and past-end cursors rejected. Desktop stream: duplicate, gap, delayed overlapping live and replay pages, stale stream after selection change, live exit, prior protocol without predecessor, thread/error/identity mismatches, cursor stalls, overflow. See send-receipts.txt for same-request idempotency and delayed results.
+npm run desktop:smoke -- --continuity
+Attempts 1/2: timeout_gap, timeout_delta; fixture had no redaction boundary so fragments were buffered until completion. Added punctuation to synthetic data, no change to filtering. Attempt 3: unsafe_cursor, enabled Stop while disconnected; gated Stop on Runner ready. Attempts 4 and 5 passed, last after lint fix. Every attempt: exit 0, gone true, portsClosed true, removed true; failure stages did not count as passes.
+Final: ready -> first (second live delta withheld, one replay after first, original event ID recovered and first three fragments rendered in order) -> second (actual UI socket closed, observer saw completion, UI still at three) -> restart (first reconnect replay cursor replaced with MAX_SAFE_INTEGER, incomplete-history banner, no enabled send/stop) -> passed (second reconnect with valid cursor; five fragments in order, one session, one user message, one assistant message, one create/send/start/terminal, input ready). Verified in a real debug Tauri window, not the release app. No arbitrary network inputs or production test endpoint.
+npm run quality:check: first lint stopped on no-this-alias in probe. Corrected probe socket reference; rerun passed 281/281, 0 skipped, lint, format, both type checks, Vite 113 modules, 391 files scanned clean, npm audit 0 vulnerabilities.
+npm run rust:check; cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke; git diff --check: passed.
+npm run tauri:build: 129.60 MiB. codesign --verify --deep --strict src-tauri/target/release/bundle/macos/Corax.app passed; codesign -dv: arm64, ad hoc, no Team ID. Scanned 12 regular bundle files for CORAX_RECOVER_F1, CORAX_OBSERVE_F3, CORAX_SMOKE_CASE, continuity-window.js and observation-adapter.mjs: no match.
+Outstanding: real F1 account, two projects and official client, real tool/queue semantics, actual multi-runtime and Windows release tests. F3 timing not repeated. A final dropped event with no successor needs reconnect. No formal release verdict.
+Selected SHA-256:
+bfa527493842598dd9f24768aacae6fd72d862d9850f45bd75c318b304477bdb  packages/protocol/src/index.ts
+4e8afdadb6ab1449fe353b46c40250ed737f26768351543848687bbc1be66bae  apps/runner/src/persistence/store-port.ts
+10db58916efc1175261f69a31a294f8c47de9e38b51e632fceacb1a431884dfc  apps/runner/src/persistence/sqlite-store.ts
+527ac1adb5bbea00f8eeec96feb2013bd065569cc8b3c8c9665a4112fb9ed0b7  apps/runner/src/server/runner-history.ts
+d620a062f54402feed2a7206e66885df60b3035bec0041e5a64bb009f3695de7  apps/desktop-ui/src/runner/session-stream.ts
+eda99a2245273d3ba53f071b716eea5d356767b862a56777ac4a8ff1ccb0c3a4  apps/desktop-ui/src/runner/client.ts
+b4364bc6cfea867f284a4d42e171af63458faf03568954670a854d4e35476ef8  apps/desktop-ui/src/app/use-session-history.ts
+2176248e64fef7b8cfb505b6d2a5147a417ec19ce3397c9ddd2275bdb7e47d92  apps/desktop-ui/src/app/use-conversation.ts
+4e9a12c070247a1bc69010c84f1bb23f915b9f598e24a574f44315c027a785bb  apps/desktop-ui/test/session-stream.test.ts
+8f97d0d2ddec2acafb6e63ab53abadcb5f319cec103608b2ab0520c322cebb62  apps/runner/test/send-receipts.test.ts
+6856f0ccea9d7a8b3f70b7b70c67eac7e70dca2cd2a5e1c3d91d262b46fd2524  scripts/desktop-smoke.ts
+dd0783cd352b79ce9b3654bfe8e3779d693d8ed49182809171f1c2574248b7a6  scripts/continuity-window.js
+477be38eea8c5d32c1577169fe8815f5653d71bab47c02aa8aa084f5170bbd81  scripts/observation-runner.ts
+748a89405cb09ef114040552c34ac77f1f2ba89a429c5f7de6aa144c8b231c3f  scripts/fixtures/observation-adapter.mjs
+d26a62ec7327c73caf7d90de08be5471b53f0ce5f9e72156c3497e264a3477a3  src-tauri/src/main.rs
+d46359eae3998c082cb77da2c41b01398fda6752201ecaceadbb53a7a9f47425  src-tauri/src/desktop_smoke.rs
+b921302b6cc05b07fc866c20c07d22de103161dd3cd10270f438b9dddb48a716  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+dbd8a68c8b8e252bb159d57e05153ae403c66bdcd407b61133948dfcff0e98a5  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

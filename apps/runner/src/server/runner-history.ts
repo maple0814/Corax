@@ -12,6 +12,9 @@ import {
 } from "../protocol/envelope.js";
 import type { RunnerAssetRegistry } from "./runner-assets.js";
 import type { SessionEventSink } from "./session-state.js";
+import { checksum, rootIdentity } from "../workspace/approved-files.js";
+import { migrateWorkspaceHistory } from "../persistence/workspace-migration.js";
+import { legacyWorkspaceDatabasePath } from "../persistence/session-repository.js";
 
 function projectionFor(event: CoraxEvent): EventProjection {
   if (event.type !== "approval.requested" && event.type !== "approval.resolved")
@@ -54,16 +57,33 @@ export async function openRunnerHistory(options: {
   const { projectRoot, manifest } = assets.instance;
   const { instanceId } = manifest;
   let store: PersistenceStore;
+  let workspaceDigest: string;
   try {
+    workspaceDigest = checksum(rootIdentity(workspace));
     const { SqliteStore, workspaceDatabasePath } =
       await import("../persistence/sqlite-store.js");
-    const databasePath = workspaceDatabasePath(projectRoot, workspace);
+    const databasePath =
+      options.persistence?.path ??
+      workspaceDatabasePath(projectRoot, workspace);
     assets.registerUserDataAsset({
       assetId: `${instanceId}:history-database`,
       assetType: "sqlite_database",
       locator: databasePath,
       cleanupPolicy: "retain_until_user_data_delete_with_wal_and_shm",
     });
+    let migrationAsset = 0;
+    if (!options.persistence)
+      migrateWorkspaceHistory(
+        legacyWorkspaceDatabasePath(projectRoot, workspace),
+        databasePath,
+        (locator) =>
+          assets.registerUserDataAsset({
+            assetId: `${instanceId}:history-migration:${migrationAsset++}`,
+            assetType: "sqlite_migration",
+            locator,
+            cleanupPolicy: "retain_until_user_data_delete",
+          }),
+      );
     store = options.persistence ?? new SqliteStore(databasePath);
   } catch (error) {
     if (!assets.cleanup().removed) retainFailure(assets.instance, "startup");
@@ -72,9 +92,9 @@ export async function openRunnerHistory(options: {
   let claimed = false;
   let failed = false;
   let sequence: number;
-  const releaseStore = (): boolean => {
+  const releaseStore = (nativeStopped = false): boolean => {
     try {
-      if (claimed)
+      if (claimed && nativeStopped)
         store.recordRunnerProcess(
           instanceId,
           process.pid,
@@ -113,10 +133,19 @@ export async function openRunnerHistory(options: {
       turnId: ids?.turnId ?? session.activeTurnId,
       itemId: ids?.itemId,
       occurredAt: new Date().toISOString(),
-      payload,
+      payload:
+        type === "turn.started" ? { ...payload, workspaceDigest } : payload,
     };
     try {
-      store.appendEvent(event, projectionFor(event));
+      event.previousSessionSeq = store.latestSequence(session.id);
+      store.appendEvent(event, {
+        ...projectionFor(event),
+        sessionTitle: ids?.sessionTitle,
+        initialImport: ids?.initialImport,
+        importDigest: ids?.importDigest,
+        publicReceipt: ids?.publicReceipt,
+        resume: ids?.resume,
+      });
       sequence = event.seq;
     } catch (error) {
       failed = true;

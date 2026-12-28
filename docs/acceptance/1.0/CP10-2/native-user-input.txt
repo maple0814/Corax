@@ -1,0 +1,31 @@
+CP10-2 / 02-E · 原生 Agent 用户输入请求
+
+状态：not_run
+
+目标：按 [0142](../../../decisions/0142-native-user-input-requests.md) 接入 Codex `item/tool/requestUserInput`。它是同一原生 turn 内的 runtime `user_input` 请求，不是 `approval.*`，不创建新对话或新 turn。
+
+验收场景：
+
+1. Codex 0.177.4 Default turn 发出含 A、B、Other 的问题；桌面在输入区一次显示一道题，选择 A 或 B 后自动推进，最后一题选项自动提交；选择 Other 后输入并明确继续/提交。三条路径均把答案按 question ID 回送到相同 RPC，turn 继续。
+2. 多问题按各自 question ID 回答；空 ID、重复 ID、未知 ID、超限问题或选项、secret question、错 session/thread/turn/item 在 Runner 端拒绝且不触及其他请求。
+3. 同一 request ID、同一 item 和同一用户 answer 的重放只产生一个原生响应；第二个不同答案不覆盖已结算结果。
+4. UI 断线期间 Runner 收到问题，重连后从 Corax History 补出同一张待答卡；用户回答后事件与回放一致，Codex 不收到重复答复。
+5. turn 终态、Runner shutdown 或 Codex 进程退出后，问题显示不可继续回答；不能自动转到新 turn、创建线程或重发回答。
+6. Corax 已提交用户答案但原生响应写入失败时显示送达未确认；不自动再次调用 `respondToServerRequest`。
+7. 权限审批仍只产生 `approval.*`；user input 不能提交 `approval.respond`、`plan.review` 或 `run.start`，也不改变只读沙箱和计划范围。
+8. 多问题可返回上一题且答案仍绑定各自 question ID；turn 结束后问题留有不可回答的关闭状态，不会被隐藏成可继续输入的空 composer。
+
+证据要求：
+
+- 固定 stdio JSON-RPC fixture + Runner/SQLite：逐字段核对 T3 兼容的 response `{ answers: { [questionId]: { answers: string[] } } }`、事件顺序、幂等与失败关闭。
+- 真实 macOS 调试窗口：核对输入区位置、键盘和无障碍、双语状态、答案送达后的同 turn 续流；不把模拟 DOM 作为窗口证据。
+- Codex 0.177.4：单独记录方法真实到达及是否能继续 turn。没有真实请求的协议替身结果仅标开发验证，不关闭真实能力验收。测试不重复调用 API provider 或不必要的模型。
+- 记录问答事件不含 app-server 原生 JSON-RPC request ID；答案按工作区 Corax History 用户资产策略保留。
+
+2026-12-28 · 本地开发分项：`apps/runner/test/user-input.test.ts`、`apps/desktop-ui/test/conversation-user-input.test.ts`、`apps/desktop-ui/test/user-input-draft.test.ts` 和 `packages/protocol/test/user-input.test.ts` 定向 **8/8**；Runner/Desktop TypeScript、全仓 lint 与格式检查、桌面生产构建、敏感信息扫描（1,641 个文件无发现）、依赖审计（0 vulnerabilities）、Rust 检查和 `git diff --check` 通过。新增 UI 交互按 T3 一题一屏、单选自动推进、最后一题自动提交、自由文本明确继续、回退保留答案；终态问题显示关闭状态。
+
+全仓 `npm run quality:check` 未通过：lint 和格式检查已通过，全量 `npm test` 在 `local-cold`、native restart 与 native write receipt 合成集成用例中出现 `native_failure`/回执断言失败；user-input 定向用例没有失败。该失败原因尚未定位，不能写成环境阻塞或归因于本功能。真实 Codex 0.177.4 请求及真实 Tauri 窗口本批未运行。状态仍为 `not_run`；未完成真实 Codex/桌面验证前，本分项不得标记 pass。
+
+2026-12-28 · T3 收尾与全仓复验：修正轮次结束后 composer 仅按活动 `turnId` 查询的问题，`turn.completed`、中断、Runner 重启和 session failed/closed 现在保留最后一轮不可答问题的关闭状态；新 turn 开始时不会显示旧卡。Runner、协议及桌面 user-input 定向测试 **9/9**。全仓 lint、格式检查、Runner/Desktop 类型检查、桌面 build、`rust:check`、macOS `tauri:build`、敏感扫描（1,641 项无发现）、npm audit（0 vulnerabilities）和 `git diff --check` 通过；构建仍报告 Vite 约 1.2 MB chunk 提醒。
+
+同次全仓 `npm run quality:check` 的 lint/格式通过，但 `npm test` 为 **1,333/1,347**，14 项失败分布于 `local-cold` 9 项、`native-restart` 3 项和 `native-write-receipt` 2 项。失败形态为 native 终态/重启计数或写入回执断言；未找到对应本轮失败阶段的可核对运行快照，当前证据不能建立与 user-input UI 的因果关系。没有调用 Provider/模型；真实 Codex 0.177.4 请求和真实 Tauri 窗口交互仍未实测，状态继续为 `not_run`。

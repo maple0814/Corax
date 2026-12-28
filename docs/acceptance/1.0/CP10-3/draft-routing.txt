@@ -1,0 +1,17 @@
+2026-12-24 · 02-A、03-A/B · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 开发工作树 / v1 / SQLite v3
+node --import tsx --test packages/protocol/test/agent-routing.test.ts apps/desktop-ui/test/{composer-agent,handoff-decision}.test.ts apps/runner/test/{executor-choice,orchestration-policy,native-command-routing}.test.ts   37/37，零跳过。npm run typecheck 通过。
+9 组策略、自然语言触发与单轮候选、歧义、默认未授权、引文、无策略、退出后再次判断、原生模式隔离。真实 WebSocket / SQLite / 文件代理与模拟模型。首轮后另加第二个残缺地址及原生 Plan 退出正文保护，两组重叠不累加。
+npm run desktop:smoke -- --history   两次 passed，均 exit=0 gone/portsClosed/removed=true
+真实调试 WebView 和模拟原生端、内存文本服务。切换文本主 Agent 后，冲突地址即使手动触发表单提交也未开启交接。第二次加验退出含地址的原生 Plan，保留正文，添加本轮自行处理前缀。建议模式下自然语言提示与按钮相符；取消显式点名后的正文仍有提示词时也只按普通草稿处理。检查点为 4 次设置更新、4 次发送和 4 次交接预览，取消无额外调用。无候选不能发送；取消普通点名还原原文；后续一份提案被拒绝，零执行，仍在原组。未实测真实工具式委派、原生写权限或 Windows。
+
+97f47a8d18c73efee7ad6cd4423bc170331cf49d5dc9374c8a5e2d962cbe113b  packages/protocol/src/agent-routing.ts
+edd4db1d7d5830e73ab08fe471016c8271ea534531002359178b1f455df26257  packages/protocol/test/agent-routing.test.ts
+5257c8ece9ad507e537a71224922ffb7b317290611a71111713b427bbd0f303c  apps/runner/src/orchestration/policy.ts
+a2c142ff2f556294f7ea2736d8da590f235e44bc4cc1f874b5da34dc24f47532  apps/runner/test/executor-choice.test.ts
+fb8d4cb04c75e429aeafdce23d3882cfbae41b6d6a11917e3f30f8fecf92377b  apps/desktop-ui/src/components/ConversationView.tsx
+0ab44e49e132c9b9adac7fac653f8a30ba6baf24e6dda923785015809fb54000  apps/desktop-ui/src/features/workbench/composer-agent.ts
+7e615b98308201faa29eca1cebd4fdfda4120d829b4bea2534a9a6ebc6e292ad  apps/desktop-ui/src/features/workbench/strings.ts
+146fd6b4b703d56cbec090ab1badcf5531da58339f05907c94e7bdaadc79de57  apps/desktop-ui/src/app/App.tsx
+0c54b62b182d0a27790615f720e93cbf5b3b8ca9fd4c2af9624e8434c2c9cf10  apps/desktop-ui/src/app/use-conversation.ts
+9590f4c062655a19f422c23b6f63a84c46de21d3f574b8c22693f01b7298d081  apps/desktop-ui/test/composer-agent.test.ts
+4591d36e31408cd2b50edaffc395f5f75152432f853f1a646d582be228e46106  scripts/native-history-window.js

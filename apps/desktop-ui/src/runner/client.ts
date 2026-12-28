@@ -1,5 +1,7 @@
 export type RunnerState = "connecting" | "ready" | "disconnected" | "error";
 
+import { SessionStream } from "./session-stream.js";
+import { sameProject } from "./workspace.js";
 import { invoke } from "@tauri-apps/api/core";
 import {
   CORAX_PROTOCOL_VERSION,
@@ -7,6 +9,8 @@ import {
   isRunnerReady,
   isCoraxCommandResultEnvelope,
   isCoraxEvent,
+  matchesResultTarget,
+  type ResultTarget,
   type CoraxCommand,
   type CoraxCommandResultEnvelope,
   type CoraxEvent,
@@ -14,6 +18,7 @@ import {
 
 type Result = CoraxCommandResultEnvelope;
 type PendingCommand = {
+  target: ResultTarget;
   resolve: (result: Result) => void;
   reject: (error: Error) => void;
   timer: number;
@@ -28,25 +33,57 @@ export class CoraxRunnerClient {
   retained = 0;
   private socket: WebSocket | undefined;
   private bootstrap:
-    { workspace: string; codexVersion: string; instanceId: string } | undefined;
+    | {
+        workspace: string;
+        codexVersion: string;
+        instanceId: string;
+        scope?: "corax" | "workspace";
+      }
+    | undefined;
   private connectAbort: AbortController | undefined;
   private connectGeneration = 0;
   private connectPromise: Promise<void> | undefined;
+  private selectedProject?: string;
+  // Keep only the last shell-confirmed identity across a lost socket, never its token.
+  private reconnectTarget?: { workspace: string; instanceId: string };
   private readonly pending = new Map<string, PendingCommand>();
-  private replay?: { queue: CoraxEvent[]; overflow: boolean };
+  private stream?: SessionStream;
+  private replaying = false;
+  private replayListener?: (reading: boolean) => void;
   private eventListener:
-    ((event: CoraxEvent, historical: boolean) => void) | undefined;
+    | ((event: CoraxEvent, historical: boolean, direct: boolean) => void)
+    | undefined;
   private stateListener:
     ((state: RunnerState, detail?: string) => void) | undefined;
 
-  onEvent(listener: (event: CoraxEvent, historical: boolean) => void): void {
+  onEvent(
+    listener: (event: CoraxEvent, historical: boolean, direct: boolean) => void,
+  ): void {
     this.eventListener = listener;
   }
   onState(listener: (state: RunnerState, detail?: string) => void): void {
     this.stateListener = listener;
   }
+  onReplayChange(listener: (reading: boolean) => void) {
+    this.replayListener = listener;
+    listener(this.replaying);
+    return () => {
+      if (this.replayListener === listener) this.replayListener = undefined;
+    };
+  }
+  private setReplaying(reading: boolean) {
+    if (reading === this.replaying) return;
+    this.replaying = reading;
+    this.replayListener?.(reading);
+  }
   get workspace(): string | undefined {
-    return this.bootstrap?.workspace;
+    return this.bootstrap?.scope === "corax"
+      ? undefined
+      : this.bootstrap?.workspace;
+  }
+
+  get providerScopeReady(): boolean {
+    return this.bootstrap?.scope === "corax";
   }
 
   get codexVersion(): string | undefined {
@@ -55,14 +92,35 @@ export class CoraxRunnerClient {
   get instanceId(): string | undefined {
     return this.bootstrap?.instanceId;
   }
-  async connect(): Promise<void> {
+  connectionGuard() {
+    const socket = this.socket;
+    const generation = this.connectGeneration;
+    return () =>
+      !!socket &&
+      socket === this.socket &&
+      socket.readyState === WebSocket.OPEN &&
+      generation === this.connectGeneration &&
+      !!this.bootstrap;
+  }
+  async chooseWorkspace(): Promise<unknown> {
+    return invoke<unknown>("choose_workspace");
+  }
+  async connect(selected?: string, reconnect = false): Promise<void> {
     if (this.connectPromise) return this.connectPromise;
+    if (selected) {
+      this.selectedProject = selected;
+      this.reconnectTarget = undefined;
+    }
     if (this.socket?.readyState === WebSocket.OPEN && this.bootstrap) return;
     const generation = ++this.connectGeneration;
     this.connectAbort?.abort();
     const abort = new AbortController();
     this.connectAbort = abort;
-    this.connectPromise = this.openConnection(generation, abort.signal)
+    this.connectPromise = this.openConnection(
+      generation,
+      abort.signal,
+      reconnect,
+    )
       .catch((error: unknown) => {
         if (generation === this.connectGeneration && !abort.signal.aborted)
           this.stateListener?.(
@@ -81,8 +139,36 @@ export class CoraxRunnerClient {
   private async openConnection(
     generation: number,
     signal: AbortSignal,
+    reconnect: boolean,
   ): Promise<void> {
     this.stateListener?.("connecting");
+    const target = reconnect ? this.reconnectTarget : undefined;
+    if (target) {
+      let instanceId: unknown;
+      try {
+        instanceId = await invoke<unknown>("reconnect_runner", {
+          instanceId: target.instanceId,
+        });
+      } catch (error) {
+        throw new Error(
+          error === "workspace_invalid" ||
+            error === "runner_shutdown_incomplete"
+            ? error
+            : "runner_not_ready",
+          { cause: error },
+        );
+      }
+      if (signal.aborted || generation !== this.connectGeneration)
+        throw new Error("connection_superseded");
+      if (
+        typeof instanceId !== "string" ||
+        !/^(?:dev-[A-Za-z0-9-]{1,96}|app-[a-f0-9]{32})$/.test(instanceId)
+      )
+        throw new Error("unsupported_protocol_version");
+      // A replacement can outlive a failed WebSocket handshake. A subsequent
+      // click must address that replacement rather than the departed process.
+      this.reconnectTarget = { workspace: target.workspace, instanceId };
+    }
     const deadline = Date.now() + 8_000;
     let response: Response | undefined;
     let lastError: Error | undefined;
@@ -139,6 +225,14 @@ export class CoraxRunnerClient {
   ): Promise<void> {
     if (signal.aborted || generation !== this.connectGeneration)
       throw new Error("connection_superseded");
+    if (
+      (this.selectedProject &&
+        !sameProject(this.selectedProject, bootstrap.workspace)) ||
+      (this.reconnectTarget &&
+        (this.reconnectTarget.instanceId !== bootstrap.instanceId ||
+          !sameProject(this.reconnectTarget.workspace, bootstrap.workspace)))
+    )
+      throw new Error("workspace_selection_failed");
     this.bootstrap = undefined;
     const wsUrl = `ws://127.0.0.1:${bootstrap.port}/ws`;
 
@@ -186,8 +280,16 @@ export class CoraxRunnerClient {
           workspace: bootstrap.workspace,
           codexVersion: bootstrap.codexVersion,
           instanceId: bootstrap.instanceId,
+          scope: bootstrap.scope,
         };
-        this.replay = { queue: [], overflow: false };
+        this.reconnectTarget =
+          bootstrap.scope === "corax"
+            ? undefined
+            : {
+                workspace: bootstrap.workspace,
+                instanceId: bootstrap.instanceId,
+              };
+        this.clearSelection();
         this.stateListener?.("ready");
         resolve();
       };
@@ -205,7 +307,7 @@ export class CoraxRunnerClient {
           this.bootstrap = undefined;
           this.retained = 0;
           this.stateListener?.("disconnected");
-          this.replay = undefined;
+          this.clearSelection();
           for (const pending of this.pending.values()) {
             window.clearTimeout(pending.timer);
             pending.reject(new Error("Runner disconnected"));
@@ -225,7 +327,7 @@ export class CoraxRunnerClient {
     this.connectPromise = undefined;
     this.socket?.close(1000, "Corax UI closed");
     this.socket = undefined;
-    this.replay = undefined;
+    this.clearSelection();
     for (const pending of this.pending.values()) {
       window.clearTimeout(pending.timer);
       pending.reject(new Error("Runner disconnected"));
@@ -240,13 +342,31 @@ export class CoraxRunnerClient {
       this.socket.readyState !== WebSocket.OPEN
     )
       throw new Error("Runner is not connected");
+    const localClose =
+      command.type === "session.close" && command.historySource === "corax";
+    if (
+      localClose &&
+      (this.stream?.sessionId !== command.sessionId ||
+        this.stream.threadId !== command.threadId)
+    )
+      throw new Error("session_scope_mismatch");
     const requestId = crypto.randomUUID();
     const result = new Promise<Result>((resolve, reject) => {
       const timer = window.setTimeout(() => {
         this.pending.delete(requestId);
         reject(new Error("Runner command timed out"));
       }, 30_000);
-      this.pending.set(requestId, { resolve, reject, timer });
+      const sessionId = "sessionId" in command ? command.sessionId : undefined;
+      const target = {
+        type: command.type,
+        sessionId,
+        localClose,
+        threadId:
+          sessionId && this.stream?.sessionId === sessionId
+            ? this.stream.threadId
+            : undefined,
+      };
+      this.pending.set(requestId, { resolve, reject, timer, target });
     });
     try {
       this.socket.send(
@@ -260,80 +380,122 @@ export class CoraxRunnerClient {
       }
       this.pending.delete(requestId);
     }
-    return result;
+    if (command.type !== "session.create") return result;
+    const connection = this.socket;
+    const created = await result;
+    if (created.ok) {
+      if (connection !== this.socket || !created.sessionId || !created.threadId)
+        throw new Error("event_replay_incomplete");
+      // session.started is broadcast before the create response. Bind only to
+      // the acknowledged session, never to whichever broadcast arrived first.
+      try {
+        await this.restoreSession(
+          created.sessionId,
+          created.threadId,
+          0,
+          false,
+        );
+      } catch (error) {
+        if (connection === this.socket) this.incomplete();
+        throw error;
+      }
+    }
+    return created;
   }
 
   private handleMessage(raw: unknown): void {
-    if (typeof raw !== "string") return;
+    if (typeof raw !== "string") return this.invalidFrame();
     let message: unknown;
     try {
       message = JSON.parse(raw) as unknown;
     } catch {
-      this.stateListener?.("error", "Runner sent invalid JSON");
-      return;
+      return this.invalidFrame();
     }
     if (!message || typeof message !== "object" || Array.isArray(message))
-      return;
+      return this.invalidFrame();
     const envelope = message as Record<string, unknown>;
     if (envelope.kind === "event") {
-      if (!isCoraxEvent(envelope.event)) {
-        this.stateListener?.("error", "Runner sent an unsupported Corax event");
-        return;
-      }
-      if (this.replay) {
-        if (this.replay.queue.length >= 2048) this.replay.overflow = true;
-        else this.replay.queue.push(envelope.event);
-      } else this.eventListener?.(envelope.event, false);
+      if (
+        !isCoraxEvent(envelope.event) ||
+        (envelope.version !== undefined &&
+          envelope.version !== envelope.event.version)
+      )
+        return this.invalidFrame();
+      const event = envelope.event;
+      if (event.sessionId === this.stream?.sessionId)
+        this.stream.receive(event);
+      else if (event.type === "runner.exited")
+        this.eventListener?.(event, false, false);
       return;
     }
     if (isCoraxCommandResultEnvelope(envelope)) {
       const pending = this.pending.get(envelope.requestId);
       if (!pending) return;
+      if (!matchesResultTarget(pending.target, envelope))
+        return this.invalidFrame();
       window.clearTimeout(pending.timer);
       this.pending.delete(envelope.requestId);
       pending.resolve(envelope);
-    } else if (envelope.kind === "result" || envelope.kind === "error") {
-      this.stateListener?.("error", "unsupported_protocol_version");
-    }
+    } else this.invalidFrame();
   }
 
-  async restoreSession(sessionId?: string, lastSeq = 0): Promise<void> {
-    const replay = (this.replay ??= { queue: [], overflow: false });
-    let cursor = lastSeq;
-    if (sessionId) {
-      for (let page = 0; ; page++) {
-        if (page >= 128 || replay.overflow)
-          throw new Error("event_replay_incomplete");
-        const result = await this.command({
+  private invalidFrame(): void {
+    // A bad acknowledgement cannot tell us whether the operation ran.
+    // Invalidate guards before settling callers, just as for a lost socket.
+    this.disconnect();
+    this.stateListener?.("error", "unsupported_protocol_version");
+  }
+
+  clearSelection(): void {
+    this.stream?.dispose();
+    this.stream = undefined;
+    this.setReplaying(false);
+  }
+
+  private incomplete(): void {
+    this.disconnect();
+    this.stateListener?.("error", "event_replay_incomplete");
+  }
+
+  async restoreSession(
+    sessionId: string,
+    threadId: string,
+    lastSeq = 0,
+    historical = true,
+  ): Promise<void> {
+    this.clearSelection();
+    const stream = new SessionStream(
+      sessionId,
+      threadId,
+      lastSeq,
+      (sessionId, lastSeq) =>
+        this.command({
           type: "session.replay",
           sessionId,
-          lastSeq: cursor,
-        });
-        if (
-          this.replay !== replay ||
-          !result.ok ||
-          result.sessionId !== sessionId ||
-          !result.events ||
-          result.events.some(
-            (event) => event.sessionId !== sessionId || event.seq <= cursor,
-          )
-        )
-          throw new Error("event_replay_incomplete");
-        for (const event of result.events) this.eventListener?.(event, true);
-        cursor = result.events.at(-1)?.seq ?? cursor;
-        if (result.replayComplete) break;
-        if (!result.events.length) throw new Error("event_replay_incomplete");
-      }
-    }
-    if (replay.overflow || this.replay !== replay)
-      throw new Error("event_replay_incomplete");
-    this.replay = undefined;
-    for (const event of replay.queue)
+          lastSeq,
+          historySource: "corax",
+        }),
+      (event, history, direct) => this.eventListener?.(event, history, direct),
+      () => this.incomplete(),
+      (reading) => {
+        if (this.stream === stream) this.setReplaying(reading);
+      },
+    );
+    this.stream = stream;
+    try {
+      await stream.restore(historical);
+    } catch (error) {
+      // A malformed or incomplete initial replay is different from an
+      // ordinary command failure. The persisted history cannot establish a
+      // trustworthy stream, so invalidate this connection before exposing the
+      // error to the caller and let the application map the stable code.
       if (
-        event.type === "runner.exited" ||
-        event.sessionId !== sessionId ||
-        event.seq > cursor
+        error instanceof Error &&
+        error.message === "event_replay_incomplete" &&
+        this.stream === stream
       )
-        this.eventListener?.(event, false);
+        this.incomplete();
+      throw error;
+    }
   }
 }

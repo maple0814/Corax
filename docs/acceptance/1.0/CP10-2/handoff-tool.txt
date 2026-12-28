@@ -1,0 +1,12 @@
+2026-12-25 · 00-A、01-B、02-C/D、04-C · 单次只读交接 read_summary_v1
+macOS 27.0.1 arm64，Node 24.14.1，Corax 0.9.0，a505f55 + 工作树，协议 v1，SQLite v3。范围见 0026；接线前事实见 harness-boundary.txt。
+真实本地 WebSocket、Runner、隔离 SQLite 和临时项目；内存凭据、Codex 与 HTTP 替身（helper），不连接外部服务，不读取个人原生记录、配置或凭据。
+node --import tsx --test apps/runner/test/provider-handoff-tool.test.ts apps/runner/test/provider-handoff.test.ts apps/desktop-ui/test/handoff-decision.test.ts apps/desktop-ui/test/run-context.test.ts packages/protocol/test/handoff-tool.test.ts packages/protocol/test/envelope.test.ts packages/protocol/test/protocol-compat.test.ts
+退出 0，38/38，fail/cancelled/skipped/todo 均 0。含新增 13 项 Runner、3 项协议、2 项桌面；已计入全仓，不能相加。
+- v1 旧预览仍可用。无节选、原生目标和不可用路由不给工具确认；跨组、普通指纹与工具指纹交换、过期、未知版本、错源或附加正文的工具项被拒。取消、切换或断连不发送。
+- A → B → A：预览和两次交叉确认外发 0 次。单次授权后第一包没有问题、历史或项目内容；第二包重建工具消息，结果等于预览，问题脱敏。重复同一消息仍是两次请求。B 的四条带轮号事件依次为启动、工具核对、回复、成功，回放通过 v1 解码，无服务端调用号或附加推理。切回只补 B 的增量，原生线程创建数为 1。
+- 失败与停止：错误模型（首包或终答）、多调用、带参、其他函数、夹带正文、未调用、终答再次调用、密钥更换、绑定换代、首包和第二包分别停止。无降级重发；未核对时无第二包，已核对但终答失败仍保留核对项。主 Agent、公开游标及节选不推进；旧预览不能另起一轮。
+- 直播与回放同一规则：只记录同轮同指纹的首个核对项，错轮、迟到、重复和普通文本轮均不能篡改归属或终态。核对项只代表 Runner 接受调用，不证明远端交付。
+首次窗口替身调整后 typecheck 报 TS2416/TS2322（只抛错的普通调用推成 void）；补齐契约后 npm run typecheck 双端通过。git diff --check 通过。
+npm run desktop:smoke -- --history → exit 0，macOS 调试窗口，模拟 0.177.4 原生端和内存提供方，非 HTTP 实测。ready first second restart handoff panels sources preferences passed；gone/portsClosed/removed 均 true。核对中英文权限；取消不发送，普通交接离线后恢复草稿，重选后主动点击仅本次只读交接，核对一次并切回原组，未自动重投。输出 SHA-256 d85e1f128b0d0209d7157d07dd26f33d3f652ce1ae9ae55e00a313b6e04b276a
+状态：以上开发用例 pass。无登记的专用测试账户及隔离数据域；02-C 真实双运行时 blocked，02-D 真实能力矩阵、04-C 两项目完整走查 not_run。需在同一候选修订按 0026 分别核对真实服务身份、调用数、拒绝、停止、重开和资产清理；原生写入与持久历史另验。

@@ -1,0 +1,15 @@
+2026-12-27 · CP10-0 · Workspace migration receipt recovery
+
+本项范围覆盖工作区历史迁移回执与目标数据库恢复。验证 `planned` 回执可在目标已发布后按旧源及目标快照边界完成恢复，目标不匹配时不改写目标；无回执的非空目标与仍存在旧源冲突时必须拒绝。无旧源时迁移函数不得变更现有目标，并继续拒绝非普通文件目标。迁移入口还必须拒绝链接类型的目标和已完成回执，不得触碰链接指向的外部文件。
+
+不在本项范围内：修改迁移路径、合并两份历史、清理旧源或 staging、改变数据库 schema、调用模型或覆盖安装包/Windows/正式发行门禁。
+
+验收条件：在隔离 SQLite fixture 中，分别证明 `planned` 发布窗口恢复成功、边界不匹配保留原目标、未知非空目标 fail closed、无源目标无副作用且符号链接/硬链接目标 fail closed、已完成迁移回执的符号链接/硬链接 fail closed。每个拒绝场景均核对源库、目标和链接目标内容不变，并确认拒绝发生在资产登记之前。现有迁移、崩溃 staging、WAL、活动 Runner 和 receipt 完整性用例不得回归。
+
+`node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/workspace-history-migration.test.ts`：11/11 通过。覆盖 `planned` 发布后恢复、目标快照不符拒绝且保留原文件、无回执非空目标拒绝、无源正常目标保留及无源链接目标拒绝。
+
+新增回归损坏已完成迁移回执的 `sha256` 字段，并确认再次迁移前 fail closed。完成状态的 receipt 必须带 64 位小写十六进制摘要格式；已完成迁移的本机目标可继续正常写入新事件，因此本检查不在每次启动时把创建时摘要与日后变化的活动数据库比较，也不声称具备目标数据库篡改检测。
+
+相邻迁移、只读备份和 Runner owner recovery 定向组合为 26/26。`node --import tsx scripts/verify-upgrade.mjs` 退出 0，固定旧源码拒绝新库且旧库摘要不变，升级打开 2 次、回退打开 2 次，自动 vault/network 调用为 0。使用临时 SQLite 夹具，没有读取 `.env` 或调用真实模型。
+
+这是一项迁移回执的本机格式和恢复合同，不关闭真实安装包升级/回退、Keychain、外部资产或 Windows 验收。

@@ -1,0 +1,18 @@
+0041 · 2026-12-25 · 01-B/C/D、02-C · 本地未确认发送与中断续聊
+
+在 0040 验收出现一次尚未启动的本地发送后，以独立合成数据复现。没有打开或重用 0040 的真实项目。修复前，两项进程测试均在重启后预览失败：原生明确拒绝和返回无有效 ID 的尝试都以普通 User 消息进入摘要。单靠 session.status 不足以判断，SQLite 的有界窗口不读取该类事件；启动回复丢失后还可能有迟到的确认。
+
+现在以已持久化的 turn.started 确认该轮，校验可用的消息编号。新消息到来或窗口结束时，未确认尝试只改变交接指纹和裁剪标志，不产生新的公开问答或推进已采用的问答游标。原始消息、错误及回执仍保留。已开始但无终态的轮次保留约束和已保存的回答片段，历史来源定位至已接受的启动或增量。没有修改 SQLite 状态集合、协议或载体权限。原来的 pending user request 断言按 0041 改为同时验证保留回放、略去正文、尝试位置、裁剪和损坏时拒绝。
+
+两项三进程验证均使用真实 Runner、SQLite、WebSocket 及无网络 stdio 原生替身。首进程 local-a 完成一轮后第二次发送分别遇到拒绝或无效启动回执。第二进程按原逻辑组和线程本地打开，旧消息仍可回放一次，查询旧 ID 得到 turn_rejected 或 turn_state_unknown，同号不同正文均 request_id_conflict。仅一次新的 local-b 发送实际收到已确认一问一答，无未确认问题。第三进程只开组回放、交接预览和查询旧回执，夹在已完成两轮之间的尝试仍未被注入。每项全程只两次 thread/start、三次 turn/start（包括失败尝试），没有原生历史 RPC。
+
+另用受控端口和真实 SQLite 验证启动响应丢失、随后迟到确认及部分回答：未确认时摘要为空，确认后中途关闭，重启可见原约束和标明 unfinished response 的持久片段，查询同号仍为原 turnId，不重发。初次断言使用整段输入，实际流末词尚在缓冲区；现与独立读取的已存增量逐字比较，要求非空。
+
+最终 node --import tsx --test apps/runner/test/{local-unconfirmed-history,public-history-window,local-conversation,local-cold-processes,live-workflow-continuation,live-workflow-guards,late-send,send-receipts,handoff-retry,cold-handoff,runner-owner-recovery,provider-handoff}.test.ts 通过 57/57。全仓、包及限制见 ../CP10-8/local-unconfirmed-build.txt。没有真实模型中断、强杀、原生写入或跨平台通过结论。
+
+SHA-256：
+5be668f102be75a07a6f176ce3a0713d6c61811bde7070ed265c5ece8d6ab1b3  /tmp/corax-0041-targeted-confirmed.log
+97ca7316f889028ebea39915634fef918509a5a207efe393c972e9c78d45f86e  apps/runner/src/context/public-history.ts
+2ecd67c0c6704d39d0232933ce28027fc1b85127473559d39c29ce4d7a858796  apps/runner/test/local-unconfirmed-history.test.ts
+6d2f866c0301d10ee0045be9439715b654701f4c4612f437d348b3e834030cc1  apps/runner/test/public-history-window.test.ts
+1abedac6d68470ce33480f440a8d1c89dae10b355e34c0d82e4568fdaf451e05  apps/runner/test/fixtures/local-cold-native.mjs

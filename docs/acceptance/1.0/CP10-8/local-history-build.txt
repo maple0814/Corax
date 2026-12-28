@@ -1,0 +1,37 @@
+2026-12-25 · 08-A/B/D · 统一模型选择、本地续聊与历史列表开发包
+
+macOS 27.0.1 arm64，Node 24.14.1，npm 10.9.3，a505f55 加未提交工作树，协议 v1，SQLite v3，版本 0.9.0。仍为开发验证，未发行。详细功能证据见 CP10-0/restart-process.txt、CP10-1/local-history.txt 和 CP10-2/unified-model.txt。
+
+npm run quality:check 最终退出 0，855/855，fail/cancelled/skipped/todo 均为 0。lint、格式、类型、前端构建、敏感信息扫描（935 文件）及依赖审计（0 漏洞）全部通过。该次执行包含最后的 /compact 修复、严格 Unix 进程组检查及升级夹具修正。主 JS 为 index-BijEXNkm.js，590.67 kB，gzip 185.20 kB；仍有超过 500 kB 的非阻断 Vite 提示。最终日志 /tmp/corax-local-delivery-final-quality.log，SHA-256 为 bda5d280ce1eeb538d86874c26d7f650e97bc484c494fdeac42854b7a3e46262。修正升级夹具之前同一产品源码的质量检查也为 855/855，日志 /tmp/corax-local-delivery-quality.log，SHA-256 为 381628f6ca855c84820c1417d16d5eb45ad3ad09191220e6cb06f02cc6fbfd73。
+
+npm run rust:check 已退出 0，离线 cargo check。此后没有修改 Rust 源码；最终 tauri:build 又实际完成 release 编译。Rust 输出 /tmp/corax-local-rust.log，SHA-256 为 e4a14e644a26dee0a1eb77aa2c549267b5038802a80a81793df7b793c77a45b8。
+
+npm run tauri:build 退出 0，macOS arm64 开发包 129.77 MiB，包含最后 /compact 产品修复。输出 /tmp/corax-local-delivery-build.log，SHA-256 为 206fcdc161f2b6bca6c7496ec6b641035175ce4658761dd03da214c20bb430c6。构建之后只修改升级验证夹具及文档，未改产品源码。包路径为 src-tauri/target/release/bundle/macos/Corax.app。codesign --verify --deep --strict --verbose=2 通过，valid on disk 与 satisfies its Designated Requirement；签名为 adhoc，TeamIdentifier 未设置。CFBundleShortVersionString 为 0.9.0，不是正式签名或公证结果。
+
+包内 corax-desktop SHA-256 为 ae69c7c9ef2f5bee9298db550c5e6acb81f5698968340350056e03fe472e14cb。包内与构建 runtime 的 runner.mjs 摘要相同，为 db6ecd84eaf9952a02398569c02c3be2bdddffc39e0ff7770e3fed666a418d5d。前端 index-BijEXNkm.js SHA-256 为 ce92793ee4050a6a65df2ef9fd717962d688857c53e76b169714f92e71d985eb，最终全仓构建仍生成同名文件。
+
+npm run desktop:runtime -- --lifecycle 在该包上退出 0。launches=4、projects=2、policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。未知残留保留，未将其判为 clean。该检查实际使用包内 Node、Runner 和本机 Codex 进程，但只核对生命周期，没有模型请求、会话创建或原生权限写入。输出 /tmp/corax-local-delivery-runtime.log，SHA-256 为 daa8dc51f72f956fa2e76b8ebae0d37b3d8b202d4292a2fd151335f55a37f19c。
+
+macOS --local-history 窗口通过，双语三宽及 /compact 回归使用 SyntheticServer 与合成客户端。输出 /tmp/corax-local-window-verified.log，SHA-256 为 7916dcd4c4cb4d2a5a78752ed666a334d4974f91fe7661e6e172f4215bd20bfa，详细边界见 CP10-1/local-history.txt 及 CP10-2/unified-model.txt。
+
+补充确定性验证已退出 0。旧存储层升级和设置命令 node --import tsx scripts/verify-upgrade.mjs 通过，输出 /tmp/corax-local-delivery-upgrade.log，SHA-256 为 5e15f454801108a2f18f8fedc4ca6cb63c9f752bb9eb4adf2bb5e8be971964f4。随后修正旧进程夹具的路径隔离，--recovery 完成六次故障拒启、六次显式重试及四次原版回退启动，证据见 CP10-0/restart-process.txt，原生端只模拟握手。CORAX_VERIFY_SVG=1 的 diagram-bindings、diagram-directions、implementation-diagram、f2-payment、compound-guard 五文件专项 13/13，六份固定 SVG 分别通过 xmllint 和 rsvg-convert 离线重开，输出 /tmp/corax-local-delivery-svg.log，SHA-256 为 c7e5848e852e839964f7ea2db70525fc42c5c9430bbf3eb6e8a51b86edbe9351。本次没有重跑 Mermaid 外部解析或独立人工核图，已有旧证据仍保留当次范围。
+
+以下历史失败保留，不能当作通过。
+
+首次全量为 849 项，764 通过、85 失败。后续为 850 项，830 通过、20 失败。主要为 workspace 新增合法 .corax 用户历史后的旧空目录预期、设置原路径和移动后绝对资产凭证夹具不匹配，另有协议测试导出名错误。修正精确目录预期及隔离备份夹具后，两次 850/850 通过。没有把工作区文件断言整体移除。
+
+新增五项恢复与跨进程检查后，855 项测试通过，首次类型门禁发现两处新增测试的类型错误。修正后全仓质量检查通过。随后对 Unix spawned 缺组做拒绝校验，旧 dispatch-crash 夹具九项失败，846/855；按实际进程组登记后九项定向通过。夹具改成异步 detached 子进程时曾出现 spawnSync 类型不支持 detached 和只读 fake identity 的类型错误，修正为受管异步 spawn 与明确的可变测试身份，类型复验通过。
+
+压缩窗口前两次为夹具等待条件错误，后一次实际复现产品的 local_compact_not_dispatched，修复后窗口通过。早先历史窗口的五次失败与最后通过另见 CP10-1/local-history.txt。未重发此前失败的真实原生探针或已停止模型矩阵。
+
+记录以下历史质量输出 SHA-256，原始日志在本机 /tmp。
+98c72721627767be127f0078f9fe163b5fa3f3c662abbef908bbe7fc37abaf24  corax-local-quality.log
+1208316666b92e58279b30ac2a8bca1433db5e8fe6e17cd912a769541c2e7b32  corax-local-quality-recheck.log
+b9e8ed053edc5ba994bfe53394b460122306158424b4bc8c111e01e8d150cd99  corax-local-quality-verified.log
+e9c73b6492956aabd1b9ba9cd85e1e889435c586eb89e5d5a5067f27968a9262  corax-local-complete-quality.log
+e02c0d7f5c30398590065f8efae54e06bfa5e574d14e7c7cecde358262f045d9  corax-local-final-quality.log
+3aae2dcf2052d4bddd2d15f8a48303fa0c498f897b3bb704639d35a9619f583b  corax-local-verified-quality.log
+
+原生端合成通过与包内无模型生命周期分开记证。真实原生权限、第二真实 Harness、完整 F1/F2/F3 与人工核图、Windows、正式签名公证、安装升级回退卸载及 S0–S4 仍未全部满足。当前不冻结正式候选，08-A 未通过。
+
+用户要求的目标任务继续按原范围执行，目标控制器仍报告 paused，当前可用工具未提供恢复状态的接口。没有创建重复目标或将其标记 completed。该控制状态不改变上述已执行结果，也不能代表 1.0 已完成。

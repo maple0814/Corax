@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -194,7 +194,7 @@ test("a late start response must match the turn that already completed", async (
 
 for (const stage of ["start", "bind"] as const) {
   test(`${stage} failure preserves the original error and recovery receipt if stop rejects`, async () => {
-    const root = mkdtempSync(join(tmpdir(), "corax-rollback-"));
+    const root = realpathSync(mkdtempSync(join(tmpdir(), "corax-rollback-")));
     const listener = createServer();
     try {
       await new Promise<void>((resolve) =>

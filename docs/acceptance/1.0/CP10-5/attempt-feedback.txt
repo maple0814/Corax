@@ -1,0 +1,20 @@
+2026-12-24 · macOS arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+05-B、06-B/C · 单次尝试的干预回执。局部通过，合成工作流、调试 WebView 和受控客户端；未发送真实模型请求或追加指令。
+
+修前 npm run desktop:smoke -- --history 在 attempt_accepted_unlocked 失败：Runner 刚受理停止，两个按钮已恢复可用。请求状态改由对话持有。修后历史窗口通过，继续补齐旧回调和清理后刷新，再次通过。首次尝试 a 停止、兄弟 b 重试，拒绝 b 不解锁已受理的 a；用户再次停止 b，关闭侧栏期间丢失响应，重开和断线重连后中英文均显示未确认。重复点击不再提交，命令总数为 3。进程、端口与清理检查 gone/portsClosed/removed 均 true。
+
+node_modules/.bin/tsx --test apps/desktop-ui/test/{attempt-feedback,run-stop,run-ownership,workflow-retry,agent-monitor}.test.ts：首次 26/27，夹具只批准一次重试，原断言误期望第二次尝试仍可重试。改为要求 #6 停止中、#7 重试、#8 派发均不能操作，#9 绑定后只允许停止。未放宽重试上限。新增明确拒绝前后的旧回调隔离断言，最终 28/28，失败、取消和跳过均 0。包含断线后迟到拒绝、错组、错线程、有冲突的成功回执、工作区变更和兄弟任务独立性。已提交事实优先，未将本地反馈写入工作流。npm run typecheck:desktop-ui、git diff --check 通过。
+
+npm run desktop:smoke -- --continuity：整次停止与单步控制联动通过，320、768、1440 两组均通过。exit=0，gone/portsClosed/removed 均 true。未重跑实机多实例窗口验收。
+
+SHA-256：
+04d3d807c4e3d7625f9ced267dd4f93411a6cff795fd0c3f6c3686f020b319b0  apps/desktop-ui/src/app/use-conversation.ts
+7699bc0801e343e3a50d823b52dcc625c0ba57f13a6a1773d3818758ed06245a  apps/desktop-ui/src/app/conversation-state.ts
+a5796d4d5c2a40ae5ba00e673f708fe8a4556b98f10426059c0c5b5739456fa2  apps/desktop-ui/src/app/use-run-stop.ts
+532648f78d202003ac99f5a7eceeae2a1fcfe67c61e41385a0710f449f8c78bb  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+47b28b17fc935c3427cf64a0cc6bae77d938999e7dccd0cf0d9b7b8016ea0f0c  apps/desktop-ui/src/features/workbench/attempt-feedback.ts
+77e2c17a11cf08623c93a6001279881ebb2e24aea462f00d6e08b1efeaaab053  apps/desktop-ui/src/features/workbench/run-stop.ts
+0ba9532cf3f17aa44ffbbe8e4b88f84fbf046940d97cb22463e714c1cb80ba0b  apps/desktop-ui/src/features/workbench/strings.ts
+55b71a4c8b26595d2fda779c4ed3c27666576c3617639f9d7f4de95ca03f5114  apps/desktop-ui/test/monitor-window.ts
+6fae61863273c55e5f8a3354a28dec93767a3a00aa1e03ec14ac71a0c6568983  apps/desktop-ui/test/attempt-feedback.test.ts
+0a1be4fdd56f7bd07b58029eabcd90378489638740ab0923012c8ed119bb92f8  apps/desktop-ui/test/workflow-retry-fixture.ts

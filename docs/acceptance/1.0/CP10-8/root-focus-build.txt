@@ -1,0 +1,13 @@
+2026-12-26 · 08-A/D · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0 开发包
+范围：0047 主轮与候选的显式根约束、0048 观测事件顺序、0035 弹窗隔离和命令回填。该批次独立于此前 974 项的 child-lineage-build.txt。
+npm run quality:check 退出 0，980/980，失败、取消、跳过、待定均 0。lint、Prettier、cargo fmt、两端 TypeScript、Vite、敏感扫描 1104 个文件、npm audit 0 vulnerabilities。主块 902.24 kB（gzip 294.04 kB），仍有体积提示。npm run rust:check、git diff --check 均通过。定向 103 项包含在全仓内。窗口样本与失败复验按下列证据区分。
+npm run tauri:build 退出 0，Corax.app 129.97 MiB，du -sk 133040 KiB。codesign --verify --deep --strict --verbose=2 通过；ai.corax.desktop / Signature=adhoc / TeamIdentifier=not set。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime -- --lifecycle 退出 0：version=0.9.0，launches=4，projects=2，policyRestored=true，crashReclaimed=true，unknownRetained=2，turns=0，shutdown=true。
+本包仅验证启动、策略和清理，未执行业务轮。08-A 未整体通过。真实写入及拒绝、第二真实工具服务、完整 F1/F2/F3、人工核图、系统输入法与读屏、Windows、正式签名公证及安装升级回退门禁仍待验。
+SHA-256（仓库相对路径）：
+af7e8774a7e79cdc4f92e5846b6b68b526cc7289fc68c4ec5e1ca3e2c7f159d8  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+6d33815fc806722ded4df2de19bfd3cd906e1566a21590d6e63595dd247bea23  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+fa62ce25c6c88454d309fd1de8a34607197cc2209d654de47fa86fd2fd2fca89  apps/desktop-ui/dist/assets/index-D_J8p1ya.js
+6db87e368609468c679eb1aae6ce0e3bec857479fee5fc24cd61aab3ebb1c3eb  docs/acceptance/1.0/CP10-4/observation-order.txt
+c0cde42de570889ed8a7a25d6785a94b932dfcf337305aa22e02b5fbd1bd1e22  docs/acceptance/1.0/CP10-5/root-ownership.txt
+1ff5402f9450381d4d7731282d3e43d3db850aa65c2cce4433fb77d17e183907  docs/acceptance/1.0/CP10-8/modal-focus.txt

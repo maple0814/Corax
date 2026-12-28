@@ -1,0 +1,34 @@
+2026-12-26 · 0086、0087 · macOS 27.0.1 arm64 / Node v24.14.1 / Codex CLI 0.177.4 / a505f55 + 未冻结工作树 / 0.9.0 / v1 / SQLite v3
+check_id: CP10-8-DEVELOPMENT-0087
+requirement: 在当前开发树验证工作流恢复、原生测试回执、同组换模和 workspace 历史，并单列真实模型与替身结果。
+expected_result: 全仓检查及本机开发构建成功，重开沿用原组及正确接收方，不自动重发历史任务。退出后受管进程与监听已回收，历史保留。
+
+npm run quality:check 首轮测试通过后在新增活动测试的返回类型推断处失败。补充 CoraxEvent[] 返回类型后，npm run typecheck:runner 和定向 22/22 通过。最终全仓 1082/1082，失败、取消、跳过、待定均为 0。lint、格式、Runner 和桌面类型、UI 生产构建、敏感信息扫描和 npm audit（0 漏洞）通过。Vite 保留大块提示。npm run rust:check 离线通过。定向与全仓重叠，不相加。
+
+npm run codex:smoke -- --workspace . 使用源码与真实临时只读 Codex，双轮流式回复均通过。与下方桌面替身及包内零业务轮分别计证。
+npm run tauri:build 构建 Corax.app，129.98 MiB。codesign --verify --deep --strict 成功，codesign -dv --verbose=4 显示 Signature=adhoc，TeamIdentifier=not set。构建后仅补测试类型和文档。npm run desktop:runtime -- --lifecycle 在两项目启动四次，policyRestored、crashReclaimed、shutdown 均为 true，unknownRetained=2，turns=0。
+
+npm run desktop:smoke -- --local-history 在 320、768、1440 三种宽度各走查两遍。npm run desktop:smoke -- --projects 用原生替身验证最近五条、展开第六条、跨项目返回与同组换模。项目 A 有 6 组、10 轮、8 个载体、75 个事件，B 有 1 组、1 轮、1 个载体、7 个事件。三段业务请求计数 15、2、4。保留两项目历史。
+npm run desktop:smoke -- --payment-resume 使用两个同连接替身模型和真实 Node 测试。V1 按预期 2 过 1 败，保留 10 事件后退出。重开后从 fixture 改为 fixture-next，第二轮带上截至事件 8 的 90 字节公开问答。意见 10、手动发送 11、启动 13。V2 通过 3/3。两版分别 20/23 节点、15/18 条边、各 4 份导出。原库与备份分别恢复到 1 组、2 轮、19 条事件，新增事件 0、业务请求 0，原库未变。三组桌面场景退出均核对 gone、portsClosed、removed。
+
+status: pass（仅本机开发子项）
+boundary: 08-A 至 08-D 完整门禁未齐。没有真实原生修改与审批、第二真实工具运行时、完整 F1/F2/F3、独立人工核图、Windows 实机、冻结候选、正式签名公证、安装升级卸载及回退 S0–S4 的全套证据。当前开发包可以被后续构建覆盖，未正式发行。
+
+SHA-256（$TMPDIR 为当次本机临时日志，主程序摘要只标识可执行文件）
+831a09e4a2917be13c2c6a3b1a9f3576fd845877e512bc9a8c3708668228bd41  $TMPDIR/corax-0087-final-7XnGUu/quality.log
+1b8d0e02ccd38216cdaf2502d8d58e3e1c0776efe6c525ce5eabb2b7d547dff6  $TMPDIR/corax-0087-final-7XnGUu/focused.log
+bc5bb049a491ef2cc1be4f09eafd2ad9cc0742a0b319be6ea137a2a54726bd73  $TMPDIR/corax-0087-0drutw/rust.log
+886498e723fc817dcc74c222259ca76bad89efef2d261193d8049e29ab32d638  $TMPDIR/corax-0087-verification-r1rJXF/smoke.log
+d5ef8b5839545720463ebb1dfd1f82830f46ebca52a602887508ce1825ccfbba  $TMPDIR/corax-0087-verification-r1rJXF/build.log
+01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b  $TMPDIR/corax-0087-verification-r1rJXF/verify.log
+4c9a6231825b6882a666be5b829026d5db337e8d812aeafe7f34f69f5ed958f2  $TMPDIR/corax-0087-verification-r1rJXF/sign.log
+bb740f56a31f72f5bd4dd0a659e2daa0e05c4cec541e446d5acbab62727a8edd  $TMPDIR/corax-0087-verification-r1rJXF/runtime.log
+8ad712aabd75ca162bec7cb76fdf090cf96d534966e584065d1c63a29e82b457  $TMPDIR/corax-0087-verification-r1rJXF/window--local-history.log
+1fa156f6e27941662219821f58793a7d4020272cb7ae0affa39ac29b9c8900b7  $TMPDIR/corax-0087-final-7XnGUu/window--projects.log
+253992fcb32f6121df97ce45eb60cf86f6da485cf773a91f6897696090387fb0  $TMPDIR/corax-0087-verification-r1rJXF/window--payment-resume.log
+5ad426c4207c03d5569ef54686d3b13d690edfd9187d84ba8e1bd42d30446633  apps/runner/src/server/native-test-evidence.ts
+429cc74632aba35f2b294677b0185f1d67cf1b21c3ce83cd7cc58acadfa546d3  apps/runner/src/server/diagram-evidence.ts
+676b2438329ac43234a87a76223d78f7db47e7eefe018425f6bc2809a070ada8  apps/runner/test/report-activity-limit.test.ts
+55d3aa5cc62497a041d93914f4d577535fd051813495610936152dd08a4c58f1  apps/runner/test/report-recovery.test.ts
+1b841db4452b63bd28728e92ff5d3445a8f92fd39b1577b3155516ada26ddcc4  apps/desktop-ui/test/workflow-projection-recovery.test.ts
+c8e11bdbec9de9d84c21e8749a383bf4a60b76921f86fb4bb28db41d5d3311be  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop

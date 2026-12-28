@@ -1,0 +1,11 @@
+2026-12-26 · 0106 · 04-B / 05-A/B / 06-B · macOS 开发工作树，受控 Provider。未使用真实服务，未回填原 0104 实机记录。
+定向：node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/providers.test.ts packages/protocol/test/api-observation.test.ts apps/desktop-ui/test/api-response.test.ts
+22/22 通过。已有的主 Agent 响应、空值、旧记录、重放及错误归属仍验。新断言含：仅成功 API 步骤可以附非空回执，拒绝错误状态、非法合计、额外字段、未绑定、上一尝试或兄弟步骤的调用号。隔离 Runner 通过冷审、只向成功尝试写入服务返回别名及 8/0/8，另一同名连接不报则无记录。伪造正文回执、非法服务用量均失败且无回执。首次定向 lint 发现窗口脚本换行访问数组歧义，改用 at 后 lint 和类型检查通过。
+
+三窗口走查：npm run desktop:smoke -- --paired-fixture，完整步骤及边界见 ../CP10-5/paired-desktop.txt。
+受管项目 dev-window-probe-0d7c5a9f-88ab-4e95-ae6f-094308ae3718，修订 d0d398592272726297423a722b7fd9dd2a235fd08469edb8ee25925e149f7959。
+模拟响应：主模型 100/0/100；guard 请求 worker，返回 returned-1，101/2/103；notify 请求 worker，返回 returned-2，102/4/106。数字对应输入、输出、合计 Token。两名同名执行者运行时没有用量数值，成功及冷重开后逐项核对所选实例的调用号、请求模型、响应别名和三个读数；不借主模型数据、不画窗口占比。
+终窗后只读复核：PRAGMA integrity_check=ok；1 组、22 事件、1 审批、2 次独立绑定，两个成功回执分别等于各自的 bound.callId。无重复请求。项目、历史库及两产物均登记为 created/user_data。终窗前后检查点一致 bc06c132e1fb33ba9af0001bfafb9e434ddd6ad112050ec867ce29208432ef57；终窗后 history.sqlite SHA-256 ace7bdfb8b0642941b1413f5278a010f0c788cdc8da520b896b3ae6dddfba85e。
+这批无真实计费、实时流式用量、第二工具运行时或 Windows 结论。旧记录不回填，主 Agent 自行执行复用相同适配器，未在上述双独立执行者场景另行实测。
+target.log  6f99cb46817bc6a1a19d66d0005b8811fddf4b3641afb5ace49cb19c44a1bbaf
+usage.log  ae3ba3febd5604bd86e797f3ed98bc5edf23082e9634e0445bbcdd0881c7c600

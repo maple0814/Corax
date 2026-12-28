@@ -1,0 +1,16 @@
+2026-12-24 · 07-B/C · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+npm run desktop:smoke -- --diagram  固定 F2 三版单根文件，真实桌面窗口与 Runner，模拟原生端只回复一轮文本。外层受管夹具提供版本变化，未由 Agent 修改文件。未合成、替换或自动重发意见回执。
+第一次退出 1，filtered_selection：文本筛选已排除所选节点，图中仍保留原选择。第二次退出 1，review_pending_target：切换节点后新的意见按钮在上次答复未送达时已可用。两次窗口退出 0，gone、portsClosed、removed 均为 true。
+第三次退出 0，ready、first、second、passed；窗口退出 0，三项清理通过。过滤到另一符号和零结果，旧节点不再高亮，源码、认可、遗漏与修订不可操作，整图导出仍可用。直接点击图上的原节点后搜索解除并可核对。未发出额外命令。
+V1 标遗漏后文件已换版。查看旧源码和认可均返回版本过期；暂扣第二次意见的真实失败结果，切至另一符号时仍禁止再提交。交还结果后，失败提示标明原节点编号与符号，另一个节点不显示旧源码；切回原节点和图版本仍可核对，V2 不显示该错误。V2 认可、回退版意见隔离、切换时延迟的 SVG 回执、重开与修订回填通过。一组一轮、两条有效意见、一次导出，无编排或额外发送。未证明第三方工具、独立审核、真实源码 Diff 或双端走查。
+SHA-256：
+50f8d497a9dc920bda4169b6c6e8aa1a716fba170661d7e7e59e537818406c85  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+aa0e7be9f1e403012d8c504513c2e6d80f8c7720b96da89aafd701226229dbd7  apps/desktop-ui/src/features/workbench/DiagramCanvas.tsx
+00dea3961bccb7c661b4a30b2fdfe1c5faca364818beb152a7f1d809cad58f1c  apps/desktop-ui/src/features/workbench/DiagramNodeDetails.tsx
+b3f0d60e4619d289c162ca948333e6700d7d3590a65310a9687017c9e3dd00de  apps/desktop-ui/src/features/workbench/use-diagram-selection.ts
+1dab0c06e65b30a5579fbfe769f00b733bcf2cb4119e0d7fc629f7b94fc55383  apps/desktop-ui/src/features/workbench/use-diagram-actions.ts
+47fd974133b3cde0bd673680764a02a27981579debc74418fae3c25fa0c12dc3  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+9c5d8754a91fd52ebda8539f282a43ae57ac6fd1687502eba21cf85ce2a03cb8  apps/desktop-ui/src/components/ActivityDrawer.tsx
+273eac66f18fa4738d63ee31fb989c3f07d074921530e748893978148e85b1c5  apps/runner/src/server/diagram-service.ts
+cd552fac85b6499a662c5794a462f49f9ed07095d33f75738be39c70f99465fa  scripts/diagram-window.js
+afbf7d94142186ff97a6de054ef05158e3ccb6948c0ad3118589259ed25cc300  scripts/fixtures/diagram-project.ts

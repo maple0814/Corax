@@ -1,0 +1,36 @@
+2026-12-26 · 0079 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+03-B/C、06-A、08-B · 审阅前核对修订指定的连接。合成计划、隔离 Runner 和调试窗口，不代表真实 API 执行或响应。
+
+node --import tsx --test apps/desktop-ui/test/workflow-assignments.test.ts
+修正前退出 1，4/5。保持 draft、角色、提供方、模型和版本相同，只换 API 连接，对比得到 []，预期变更步骤 ['a']。
+
+node --import tsx --test apps/desktop-ui/test/{workflow-assignments,workflow-retry,workflow-evidence,workflow-comparison,api-response,instance-label}.test.ts apps/runner/test/{providers,executor-choice,orchestration-policy}.test.ts
+修正后退出 0，60/60，零取消、跳过、待定。过程中曾因多余括号导致模块加载失败，另一次 npm run typecheck:desktop-ui 提示测试中的 change 可能不存在；均已修正并通过类型检查，原日志留存。
+
+1. 两个同名模型连接编号仅末位不同。直接父版本和当前修订的规划者均为连接一，步骤 a 由连接一改为二。按步骤角色、核实的连接、提供方、请求模型、执行方式、版本和依赖比较。主档案和规划者冲突、原生、旧档案和模型不一致均不猜号；不从当前设置取值。缺失、重复或跨组和跨项目的父修订不作对比。隔离 Runner 回选同名模型仍请求原连接；没有改写审批或派发协议。
+2. npm run desktop:smoke -- --diagram 首次退出 1（桌面 77075 / Runner 77102），到 second 后超时 timeout_before_passed，子进程 exit=0、gone/portsClosed/removed=true，历史保留。未定位到具体断言，不计通过。调试脚本增加 DOM 和窗口回执通知，保留轮询、总时限及原断言；同步渲染直接核对，书签和异步交互仍等待。
+3. 与 0080 合并复验同一命令退出 0（桌面 77850 / Runner 77910），ready、first、second、passed，exit=0、gone/portsClosed/removed=true，历史保留。verifyAssignment 在中英文 244 px 容器核对待审卡、工作流、改派菜单和点击链接后的只读计划记录。规划者及 main 候选为一，当前执行档案和步骤为二，三处变更对比均显示一 → 二，审阅卡无横向溢出。旧用例的两次受控调整目标和回选来源正确，新用例未追加命令、未批准。不作为前台时延或双平台验收。
+
+SHA-256（最终文件及各次本机日志）：
+13291497dcf72c4fe253d2c0509889839c0ef667ce6854a1ca7a2f52d845ea55  /tmp/corax-0079-before.log
+7a97b4db18021d10e3d08f94e38dd6ada1675e656670d1af508b0dd864de4e30  /tmp/corax-0079-focused.log
+37aed3b30255ecbdae51ee4f5fa2c24237a6aeab204667d1fc3117cf9f2d5471  /tmp/corax-0079-verified.log
+8f95a123b8eb15b15357b206943edbb6a3eb57580b4aa09aa37ff2f5fa7c6e95  /tmp/corax-0079-type.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0079-type-final.log
+63829a510616b1057580698ca9c3ef4ade72255f50a5297f4f2d8d882cec3ebb  /tmp/corax-0079-diagram.log
+56dc91ec4777121055b2cb159ff481793223c64d42fda078132988fc4ecc634b  /tmp/corax-0080-diagram.log
+0e9b91e81da328cd2d372bc4ce38f6121f0d18ed4901911cb9823b9264fe89fc  docs/decisions/0079-plan-connection-identity.md
+ae1196cb64816daad4e2247dad8dd72d3cfb5cc4adef66102b085844e60c188b  apps/desktop-ui/src/components/ConversationView.tsx
+69cc7933a8be9e9ab7c69c6ed43ef95d350c390784fedb50675cc665a3d28ddb  apps/desktop-ui/src/features/workbench/plan-identity.ts
+df3a97c83524a7977b4501d2311850cb4aaa47edf09e7e5154b018ada313470c  apps/desktop-ui/src/features/workbench/api-projection.ts
+b35e39e90a86a8db8b865ac572cf594356034dfdd00fdbf7a62035caf3b9329c  apps/desktop-ui/src/features/workbench/workflow-assignments.ts
+bbf84db343d62873b9a6db31189fc9267e82bf25a9ece5ef15db7d370229b4ff  apps/desktop-ui/src/features/workbench/WorkflowRevision.tsx
+cca3f70c75fe8083e9b2e8e57659c5fc2836594310dfe9397892efa0b28791d7  apps/desktop-ui/src/features/workbench/WorkflowPanel.tsx
+ae9557145eb66a986d442157a2568bbd8a048a11b4d1711293af804769291e85  apps/desktop-ui/src/features/desk/PlanDocument.tsx
+2435049383f326a0efc40b3c14f7273e133cddd472f6770a239538d0d2e388bf  apps/desktop-ui/src/features/plan/PlanReview.tsx
+19c5662d9c16bd64234731a3cc9ac87302e83a11d5694d9f4942121a70f5d1ed  apps/desktop-ui/test/assignment-fixture.ts
+e6e4955ad847c4517a9bda870930c5d0651cc096323f675119db678ec63a32f6  apps/desktop-ui/test/api-response-fixture.ts
+071ed6fe658cadd52c785f7af209f9c41580f0b5b9954af0bec55c6200d84d43  apps/desktop-ui/test/workflow-assignments.test.ts
+f145bab85f3271a7a191b4b452fee9943ccc401efab0975551bb8d387fce3ecf  apps/desktop-ui/test/assignment-window.ts
+bf19b196e7f7ba4f3f1f9d1e9f50e484fd776b3a390e2da4d6b8a24ace607464  scripts/diagram-window.js
+7e58694b9319ec2fa658cc849c54ca19c1e1c3caa366c80cad069fbd35c62aeb  apps/runner/test/providers.test.ts

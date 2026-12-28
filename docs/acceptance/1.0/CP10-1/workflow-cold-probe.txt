@@ -1,0 +1,26 @@
+0040 · 2026-12-25 · 01-C / 02-C / 03-B / 04-C / 06-C · 编排结果跨进程召回
+
+macOS 27.0.1 arm64，Node 24.14.1，a505f55 加未提交工作树。源码 Runner，协议 v1、SQLite v3。此次改动限验收脚本、测试和文档，最近桌面包的范围见 ../CP10-8/live-workflow-build.txt。
+
+真实路径未通过。离线 23/23 及命令入口通过后只执行一次 npm run codex:local-cold -- --workflow，退出 1，seed_send input，seed shutdown verified。在真实 Codex 0.177.4 的 startTurn 入口核对输入时拒绝，尚未调用原生 turn/start，无模型回答、计划、审阅、执行、第二次启动或换模型召回。没有重发，不推断模型失败。没有重跑标准冒烟和此前矩阵。仅在内存比较输入，日志不含真实正文或原生标识。
+
+只读核对本次启动前后新增的唯一实例。外层 test_project、sqlite_database、synthetic_test_data 已登记并保留，runner_process、websocket_client 均 removed。workspace 顶层只有 .corax 和 probe.txt。DatabaseSync readOnly：conversation=1、thread=1、turn=0、event=16、turn_receipt=2；一条 message.created 和一条 turn.starting（2380 字节，history 为空），没有 turn.started、计划、运行或工作流事件。runner_process 一条 exited 有退出时间，临时绑定一条 temporary/active，未声称已冷启动回收。原生组、端口、输出管道和短期实例退出检查通过。未再次打开此项目。
+
+脚本原先按发送前载体默认模型核对可选执行者。turn-admission.ts 的选择顺序是 command.executor、command.selection.id，本场景应按显式选择核对。在相同离线输入仅将载体与目录默认设为第二模型后，旧脚本复现 seed_send input。真实路径没有记录默认模型，不能据此独立确定真实失败的唯一原因。现按公开 startTurn 的 selection.id 核对固定阶段模型和规划配置，并保留接受后的实际模型检查。已使用不同默认值离线复验，未重试真实路径。
+
+最终 npm run codex:local-cold -- --workflow --synthetic 退出 0。三个 Runner 和三个独立离线原生进程，两个只读临时载体，一个本地对话。首轮模型选择 sunhub/gpt-6.2-astra，唯一合成计划严格匹配后先证未批准不可启动，再由测试端仅对该不可变修订批准一次。真实 Runner 只读校验 probe.txt，五条事实依次 started、dispatch、verified、succeeded、completed。输入字节、SHA-256、图与步骤证据一致。第二进程选择 sunhub/gpt-6.3-astra，发送前将整份公开工作流摘要与首轮回放独立构造的摘要比较，替身按实际收到的内容返回随机运行号、completed、4、1。第三进程仅打开、回放、查询及冲突检查。原生历史 RPC 尝试为零。仅代表隔离替身，不代表真实模型已回答。
+
+node --import tsx --test 覆盖 local-cold-probe、local-cold-observer、request-method、local-cold-processes、live-workflow-continuation、live-workflow-guards 共 23/23。wrong-scope 在 seed_proposal_and_run 以 proposal 停止，wrong-answer 在 resume_answer 以 answer 停止。重复及修改摘要、额外来源、缺失助手确认、编码错误、工具、原生历史、错误回显及退出拒绝均有覆盖。npm run quality:check 通过，937/937、零失败/取消/跳过/todo，类型、格式、构建、敏感扫描 1050 文件、审计 0 漏洞；Vite 仍提示主包超过 500 kB。npm run rust:check 及 git diff --check 通过。无新桌面包，08-A 未通过。
+
+SHA-256：
+66e6b1be428db225cda4f6d997bc7de5926807041d0a073045bc3a8620b0db2a  /tmp/corax-0040-real.log
+d1cfe5c6d0567f40d3fde469ee06b492eb06b92622eb9acd1b40b0329ddd1268  当次 local-cold-observer.ts（修正前）
+8f9b5baaa7dc25982d19c4a370eb7ee54cd13c2d99b37c570cc1903ead820ded  /tmp/corax-0040-offline-selected.log
+07140081b8513f419598d35a623633d8ad81093b5596374d175e5bfbb8acf376  /tmp/corax-0040-targeted-selected.log
+456794da06f4a3b39814ce2d58dc6a4a62648cca7fb28c88a7d475c67e98c13f  /tmp/corax-0040-quality.log
+ea7f676837792b5b8a7c72c0204205986d7452edfc96db80a88ab94ba48d92dc  /tmp/corax-0040-rust.log
+c7b56d1f77fa4eb71238b29c936404856358387450d9f855b8e1b72a9e91a6e2  scripts/fixtures/local-cold-observer.ts
+73f4e14b28652346fffb4673fa66cc702a1bbb9caa43b39dff9f973f4b770cf4  scripts/fixtures/local-cold-scenario.ts
+5fec65b6ddcc7bdf3733a8f3953218ebb9cabf2b2ba2ca6b325921f36cb5c5a2  scripts/fixtures/local-cold-runner.ts
+6bb55faf0e562e1ffbd23e2a37fe255208fbfd8f52019729a87f818fbb8d501c  scripts/fixtures/workflow-cold-check.ts
+2d241a09accda4b863a6a96c5fdef555b058f85cdd9a6aa8e1f79471d0c27bb2  scripts/fixtures/workflow-cold-request.ts

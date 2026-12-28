@@ -1,0 +1,19 @@
+2026-12-25 · 04-A/B/C、05-A · API 主 Agent 响应回执
+
+macOS 27.0.1 arm64，Node 24.14.1，npm 10.9.3，a505f55 加未提交工作树。应用仍为 0.9.0，协议 v1，SQLite v3，未发行。范围见 0031，既有两包只读工具合同沿用 0026。全部服务响应为隔离替身，无真实 API 或模型请求，不证明服务计费和内部路由。
+
+普通对话通过 completionResult 和 Providers.respond 返回已解码文本与元数据，旧 completion 和 Providers.generate 仍返回字符串。model 与 prompt_tokens、completion_tokens、total_tokens 独立解码，只保留模型名和每包输入、输出、合计。缺失或 null 允许，非法模型名、负数、小数、不安全整数、总数不一致和密钥回显拒绝。响应仍限 1 MiB，附加字段不透传。Context7 不可达和公开文档 403 的读取限制已在 0031 说明，字段依据来自 OpenAI 官方源码。
+
+api-response.test.ts 覆盖普通响应持久化、请求别名与服务模型分离、重开 Store 后重复发送只返回原回执，调用总数保持一次。观测只有 Corax 的组、逻辑线程和轮次，没有伪造原生编号。观测先于回答和完成事件入库。缺失元数据仍正常回答且不发布空观测。非法用量以 provider_response 结束，不发布回答或观测。取消后服务迟到，凭据改变，最初无绑定时新增绑定及已有绑定换代，均不提交响应回执或回答，普通请求没有被改成工具调用。
+
+provider-handoff-tool.test.ts 对两次只读交接分别保存 11/3/14 和 2/1/3，第二包较小仍保留两份。第一包用量非法时只发送一次请求。第二包非法时保留已核对的工具项，无完整观测或回答。错模型、越界参数、多个调用、连接和绑定改变、取消及重复发送继续受原合同限制。两包仍要求返回模型与请求一致，普通对话接受独立合法别名，此次没有更改工具接收方核对。
+
+协议测试限定一至两份回执、非负安全整数和精确加和，拒绝原生身份、额外字段和无轮次信封。桌面投影按 API 主轮归属，重复、迟到、非 API 或非主实例不写入，回放保持同一结果。服务模型不改写请求模型。API 回执与原生累计用量字段分开，不参与上下文占比、余量提醒和费用推断。定向 52/52 的命令、日志和 SHA-256 见 CP10-1/local-workflow-context.txt。
+
+npm run desktop:smoke -- --local-history 最终退出 0。真实 macOS Tauri 调试窗口中，对中英文各运行 320、768、1440 三种宽度，在 244px 容器内渲染生产 ContextInspector。逐包逐字段核对服务模型、输入、输出、合计，并检查 128 字符模型名无水平溢出、缺失与未上报提示、输入估算来源和未知窗口无 meter。两包窗口数据为协议投影夹具，刻意包含不同模型名和不同用量，不用于证明工具服务允许返回别名。完整工作台导航和真实服务分别验收，此窗口核验直接挂载生产组件。
+
+窗口同时保留最近五条、展开分页、项目隔离、模型中断和失败后沿用、显式选择与单独 /compact 等既有合成验证。输出出现 ready、first、两套 width320 至 width1440、passed。exit=0、gone=true、portsClosed=true、removed=true。dev-window-probe-766f49bf-e769-477e-95ac-56ba15a8a583 的历史按 user_data 保留。日志 /tmp/corax-workflow-api-desktop.log，SHA-256 为 9487f1c1d642e88fedf91a5cf7cf278913f616a4e5708d23ea6d26ed442b4877。
+
+首次窗口在 api_fixture_invalid 失败，原因是新增工具交接夹具缺少 throughSeq 和 itemId，协议边界拒绝了不完整事件。补齐夹具后复验通过，没有放宽解码器。首次输出 /tmp/corax-workflow-api-desktop-first.log，SHA-256 为 568e575f29edb771feb18f2464a96ec381c7c5dcf71e09f11a612d230af7849c。
+
+此 API 回执窗口没有进行前台延迟 P95 采样，不提升 04-A 整行状态。随后同一产品源码的独立 400 项前台合成流结果见 workflow-api-foreground.txt，不将其当作真实 API 服务延迟。真实服务用量、真实跨运行时工具交接、完整 F3、Windows 和发行门禁仍待验。最终全仓结果和新开发包见 CP10-8/workflow-api-build.txt。

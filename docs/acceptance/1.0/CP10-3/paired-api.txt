@@ -1,0 +1,98 @@
+2026-12-28 · 用户提供当前根目录 `.env` 后的最新一次低频真实 Provider 复验。命令：`node --disable-warning=ExperimentalWarning --import tsx scripts/paired-provider-smoke.ts --live`，退出 0。隔离项目 `dev-local-cold-7a469067-c7fb-4649-8bea-d3929ce638f5` 中，api1、api2 模型目录 GET 各一次且均为 HTTP 200；`api1 · gpt-6.3-astra` 规划 POST、`model1`、`model2` 执行 POST 各一次且均为 HTTP 200。计数 `catalogs=2, planner=1, first=1, second=1`，没有重试。
+
+Runner 核对 22 条事件、2 个步骤、2 个创建产物和 4 个实现图动作；两步均按 `dispatch → bound → intent → created → succeeded` 完成，图状态为 completed，`nativeTurns=0`，Runner 正常关闭。测试客户端以 `local_user` 审阅固定候选，不是桌面人工审批。隔离 workspace 保留 `guard.js`、`notify.js` 和登记清单供后续核对。
+
+该批只证明本次 `.env` 映射下真实 HTTPS Provider、隔离 Corax Runner/SQLite、两执行模型绑定和受控独占新建样例可用。没有调用真实 Codex app-server、模型工具或源码测试；它不关闭同一候选九种策略与普通/编排共 18 场景、第二真实工具 Harness、完整 F2/F3 或发行门禁。配置值、凭据和响应正文均未记录；本轮仅执行这一次探针。
+
+2026-12-28 · 用户提供当前根目录 `.env` 后的一次低频真实 Provider 复验。命令：`node --disable-warning=ExperimentalWarning --import tsx scripts/paired-provider-smoke.ts --live`，退出 0。隔离项目 `dev-local-cold-a9942969-1305-4f8f-a826-98cb9d790d9a` 中，api1、api2 模型目录 GET 各一次且均为 HTTP 200；`api1 · gpt-6.3-astra` 规划 POST、`model1`、`model2` 执行 POST 各一次且均为 HTTP 200。计数 `catalogs=2, planner=1, first=1, second=1`，没有重试。
+
+Runner 核对 22 条事件、2 个步骤、2 个创建产物和 4 个实现图动作；两步均按 `dispatch → bound → intent → created → succeeded` 完成，图状态为 completed，`nativeTurns=0`，Runner 正常关闭。测试客户端以 `local_user` 审阅固定候选，不是桌面人工审批。隔离 workspace 保留 `guard.js`、`notify.js` 和登记清单供后续核对。
+
+该批只证明本次 `.env` 映射下真实 HTTPS Provider、隔离 Corax Runner/SQLite、两执行模型绑定和受控独占新建样例可用。没有调用真实 Codex app-server、模型工具或返回源码测试；它不关闭同一候选九种策略与普通/编排共 18 场景、第二真实工具 Harness、完整 F2/F3 或发行门禁。配置值、凭据和响应正文均未记录；本轮仅执行这一次探针。
+
+2026-12-27 · 当前本地配置结构预检（无网络调用）。
+
+隔离探针通过根目录配置文件的身份、权限和必需字段校验，并成功建立 live fixture；配置内容未打印，Provider 请求计数为 0。此项只确认配置能被受控探针读取，不证明当前端点连通或重新验证模型结果。真实 HTTPS Provider 成功记录见下方既有批次；本轮没有重复调用模型。
+
+2026-12-26 · 0104 · macOS arm64 开发工作树，0.9.0、协议 v1、SQLite v3。真实 HTTPS 文本 Provider；原生端替身（0 轮）。
+范围：02-C、03-A/B/C、05-A/B、06-A/B、07-A 的分项证据。Runner 回环 WebSocket、真实 SQLite 与独占创建；不是桌面点击、真实工具调用、业务测试、完整 F2 或发布验收。
+
+首次：dev-local-cold-83cbb931-8b6a-4965-93e8-a21cb51f2782，独立空项目。两条连接各一次目录 GET 200。api1 / gpt-6.3-astra 编排 POST 200 一次，回执输入 1034、输出 782、合计 1816。未请求额外总结。原样提案断言失败，正常停止，未审、未派发，两个预登记路径未生成。保留失败清单与 7 条事件，禁止自动重跑。
+原因：模型按编排指引补充了三项风险（非原子去重、缺少 seen、通知约束）并细化两条验收文字。复核其余字段完全相同，均为指定单行函数、空输入、零重试、各自只新建一个根文件。原始 history.sqlite SHA-256 4eaa6d3e610e2894217f7ecb88c158012a471a0d58beb58816463aad200766fb。
+
+离线：node --disable-warning=ExperimentalWarning --import tsx scripts/paired-provider-smoke.ts 可核对标准提案；加 --offline-restart 可复现冷审。前段 dev-local-cold-82cc5460-5cc2-42ef-b9e8-d758513b7840、续办清单 dev-local-cold-20ce2863-d5bf-40bc-b665-39f731698e44。替身同名 worker 分属两个连接。先拒绝提前启动、同消息换第二连接和错误修订，重启前 2/1/0/0，重启后 0/0/1/1（目录/编排/第一/第二）。
+
+实机续办：dev-local-cold-2f1d262c-c5ca-45ec-aa85-4e2e92936615 独立登记续办资产，仍在最初受管项目及同一组。只加载已忽略的根配置，核对连接、目录、模型、工作区、历史身份与摘要。密钥只在测试进程内，退出清空凭据库。打开与回放不调用模型，禁止刷新目录、再规划、重定向和补发。先拒绝未审启动和错摘要，测试客户端按已复核的不可变修订显式 plan.review（local_user），收到正式批准后另发 run.start。不是人工在桌面点击。
+只读复核：1 组 22 事件。原 1–7 保留，6 提案、8 审批、9–20 运行、21 终图摘要均为 918c78058951d221cf8ab0f61837a61b775c0b66c576929e5626ff3cf15713eb。两次独立 callId，各自 dispatch → bound → intent → created → succeeded，均 attempt 1。仅外发对应公开步骤和空 files。api2 先返回，api1 后返回，均 POST 200。无工具、额外审批、总结、重新规划或重试。
+api1 / gpt-6.2-sol → guard.js SHA-256 70e11447f734e30213f0f9a8a9890843479e155400b8d61defbae38068758370
+api2 / deepseek-v4.1-flash → notify.js SHA-256 e0b08bca33227bf6313eb4873b8ae78cd7c2fa34b4b701b87bc2c95eaf0f7279
+终图 completed，2 节点、2 产物，核对文件内容及图内摘要。22 为手动实现图，2 文件、4 动作、0 缺口、tests=unknown，未执行返回的源码。退出后 history.sqlite SHA-256 822a617753816dd6088e7b946f4c26739c679747552686b6d9953c95126617a7。独立 Runner 已退出，项目与两件产物保留。
+
+离线回归：apps/runner/test/providers.test.ts + apps/desktop-ui/test/composer-agent.test.ts 23/23。含拒绝漏分工、同名跨连接、重启重放及错摘要、审批前后撤销第二连接不派发、改派仅余 custom2、普通输入不得携带配对。真实模型请求合计 3 次；不据此推断执行者用量、独立工具运行时、完整策略九格或正式发行。
+
+2026-12-26 · 0112 · 独立低频真实 API 规划探针，macOS arm64，工作树 a505f55 + 未冻结更改，协议 v1、SQLite v3。
+
+命令：`node --disable-warning=ExperimentalWarning --import tsx scripts/paired-provider-smoke.ts --live`，退出 1。新建隔离 workspace `dev-local-cold-796ce115-44af-4563-ac93-3a6cc8ab2f0a`。两个已登记 HTTPS 连接各收到一次模型目录 GET（均 200）；`api1 · gpt-6.3-astra` 收到一次规划 POST（200）。Runner 已持久化提案并正常结束规划轮；停止来自测试脚本的固定样本等值断言，不是 Runner 拒绝该修订。对持久化 `plan.revised` 与固定 `proposal` 做递归只读比对，差异仅为模型加入 3 项风险，而样本要求空风险数组；其他字段和值完全一致。保留原始失败结果，不批准计划、不启动运行、不重试，也没有调用 `model1` 或 `model2`。因此这仅证明 api1 的一次真实规划请求到达并返回，不代表策略矩阵、执行模型或真实写入通过。
+
+SQLite 只读核验为 7 条事件：session.started、message.created、turn.starting、turn.started、agent.observed、plan.revised、turn.completed；没有 plan.reviewed、run.fact 或文件产物。两个预登记文件仍不存在，workspace 顶层只有 `.corax`。runner_process 记录为 exited，Runner 临时 instance manifest 已从 workspace 清除，原监听端口无监听；失败 workspace、历史库和外层隔离 manifest 保留。历史库 SHA-256 `c7156c3f0124dc9beac0e8176ef4300cdbffa7398a255ba9b01550f0bd136d53`；外层 manifest `4fd48e831b1e68bf950cf1647cc14d93df68c0653d995c36a728978fc463fdcf`；增加收尾日志后测得的脚本摘要（非首次调用前快照）`d20d4c9e8cef7863234265ee6ab644e58991f3d152c05bd73237258b48647631`。未摘录环境文件内容、凭据或响应正文。SQLite 已保存用量，见下方只读核对。
+
+同组冷续办（独立外层清单 dev-local-cold-7c2d6ac5-d80d-4ade-a374-5ebde06c1f54）：未重新调用编排模型，使用首次调用保存的 conversation/session 和 plan hash。`node --disable-warning=ExperimentalWarning --import tsx scripts/paired-provider-smoke.ts --resume <原 workspace> <原 session> <原 revision hash> <重开前 history SHA-256>` 退出 0。测试客户端在原修订上发出一次 `local_user` 审阅，随后启动；不是桌面真人点击。`model1 = gpt-6.2-sol` 与 `model2 = deepseek-v4.1-flash` 分别只收到一次 POST（均 200），每一步 `maxRetries=0`。RunFact 为 12 条，两个独立 callId，图为 completed、2 节点、2 个创建产物；实现图引用两文件和 4 个动作，`tests=unknown`。Runner 进程记录均为 exited，端口关闭，恢复后 history SHA-256 `ef03d44f4b79ab8295b7289f6d4b6b00bb4dfacfa62547b88fea781228b69bdd`。`guard.js`、`notify.js` 与固定逐字节样本完全相同（分别为 70e11447f734e30213f0f9a8a9890843479e155400b8d61defbae38068758370、e0b08bca33227bf6313eb4873b8ae78cd7c2fa34b4b701b87bc2c95eaf0f7279），workspace 仅含 `.corax` 与这两个文件。
+
+本续办证明真实 api1 编排、同组持久化冷审和两个指定 API 执行模型可按绑定步骤各完成一次受限创建。计划和执行入口由隔离脚本直接驱动；执行请求是固定的新建文件样本，不调用模型工具、不运行返回源码测试，也不是桌面 F2/F3 贯穿，不等于第二种真实工具 Harness 或 CP10-3 九格通过。编排模型新增风险已在审阅前保留并由测试客户端确认，不能把它记成原提案精确匹配。没有再发起真实模型请求。
+
+0112 停机后只读核对：原组 9758bba7-39d7-45a0-a675-cc44abd5121a，修订 2d7d291b-7664-4e4e-82cb-a979d39f2afb，hash 00f1a845c3b5d991866fbc3785d43b612bcc3493e467f073bf347921643d33fd。22 条事件，WAL 为 0 字节，integrity_check=ok。以下是 Provider 返回的输入/输出/总 token，不是上下文窗口使用率或费用。
+- #5 主轮 gpt-6.3-astra：1034 / 853 / 1887，按规划轮关联。
+- #13 bound → #16 notify 成功，deepseek-v4.1-flash：224 / 114 / 338，callId d0344127-e3e8-4a9d-afa3-10ff7c4170b7。
+- #11 bound → #19 guard 成功，gpt-6.2-sol：5234 / 45 / 5279，callId e4a0bfe9-0ac5-4feb-82a1-865d90bbfcb0。
+
+离线收尾复核：dev-local-cold-e4de9d85-a8cb-4363-8154-f8f32cb69b15、dev-local-cold-50ca8d65-d697-4da4-b008-42b7e19da47a 均留有 smoke/PARTIAL，不能计通过。排查中曾错误要求已清理的 Runner 临时 manifest 仍存在，已撤销该断言，仍要求临时目录删除。修正后 --offline-restart（dev-local-cold-e9a48b96-541f-4f5b-b9a7-61ca675b028d）前段 2/1/0/0、后段 0/0/1/1，新增 15 条事件，2 步、2 产物、4 动作，原生轮次 0。与真实请求分开记账。
+
+2026-12-26 · 受控冷审复验：`node --disable-warning=ExperimentalWarning --import tsx scripts/paired-provider-smoke.ts --offline-restart` exit 0。首次离线批次目录读取 2 次、规划夹具 1 次，Runner 正常关闭；重开批次不重新读取目录或规划，恢复原 session/revision 后由固定测试客户端审阅，两个受控执行者各执行一次。结果 `events=15`、`steps=2`、`artifacts=2`、`nodes=4`、`nativeTurns=0`，两次 Runner 均正常回收。该批次不访问 `.env`，只复验持久化审阅、双执行者回放和清理合同，不改变真实 provider/第二 Harness 状态。
+
+2026-12-26 · 低频真实 API 规划探针复验：`node --disable-warning=ExperimentalWarning --import tsx scripts/paired-provider-smoke.ts --live` exit 1。两个 HTTPS 连接的模型目录请求均返回 200；`api1 · gpt-6.3-astra` 规划请求返回 200 一次。固定提案的严格等值检查在 `proposal` 阶段停止，Runner 正常关闭；本次没有调用 `model1` 或 `model2`，没有审批、dispatch、文件写入或自动重试。计数为 `catalogs=2, planner=1, first=0, second=0`。该结果只记录真实规划可达性和模型输出与固定样本不一致，不能计为 CP10-3 真实策略矩阵或执行模型通过；失败现场由脚本按受控规则保留，未记录凭据或响应正文。
+
+2026-12-27 · 低频 provider 复验：`node --import tsx scripts/paired-provider-smoke.ts --live` exit 1。根目录 `.env` 通过夹具的普通文件、单链接和变量完整性检查；两个 HTTPS 连接的模型目录请求均返回 200，`api1 · gpt-6.3-astra` 规划请求返回 200 一次。固定提案等值校验在 `proposal` 阶段再次停止，计数为 `catalogs=2, planner=1, first=0, second=0`；Runner 正常关闭，没有调用 `model1`/`model2`，没有审批、dispatch、文件写入或自动重试。此次只确认 provider 配置可读取、规划请求可达，不能计为真实策略矩阵或执行模型通过；未记录凭据或响应正文，也不再重试模型。
+
+2026-12-27 · 低频 provider 复验（独立批次）：`node --import tsx scripts/paired-provider-smoke.ts --live` exit 1。隔离项目为 `dev-local-cold-5ff183f4-7e45-4b8e-a463-436bbc7331ed`；两个模型目录请求均返回 200，`api1 · gpt-6.3-astra` 规划请求返回 200 一次。固定提案校验仍在 `proposal` 阶段停止，计数 `catalogs=2, planner=1, first=0, second=0`；`model1`、`model2` 均未调用，未审批、未 dispatch、未写工作区文件，Runner 正常关闭。该独立失败批次保留为真实规划可达但提案与固定夹具不等值，不能计入 CP10-3 真实执行矩阵，也没有自动重试。
+
+2026-12-27 · 低频真实 provider 复验（修正风险边界后的独立批次）：`node --import tsx scripts/paired-provider-smoke.ts --live` exit 0。隔离项目为 `dev-local-cold-0901a6ce-7a4e-4989-9a4c-9f2da2a281f9`；两个目录 GET 均为 200，`api1 · gpt-6.3-astra` 规划 POST、`model1` 执行 POST、`model2` 执行 POST 均为 200。规划保持摘要、两个步骤、执行者、能力、工作区范围、验收和重试字段不变，允许模型追加风险项；经本地用户批准后完成 22 个事件、2 个步骤、2 个创建产物和 4 个实现图动作，`dispatch → bound → intent → created → succeeded` 各步骤均存在，Runner 正常关闭，`nativeTurns=0`。
+
+该批次是真实 HTTPS Provider + 隔离 Corax Runner/SQLite 的分项证据。它不包含真实 Codex app-server、原生审批、原生工具调用、源码测试执行、第二真实工具 Harness 或九格普通/编排矩阵；不能单独关闭 CP10-3、CP10-5、CP10-6 或正式发行门禁。没有记录凭据、响应正文或个人历史。
+
+涉及探针 SHA-256：
+
+```text
+502740ac574587a9100b3716222317959744ba90f9109da704875b53a1cac3f3  scripts/fixtures/paired-api.ts
+e2d997c47b3cc400966bef3af57ea4712a97636f8d7d256567e329075f61e855  scripts/paired-provider-smoke.ts
+4b978fe8b26545726b2c8b1e77a5579eb520f8ee51ff9e202e6dd4af2bd25af7  docs/decisions/0127-live-planner-risk-tolerance.md
+```
+
+2026-12-27 · 低频真实 provider 复验（当前 workspace `.env`，独立批次）：`node --import tsx scripts/paired-provider-smoke.ts --live` exit 0。隔离项目为 `dev-local-cold-5c2f451f-aa7c-45a5-b78f-6d31407cadb4`；两个模型目录 GET 均为 200，`api1 · gpt-6.3-astra` 规划、`model1` 执行和 `model2` 执行各收到一次 POST 200。结果为 `events=22`、`steps=2`、`artifacts=2`、`nodes=4`、`nativeTurns=0`，两个步骤均完成 `dispatch → bound → intent → created → succeeded`，Runner shutdown verified；隔离 workspace 保留 `guard.js`、`notify.js` 及 manifest 供只读复核。
+
+该批次只证明当前 `.env` 配置下的真实 HTTPS Provider、隔离 Corax Runner/SQLite、双执行者绑定与受控新建分项可用。它不包含真实 Codex app-server、原生审批、原生工具调用、源码测试执行、第二真实工具 Harness、完整九格策略矩阵或双平台发行；不能单独关闭 CP10-3、CP10-5、CP10-6 或正式发行门禁。未记录凭据、响应正文或个人历史，本轮没有重试。
+
+2026-12-27 · 批准绑定轮换回归与一次低频真实复验。
+
+本地合同新增 `paired API plan: identityRotated` 场景。计划由第一连接规划并经 `local_user` 批准后，测试在启动前轮换该 Provider 的 key，生成新的 provider identity。旧 revision 的 `run.start` 返回 `run_refused`，调用记录仍只有一次 planner 请求，没有 worker POST，也没有 `run.fact`。`apps/runner/test/providers.test.ts` 定向 **17/17** 通过，覆盖原有 paired API 场景以及本场景。该回归只验证本地批准绑定在 Provider identity 变化时 fail closed，不替代 endpoint/key 变化的完整角色组合矩阵。
+
+随后仅执行一次 `node --import tsx scripts/paired-provider-smoke.ts --live`。受控隔离项目 `dev-local-cold-7b396b6d-cf27-4527-8572-6690392fdce7` 中，两个模型目录 GET、`api1 · gpt-6.3-astra` 规划 POST、`model1` 执行 POST 和 `model2` 执行 POST 均为 HTTP 200。最终 `events=22`、`steps=2`、`artifacts=2`、`nodes=4`、`nativeTurns=0`，两步均按 `dispatch → bound → intent → created → succeeded` 完成，Runner 正常关闭。脚本核对的请求计数为 `catalogs=2, planner=1, first=1, second=1`，没有重试。
+
+这次真实 Provider 记录证明当前 `.env` 下三种指定模型可以在隔离 Corax Runner/SQLite 中完成一次受控规划和两次批准范围内的独占新建。原生 Codex app-server、原生审批、工具调用、源码测试、第二真实工具 Harness、完整 03-A 九格和发行门禁仍未覆盖。`.env` 只由显式 `--live` 探针在进程内读取，未写入本文件、事件或命令行。
+
+2026-12-27 · 当前工作区 Provider 映射的一次低频复验：`node --import tsx scripts/paired-provider-smoke.ts --live`，macOS arm64、Node 24.14.1、未冻结工作树。`.env` 只由显式探针在进程内解析，凭据传给本次测试的内存 Vault；未导出到 shell、未记录值、未写系统凭据库。测试用 Provider 为独立隔离 Runner，未修改桌面 Runner 的 Provider 设置。
+
+隔离项目 `dev-local-cold-4a3a5f3f-9739-4830-bb65-47c0581dfab4`：`api1 · gpt-6.3-astra` 完成一次规划 POST 200，`model1`、`model2` 分别完成一次执行 POST 200；两个模型目录 GET 均为 200。计数 `catalogs=2, planner=1, first=1, second=1`，没有 retry。测试客户端以 `local_user` 提交批准，不是桌面人工点击。Runner 生成并核对 22 个事件、2 个步骤、2 个独占创建产物和 4 个实现动作；每步均含 `dispatch → bound → intent → created → succeeded`，`nativeTurns=0`，Runner shutdown verified。workspace 和外层 manifest 按 user_data 规则保留。
+
+仅证明一次固定新建样例经真实 HTTPS Provider、隔离 Runner/SQLite 与指定模型完成受控路由。未调用模型工具、原生 Codex、源码测试，也未验证第二种真实工具 Harness、完整 03-A 18 场景、完整 F2/F3 或发行门禁。未保存凭据、响应正文或个人历史。本轮仅此一次真实 Provider 复验。
+
+2026-12-27 · 当前工作区 Provider 映射低频复验（独立新批次）：`node --import tsx scripts/paired-provider-smoke.ts --live` 退出 0。隔离项目 `dev-local-cold-bb6e86ce-b23d-4a25-bfa0-b10ef1eb8809` 的两个模型目录 GET 均为 200；`api1 · gpt-6.3-astra` 规划、`model1`、`model2` 各收到一次 POST 200。计数 `catalogs=2, planner=1, first=1, second=1`，无 retry；Runner 核对 `events=22, steps=2, artifacts=2, nodes=4, nativeTurns=0` 后正常关闭。隔离项目和批准范围内产物按规则保留。
+
+该批次只证明当前本地 Provider 配置下，一次真实 HTTPS 规划及双执行者固定新建样例可完成。审批由探针测试客户端以 `local_user` 提交，不是桌面人工确认；没有调用工具、原生 Codex 或源码测试，不能关闭完整 03-A 18 场景、第二真实工具 Harness、F2/F3 或发行门禁。未记录 `.env` 值、响应正文或凭据，本轮没有重试。
+
+2026-12-27 · 当前工作区 `.env` Provider 低频复验（独立新批次）：`node --disable-warning=ExperimentalWarning --import tsx scripts/paired-provider-smoke.ts --live` 退出 0。隔离项目 `dev-local-cold-1f17b639-fffa-4f02-a46b-5606d5df3728` 的两个模型目录 GET 均为 200；`api1 · gpt-6.3-astra` 规划 POST、`model1` 执行 POST、`model2` 执行 POST 各一次且均为 200，计数 `catalogs=2, planner=1, first=1, second=1`，无 retry。Runner 核对 `events=22, steps=2, artifacts=2, nodes=4, nativeTurns=0` 后正常关闭。审批由探针测试客户端提交，不是桌面人工审批；`.env` 只由显式探针在进程内解析，未记录配置值、凭据或响应正文。workspace 与获准范围内的固定新建样例产物保留。
+
+此批只补充当前 Provider 配置下的真实 HTTPS 路由和隔离执行分项，不包含真实 Codex app-server、第二真实工具 Harness、用户项目写入、18 场景策略矩阵、完整 F2/F3 或发行验收，不能据此关闭 CP10-3 或提升 1.0 阶段状态。本次仅发起这一轮真实探针，没有自动重试。
+
+2026-12-27 · 用户提供当前本地 `.env` 后的独立低频复验：`node --disable-warning=ExperimentalWarning --import tsx scripts/paired-provider-smoke.ts --live` 退出 0。隔离项目 `dev-local-cold-04cef8be-d88e-444b-8a16-8a789b356c5a` 的两个模型目录 GET 均为 200；`api1 · gpt-6.3-astra` 规划 POST、`model1` 执行 POST 和 `model2` 执行 POST 各一次且均为 200。请求计数 `catalogs=2, planner=1, first=1, second=1`，没有自动重试。Runner 核对 `events=22, steps=2, artifacts=2, nodes=4, nativeTurns=0` 后正常关闭，两个执行步骤均按 `dispatch → bound → intent → created → succeeded` 完成。审批由隔离探针测试客户端提交，未写入桌面 Provider 设置、系统凭据库、文档或命令行。
+
+本次只增加当前 `.env` 到隔离 Provider 服务的真实 HTTPS 受控分项证据，不包含 Codex app-server、第二真实工具 Harness、原生桌面审批、完整 03-A 18 场景、完整 F2/F3 或发行门禁。未记录凭据、环境变量值或响应正文，未重试。

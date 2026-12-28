@@ -1,0 +1,20 @@
+2026-12-24 · 04-A/B、05-A/C、08-B · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+node --import tsx --test --test-name-pattern='long child|saturated native' apps/desktop-ui/test/agent-projection.test.ts
+初测 0/2：按数组尾部直接截断会移除未结束根，长子线程历史失去父项用量，活动子项饱和后压缩丢失。优先移除已结束项，再让活动子轮让位给未结束根与等待项，复验 2/2。上限是展示投影 256 项，不删除持久化记录，不表示 256 个原生线程均可控制。
+node --import tsx --test apps/desktop-ui/test/agent-projection.test.ts apps/desktop-ui/test/agent-monitor.test.ts apps/desktop-ui/test/instance-label.test.ts apps/desktop-ui/test/run-context.test.ts apps/runner/test/live-native-context.test.ts apps/runner/test/context-inspector.test.ts
+最终定向 28/28，失败、取消、跳过均为 0。早期定向曾多列不存在的桌面端 context-inspector.test.ts，不作该文件已执行的证明；以上明确包含实际 Runner 用例。固定事件模拟同一条子线程连续结束 260 轮及下一活动轮，仍可定位执行尝试和等待兄弟，根占用 41%；中断后子轮未知、等待项跳过，实时与回放相同。另取活动主轮与 256 个活动子项，核对上限、主轮压缩及最终结束。
+npm run desktop:smoke -- --history
+首次 exit 1，窗口 ready/first/second/restart 后 timeout_before_passed。桌面 exit=0、gone/portsClosed/removed=true。该次未确定具体超时点，不能判断组件已通过。
+复验：增加固定阶段；仅在无计时的独立组件检查中让两次绘制机会共享一个兜底等待，保留 150 秒总上限。ready/first/second/restart/handoff/panels/sources/preferences/passed，exit=0、gone/portsClosed/removed=true。模拟原生协议、内存提供方；预览、重开、增量、同组追问、切回、提案交回和报告设置检查通过。独立组件 255 项无提前提示，256 项时中英文运行面板和上下文选择器分别核对状态提示与选中总结者；选择器包含 256 项，干预计数和传输请求数不增加。另检查来源与监控偏好。未向真实模型发送请求。
+这不是 --observation 计时，无新增前台延迟样本；不替代真实嵌套、跨运行时或 Windows。无原生写入、审批或控制权变更。
+SHA-256：
+279621de6cce3625cb63f3e8d9cbda122700397ae51f6e0ef3a8f4fcb9116b89  apps/desktop-ui/src/features/workbench/instance-retention.ts
+5a1661350c34cfc42d2b1618028315272c1f3536252445d868194f200fd9a723  apps/desktop-ui/src/features/workbench/agent-projection.ts
+ee1ddc5a693dd229e100a4bc353c8c94030a55577f2f1ca601836dd84f2e8fda  apps/desktop-ui/src/features/workbench/reporter-projection.ts
+32b369a9f6f609aecd6487ff6515f79f093643320fbe6f2431a1c75dea7df6ef  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+555b78df4b3a07bd1a8c5e434c17fd66b466b20c2846d5e36c4397566fd39982  apps/desktop-ui/src/features/workbench/strings.ts
+73abd91a70df4baf08f18d7b2bc71ed25ec49e6f0c55f742e2f04430e6a16705  apps/desktop-ui/test/agent-projection.test.ts
+751ef66ad3ab78446f48a89ae2c09f188db1cbd1e12a36aabbd16d921199407e  apps/desktop-ui/test/monitor-window.ts
+bf64570510d4412ba70e21329a96c45f76fc4a89269e115fc8f7faa39a960d64  scripts/native-history-window.js
+ffea9ebb9ac891ed3433ddbca8b248498cd19d44af2d8f0d5cd66177d7244c7d  scripts/desktop-smoke.ts
+edc1bc8b4ce236a9da0b90b2027f152de1681ae824d23400afd246ea6d61ed4f  src-tauri/src/desktop_smoke.rs

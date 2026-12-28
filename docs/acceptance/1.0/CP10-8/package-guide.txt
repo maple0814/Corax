@@ -1,0 +1,18 @@
+2026-12-25 · 08-D 开发包与操作说明核对。macOS 27.0.1 arm64 / a505f55 + 工作树；非发行结论。
+plutil -extract CFBundleShortVersionString raw src-tauri/target/release/bundle/macos/Corax.app/Contents/Info.plist → 0.9.0
+plutil -extract CFBundleIdentifier raw src-tauri/target/release/bundle/macos/Corax.app/Contents/Info.plist → ai.corax.desktop
+package.json → 0.9.0
+apps/runner/package.json → 0.9.0
+apps/desktop-ui/package.json → 0.9.0
+packages/protocol/package.json → 0.9.0
+src-tauri/tauri.conf.json → 0.9.0
+src-tauri/Cargo.toml → 3:version = "0.9.0"。开发包为临时签名，包内 Runner、桌面程序及构建目录 JS / CSS 摘要见 async-guards-build.txt。共核实下列五份记录中的 18 条本地文件摘要（不含不可复算的控制台输出摘要）。
+e561c6cadb0b9159346560dee2fbc33cf571abec9298889460f290956637c813  docs/acceptance/1.0/CP10-2/handoff-tool.txt
+1edc78dd268e076a8e7cad97035993421571bd29cf5f4c3c35008275ed20c5dd  docs/acceptance/1.0/CP10-3/candidate-answer.txt
+79221282815d1cea1e8483fa61b54c35f66a8419c24c2161bee0f7ee3702e338  docs/acceptance/1.0/CP10-4/observation-retention.txt
+dc8a92c3ca21b0f04368d38fec664fc7c40bd146d35a5f6eb823d54671c340c4  docs/acceptance/1.0/CP10-7/async-guards.txt
+94b6c892209c7f68b6e7a59b136be461be6875a98d2fcfa0f7b81b02956e33ad  docs/acceptance/1.0/CP10-8/async-guards-build.txt
+操作核对：主 Agent → 确认交接内容 → 仅本次通过只读工具交接，在上下文中区分授权与已核对调用；运行 Agent → 上下文核对实例和压缩；工作流 → 尝试查看执行失败、产物及依赖；总结与实现图 → 版本、真假出口、源码与导出。按界面文案、操作说明及已有窗口记录核对，未在安装后的签名发行版逐项点击。主 Agent 普通文本与单次只读工具能力分列；未将语法调用顺序作为模型运行、测试覆盖或通知完成顺序。
+未覆盖：真实持久化、外部客户端与原生工作区改码、真实第二工具运行时、实机受审新建九格、前台时延、F2 贯穿和独立人工核图、Windows 及发行签名和安装资产验证。08-D 完整场景仍未通过。
+380677102c07258194742d8543b1726764033ab248ceafdda8df537a35ba30a8  docs/README.md
+1351210052b03ddfb2937d5a71a72deb4f2d13582b82e1da035d225146d4d732  docs/COMPATIBILITY.md

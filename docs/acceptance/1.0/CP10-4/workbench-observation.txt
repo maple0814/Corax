@@ -1,0 +1,20 @@
+2026-12-26 · 0068 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+04-A、05-A、08-B · 工作台前台合成样本
+
+npm run desktop:smoke -- --observation exit 0。Tauri 调试窗口、原生替身 0.177.4，前台聚焦、视口命中、双帧与回执顺序校验通过。同轮 400 decoded / 400 visible。由 Runner 解码至探针收到可见回执，含探针开销，单位 ms：
+main   n=100 p50=34.172791 p95=41.064541 max=63.459459
+alpha  n=100 p50=33.759250 p95=41.146333 max=42.767584
+beta   n=100 p50=33.403291 p95=40.928042 max=77.161584
+status n=100 p50=33.775417 p95=41.221625 max=49.585875
+
+gone=true、portsClosed=true、removed=true，history_retained dev-window-probe-17124d26-9f39-4f83-9178-3822aef5cfb9。四组 P95 均低于 1000 ms。只计本次有效样本，未合并早期锁屏或失焦记录；不代表真实模型响应时间、完整 F3、发行包或 Windows。
+
+SHA-256（本次快照）：
+bb689f8d9f5f2b09659cd71f12189e36a6709051cdafbdda0c8db69257cd3368  /tmp/corax-0073-observation.log
+b2341141a81e7b27122a9fcf14174267285de0beefbd51f34bf3c85382fa419a  scripts/fixtures/observation-adapter.mjs
+44793f54d2ea01a8ebca437e5f98c90473a3430cd7fbc00d89ca094cbce5326a  scripts/observation-window.js
+b041a659dfd8efef98ad87a6c7db7849f417eeb1075908f94f4e85dd35e41993  scripts/observation-timings.ts
+52d05657c1ac29845853bbfc8d90fe3b716d36b6a2b3828a3543e8386df978c6  scripts/desktop-smoke.ts
+ead9413271f967fee30ac5eee3dc03c91e142fa0ac4b50499ab321b94a5bde24  src-tauri/src/desktop_smoke.rs
+d05243289227b9381d49d39977ab280c7859476f44779118a73da40cd7c955f7  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+eed2625d36dc629a099f952317fa45ce03ddda61c8a1ca4bd0cb6167b2209bef  apps/desktop-ui/src/components/ActivityDrawer.tsx

@@ -1,0 +1,122 @@
+/* Approval cards stay in the conversation flow so a permission decision is
+   visible next to the turn it belongs to. */
+.approval-stack {
+  display: grid;
+  gap: 10px;
+  width: min(760px, calc(100% - 32px));
+  margin: 0 auto 14px;
+}
+.approval-card {
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface-raised);
+  box-shadow: 0 12px 28px rgb(15 23 42 / 8%);
+  overflow: hidden;
+}
+.approval-card.is-pending {
+  border-color: color-mix(
+    in srgb,
+    var(--color-accent) 45%,
+    var(--color-border)
+  );
+}
+.approval-card-header,
+.approval-card-title,
+.approval-card-actions,
+.approval-detail-row {
+  display: flex;
+  align-items: center;
+}
+.approval-card-header {
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px 10px;
+}
+.approval-card-title {
+  min-width: 0;
+  gap: 10px;
+}
+.approval-card-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+}
+.approval-card-title div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.approval-card-title strong {
+  color: var(--color-text);
+  font-size: 13px;
+}
+.approval-card-title small,
+.approval-card-header time {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+.approval-card-details {
+  display: grid;
+  gap: 7px;
+  padding: 0 15px 12px;
+}
+.approval-detail-row {
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+.approval-detail-row > span:first-child {
+  flex: 0 0 86px;
+}
+.approval-detail-row code,
+.approval-detail-row > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  font: inherit;
+}
+.approval-card-message {
+  margin: 0;
+  padding: 0 15px 10px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+.approval-card-actions {
+  justify-content: flex-end;
+  gap: 7px;
+  padding: 10px 15px 13px;
+  border-top: 1px solid var(--color-border);
+}
+.approval-action {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.approval-action:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+.approval-action-allow {
+  border-color: color-mix(in srgb, #2f9e69 45%, var(--color-border));
+}
+.approval-action-decline {
+  border-color: color-mix(in srgb, #d97706 45%, var(--color-border));
+}
+.approval-action-cancel {
+  color: var(--color-text-muted);
+}
+.approval-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

@@ -1,52 +1,135 @@
+import { Field } from "@base-ui/react/field";
+import type { ModalHandle } from "../components/ui/Modal.js";
+import { Button } from "@base-ui/react/button";
+import { Input } from "@base-ui/react/input";
+import { Form } from "@base-ui/react/form";
+import {
+  nativePlanTask,
+  needsNativePrefix,
+  supports,
+  type AgentProfile,
+  type AgentPolicy,
+} from "@corax/protocol";
+import { useTurnDetails, TurnDetails } from "../features/desk/DetailDensity.js";
+import { useDesk } from "../features/desk/use-desk.js";
+import { CoraxCommands } from "../features/workbench/CoraxCommands.js";
+import { isCommandMenu } from "../features/workbench/local-commands.js";
+import { composerAgent } from "../features/workbench/composer-agent.js";
+import { revisionEvidence } from "../features/workbench/workflow-evidence.js";
+import { ComposerPermissions } from "../features/workbench/ComposerPermissions.js";
+import { ComposerRouting } from "../features/workbench/ComposerRouting.js";
+import { useReturnDraft } from "../features/plan/use-return-draft.js";
+import { ComposerModel } from "./ComposerModel.js";
+import {
+  composerModels,
+  composerBinding,
+} from "../features/workbench/composer-models.js";
+import { MessageActions } from "./MessageActions.js";
+import { transcriptKey } from "../features/conversation/imported-messages.js";
+import { modelName } from "../features/providers/RolePicker.js";
 import { PlanReview, type ReviewAction } from "../features/plan/PlanReview.js";
 import {
   forwardRef,
-  useEffect,
+  useContext,
   useRef,
-  useState,
   type FormEvent,
   type ReactElement,
-  type ReactNode,
 } from "react";
-import type { ConversationUiState } from "../app/conversation-state.js";
+import type {
+  ConversationMessage,
+  ConversationUiState,
+} from "../app/conversation-state.js";
 import type {
   ApprovalDecision,
+  CoraxCommandResultEnvelope,
+  ProviderSettings,
   ModelOption,
   ModelSelection,
+  UserInputAnswers,
 } from "@corax/protocol";
-import type { Localized, Preferences, Workspace } from "../app/workbench.js";
+import type { Localized, LocalizedView, Workspace } from "../app/workbench.js";
+import {
+  PreferencesContext,
+  shouldSend,
+} from "../features/preferences/runtime.js";
+import { MessageContent } from "./MessageContent.js";
+import { StopButton } from "./StopButton.js";
 import { Icon } from "./Icon.js";
-import { ApprovalCard } from "./ApprovalCard.js";
+import { ApprovalStack } from "./ApprovalCard.js";
+import { Transcript } from "./Transcript.js";
+import { conversationTimeline } from "../features/conversation/timeline.js";
+import type {
+  ConversationTimelineDetailRow,
+  ConversationTimelineRow,
+} from "../features/conversation/timeline.js";
+import { ConversationTurnWork } from "../features/conversation/ConversationTurnWork.js";
+import { ConversationWorkGroup } from "../features/conversation/ConversationWorkGroup.js";
+import { visibleUserInput } from "../features/conversation/user-input-projection.js";
+import { UserInputComposerCard } from "../features/conversation/UserInputComposerCard.js";
+import { finalAssistantMessageId } from "../features/conversation/message-copy.js";
 
-type Props = Preferences & {
-  exportReport?: (runId: string) => Promise<string>;
-  reviewPlan: ReviewAction;
-  conversation: ConversationUiState;
-  workspace?: Workspace;
-  runnerReady: boolean;
-  busy: boolean;
-  canStop: boolean;
-  draft: string;
-  setDraft: (value: string) => void;
-  sendTurn: (text: string, selection?: ModelSelection) => Promise<void>;
-  models: ModelOption[];
-  modelSelection?: ModelSelection;
-  setModelSelection: (selection: ModelSelection | undefined) => void;
-  stopTurn: () => Promise<void>;
-  respondToApproval: (
-    approvalId: string,
-    decision: ApprovalDecision,
-  ) => Promise<void>;
-  onPrompts: () => void;
-  promptsOpen: boolean;
-  onClearSearch: () => void;
-  searchQuery: string;
-  searchOpen: boolean;
-  onSearchChange: (value: string) => void;
-  promptDisabled: boolean;
+type CommandProps = {
+  commandDialog?: React.RefObject<ModalHandle | null>;
+  onCommandPanel?: (panel: import("../app/workbench.js").WorkPanel) => void;
 };
+type Props = LocalizedView &
+  CommandProps & {
+    onExecutorChange?: () => void;
+    canCompact?: boolean;
+    policy?: AgentPolicy;
+    main?: string;
+    profile?: AgentProfile;
+    exportReport?: (runId: string) => Promise<string>;
+    reviewPlan: ReviewAction;
+    conversation: ConversationUiState;
+    workspace?: Workspace;
+    runnerReady: boolean;
+    replaying: boolean;
+    busy: boolean;
+    canStop: boolean;
+    draft: string;
+    setDraft: (value: string) => void;
+    sendTurn: (
+      text: string,
+      selection?: ModelSelection,
+      executor?: string,
+      secondExecutor?: string,
+    ) => Promise<void>;
+    providers?: ProviderSettings;
+    routingError?: import("../i18n/index.js").TranslationKey;
+    models: ModelOption[];
+    threadModel?: ModelSelection;
+    modelSelection?: ModelSelection;
+    setModelSelection: (selection: ModelSelection | undefined) => void;
+    stopTurn: () => Promise<void>;
+    respondToApproval: (
+      approvalId: string,
+      decision: ApprovalDecision,
+    ) => Promise<void>;
+    respondToUserInput: (
+      inputId: string,
+      answers: UserInputAnswers,
+    ) => Promise<CoraxCommandResultEnvelope>;
+    onLoadOlder?: () => Promise<void>;
+    onWorkspace: () => void;
+    onContext: () => void;
+    onPrompts: () => void;
+    promptsOpen: boolean;
+    onClearSearch: () => void;
+    searchQuery: string;
+    searchOpen: boolean;
+    onSearchChange: (value: string) => void;
+    promptDisabled: boolean;
+  };
 
 export function ConversationView({
+  commandDialog,
+  onCommandPanel,
+  onExecutorChange,
+  canCompact,
+  main,
+  policy,
+  profile,
   exportReport,
   reviewPlan,
   t,
@@ -54,16 +137,24 @@ export function ConversationView({
   conversation,
   workspace,
   runnerReady,
+  replaying,
   busy,
   canStop,
   draft,
   setDraft,
   sendTurn,
+  providers,
+  routingError,
   models,
+  threadModel,
   modelSelection,
   setModelSelection,
   stopTurn,
   respondToApproval,
+  respondToUserInput,
+  onLoadOlder = async () => undefined,
+  onWorkspace,
+  onContext,
   onPrompts,
   promptsOpen,
   onClearSearch,
@@ -72,34 +163,129 @@ export function ConversationView({
   onSearchChange,
   promptDisabled,
 }: Props): ReactElement {
-  const transcriptRef = useRef<HTMLDivElement>(null);
+  const observationsReady = runnerReady && !replaying;
+  const details = useTurnDetails(conversation, observationsReady);
+  const desk = useDesk();
   const composerRef = useRef<HTMLTextAreaElement>(null);
-  const [isPinned, setIsPinned] = useState(true);
-  useEffect(() => {
-    const node = transcriptRef.current;
-    if (node && isPinned) node.scrollTop = node.scrollHeight;
-  }, [
-    conversation.messages,
-    conversation.plans,
-    conversation.facts,
-    conversation.workflows,
-    conversation.assessments,
-    isPinned,
-  ]);
+  const returnDraft = useReturnDraft(
+    {
+      workspace,
+      sessionId: conversation.sessionId,
+      revisionId: conversation.plans?.at(-1)?.revision.revisionId,
+      main,
+      draft,
+      runnerReady,
+    },
+    composerRef,
+    setDraft,
+  );
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    void sendTurn(draft);
+    const data = new FormData(event.currentTarget);
+    const executor = data.get("executor");
+    const second = data.get("secondExecutor");
+    void sendTurn(
+      draft,
+      undefined,
+      typeof executor === "string" ? executor : undefined,
+      typeof second === "string" && second ? second : undefined,
+    );
   };
   const empty = conversation.messages.length === 0;
   const query = searchQuery.trim();
   const normalizedQuery = query.toLocaleLowerCase(language);
+  const copyableAssistantId = query
+    ? undefined
+    : finalAssistantMessageId(conversation.messages);
   const visibleMessages = query
     ? conversation.messages.filter((message) =>
         message.text.toLocaleLowerCase(language).includes(normalizedQuery),
       )
     : conversation.messages;
+  const transcriptRows = conversationTimeline(
+    visibleMessages,
+    query ? [] : conversation.activities,
+    query ? [] : conversation.progress,
+    query ? [] : conversation.turnTimings,
+    !query,
+  );
+  const renderDetailRow = (row: ConversationTimelineDetailRow): ReactElement =>
+    row.kind === "activityGroup" ? (
+      <ConversationWorkGroup
+        key={row.key}
+        activities={row.activities}
+        t={t}
+        language={language}
+      />
+    ) : (
+      <div
+        className="conversation-progress"
+        key={row.key}
+        role="note"
+        aria-label={t("agentProgress")}
+      >
+        <Icon name="brain" size={15} />
+        <span>{t("agentProgress")}</span>
+        <div className="conversation-progress-text message-content">
+          <MessageContent
+            text={row.progress.text}
+            query=""
+            markdown
+            renderDiagrams={false}
+            t={t}
+          />
+        </div>
+      </div>
+    );
+  const renderTimelineRow = (row: ConversationTimelineRow): ReactElement => {
+    if (row.kind === "turnWork") {
+      const active =
+        row.timing.turnId === conversation.turnId &&
+        (conversation.turnStatus === "running" ||
+          conversation.turnStatus === "interrupt_requested");
+      return (
+        <ConversationTurnWork
+          key={row.key}
+          timing={row.timing}
+          active={active}
+          t={t}
+          language={language}
+        >
+          {row.details.map(renderDetailRow)}
+        </ConversationTurnWork>
+      );
+    }
+    if (row.kind !== "message") return renderDetailRow(row);
+    return (
+      <MessageBlock
+        key={row.key}
+        message={row.message}
+        run={query ? undefined : details.get(row.message.id)}
+        t={t}
+        language={language}
+        query={query}
+        observationsReady={observationsReady}
+        copyable={
+          row.message.role === "assistant" &&
+          row.message.id === copyableAssistantId
+        }
+        busy={busy}
+        runnerReady={runnerReady}
+        draft={draft}
+        setDraft={setDraft}
+        focusComposer={() => composerRef.current?.focus()}
+      />
+    );
+  };
   const composer = (
     <Composer
+      commandDialog={commandDialog}
+      onCommandPanel={onCommandPanel}
+      onExecutorChange={onExecutorChange}
+      canCompact={canCompact}
+      main={main}
+      policy={policy}
+      profile={profile}
       t={t}
       draft={draft}
       setDraft={setDraft}
@@ -108,40 +294,39 @@ export function ConversationView({
       busy={busy}
       canStop={canStop}
       stopTurn={stopTurn}
-      sendTurn={sendTurn}
+      providers={providers}
+      routingError={routingError}
       models={models}
+      threadModel={threadModel}
       modelSelection={modelSelection}
       setModelSelection={setModelSelection}
+      onWorkspace={onWorkspace}
+      onContext={onContext}
       onPrompts={onPrompts}
       promptsOpen={promptsOpen}
       promptDisabled={promptDisabled}
       workspace={workspace}
+      respondToUserInput={respondToUserInput}
       ref={composerRef}
       conversation={conversation}
     />
   );
-  const approvals = conversation.approvals.slice(0, 4);
-  const approvalStack = approvals.length > 0 && (
-    <div className="approval-stack" aria-label={t("approvalRequested")}>
-      {approvals.map((approval) => (
-        <ApprovalCard
-          key={approval.approvalId}
-          t={t}
-          language={language}
-          approval={approval}
-          onDecision={(decision) =>
-            respondToApproval(approval.approvalId, decision)
-          }
-        />
-      ))}
-    </div>
+  const approvalStack = (
+    <ApprovalStack
+      conversation={conversation}
+      runnerReady={runnerReady}
+      t={t}
+      language={language}
+      profile={profile}
+      onDecision={respondToApproval}
+    />
   );
   return (
     <div className="conversation-pane">
       {searchOpen && (
         <div className="conversation-search">
           <Icon name="search" size={15} />
-          <input
+          <Input
             autoFocus
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
@@ -151,28 +336,34 @@ export function ConversationView({
           <span aria-live="polite">
             {t("matchCount").replace("{count}", String(visibleMessages.length))}
           </span>
-          <button type="button" onClick={onClearSearch} aria-label={t("close")}>
+          <Button type="button" onClick={onClearSearch} aria-label={t("close")}>
             <Icon name="close" size={15} />
-          </button>
+          </Button>
         </div>
       )}
       {empty && !query ? (
         <div className="empty-stage">
-          <EmptyConversation t={t} workspace={workspace} />
+          <EmptyConversation
+            t={t}
+            workspace={workspace}
+            onWorkspace={onWorkspace}
+            busy={busy}
+          />
           {approvalStack}
           {composer}
         </div>
       ) : (
         <>
-          <div
-            className="transcript"
-            ref={transcriptRef}
-            onScroll={(event) => {
-              const node = event.currentTarget;
-              setIsPinned(
-                node.scrollHeight - node.scrollTop - node.clientHeight < 80,
-              );
-            }}
+          <Transcript
+            key={desk?.scope ?? conversation.sessionId}
+            t={t}
+            filter={query}
+            canLoadOlder={
+              conversation.transcriptBeforeSeq !== undefined &&
+              !conversation.transcriptComplete
+            }
+            pageRevision={conversation.transcriptPageCount}
+            onLoadOlder={onLoadOlder}
           >
             {query && visibleMessages.length === 0 ? (
               <div className="no-search-results">
@@ -181,90 +372,22 @@ export function ConversationView({
               </div>
             ) : (
               <div className="message-column">
-                {visibleMessages.map((message) => (
-                  <article
-                    className={`message message-block message-${message.role}`}
-                    key={message.id}
-                  >
-                    <div className="message-label">
-                      <span className={`message-avatar avatar-${message.role}`}>
-                        {message.role === "user"
-                          ? t("you").slice(0, 1)
-                          : message.role === "assistant"
-                            ? "C"
-                            : "·"}
-                      </span>
-                      <span>
-                        {message.role === "user"
-                          ? t("you")
-                          : message.role === "assistant"
-                            ? t("codex")
-                            : t("corax")}
-                      </span>
-                      {message.streaming && (
-                        <span className="message-streaming">
-                          {t("streaming")}
-                        </span>
-                      )}
-                      {message.delivery && (
-                        <span className="message-delivery">
-                          {t(
-                            message.delivery === "failed"
-                              ? "sendFailed"
-                              : "sendUnknown",
-                          )}
-                        </span>
-                      )}
-                    </div>
-                    <div
-                      className="message-body message-content"
-                      aria-live={message.streaming ? "polite" : undefined}
-                    >
-                      {query
-                        ? highlightMatches(message.text, query)
-                        : message.text}
-                      {!message.text && (
-                        <span
-                          className="cursor-block"
-                          aria-label={t("working")}
-                        />
-                      )}
-                    </div>
-                  </article>
-                ))}
+                {transcriptRows.map(renderTimelineRow)}
                 {!query &&
                   conversation.plans?.map((view) => (
                     <PlanReview
+                      onReturn={returnDraft}
                       key={view.revision.revisionId}
                       t={t}
                       view={view}
+                      plans={conversation.plans}
                       disabled={
                         busy ||
                         !runnerReady ||
                         !!conversation.invalidPlan ||
                         view !== conversation.plans?.at(-1)
                       }
-                      facts={conversation.facts?.filter(
-                        (f) =>
-                          f.revisionId === view.revision.revisionId &&
-                          f.hash === view.revision.hash,
-                      )}
-                      issue={conversation.workflowIssues?.find(
-                        (g) =>
-                          g.revisionId === view.revision.revisionId &&
-                          g.hash === view.revision.hash,
-                      )}
-                      assessment={conversation.assessments?.find(
-                        (a) =>
-                          a.revisionId === view.revision.revisionId &&
-                          a.hash === view.revision.hash &&
-                          a.model === view.revision.author,
-                      )}
-                      graph={conversation.workflows?.find(
-                        (g) =>
-                          g.revisionId === view.revision.revisionId &&
-                          g.hash === view.revision.hash,
-                      )}
+                      {...revisionEvidence(conversation, view)}
                       exportReport={exportReport}
                       onReview={reviewPlan}
                     />
@@ -274,24 +397,8 @@ export function ConversationView({
                 )}
               </div>
             )}
-          </div>
-          {!isPinned && !empty && (
-            <button
-              className="jump-latest"
-              type="button"
-              onClick={() => {
-                const node = transcriptRef.current;
-                if (node) {
-                  node.scrollTop = node.scrollHeight;
-                  setIsPinned(true);
-                }
-              }}
-            >
-              <Icon name="down" size={14} />
-              {t("jumpToLatest")}
-            </button>
-          )}
-          {approvalStack}
+            {approvalStack}
+          </Transcript>
           {composer}
         </>
       )}
@@ -299,137 +406,506 @@ export function ConversationView({
   );
 }
 
+function MessageBlock({
+  message,
+  run,
+  t,
+  language,
+  query,
+  observationsReady,
+  copyable,
+  busy,
+  runnerReady,
+  draft,
+  setDraft,
+  focusComposer,
+}: LocalizedView & {
+  message: ConversationMessage;
+  run?: Parameters<typeof TurnDetails>[0]["run"];
+  query: string;
+  observationsReady: boolean;
+  copyable: boolean;
+  busy: boolean;
+  runnerReady: boolean;
+  draft: string;
+  setDraft: (value: string) => void;
+  focusComposer: () => void;
+}): ReactElement {
+  const key = transcriptKey(message);
+  return (
+    <article
+      className={`message message-block message-${message.role}`}
+      data-message-id={message.imported ? key : message.id}
+    >
+      <div className="message-label">
+        <span className="sr-only">
+          {message.role === "user"
+            ? t("you")
+            : message.role === "assistant"
+              ? t("assistantReply")
+              : t("corax")}
+        </span>
+        {message.imported && (
+          <span className="message-origin">{t("importedMessage")}</span>
+        )}
+        {message.incomplete && (
+          <span className="message-incomplete" role="status">
+            {t(message.incomplete)}
+          </span>
+        )}
+        {message.delivery && (
+          <span className="message-delivery">
+            {t(message.delivery === "failed" ? "sendFailed" : "sendUnknown")}
+          </span>
+        )}
+        {message.compaction && (
+          <span className="compact-status" role="status">
+            {t(message.compaction.label)}
+          </span>
+        )}
+      </div>
+      {run && (
+        <TurnDetails
+          run={run}
+          t={t}
+          language={language}
+          connected={observationsReady}
+        />
+      )}
+      <div
+        className="message-body message-content"
+        aria-live={message.streaming ? "polite" : undefined}
+      >
+        <MessageContent
+          text={message.text}
+          query={query}
+          markdown={message.role === "assistant"}
+          streaming={message.streaming}
+          t={t}
+        />
+        {!message.text && (
+          <span className="cursor-block" aria-label={t("working")} />
+        )}
+      </div>
+      {message.text && !message.streaming && (
+        <MessageActions
+          t={t}
+          text={message.text}
+          copyable={copyable}
+          onEdit={
+            message.role === "user" && !busy && runnerReady && !draft
+              ? () => {
+                  setDraft(message.text);
+                  focusComposer();
+                }
+              : undefined
+          }
+        />
+      )}
+    </article>
+  );
+}
+
 function EmptyConversation({
   t,
   workspace,
-}: {
-  t: Preferences["t"];
+  onWorkspace,
+  busy,
+}: Localized & {
   workspace?: Workspace;
+  onWorkspace: () => void;
+  busy: boolean;
 }): ReactElement {
   return (
     <div className="empty-conversation empty-state">
-      <div className="empty-eyebrow">
-        <span className="empty-orb" aria-hidden="true" /> Corax · Codex
-      </div>
       <h1>
-        {workspace ? t("heroBefore") : t("chooseWorkspaceHero")}
-        {workspace && (
-          <span className="workspace-inline-name" title={workspace.path}>
-            {workspace.name}
-          </span>
+        {workspace ? (
+          <>
+            {t("heroBefore")}
+            <Button
+              type="button"
+              className="workspace-inline-name"
+              disabled={busy}
+              title={workspace.path}
+              onClick={onWorkspace}
+            >
+              {workspace.name}
+            </Button>
+            {t("heroAfter")}
+          </>
+        ) : (
+          t("startingPrompt")
         )}
-        {workspace && t("heroAfter")}
       </h1>
-      <p>
-        {workspace ? t("emptyDescription") : t("chooseWorkspaceDescription")}
-      </p>
+      <Button
+        type="button"
+        className="empty-project"
+        disabled={busy}
+        onClick={onWorkspace}
+      >
+        {t(workspace ? "changeFolder" : "projectPrompt")}
+      </Button>
     </div>
   );
 }
 
-type ComposerProps = Localized & {
-  draft: string;
-  setDraft: (value: string) => void;
-  submit: (event: FormEvent<HTMLFormElement>) => void;
-  sendTurn: (text: string) => Promise<void>;
-  models: ModelOption[];
-  modelSelection?: ModelSelection;
-  setModelSelection: (selection: ModelSelection | undefined) => void;
-  runnerReady: boolean;
-  busy: boolean;
-  canStop: boolean;
-  stopTurn: () => Promise<void>;
-  onPrompts: () => void;
-  promptsOpen: boolean;
-  conversation: ConversationUiState;
-  workspace?: Workspace;
-  promptDisabled: boolean;
-};
+type ComposerProps = Localized &
+  CommandProps & {
+    onExecutorChange?: () => void;
+    canCompact?: boolean;
+    policy?: AgentPolicy;
+    main?: string;
+    profile?: AgentProfile;
+    draft: string;
+    setDraft: (value: string) => void;
+    submit: (event: FormEvent<HTMLFormElement>) => void;
+    providers?: ProviderSettings;
+    routingError?: import("../i18n/index.js").TranslationKey;
+    models: ModelOption[];
+    threadModel?: ModelSelection;
+    modelSelection?: ModelSelection;
+    setModelSelection: (selection: ModelSelection | undefined) => void;
+    runnerReady: boolean;
+    busy: boolean;
+    canStop: boolean;
+    stopTurn: () => Promise<void>;
+    onWorkspace: () => void;
+    onContext: () => void;
+    onPrompts: () => void;
+    promptsOpen: boolean;
+    conversation: ConversationUiState;
+    workspace?: Workspace;
+    promptDisabled: boolean;
+    respondToUserInput: (
+      inputId: string,
+      answers: UserInputAnswers,
+    ) => Promise<CoraxCommandResultEnvelope>;
+  };
 const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
   function Composer(
     {
+      commandDialog,
+      onCommandPanel,
+      onExecutorChange,
+      canCompact,
       t,
       draft,
       setDraft,
       submit,
-      sendTurn,
+      main,
+      policy,
+      profile,
+      providers,
+      routingError,
       models,
+      threadModel,
       modelSelection,
       setModelSelection,
       runnerReady,
       busy,
       canStop,
       stopTurn,
+      onWorkspace,
+      onContext,
       onPrompts,
       promptsOpen,
       conversation,
       promptDisabled,
       workspace,
+      respondToUserInput,
     },
     ref,
   ): ReactElement {
-    const [modelOpen, setModelOpen] = useState(false);
-    const [modelQuery, setModelQuery] = useState("");
-    const selectedModel =
-      models.find((model) => model.id === modelSelection?.id) ??
-      models.find((model) => model.isDefault) ??
-      models[0];
-    const selectedEffort =
-      modelSelection?.effort ?? selectedModel?.defaultEffort;
-    const visibleModels = models.filter((model) =>
-      `${model.name} ${model.id}`
-        .toLocaleLowerCase()
-        .includes(modelQuery.trim().toLocaleLowerCase()),
+    const {
+      general: { sendShortcut },
+    } = useContext(PreferencesContext);
+    const localDialog = useRef<ModalHandle>(null);
+    const commands = commandDialog ?? localDialog;
+    const stopKey = JSON.stringify([
+      workspace?.path,
+      conversation.sessionId,
+      conversation.threadId,
+      conversation.turnId,
+      conversation.activeRun?.runId,
+      conversation.activeRun?.revisionId,
+      conversation.activeRun?.hash,
+      runnerReady,
+      canStop,
+    ]);
+    const menu = !!onCommandPanel && isCommandMenu(draft);
+    const displayed = modelSelection ?? threadModel;
+    const selectedModel = models.find((model) => model.id === displayed?.id);
+    const userInput = visibleUserInput(conversation);
+    const userInputDisabled =
+      !runnerReady ||
+      conversation.historyReadOnly ||
+      conversation.turnStatus !== "running" ||
+      userInput?.turnId !== conversation.turnId;
+    const task = nativePlanTask(draft);
+    const inPlan = task !== undefined;
+    const {
+      route,
+      ordinaryNative,
+      plan,
+      textOnly,
+      missing,
+      unsupported,
+      blocked,
+      input,
+      invalid,
+      candidate,
+    } = composerAgent(
+      draft,
+      main,
+      supports(profile, "plan"),
+      providers,
+      policy,
+      canCompact,
     );
-    const chooseModel = (model: ModelOption): void => {
-      const effort =
-        modelSelection?.id === model.id ? selectedEffort : model.defaultEffort;
-      setModelSelection({ id: model.id, ...(effort ? { effort } : {}) });
-      setModelOpen(false);
+    const { enabled: planning, target, toggled, optOut, intent } = input;
+    const planHint = t(inPlan && !plan ? "removePlanHint" : "nativePlanHint");
+    const planEnabled =
+      runnerReady &&
+      !busy &&
+      intent !== "explicit" &&
+      (inPlan || route === "native" || menu);
+    const togglePlan = () => {
+      setDraft(
+        task === undefined
+          ? "/plan " + (menu ? "" : draft)
+          : needsNativePrefix(task)
+            ? t("selfPrefix") + task
+            : task,
+      );
+      if (ref && typeof ref !== "function") ref.current?.focus();
     };
-    const chooseEffort = (
-      model: ModelOption,
-      effort: ModelOption["efforts"][number],
-    ): void => {
-      setModelSelection({ id: model.id, effort });
-    };
+    const routing = planning && !invalid ? providers : undefined;
+    const { unavailable: invalidModel, picker } = composerBinding({
+      conversation,
+      providers,
+      models,
+      main,
+      threadModel,
+      choice: modelSelection,
+      text: draft,
+    });
+    const remote = missing
+      ? t(
+          providers
+            ? "executorMissing"
+            : routingError
+              ? "providerReview"
+              : "providerLoading",
+        )
+      : textOnly && main && providers
+        ? modelName(providers, main)
+        : undefined;
     return (
       <div className="composer-dock">
-        <form
+        <Form
+          noValidate={false}
           className={`composer-surface ${busy ? "is-busy" : ""}`}
-          onSubmit={submit}
+          onSubmit={(event) => {
+            if (!menu && route !== "stop" && !blocked) return submit(event);
+            event.preventDefault();
+            if (menu && runnerReady && !busy) commands.current?.showModal();
+          }}
         >
-          <textarea
-            ref={ref}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (
-                event.key === "Enter" &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing
-              ) {
-                event.preventDefault();
-                void sendTurn(draft);
+          {conversation.runStop && (
+            <div className="composer-routing" role="status">
+              {t(`runStop_${conversation.runStop}`)}
+            </div>
+          )}
+          {invalidModel && (
+            <div className="composer-routing" role="alert">
+              {t("modelChoiceUnavailable")}
+              {modelSelection && picker.canFollow && (
+                <Button
+                  type="button"
+                  onClick={() => setModelSelection(undefined)}
+                >
+                  {t(picker.followLabel)}
+                </Button>
+              )}
+            </div>
+          )}
+          {(menu || route === "stop") && (
+            <div className="composer-routing" role="status">
+              {t(menu ? "commandOpen" : "commandIdle")}
+            </div>
+          )}
+          {!menu && (invalid || intent === "unknown") && (
+            <div className="composer-routing" role="status">
+              {t(
+                invalid
+                  ? target === "invalid"
+                    ? "invalidAddress"
+                    : "invalidCorax"
+                  : "policyPending",
+              )}
+            </div>
+          )}
+          {(inPlan || unsupported || route === "compact") && (
+            <div className="composer-routing" role="status">
+              {t(
+                route === "compact" && !textOnly && supports(profile, "compact")
+                  ? unsupported
+                    ? "compactUnavailable"
+                    : "compactHint"
+                  : unsupported
+                    ? "commandUnsupported"
+                    : "nativePlanHint",
+              )}
+            </div>
+          )}
+          {!menu &&
+            route !== "stop" &&
+            (missing || (planning && !providers)) &&
+            !unsupported &&
+            !invalid && (
+              <div className="composer-routing" role="status">
+                {missing
+                  ? remote
+                  : t(routingError ? "providerReview" : "providerLoading")}
+              </div>
+            )}
+          {routing && !missing && !picker.unassigned && (
+            <ComposerRouting
+              onExecutorChange={onExecutorChange}
+              key={`${conversation.sessionId}:${main}:${candidate}:${conversation.messages.length}`}
+              t={t}
+              draft={draft}
+              input={input}
+              policy={policy}
+              mainLabel={
+                remote ??
+                selectedModel?.name ??
+                displayed?.id ??
+                t("codexModel")
               }
-            }}
-            placeholder={
-              conversation.historyReadOnly
-                ? t("historyInputDisabled")
-                : runnerReady
-                  ? t("messagePlaceholderReady")
-                  : t("messagePlaceholderConnecting")
-            }
-            disabled={!runnerReady || busy}
-            aria-label={t("messageCodex")}
-            rows={1}
-          />
+              providers={routing}
+              candidate={candidate}
+            />
+          )}
+          {userInput && (
+            <UserInputComposerCard
+              key={userInput.inputId}
+              request={userInput}
+              disabled={userInputDisabled}
+              t={t}
+              respond={respondToUserInput}
+            />
+          )}
+          <Field.Root render={<div style={{ display: "contents" }} />}>
+            <Field.Control
+              render={
+                <textarea
+                  ref={ref}
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (shouldSend(event.nativeEvent, sendShortcut)) {
+                      event.preventDefault();
+                      event.currentTarget.form
+                        ?.querySelector<HTMLButtonElement>(
+                          'button[type="submit"]:enabled',
+                        )
+                        ?.click();
+                    }
+                  }}
+                  placeholder={
+                    conversation.historyReadOnly
+                      ? t("historyInputDisabled")
+                      : runnerReady
+                        ? t(
+                            busy
+                              ? "waitForTurn"
+                              : textOnly
+                                ? "textPlaceholder"
+                                : "messagePlaceholderReady",
+                          )
+                        : t(
+                            workspace
+                              ? "messagePlaceholderConnecting"
+                              : "notConnected",
+                          )
+                  }
+                  disabled={!runnerReady || busy}
+                  aria-label={t(
+                    picker.unassigned
+                      ? "messageUnassigned"
+                      : textOnly
+                        ? "messageTextAgent"
+                        : "messageCodex",
+                  )}
+                  rows={1}
+                />
+              }
+            />
+          </Field.Root>
           <div className="composer-footer">
             <div className="composer-leading">
-              <button
+              {!picker.unassigned && (
+                <ComposerPermissions
+                  key={main}
+                  t={t}
+                  textOnly={textOnly}
+                  ordinaryNative={ordinaryNative}
+                  profile={profile}
+                />
+              )}
+              {!picker.unassigned && (plan || inPlan) && (
+                <Button
+                  type="button"
+                  className="native-plan-trigger"
+                  title={planHint}
+                  aria-label={planHint}
+                  aria-pressed={plan ? inPlan : undefined}
+                  disabled={!planEnabled}
+                  onClick={togglePlan}
+                >
+                  {t(plan ? "nativePlanMode" : "removePlan")}
+                </Button>
+              )}
+              <Button
+                type="button"
+                className="plan-trigger"
+                disabled={
+                  !runnerReady ||
+                  busy ||
+                  inPlan ||
+                  unsupported ||
+                  (!planning && (invalid || route !== "native"))
+                }
+                aria-pressed={planning}
+                onClick={() => {
+                  setDraft(optOut ? t("selfPrefix") + toggled : toggled);
+                  if (ref && typeof ref !== "function") ref.current?.focus();
+                }}
+              >
+                {t("planMode")}
+              </Button>
+            </div>
+            <div className="composer-trailing">
+              <ComposerModel
+                key={`${conversation.sessionId}:${main}`}
+                t={t}
+                models={composerModels(models, providers)}
+                providers={providers}
+                {...picker}
+                choose={setModelSelection}
+                disabled={!runnerReady || busy}
+              />
+              <Button
                 className="composer-icon-button"
                 type="button"
                 onClick={onPrompts}
+                onContextMenu={(e) => {
+                  if (onCommandPanel && !promptsOpen) {
+                    e.preventDefault();
+                    commands.current?.showModal();
+                  }
+                }}
                 disabled={promptDisabled}
                 aria-label={t("prompts")}
                 title={t("prompts")}
@@ -437,171 +913,99 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                 aria-controls="quick-prompts"
               >
                 <Icon name="plus" size={17} />
-              </button>
-              <button
+              </Button>
+              <Button
+                className="composer-context icon-button"
                 type="button"
-                className="plan-trigger"
-                disabled={!runnerReady || busy}
-                aria-pressed={draft.startsWith("/plan ")}
-                onClick={() => {
-                  setDraft(
-                    draft.startsWith("/plan ")
-                      ? draft.slice(6)
-                      : "/plan " + draft,
-                  );
-                  if (ref && typeof ref !== "function") ref.current?.focus();
-                }}
+                onClick={onContext}
+                title={t("showContext")}
+                aria-label={t("showContext")}
               >
-                {t("planMode")}
-              </button>
-              <span className="composer-mode" title={t("permissionDetail")}>
-                <Icon name="shield" size={14} /> {t("readOnly")}
-              </span>
-            </div>
-            <div className="composer-trailing">
-              <div className="model-picker">
-                <button
-                  className="model-picker-button"
-                  disabled={!runnerReady}
-                  type="button"
-                  onClick={() => setModelOpen((value) => !value)}
-                  aria-expanded={modelOpen}
-                  aria-haspopup="listbox"
-                  aria-label={t("model")}
-                  title={t("model")}
-                >
-                  <Icon name="spark" size={15} />
-                  <span>{selectedModel?.name ?? t("codexModel")}</span>
-                  <Icon name="chevron" size={13} />
-                </button>
-                {modelOpen && runnerReady && (
-                  <div
-                    className="model-picker-menu"
-                    role="listbox"
-                    aria-label={t("model")}
-                  >
-                    <input
-                      className="model-picker-search"
-                      value={modelQuery}
-                      onChange={(event) => setModelQuery(event.target.value)}
-                      placeholder={t("searchModels")}
-                      aria-label={t("searchModels")}
-                    />
-                    {models.length === 0 ? (
-                      <div className="model-picker-empty">
-                        {t("modelsUnavailable")}
-                      </div>
-                    ) : visibleModels.length === 0 ? (
-                      <div className="model-picker-empty">
-                        {t("noModelsMatch")}
-                      </div>
-                    ) : (
-                      visibleModels.map((model) => (
-                        <div
-                          className={`model-picker-group ${model.id === modelSelection?.id ? "is-selected" : ""}`}
-                          key={model.id}
-                        >
-                          <button
-                            className="model-picker-option"
-                            type="button"
-                            role="option"
-                            aria-selected={model.id === modelSelection?.id}
-                            onClick={() => chooseModel(model)}
-                          >
-                            <span>{model.name}</span>
-                            <small>{model.id}</small>
-                            {model.id === modelSelection?.id && (
-                              <span className="theme-check">✓</span>
-                            )}
-                          </button>
-                          {model.id === modelSelection?.id &&
-                            model.efforts.length > 0 && (
-                              <div
-                                className="model-effort-options"
-                                aria-label={t("reasoningEffort")}
-                              >
-                                {model.efforts.map((effort) => (
-                                  <button
-                                    key={effort}
-                                    type="button"
-                                    className={
-                                      effort === selectedEffort
-                                        ? "is-selected"
-                                        : ""
-                                    }
-                                    onClick={() => chooseEffort(model, effort)}
-                                  >
-                                    {effort}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                )}
-              </div>
-              <span className="composer-shortcut">↵</span>
+                <Icon name="layers" size={16} />
+              </Button>
               {busy ? (
-                <button
-                  className="composer-send send-button stop-button is-stop"
-                  type="button"
-                  onClick={() => void stopTurn()}
-                  disabled={!canStop}
-                  aria-live="polite"
-                >
-                  <span className="stop-square" aria-hidden="true" />
-                  {conversation.turnStatus === "interrupt_requested"
-                    ? t("stopPending")
-                    : conversation.turnStatus === "starting"
-                      ? t("startingTurn")
-                      : canStop
-                        ? t("stop")
-                        : t("turnStateUnknown")}
-                </button>
+                <StopButton
+                  key={stopKey}
+                  runStop={conversation.runStop}
+                  t={t}
+                  canStop={canStop}
+                  stopTurn={stopTurn}
+                  status={conversation.turnStatus}
+                  textOnly={textOnly}
+                />
               ) : (
-                <button
+                <Button
                   className="composer-send send-button"
                   type="submit"
+                  aria-label={t(menu ? "commandOpen" : "send")}
+                  title={
+                    menu
+                      ? t("commandOpen")
+                      : sendShortcut === "enter"
+                        ? t("composerHint")
+                        : t("composerHintModEnter")
+                  }
                   disabled={
-                    !runnerReady || !draft.trim() || draft.trim() === "/plan"
+                    !runnerReady ||
+                    !draft.trim() ||
+                    route === "stop" ||
+                    (blocked && !menu) ||
+                    (!!invalidModel &&
+                      ["native", "plan", "orchestrate"].includes(route)) ||
+                    (inPlan && !task)
                   }
                 >
-                  <Icon name="up" size={15} />
-                  <span>{t("send")}</span>
-                </button>
+                  <Icon name="up" size={20} />
+                </Button>
               )}
             </div>
           </div>
-        </form>
-        <div className="composer-caption">
-          <span>{t("composerHint")}</span>
-          <span>{t("codexReadOnly")}</span>
-        </div>
+        </Form>
         <div className="composer-context-bar">
+          <Button
+            type="button"
+            className="checkout-button"
+            title={workspace?.path ?? t("chooseWorkspace")}
+            onClick={onWorkspace}
+            disabled={busy}
+          >
+            <Icon name="folder" size={14} />
+            <span>{t(workspace ? "localCheckout" : "chooseFolder")}</span>
+            <Icon name="chevron" size={12} />
+          </Button>
+          {onCommandPanel && (
+            <CoraxCommands
+              key={stopKey}
+              runStop={conversation.runStop}
+              t={t}
+              dialog={commands}
+              native={{
+                plan,
+                planEnabled,
+                togglePlan,
+                inPlan,
+                compact: !!canCompact && !textOnly,
+              }}
+              draft={draft}
+              openPanel={onCommandPanel}
+              busy={busy}
+              ready={runnerReady}
+              canStop={canStop}
+              stopTurn={stopTurn}
+              status={conversation.turnStatus}
+              textOnly={textOnly}
+              write={(value) => {
+                setDraft(value);
+                if (ref && typeof ref !== "function") ref.current?.focus();
+              }}
+            />
+          )}
           <span className="workspace-branch" title={workspace?.path}>
             <Icon name="branch" size={14} />
-            <span>{workspace?.gitBranch ?? t("noGitBranch")}</span>
+            <span>{workspace?.gitBranch ?? t("branchUnknown")}</span>
           </span>
         </div>
       </div>
     );
   },
 );
-
-function highlightMatches(text: string, query: string): ReactNode[] {
-  const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = new RegExp(escapedQuery, "giu");
-  const parts: ReactNode[] = [];
-  let offset = 0;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(text))) {
-    if (match.index > offset) parts.push(text.slice(offset, match.index));
-    parts.push(<mark key={`${match.index}-${match[0]}`}>{match[0]}</mark>);
-    offset = match.index + match[0].length;
-    if (match[0].length === 0) pattern.lastIndex++;
-  }
-  if (offset < text.length) parts.push(text.slice(offset));
-  return parts;
-}

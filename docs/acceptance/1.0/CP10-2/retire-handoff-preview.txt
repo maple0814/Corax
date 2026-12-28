@@ -1,0 +1,23 @@
+2026-12-26 · 0084 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+02-C/D · 发送旁换模或编辑正文时，旧预览仍未返回，下一次主动提交可重新申请交接。
+
+node --import tsx --test apps/desktop-ui/test/handoff-decision.test.ts 修正前退出 1，4/5。改变选择后等待下一轮事件循环，旧决定仍为 blocked，发送入口一直占用到旧预览返回。
+修正后与 apps/desktop-ui/test/history-pages.test.ts 合跑退出 0，7/7。预览未返回时原决定立即终止；新确认显示后分别注入旧成功和旧失败，不关闭、不代替新确认。旧授权、错误会话、错目标、工具权限和取消分支同时回归。桌面测试初版读取受控延迟回调遇 TS2349，改为从当前客户端读取后 npm run typecheck:desktop-ui 通过。
+
+npm run desktop:smoke -- --local-history 退出 0，桌面 98169 / Runner 98197。first 前使用真实输入组件、隔离客户端。等待交接时编辑正文，原提交在旧响应到达前结束。选 other / low 后点击发送，保留预览不返回；重复点击未新增请求。切到 chosen / high 后主动提交，先出现新确认，再释放旧响应；正文、新确认与执行者不变，查看菜单也不撤销确认。确认后只发一条给选定的 Codex 模型，执行者 other。整段选项场景累计 10 次预览、一次发送，涵盖编辑、执行者变更、策略及连接配置变化。后续双语列表 320/768/1440 均通过。exit=0、gone/portsClosed/removed=true，history_retained。
+
+npm run quality:check 退出 0，1066/1066，失败、取消、跳过、待定均为 0；npm run rust:check 退出 0。与 0085 合并复验见 ../CP10-8/selection-import-build.txt。没有向真实模型或 API 发送，不计真实跨服务授权、工具执行或发行。
+
+SHA-256（合并工作树当次快照；/tmp 为本机日志）：
+1b6ffb93e2acb386a09853378b29c02c8027680c44b0568177a77453dc35f916  /tmp/corax-0084-before.log
+365582bf0d0a6936e3e5a636385c6d7e2ba254b465c8408ba51f821efc5f131c  /tmp/corax-0084-focus.log
+fc776156331c55fd87c421862add235de22cf08128ddc28dfbef93b47f8e632f  /tmp/corax-0084-type.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0084-type-final.log
+f512e18854a3c44d24ce5b3a99a0d15507b8d3692ac65b3e7edd65a78072870f  /tmp/corax-0084-local.log
+047aa09791ef5573e03fba190175aa705c5fcfc27bc76af5da6efc6db4617406  /tmp/corax-0084-quality.log
+ee755e3745e48199bd06da599dd944b90eb74a4608028b15812155f22f99258b  /tmp/corax-0084-rust.log
+a7d88b5ea06b300475a46256950e453a3caa713ceb4c3996b7f27890e1a39615  docs/decisions/0084-retire-handoff-preview.md
+4226e04daa611ad0b720a3417d6404b398a3d7e90a9f3d2015fbda5f29681170  apps/desktop-ui/src/features/workbench/handoff-decision.ts
+7c55e8b6fdc0623bbc18348a59dc8877ee25c669e2a10fffdaccc680a811eb0b  apps/desktop-ui/test/handoff-decision.test.ts
+5453abb2aebf7ffe73fa7df10de345a764f209a85fe438f837951125ba2d50de  apps/desktop-ui/test/draft-binding-window.ts
+2846adada9b1595d32c4d2277bd87951784872b5982603f8ae5e9cc43c6ef4d5  apps/desktop-ui/test/handoff-options-window.ts

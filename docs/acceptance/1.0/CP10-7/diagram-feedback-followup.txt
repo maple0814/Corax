@@ -1,0 +1,37 @@
+2026-12-26 · 0081 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+02-C、07-B/C · 实现图节点意见、在原组要求修订及切模型交接。下列窗口按顺序执行，均早于 0082；共用的 diagram-strings.ts 指纹取两项合并后版本。
+
+node --import tsx --test apps/desktop-ui/test/diagram-versions.test.ts
+修正前退出 1，7/9：移出 32 版窗口后重用 ID 仍留有旧认可；两个相同 ID 的图仍接收节点意见。修正后仅匹配同组唯一版本、有效节点和最后保存的意见。
+node --import tsx --test apps/desktop-ui/test/diagram-versions.test.ts apps/runner/test/local-same-model.test.ts
+退出 0，10/10。npm run typecheck 退出 0。隔离项目用三个 Runner 进程和同名 API 替身 same，A east → B west → A east。生成图并标记遗漏，重开核对已保存事件。测试按桌面模板构造当轮问题并追加“重复回调不能重复记账 RAVEN”。预览不传未发送的意见，错目标被拒，确认后在 B 的当轮问题中只出现一次，回到 A 后在已发送历史中只出现一次。全程同组。此项直接验证 Runner 的生产路由，未用同一个桌面窗口完成三次选模。
+
+1. npm run desktop:smoke -- --local-history 退出 0，桌面 81941 / Runner 81995。first 前双语核对认可、遗漏和中性请求，未确认提交回到中性请求；只回填空草稿，不带模型意见正文，不覆盖编辑，不自动发送。后续本地历史两轮 width320、width768、width1440 通过。
+2. npm run desktop:smoke -- --payment 退出 0，桌面 82424 / Runner 82442。受控原生替身，实际运行支付回调样例：V1 测试 #6 按预期 2 过 1 败（退出 1），实现图 #9、指出遗漏 #10、用户编辑后发送 #11、第二轮开始 #13、V2 测试 #15 为 3/3、实现图 #18、认可 #19。两版分别 20/23 节点，15/18 条边，8 份导出和 8 份回执。原库重开 82837/82855、备份重开 83254/83272，均 19 事件、1 组、2 轮，新增事件和模型 RPC 均为 0，原库未变。
+3. npm run desktop:smoke -- --diagram 退出 0，桌面 83701 / Runner 83719，ready、first、second、passed，三版和认可草稿断言通过。
+所有窗口退出均 exit=0、gone/portsClosed/removed=true、history_retained。未调用真实模型，未计独立人工核图和正式发行。
+
+SHA-256（合并工作树当次快照；/tmp 为本机日志，包内主程序指纹不代表整包）：
+7bf39a465f241b4c2bdea4f2969caceea986d36209e0d95de644177fb41b3fbe  /tmp/corax-0081-before.log
+5d834c445a95a8e6240b2d24fb8cca9dca14d3f5521bf198192d00cbbd40eba2  /tmp/corax-0081-focused.log
+d435a8c8965b0382963b88d2509043d6217e22217915a16dc82dc49bb3e4254e  /tmp/corax-0081-typecheck.log
+33a0e40e97f3399a3b0401b2c573f3fb939233117590ea6da965dfe75ad3c196  /tmp/corax-0081-local.log
+bbaf3677bb035cfe77053913098d278524924f903541ac43d92369402a16f9b4  /tmp/corax-0081-payment.log
+4e214705af108cda743d3513e5ac1f0eb6f814613088b6ea57952e6b5939c87e  /tmp/corax-0081-diagram.log
+ef5186a68df164fabf0357f5696164b8a63654d2d379ea76cb5f661a5f8fccd1  docs/decisions/0081-diagram-feedback-followup.md
+dfb394966a079797d0258213410a33233cbd0b72444dff58ce01a1d562ed171d  apps/desktop-ui/src/app/conversation-reducer.ts
+3f081120c9b7e2be1d0ed543f203177f2a4e47467548f166896b6cfa358a72d4  apps/desktop-ui/src/features/workbench/diagram-projection.ts
+863cefb8b90d017fc902922e083ea18ec18eeb5b1faeae71cb9a6cbc74f91c29  apps/desktop-ui/src/features/workbench/diagram-followup.ts
+176e33f040d701e70a7e52eb882a7854243230a834c3ed70037ed8d25205dcea  apps/desktop-ui/src/features/workbench/DiagramNodeDetails.tsx
+d65f01c617b5b6f6f9fd097cef9903905db08f64e3d739ddd6cb129b55153af5  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+d24fe148a561ddef6539ceed6399cec4c1dd537768192a76db754f556f163f86  apps/desktop-ui/test/diagram-versions.test.ts
+28f3d9014d39d43712091a56dd78a0591d19327c0570c3fd6c60eddc136c80af  apps/desktop-ui/test/report-followup-window.ts
+6fe8153d058fb8e61aca1033c8af4c974aba633d570f33e547ead4b4689f9698  apps/runner/test/fixtures/cold-processes.ts
+856f4a7df6bdbc6ad2272629e87da1a80ba7964d7c99c8b659cab055338b2c5d  apps/runner/test/fixtures/payment-files.ts
+c29811cb3d8cef9c460c6faea2fd1e04fe2a5b1b21cff43e88e0973108ba3aa2  apps/runner/test/local-same-model.test.ts
+4eeade29ca39d6c3d53bc7bcb281c3da120d141ca94dd491c55b225fa79b21cb  scripts/local-history-window.js
+7f0204ec97e6f0a56accd6351236aca16e2ca06e8c3aa4ad485ed33da006898b  scripts/payment-window.js
+afb22cc9b51e01ecc37a39a31b3a86fcf23e0ccbd9502e24b9dd9f366f5067ba  scripts/fixtures/payment-adapter.mjs
+49363ba05b2fb3ecadbe3c3c0163b2e11bcbbc566826c2ba6e45d4444d31bb8d  scripts/fixtures/payment-results.ts
+6593183e55f84d1aab7926499f682cdb0fd278df9011e883faafb0e06bf6d495  scripts/payment-replay-window.js
+67a7c966028802bfdb52044527b7a43a2d8f1d98dce515265b2f9ec0dcd60746  scripts/diagram-window.js

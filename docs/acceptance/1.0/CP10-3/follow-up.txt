@@ -1,0 +1,4 @@
+2026-12-23 macOS arm64 / Node 24.14.1 / 0.9.0 dev / a505f55 + worktree / protocol v1 / SQLite v3
+node --import tsx --test apps/runner/test/{candidate-isolation,dispatch-recovery,dispatch-load}.test.ts
+6 pass, 0 fail, 0 skipped. Real Execution, Scheduler, SQLite and approved revisions, simulated adapters. 32 x 8 mixed workload: 8 normal, 8 failed, 8 retried once, 8 cancelled. Peak global/run/limited = 3/2/1. Counters returned to zero, extra run succeeded. All 33 graphs reproduced on two isolated backup opens.
+First run of dispatch-load failed: 765 vs 732 events. Synthetic sink had omitted 33 workflow.graph records, recovered on startup. Fixture now persists terminal graphs like RunnerHistory, count stays exact. A separate candidate never confirms interruption for 3s; no server shutdown and sibling output retained. Explicit retry with unknown result has one call and executor_unknown.

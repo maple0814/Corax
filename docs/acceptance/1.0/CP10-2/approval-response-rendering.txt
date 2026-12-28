@@ -1,0 +1,22 @@
+2026-12-26 · 0056 · CP10-2 审批响应失败与终态失败卡片语义
+
+范围：仅验证生产 `ApprovalStack` 的双语回执显示和按钮可用性。响应提交失败的 requested 卡片必须保留拒绝/取消动作；`approval.resolved(status=failed)` 必须闭合且无动作；取消回执不得显示为回合中断。夹具不发送原生允许请求，不代表真实原生写入验收。
+
+命令：
+
+    node --import tsx --test apps/runner/test/approval-wire.test.ts apps/runner/test/approval.test.ts apps/desktop-ui/test/approval-projection.test.ts
+    npm run desktop:smoke -- --local-history
+
+结果：
+
+- Runner 与 projection 定向测试 21/21 通过。
+- `desktop:smoke -- --local-history` 通过；中英文各挂载 14 个审批场景，覆盖 response failed、终态 failed、取消、离线、旧轮、能力缺失、发送中、未知、过期、仅拒绝、仅取消和文件无目标。
+- 生产组件中允许按钮仍始终禁用；response failed 卡片的拒绝/取消按钮可用且回调顺序正确；终态 failed 与 cancelled 卡片均无动作按钮。
+- 窗口 smoke 通过双语 320/768/1440 宽度阶段，退出、端口关闭和 workspace 保留检查通过。
+
+证据 SHA-256：
+
+    ff97b61e2ee7ed91a584e6360ea6508b1b2865899aac8ddf98e51261e96ad752  /tmp/corax-0056-approval-focused.log
+    407e568a851366ec03718b0ca42bd265a1a036ba48ce1b16b27fc150a7e21656  /tmp/corax-0056-approval-window.log
+
+边界：真实原生写入、允许审批、第二真实 Harness、Windows 及正式签名发行仍按 0026、CP10-2 02-B 和 CP10-8 另验。

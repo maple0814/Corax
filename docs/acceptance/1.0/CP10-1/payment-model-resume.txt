@@ -1,0 +1,43 @@
+2026-12-26 · 0083 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+01-C、02-C、04-B、07-C · 从实现图追问，对照同窗口换模型和退出后从本地历史换模型。两种模型为同一 Codex 连接下的受控替身，固定样例由外层脚本更新，实际运行 node --test payment.test.mjs。未调用真实模型，未验证跨服务交接或模型写文件。
+
+首次 npm run desktop:smoke -- --payment-resume 退出 1（88033/88079 → 88477/88497，桌面/Runner）。V2 测试 3/3 后 timeout_source_diff；窗口和端口已回收，保留项目历史。旧验收脚本要求重启后仍能读取 V1 源码，违背 0025 的进程内缓存约束。修正验收断言，未改产品存储或权限。重启和同窗口先后复验通过（recheck、live）。随后拆分脚本并增加退出保护，以下为最终复验。
+
+1. npm run desktop:smoke -- --payment-resume 退出 0。前段 92481/92542：从发送旁选择 fixture，main 线程，历史截至序号 0、0 字节。指出遗漏后退出，保留数据库、10 个事件、4 份导出和 4 份回执。后段 92933/92951：核对数据库设备、inode、摘要、完整性及回执，暂开空白，再从侧栏打开旧组，continuation=local、可编辑、完整重放 10 个事件。按已保存意见回填，改选 fixture-next 保留草稿，编辑后手动发送。日志 payment handoff 是选模后的检查点，不是跨服务授权；其后才出现 CORAX_PAYMENT_RETURN_START，再到 first。前后段各有一次 thread/start 和一次 turn/start。第二轮新临时线程 payment-return 携带截至 #8 的 90 字节已确认历史，由替身逐字核对固定样例中的一问一答。前 10 个事件和 4 对文件复核不变。原库 93345/93365，隔离备份 93754/93772。
+
+2. npm run desktop:smoke -- --payment 退出 0。94198/94216：从 fixture 切到 fixture-next，同一 main 线程，一次 thread/start、两次 turn/start，历史截至序号与补送字节两轮均为 0。原库 94609/94629，隔离备份 95023/95047。
+
+两组共同断言：只读临时线程，未调用 thread/list、thread/read、thread/resume。首轮样例测试 #6 按预期 2 过 1 败（退出 1），图 #9、指出遗漏 #10、编辑发送 #11、第二轮开始 #13、V2 测试 #15 为 3/3、图 #18、认可 #19。节点意见只在用户手动发送的本轮问题出现一次，附加“重复回调不能重复记账”；不把源码正文或测试输出放入历史。两版分别 20/23 节点、15/18 条边，均显示静态变化。按相同会话、版本对和节点 7 仅请求一次行差异：同窗口看到 + 4 [LF] 新增行，重启后收到 diff_unavailable 和可继续对比静态节点的提示，不返回 sourceLine/sourceDiff 或旧源码。
+每组 8 份导出和 8 份回执。原库与备份重开均选中 fixture-next，19 事件、1 组、2 轮，新增事件和业务 RPC 均为 0；原库未变。最终七个窗口均 exit=0、gone/portsClosed/removed=true，各项目 history_retained。结果不代表完整 F2 或人工核图。
+
+node --import tsx --test apps/runner/test/source-diff.test.ts apps/runner/test/local-cold-processes.test.ts apps/runner/test/local-same-model.test.ts 退出 0，6/6。
+node --import tsx --test apps/runner/test/payment-window-exit.test.ts 退出 0，2/2：模拟前段失败均只启动一次；退出未确认保留六个登记文件、身份与 PARTIAL 清单，已确认退出按身份释放夹具。npm run typecheck 和 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过；全仓及开发包见 ../CP10-8/payment-model-build.txt。
+
+SHA-256（合并工作树当次快照，/tmp 为本机日志）：
+d435a8c8965b0382963b88d2509043d6217e22217915a16dc82dc49bb3e4254e  /tmp/corax-0083-type.log
+76245619b878928898536ae742cd9fbfda6e74b826a66c6c373a03d170a75281  /tmp/corax-0083-rust-debug.log
+9d0473ae6a14791a130afaadd31ede418284a12deafc5024e0913f46335c4615  /tmp/corax-0083-resume.log
+cef0b56061c7e996896b07b2b64751a3334bc045a80f36e76d79734d2061d794  /tmp/corax-0083-focused.log
+5f4d730b3c74943aef9d452dd7747a490a7d650e5e5fe5e5ad839bb6b552d26f  /tmp/corax-0083-recheck.log
+e9ef9ab4d208f56f7dabc7406ec77c98df70279c9be3e807ad8e5270ca77e581  /tmp/corax-0083-live.log
+d435a8c8965b0382963b88d2509043d6217e22217915a16dc82dc49bb3e4254e  /tmp/corax-0083-type-final.log
+ed5e4ea6c4f0b0e1e0328c653eaae2f0522a585750091ef3d6f546463c7eb781  /tmp/corax-0083-exit.log
+faca8721b6e310885c07c1f0ad7340bed1a40f87cd18ae6f8a4f68b057432704  /tmp/corax-0083-resume-final.log
+730520d394e4acf397e3dff5e8c54fa86d4c8d2bf21cb8835dbf2ad33affcc8d  /tmp/corax-0083-live-final.log
+9923ef62a8c48e5aa604154eb6a9e48279ce74b7c5c8f1f64d933833c1af1326  docs/decisions/0083-payment-model-resume.md
+37106ac9892659a0cdb4562b57c53b4c9d2aa120601c0138a99ad6d9b698c64e  scripts/desktop-smoke.ts
+06c43a436d9605c963061ea8fe821db9bb070ac466d2c995db47ce29ad20c662  scripts/observation-runner.ts
+d247bc8a522594483c1c0835a32d301f18eabf5805b29f72ab93eed57b8debed  src-tauri/src/desktop_smoke.rs
+3c83da6a951d9eae53f9779f5711ccd4d18c005ff47a75932083e2fd851900ef  scripts/fixtures/observation-adapter.mjs
+dc7dfbbb52433b59e67417d67091cfcdade951dd4bd49cc110d1cfa38397b5a2  scripts/fixtures/payment-adapter.mjs
+c7e27c5a97b6534e0449613576b25ec39ec8e457cd889716fd0b13b695b1f726  scripts/fixtures/payment-checkpoint.ts
+694b543ef5fe97f83165c52fe3f7cf60693ba5e32351e009acd2d2f2da7335d7  scripts/fixtures/payment-project.ts
+23472a952ba2d3c070364f07956c1041101161c8492160f04339badc52f4ba65  scripts/fixtures/payment-recovery.ts
+f1f709b87c802f16571cb9fc742b6c87e263d8bdbb6d5ea0fcbc95db3f13954c  scripts/fixtures/payment-results.ts
+87118d91d9b2ba1b79bffc5e11f2ff3a871478afd39a40fb2fbb7cbf0c338443  scripts/fixtures/payment-windows.ts
+d94fe6610e2d7538cf51ba45797acf224dcb9f51c55a2df88dd5330bd275b903  scripts/payment-window.js
+56ed8632511c3921f26ca2e7d37f5d8e869f7b08ed25e3ece5eedeb3d46dae3e  scripts/payment-replay-window.js
+3de56bd623fa21711d7dd2493c24033fedab9f562bafa402009ebbad4ba5e3ac  apps/desktop-ui/test/project-history-window.ts
+4f7281c18c4f6da4453029c5cb99f9c2c810e0b3c125d8a547247e357b8f402b  apps/desktop-ui/test/payment-resume-window.ts
+856f4a7df6bdbc6ad2272629e87da1a80ba7964d7c99c8b659cab055338b2c5d  apps/runner/test/fixtures/payment-files.ts
+fef39e275b9c690e47bd0aa1a5b5a23412eb1cdfde614131345509ac98c9cd28  apps/runner/test/payment-window-exit.test.ts

@@ -1,0 +1,21 @@
+2026-12-23 | 01-A/B、05-A/C、06-B/C、08-A/B | macOS 27.0.1 arm64 | Node 24.14.1 | Corax dev 0.9.0 / a505f55 + worktree / v1 / SQLite v3
+node --import tsx --test apps/desktop-ui/test/{activity,agent-projection,agent-monitor}.test.ts apps/runner/test/activity.test.ts：20/20。按已提交的原生轮次与工具回执首末状态序号投影。交错子轮、父线程复用、错误组、未知父、根裁剪、失败退出、同项复用、未确认、断线、API 与委派子项排除、重复回放。工具活动只属于主轮，不推断子任务调用和依赖。原 256 个实例与 64 条活动的有界视图，未扩大存储。
+npm run desktop:smoke -- --continuity：真实调试窗口 + 受管固定 stdio 替身。首次 native_run_scope：夹具匹配了“已中断”，实际双语表为“中断”。改为三轮各自准确匹配编号对及本地化状态，另验工具归属，复验 passed。两次退出均 0，gone/portsClosed/removed 均 true。第一轮原生 Plan 模拟丢帧、重连和重放，第二轮中断，第三轮追问。工具成功退出码 0、文件拒绝和命令展开仅第三轮出现。工作流点击第二轮定位对应实例，没有第三轮工具。仍一组、三次发送，没有 Corax 修订和执行事件。通知为合成，未实际执行工具、改文件或测量前台延迟。
+npm run quality:check：388/388，零跳过，lint、格式、双端类型、生产构建 119 模块、扫描 450、审计零漏洞。cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke、git diff --check 通过。
+npm run tauri:build：129.64 MiB arm64，codesign --verify --deep --strict 成功、ad hoc；12 文件未检出 64 个探针标记（独立总结的 58 个加 F1_RECEIPT、fixture-refusal、native_run_scope、native_extra_request、native_tool_receipts、native_receipt_owner）。包内 Runner 摘要与 CP10-7/independent-reporter.txt 完全一致；此包未复跑独立 CLI 或包内五轮。未验真实原生写入、独立运行时、F2 完整贯穿、Windows 和正式双平台发行。
+SHA-256：
+78d87943ea399fbd56d0ed80ed7f32e2ce8d1ada5f61c97cd67e6866750ad02c  apps/desktop-ui/src/features/workbench/NativeActivity.tsx
+c54788a1e2bdab911cbb453107fd053c1913cb72c3619a09f2a7de4e364f6a61  apps/desktop-ui/src/features/workbench/native-flow.ts
+79cd533a6f5f632013162971c2d0b90dbb638779f60222243db11960d25537c0  apps/desktop-ui/src/features/workbench/agent-projection.ts
+b4ffa33bb93ebd0b9c769be84bacab610afa7b78cd22a8a0def5009f6fc30787  apps/desktop-ui/src/app/conversation-state.ts
+020e0d891fc209e9273d5dd19e72b7cefdb6b4b8a0889e09ce9039a9ad00ecae  apps/desktop-ui/src/features/activity/projection.ts
+6b05f6ad0e4b4f438a3d50d9461256baa952b37af4e4491435001ed0d7ed78d4  apps/desktop-ui/src/features/workbench/WorkflowPanel.tsx
+c1bbd74b2aa3b47027faafb01fa8031e34b1434d12193af17710aba733e2d57b  apps/desktop-ui/src/components/ActivityDrawer.tsx
+6195766b8b49564dd9ea3d035cf133be1d62af89338f651411f111f2125b1439  apps/desktop-ui/src/features/workbench/strings.ts
+6b270e98afd41a11e00c470ed3374c3c3697414d783f333bb57ffa06523e15db  apps/desktop-ui/src/features/workbench/workbench.css
+53be793270ea91a1055b2439a0058b43148a9b9f06947b6ad0033ea66a938376  apps/desktop-ui/test/activity.test.ts
+518811e8d6678903aa68eca09cbcc854ed816840164f967f8073e239392aba0c  apps/desktop-ui/test/agent-projection.test.ts
+11f2048ccefb8a6d17a6fc98f6d514a8aca9bca992f8c2c56173e48a86e235a0  scripts/fixtures/observation-adapter.mjs
+be6c9467ebb8e1a4a3c894486def03116e65e5eaa92aefa7d8ab3d0f55cec17c  scripts/continuity-window.js
+be34136891640f4c7d03f00f1782acefe493cc1980d252ee0bb543a4606de112  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+91f7d6a05a3f4d15b30a80165fcd0668619e2acf17641a9aff11abba255ed9e0  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

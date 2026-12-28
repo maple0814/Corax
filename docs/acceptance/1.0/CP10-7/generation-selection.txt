@@ -1,0 +1,15 @@
+2026-12-26 · 0067 · 07-B/C、08-B · macOS arm64，0.9.0 未冻结工作树
+
+npm run desktop:smoke -- --diagram
+修复前 exit 1，generation_late_choice。修复后 exit 0，窗口与进程组退出、端口关闭、受管目录清除，保留 workspace 历史。主场景的三版静态图、源码与差异、意见、导出和草稿检查通过。另从本组取三份已解码、编号不同的快照，在独立面板用受控回执验证生成顺序；只接收同组 diagram.generate、basis=latest、空文件列表，无额外 WebSocket 命令。
+
+中英文各 6 次独立点击。B 上请求，切到 A 的第二个节点，先收到 C 快照再收到成功回执，仍停留在 A 的第二个节点。A → B → A 中间确认显示 B；同内容无新快照，回执也不撤销手选。错组成功回执显示失败并保留浏览位置；本组成功不显示失败。没有再选时回到最新。先回执后追加 C 时分别验证手选和自动跟随。此处只控制面板输入与回执顺序，不能替代真实服务、用户人工核图、动态分支覆盖或完整 F2。
+
+npm run typecheck:desktop-ui 两次通过。node --import tsx --test apps/desktop-ui/test/{diagram-versions,diagram-export-receipt,instance-diagram,workflow-evidence,followup-provenance}.test.ts apps/runner/test/{implementation-diagram,diagram-bindings,diagram-async,report-recovery}.test.ts 38/38，零跳过。
+
+SHA-256：
+b5119c12d05b06ba4eb549e6b93e354982295f938a0c7026782ab6564cbe3e55  /tmp/corax-0072-generation-before.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0072-generation-types-start.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0072-diagram-types.log
+ee0e0ed7024ca5b3c4e63d12d096f0cecc36ff709d6dc45d23979f30faac44f7  /tmp/corax-0072-diagram-tests.log
+f4a2798f1cbc09d659f2cf07ece5bf67f20284de569dfc80de1f7f1f00219fbb  /tmp/corax-0072-diagram.log

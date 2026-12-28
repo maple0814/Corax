@@ -1,0 +1,52 @@
+2026-12-23 UTC | 01-B/C、02-C/D、03-B/C、04-A、07-B/C、08-A 开发复验
+macOS 27.0.1 arm64 | Node v24.14.1 | Codex 0.177.4 | 0.9.0 工作树（协议 v1、SQLite v3，基线 a505f55b9eb64ecc4c50b447eab878bd9af22c4d，含已有改动，未冻结）
+
+1. 失败、修订与定向测试（合成原生端、真实本地 SQLite）
+原适配器仅有进程级最近模型，无按线程查询。新增三个用例首轮均失败（其中策略夹具值无效，修正为 adaptive 后才核实聊天记录缺少预期模型）。恢复只采用已核验的响应；启动回执重复、显式选模被拒、恢复分歧和独立候选不能覆盖主线程。缺失、非法、冒充远程引用或保留 API 执行者的模型不作为原生候选。目录与线程返回值分开；全局设置不借用任意线程。切组 A/B/A 逐轮核对记忆、用量及聊天首尾；批准后即使旧执行候选仍在目录，主线程模型变化也须拒绝派发且无 run。
+导入回执不含 threadId，夹具改从会话表核对本地 ID 与原生 ID 不同。复现：显式切换后独立候选仍为 original，主角色为 chosen；修复后未另选执行者时二者均为 chosen，审阅可通过。用户另选执行者仍优先。
+实现图：过期旧版定位已拒绝但认可未报错，首次联合 3/4；复用定位校验后，两版文件、移动与硬链接场景均验证，无法核实的认可返回 evidence_stale 且数据库事件序号不变。当前版本认可、历史遗漏记录、双次恢复、SVG/Mermaid 脱敏导出保持可用。F2 Git 仓库运行真实 Node 测试，原生通知为模拟。
+node --import tsx --test apps/runner/test/{thread-model,thread-ownership,native-history,session-continuity,executor-identity,executor-choice,context-inspector,workflow-history,provider-handoff,app-server,after-orchestration,implementation-diagram,f2-payment,reporter}.test.ts
+通过 103/103，跳过 0。随后补强旧执行候选仍在目录的断言，纳入末次全量。小组用例重叠，不累加。
+
+2. node --import tsx scripts/codex-thread-model-smoke.ts
+真实 Codex，受管空工作区、临时线程、WebSocket、SQLite。创建 A、B 时原生均报告 sunhub/gpt-6.3-astra；仅 A 首轮选择目录中的 sunhub/gpt-6.2-astra 及默认推理档位。A → B → A → B，轮次事件的模型依次 6.2 / 6.3 / 6.2 / 6.3，各一次原生用量归入匹配线程和轮次。两个独立随机标记仅出现于各自首轮原生输入，两次无提示追问分别准确取回本组标记。两组、两个原生线程、四轮，86 条事件逐组与 SQLite 回放一致；无工具、审批、编排或文件，清理核验通过。只验证目录选择、原生接收和 Runner 归属，不证明服务端内部路由。未保存正文、标记或真实 ID。
+
+3. 其他独立临时原生验证（各自清理通过）
+node --import tsx scripts/codex-continuity-smoke.ts：sunhub/gpt-6.3-astra，1 组 1 线程 3 轮，完成/中断/完成，流片段 1/19/1，标记只在第一轮输入；重复消息取回同一回执，76 条事件与回放一致，零文件。
+node --import tsx scripts/codex-delegation-smoke.ts：同一 Codex 运行时 1 组 2 线程 3 轮；核对固定只读提案后批准，无文件、无重试，started/dispatch/dispatch/bound/bound/succeeded/succeeded/completed；规划、主执行、独立候选各一次用量，41 条事件与回放一致。
+npm run codex:smoke -- --workspace .：两轮，delta 6/6，流式通过，标准错误为空。
+
+4. npm run desktop:smoke -- --history
+真实 macOS 调试窗口，合成原生端与内存文本提供方。首轮在 proposal 等待超时，退出码 1，模拟 thread/resume 缺模型，不能用目录默认值补成线程模型。合成端补回与目录默认 fixture 不同的 fixture-resumed，并加强窗口和原生输入断言。复验 ready/first/second/restart/passed，退出码 0；追问、切回、提案作者和独立候选均归属恢复模型，拒绝后交回主 Agent，未额外开组或派发。两次均 exit=0（窗口）、gone=true、portsClosed=true、removed=true。阶段名不代表原生冷启动。
+
+5. npm run quality:check、npm run rust:check、git diff --check
+通过。两次全量均为 355/355、零跳过；末次覆盖增强断言、窗口夹具和专项脚本的静态检查。ESLint、格式、两端类型、前端构建、敏感扫描（末次归档前 428 个文件）、依赖审计（0 漏洞）、Rust 离线检查通过。
+
+6. npm run tauri:build；codesign --verify --deep --strict src-tauri/target/release/bundle/macos/Corax.app
+arm64 开发包 129.62 MiB，Signature=adhoc，校验通过。12 个包内常规文件未检出 21 个探针标记：CORAX_TRANSFER_F1, CORAX_RETURN_F1, CORAX_HISTORY_F1, CORAX_SUGGEST, STALE_TITLE, PRIVATE_WORKSPACE, PRIVATE_REFERENCE_REPLY, PRIVATE_OUTPUT, PRIVATE_INPUT, STALE_ANSWER, synthetic-history, FAILED_ANSWER, UNRELATED_CHILD, fixture-original, unexpected_dispatch_count, markerInNativeInput, continuous output on a separate line, REMEMBER_FIRST, fixture-resumed, thread model probe failed, Return only the reference in my first message。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime：本次包内五轮通过。sunhub/gpt-6.3-astra 规划、sunhub/gpt-6.2-astra 生成候选、Runner 按批准范围在临时甲项目创建唯一 greeting.txt，随后本地 sha256 校验。报告、扩展、记忆复用、计划审阅、备份、隔离恢复、回放、工作区隔离、崩溃恢复、未知资产保留与退出断言全部通过。乙项目为空。
+
+局限：两个模型同属一个 Codex 运行时；单机临时线程不验证专用账户持久化、官方客户端、权限写入、第二工具运行时、独立 Reporter 或真实嵌套。没有完成 F2 全程窗口验收、真实 Diff 和独立审查、Windows、正式签名、安装升级回退卸载与 S0–S4。既有失败记录保留，以上不作为任何整行或正式发行结论。
+SHA-256:
+b6ac71d1ee0e781fe09555babf47843817498e4dde370412fd0adbce31667674  docs/decisions/0025-workbench-boundaries.md
+24e8cf1677281e92eee533d4e4cd0908a09101b57b6d833ced9c762d5dad3311  apps/runner/src/codex/app-server.ts
+17debdf39ab540c301d24043a83bd29de434c6cebbe40fc2f4e2015676fbed90  apps/runner/src/codex/models.ts
+67015acb6aa956619a5f406769f536309b2c427929cb6ca25e9d528a3f4767a0  apps/runner/src/codex/native-history.ts
+1bf8fd46ebb0b9ff08a1369115a3cb375840dcae62afa92b7c7c2b7acd5327b8  apps/runner/src/codex/thread-ownership.ts
+27c8375b1a4c5c50da15d0d01e5105ac5118cb4bdba63e499b0b4b6c259f256f  apps/runner/src/server/session-service.ts
+dec3f878f738eccb8345bd12bfe368088184563598f858785e9ef2e5fb127b1d  apps/runner/src/server/turn-admission.ts
+d112e1ed4b83740b25630b4e9b5ba131d71fb46f03dcd42492f0d6e9f1696c8d  apps/runner/src/orchestration/policy.ts
+a0b952647f94800473fd4ddf4eb825f8e97ee8aa790b8104f9fdbdb1b5881c49  apps/runner/src/server/diagram-service.ts
+f15b53f0f87fadebd486138abafe6822f35650470d64c0661247bb1d724c84c4  apps/runner/test/thread-model.test.ts
+273ab26d542f5c13e7be6fdeb4552b5d2051ff7698636771643d4e1c2954cde0  apps/runner/test/thread-ownership.test.ts
+09f213006ad595ba596f0552b27752786b2228d6bea66f89606aa4ea826438e8  apps/runner/test/fixtures/codex-stdio.mjs
+83818837dc5510e19cba1027961ca22a26141415aa4ffa29191a479dc76e7c20  apps/runner/test/implementation-diagram.test.ts
+acabc0d00fbf7daed619f7f19cf0441741e960dd71952ae067be0cae7e424d71  scripts/fixtures/native-history-adapter.mjs
+f4e51902ba0accbbdea41733a0c62f2c67f7f73b4edadec4eb4074b673f9ad8a  scripts/native-history-window.js
+081dd616018b967c6e21101471e9dd8ac010972a939055fad524635a4e4029a2  scripts/fixtures/delegation-runner.ts
+3e693195fa20355f9d2dadd2f760729c1671d8e1d96da3b22d9fd36ab80f91eb  scripts/codex-continuity-smoke.ts
+1b8ca2e404f814c0281be8492eaa5f86370a12e3075ca37d47c8e57da08e26ad  scripts/codex-delegation-smoke.ts
+ebd1debea89d3f1d4484a51bf38b09334c19b41175400cba70e9f194e4b8a42c  scripts/codex-thread-model-smoke.ts
+56161fb75369ede5645c66c54b297c30db48cb9a01494aef0016950b11389a4e  scripts/desktop-runtime.ts
+88414c31e5a886ce27c3e1670488ea262acc6fbdac9a8cd9a87620330b106fe8  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+de5a576e4cb1314d11fa5860dc07120ef6bf725297da567100552c7b8f048c1b  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

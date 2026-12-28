@@ -1,0 +1,15 @@
+2026-12-26 · 0107 · macOS arm64，a505f55 + 未冻结工作树，0.9.0，协议 v1、SQLite v3。05-B、07-B/C/D、08-B 分项。无真实模型请求，无目录刷新。
+
+原生实现图按报告原始测试序号显示文件和退出码，可展开唯一匹配的命令、活动编号和已有输出。非正常结束单列提示，命令退出 0 不能代表整轮完成；无输出、预览截断与明细不可追溯分别呈现。切版及回放不重读外部文件，不派发业务命令，不推断测试覆盖。仅明确起止的原生主轮提供展开，缺少终态或历史被裁剪时按回执显示。
+
+node_modules/.bin/tsx --test apps/desktop-ui/test/native-test-trace.test.ts：3/3，退出 0。同名失败和成功、跨组与后续轮、同序歧义、无终态、起止边界、压缩、命令及退出码冲突和裁剪。定向 ESLint、桌面类型检查通过。
+
+npm run desktop:smoke -- --diagram：pass，dev-window-probe-244a5db5-118b-4468-9b27-82ea53e11c33。真实调试 WebView 与离线原生替身。双语受控组件检查中断时退出 0 的回执、展开原测试、截断与旧活动被挤出后收起明细；组件检查期间无新增业务命令。另走原组两轮、三版及指定较早轮、重复生成定位。日志 SHA-256 86842935cd9a3605cd6854571bbe39eea841a9a292cb7601fa51b1953172f637。
+
+npm run desktop:smoke -- --payment-resume：pass，dev-window-probe-077168bc-064e-4c95-9913-786b51aeb81a。四次桌面启动；原生回执由替身提供，无命令输出，Node 结果为独立执行。V1 重复回调失败（2/3），#6 退出 1、test-1；重启在原组换模续问，携带至 #8 的 90 字节，V2 三项通过，#15 退出 0、test-2。两版生成时、原库重开和隔离备份重开各自展开对应明细，均明确未保留输出。V1/V2 两图分别 20/23 节点、15/18 流程边、13/14 参与者，各 4 份导出。意见 #10/#19。两次回看一组两轮 19 事件，业务调用 0、事件增量 0，原库未变。各进程、端口与受管运行实例回收，历史保留。日志 SHA-256 1806fc428952bb481b60c57ba9d99c118a3b525015ed9d04b038e8384105da7b。
+
+真实历史只读复算：使用 test-receipt-boundaries.txt 中的两库原 SHA-256 和空 WAL，Python SQLite mode=ro&immutable=1，仅内存传给 decodeEventRow，每页 17 条。验证原根身份、五文件与 paymentFiles(true) 逐字节匹配。按首轮起止调用 evidence、snapshot；全组经 conversationReducer 重放后用 nativeTestTrace 核对 seq、itemId、退出码与实际输出。另将首轮事件逐步提供给调试脚本 paymentTurn 的观察点，界面和审批操作用内存替身，不连接运行中桌面、Runner 或服务。前后数据库摘要不变，两库均无持久化图，未补写。
+- dev-window-probe-7541d7e5-f337-40d4-a5bd-8777dfa3f969 · 69 事件，#64 exit 0，输出 3 过 0 败。内存图 23 动作，状态 interrupted。最后观察点 f2_diff_start，未见 Diff 开始；不能断言未执行、服务故障或绘图失败。
+- dev-window-probe-f1e68052-8c35-4369-9465-a5f75de812d7 · 196 事件，首轮 #50 exit 0，输出 3 过 0 败。内存图 23 动作，状态 completed；观察点包含 f2_diff_result 和 f2_terminal。没有借用后三轮活动。
+
+实机 --native-report 原失败保留。此次只细分原生脚本的执行等待及图形检查点；执行等待仍为一次 50 秒，未重跑真实写入或图形脚本的在线路径。只读复算、受控组件和替身窗口不能合并为真实同场通过。独立人工核图、跨运行时及双平台发行仍待验。

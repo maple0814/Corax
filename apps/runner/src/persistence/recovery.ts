@@ -3,17 +3,14 @@ import type { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import {
   isRunFact,
+  isObservation,
   runEnded,
   type CoraxEvent,
   isCoraxEvent,
 } from "@corax/protocol";
-import {
-  boundedJson,
-  isProcessAlive,
-  isRecord,
-  text,
-} from "./sqlite-values.js";
+import { boundedJson, isRecord, text } from "./sqlite-values.js";
 import type { EventProjectionWriter } from "./event-projection.js";
+import { assertRunnerStopped } from "./runner-owner.js";
 export class RunnerRecovery {
   constructor(
     private readonly db: DatabaseSync,
@@ -58,24 +55,7 @@ export class RunnerRecovery {
         )
         .all();
       for (const runner of existingRunners) {
-        const pidValue = runner.runner_pid;
-        let ownerPid =
-          typeof pidValue === "number" && Number.isSafeInteger(pidValue)
-            ? pidValue
-            : undefined;
-        if (ownerPid === undefined) {
-          try {
-            const identity = JSON.parse(
-              text(runner, "identity_json"),
-            ) as unknown;
-            if (isRecord(identity) && typeof identity.pid === "number")
-              ownerPid = identity.pid;
-          } catch {
-            throw new Error("persistence_runner_identity_unknown");
-          }
-        }
-        if (ownerPid !== undefined && isProcessAlive(ownerPid))
-          throw new Error("persistence_runner_already_active");
+        assertRunnerStopped(runner);
         this.db
           .prepare(
             `UPDATE runner_process SET status = 'exited', exited_at = ?
@@ -117,6 +97,9 @@ export class RunnerRecovery {
   }
 
   private recoverInterruptedInTransaction(now: string): number {
+    this.db.exec(
+      `UPDATE agent_binding SET state=CASE WHEN state='resuming' THEN 'unknown' ELSE 'detached' END WHERE state IN ('active','resuming');`,
+    );
     const sessions = this.db
       .prepare(
         `SELECT c.conversation_id, t.codex_thread_id
@@ -212,6 +195,45 @@ export class RunnerRecovery {
           threadId: text(row, "thread_id"),
           occurredAt: now,
           ...result,
+        }),
+      );
+    }
+    // A workflow is already terminal when its background reporter starts.
+    // Recover that observation independently, even for an idle conversation.
+    const lostReporters = this.db
+      .prepare(
+        `
+      SELECT b.session_id, b.thread_id, b.payload_json FROM event b
+      WHERE b.type='agent.observed' AND json_extract(b.payload_json,'$.kind')='reporter'
+        AND json_extract(b.payload_json,'$.phase')='bound'
+        AND NOT EXISTS (SELECT 1 FROM event e
+          WHERE e.session_id=b.session_id AND e.thread_id=b.thread_id AND e.seq>b.seq
+            AND (e.type='workflow.assessed' OR (e.type='agent.observed'
+              AND json_extract(e.payload_json,'$.kind')='reporter'
+              AND json_extract(e.payload_json,'$.phase')='detached'
+              AND json_extract(e.payload_json,'$.nativeThread')=json_extract(b.payload_json,'$.nativeThread')
+              AND json_extract(e.payload_json,'$.nativeTurn')=json_extract(b.payload_json,'$.nativeTurn')))
+            AND json_extract(e.payload_json,'$.runId')=json_extract(b.payload_json,'$.runId')
+            AND json_extract(e.payload_json,'$.revisionId')=json_extract(b.payload_json,'$.revisionId')
+            AND json_extract(e.payload_json,'$.hash')=json_extract(b.payload_json,'$.hash')
+            AND json_extract(e.payload_json,'$.model')=json_extract(b.payload_json,'$.model'))`,
+      )
+      .all();
+    for (const row of lostReporters) {
+      const binding: unknown = JSON.parse(text(row, "payload_json"));
+      if (
+        !isObservation(binding) ||
+        binding.kind !== "reporter" ||
+        binding.phase !== "bound"
+      )
+        throw new Error("invalid_reporter_binding");
+      this.insertRecoveryEvent(
+        this.makeRecoveryEvent({
+          sessionId: text(row, "session_id"),
+          threadId: text(row, "thread_id"),
+          occurredAt: now,
+          type: "agent.observed",
+          payload: { ...binding, phase: "detached" },
         }),
       );
     }

@@ -1,0 +1,43 @@
+2026-12-25 · 01-A/B、08-A/B/C · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / a505f55 + 工作树
+首次 timeout_stopping 与 gone:false 见 late-command-build.txt。三代齐全是 gone 的必要条件；故障发生于首代，无法用它确认进程退出。复测前只读核验现有登记信息，未终止进程或清除其他资产。
+受管目录 3，其中可读清单 3，已登记且当前仍存活的进程计数 0。不据此推断未知资产或前次失败已清理。
+npm run desktop:smoke -- --projects → exit 0
+projects ready
+projects first
+CORAX_PROJECT_RPC first 5
+projects second
+CORAX_PROJECT_RPC second 2
+projects restart
+projects passed
+CORAX_PROJECT_RPC return 0
+projects { exit: 0, gone: true, portsClosed: true, removed: true }
+projects databases_retained 2
+projects workspaces_removed 2
+npm run tauri:build → exit 0
+dist/index.html                   0.45 kB │ gzip:   0.29 kB
+dist/assets/index-HtUvGd-D.css   62.84 kB │ gzip:  13.13 kB
+dist/assets/index-3Kb8oMj4.js   580.91 kB │ gzip: 182.24 kB
+✓ built in 482ms
+(!) Some chunks are larger than 500 kB after minification. Consider:
+    Finished `release` profile [optimized] target(s) in 12.21s
+    Finished 1 bundle at:
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Corax.app → exit 0
+src-tauri/target/release/bundle/macos/Corax.app: valid on disk
+src-tauri/target/release/bundle/macos/Corax.app: satisfies its Designated Requirement
+codesign -dv --verbose=4 src-tauri/target/release/bundle/macos/Corax.app → exit 0
+Signature=adhoc
+TeamIdentifier=not set
+npm run desktop:runtime -- --lifecycle → exit 0
+{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+0d8bf9c3b3a3346eab35dd78aa087b96dc825994b3c8e2cc18f8e5e9904eb4d2  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+00523f687c43fd268c5e13cce15ca6d46be5bbb7c94207661e05ca68eb0f1163  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+880011fedc34bf5d89a7ee2d6548a633d312b51ff2cb15b50cad51d57bd81c06  apps/desktop-ui/dist/assets/index-3Kb8oMj4.js
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css
+ef4103ee28cac2dda99e0662211de679d022078327c48006609eb9effb0edda5  scripts/desktop-runtime.ts
+c659bee83f80aee5b52b1fcf0f3cdd8de7aa13bf7d9ded1ef0ac812f6322e3e1  docs/acceptance/1.0/CP10-8/late-command-build.txt
+9e5c9c17cc30d104e235a51d1ddba5d7a884045c1dee6339beb2e17b2b011998  docs/acceptance/1.0/CP10-2/late-command.txt
+86680b617b27915eb87ea7a3ad15080d1342039354a08154a6d2881dab6ea974  scripts/projects-window.js
+d98c7ba0552f6d81e58addb30ef25f9faed2e6cb633849c65c5896bb2efb8e37  scripts/desktop-smoke.ts
+07ce174b64fd262d74af95a43c2f3eb26c29212b26d6cbd1b86c0790d1a0932a  scripts/fixtures/project-adapter.mjs
+c767d65e014e49dcaf8c3869964b582b2f6351883f112e18a1d16fe5e40b45d3  apps/desktop-ui/test/draft-clear-window.ts
+项目选择器及原生端为受控夹具；包内只验生命周期，未重发真实调用。此前源码失败及锁屏前台计时失败仍有效；未完成双平台发行验收。

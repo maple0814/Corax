@@ -1,0 +1,24 @@
+2026-12-24 · macOS 27.0.1 (26A434) arm64，Node 24.14.1，Codex CLI 0.177.4，Corax 0.9.0，协议 v1，SQLite v3。a505f55 + 未提交工作树，归档前跟踪差异 101 文件、8668 增、4161 删，未跟踪 433 文件。开发验证，未冻结版本。
+00-A、01-B/C/D/E · 当前对话的原生增量核对
+原因：原生端多出一轮时，直接续发会因 native_diverged 拒绝。已有的项目列表最多列出 100 条可用记录，不能保证原组还在列表中。另发现历史导入旧请求号只比较了外层字段，未比较预览的题名与时间。
+1. node --import tsx --test packages/protocol/test/native-preview.test.ts apps/runner/test/current-history.test.ts
+首次 2/8，新增 6 项失败：协议未接入，原组精确核对不可用，同请求号换预览返回旧的 capability_unavailable 而不是 request_id_conflict。修复后 8/8，首次类型检查因测试断言缩窄到 never 失败；改用长度检查后 npm run typecheck 通过。
+2. node --import tsx --test packages/protocol/test/native-preview.test.ts apps/runner/test/{current-history,native-preview,native-scope,native-history,native-prefix,native-public,session-continuity,import-recovery,resume-isolation,send-receipts}.test.ts
+62/62，零跳过。临时 SQLite、真实 SessionService 和 NativeHistory、替身 RPC。关闭重开库后原生端多一条，本地直接续发拒绝，不准摘要重建。全项目索引出现 100 条同名其他记录，精确预览只返回该组绑定的线程。用同一预览确认两次，只追加一次，保留一个组；用户再次主动发送才调用原线程恢复与新轮次。核对错组、换实例、换原生编号、缺失索引、同名错线程、改名、旧前缀改动和列举或读取期间绑定变化，失败零派发、零新组。独立本地 WebSocket 用不支持原生历史的替身验证请求号，预览键顺序变化可取原回执，改题名或时间返回冲突。
+3. npm run desktop:smoke -- --history
+通过，exit=0 gone=true portsClosed=true removed=true。macOS 调试窗口，合成 0.177.4 原生端及文本服务。先走全项目改名拒绝与重选；输入未发草稿后连续三次通过「核对此对话的原生记录」预览和确认，分别同步新增公开回复、仅压缩轮、无新增。每次预览和确认都含原组编号，左侧一组，原有草稿不变，未建组或派发。明确选择原生 Plan 并发送后一次恢复、一次新轮，旧轮延迟事件未被采用。后续交接、执行策略、运行面板与草稿检查也通过。
+仅模拟外部历史领先，不等于实机中断时写入；未验证专用账户持久原生冷续、官方客户端可见、换端操作或 Windows。未访问个人原生历史。
+SHA-256：
+8f9a6d626b3c93e779b8406bbba5a5ad50a7283a0384d0edbcaad872b441b6b9  packages/protocol/src/continuity.ts
+28944e2ec99574f3c9980f745bd0f9bf1a68f616c4478f9e9049adc4c2452bb6  packages/protocol/test/native-preview.test.ts
+974a4673769296614c5ddb5013d0355b4d667dd50c13eb20fd33377a33ad7de0  apps/runner/src/server/continuity.ts
+a9b27013a76297fb4b904a9c723362f8d1dff1f26dcce2fe4943e4bdb8f51433  apps/runner/src/server/native-import.ts
+61a22aef4a605336e9fa0e105e5d744ab368f227f48e9f7dcb0a50193c34bf5f  apps/runner/src/server/resume-binding.ts
+beab63355f15a5683e84616edfd6043eb47e4bb72b0778c949615e780d7f0806  apps/runner/src/server/bridge.ts
+89ec7b93a40c75675254841c9ef80af0534c311d28c2eab502c4f34ee12a112f  apps/runner/src/codex/native-history.ts
+389b89e17b2cc7747b003c86c58addcdabb8da7a3e611b2ddbfa1cefc60e09f4  apps/runner/test/current-history.test.ts
+854b5d88b843641e72d8adc47d623f25c14819716a3d7d9f71a6c439df8f40f2  apps/desktop-ui/src/features/workbench/NativeHistory.tsx
+24a8bb6736f592a14d95927d9cd4c17eb757d3b0f8c198e3d387ca4ad1653bce  apps/desktop-ui/src/features/workbench/strings.ts
+c452ecd4e08d2c098a502ca19336cdbdede70e239f31d2fdfd033bf8310791b4  scripts/native-history-window.js
+e6f892015255a8148995dd02b2aca5763087858d186499a38745bc50b475e536  scripts/fixtures/native-history-adapter.mjs
+f33e117756413c3df144362b05d51a6fbec4e56f051005b4d812623c0b62ffe6  docs/decisions/0025-workbench-boundaries.md

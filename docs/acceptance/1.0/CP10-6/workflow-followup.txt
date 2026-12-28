@@ -1,0 +1,21 @@
+2026-12-24 · 03-B、05-B、06-C · macOS 27.0.1 arm64，Node 24.14.1，0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+新增范围：在工作流侧栏选择已结束的修订，预览已记录的事实并填入当前对话的空草稿。用户仍需自行发送。只引用本地运行号、修订哈希前 12 位、步骤序号、状态、干预及产物动作、运行内证据号。不会从模型文字或磁盘文件补记事实。
+node --import tsx --test apps/desktop-ui/test/{workflow-followup,workflow-evidence,workflow-comparison,workflow-retry,run-ownership,agent-projection}.test.ts 退出 0，37/37，零跳过，含下列 4 项。npm run typecheck:desktop-ui 和修改文件 eslint 通过。
+1. 对照基准不可用及终图节点调序时，仍按本次批准清单的原顺序。区分第 1 次尝试请求重试 #6、实际重试 #7、步骤成功 #11、整组完成 #12。中英文、手动/建议/自动均为普通原生路由。无合成模型输出、建议、跨组标识或指令。
+2. 未完成、错会话、缺序、已有缺口、重复终图或重试引用被替换时无追问正文。
+3. 停止请求 #4、已取消 #5、整组失败 #6 和无派发的跳过步骤分别显示。无假重试和 #0。
+4. 未确认意图 #4 不能显示为创建。伪造创建图和日志不符时不提供草稿。补齐同文件同摘要的实际记录后，创建 #5 和步骤失败 #6 同时保留，不含文件名、文件摘要或失败正文。使用合成事件，不实际写文件。
+npm run desktop:smoke -- --diagram 退出 0，三版图及调试组件验证通过；退出时进程消失、端口关闭、受管实例移除。真实 macOS 调试窗口，模拟原生端和工作流。中英文分别在真实抽屉及分组草稿组件验证只读、离线禁用，预览时不填入，切到前次运行收起旧预览，明确点击后草稿逐字一致且面板关闭，已有草稿不可覆盖，错组无入口，切回原组保留草稿。旁路在组件验证前后核对命令计数相同。没有验证真实用户发送或主 Agent 采纳，未证明自动工具回送、原生持久化或完整 F2 场景。
+SHA-256：
+02b183dbf30d415a56ea0fef7740a6283eb62606519a043d09471ee7cd24a8ab  apps/desktop-ui/src/features/workbench/workflow-followup.ts
+99faea6a66679bd01b76f65946d3184108a77acb047b9c7aa9f5b148ae7dc2dd  apps/desktop-ui/src/features/workbench/workflow-projection.ts
+c63ab4a6f248bb36720e4eee154c9be2d527cf2059aafdc69b57c890b6037e69  apps/desktop-ui/src/features/workbench/WorkflowPanel.tsx
+133421edf468b5e92b69e484d876cf6d5d5a3b98de8c26e8ef1addd44b1385ce  apps/desktop-ui/src/features/workbench/strings.ts
+4482cfce89fbebd1d8f518f023981070a830f20c120638a80ee073db8b0ac907  apps/desktop-ui/src/features/workbench/workbench.css
+60f035334cc18ce9fe8f3fc5e2b675c8c1f6ac951bf8bd3cfb8f842287dc6e3b  apps/desktop-ui/src/components/ActivityDrawer.tsx
+7c2bc3033c4886446677d995ce8dc5e66174192ae959300d3b43b76b28cb929b  apps/desktop-ui/src/app/App.tsx
+5569f7ddc53db938402cf6323b223d5095e1fb2bae94d306aa614ef7acd79295  apps/desktop-ui/test/workflow-followup.test.ts
+e11c636a9f52954c8c2db2572ef77f95d6bbc197362f400a64507aed24bf93d2  apps/desktop-ui/test/workflow-retry-window.ts
+809f79ae7bed9ccf228fb30735f03dae24412cffc08401824762a7e10bfad1e9  apps/desktop-ui/src/app/use-window-drafts.ts
+5be6ef33cc605eb0e7dda610c841ddebbc6d5ea210f26c426efcabdd2828540d  apps/desktop-ui/src/features/workbench/workflow-evidence.ts
+f36cf384704ecd75da1cb789fc3d40bcd4a600691da42fa93905628f05a760e1  scripts/diagram-window.js

@@ -1,0 +1,19 @@
+2026-12-23 | Corax 0.9.0 development | macOS arm64 Darwin 27 | Node v24.14.1 | v1, SQLite v3
+Base a505f55b9eb64ecc4c50b447eab878bd9af22c4d plus prior and current working tree edits. Not a frozen release.
+02-C/D | Explicit main-agent handoff, model and skill boundaries
+node --import tsx --test apps/desktop-ui/test/handoff-decision.test.ts apps/runner/test/{provider-handoff,extensions}.test.ts: 8/8 (earlier subset 5/5). Local WebSocket, temporary workspace, in-memory credential fixture, fake HTTP and FakeCodex. Real built-in local stdio checklist. No real external API or personal credentials.
+API rejects incompatible native model selection and local skill; no remote prompt. Approved history excludes project rules. Returning to Codex requires confirmed delta. With disabled skill zero additional native calls. With it enabled, captured native request contains the confirmed public delta and checklist, excludes previous native constraint and project-private marker. One fake API call and two Codex turns on one thread. Desktop decision tests: stale success/refusal, disconnect, unmount, supersession, cancel, incorrect session and target, one valid confirmation. State tests, not a live multi-runtime window. Real offline API draft recovery, dedicated-account native tools and second runtime still outstanding.
+npm run quality:check passed: 298/298, 0 skipped, lint and formatting, both TypeScript checks, Vite 114 modules, sensitive scan 403 files clean, audit 0 vulnerabilities. Focused tests overlap this total. npm run rust:check, cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke, git diff --check passed. npm run codex:smoke -- --workspace .: passed (separate temporary-thread check; no native history import).
+npm run tauri:build: 129.61 MiB macOS development bundle; codesign --verify --deep --strict src-tauri/target/release/bundle/macos/Corax.app passed (arm64, ad hoc). Checked 12 regular files for the three F1/F3 request markers, synthetic instance identifier, history script names and observation-runner entry; none found. Not Windows or distribution signing.
+Selected SHA-256:
+ea9265576cb9fc76929935311098234e2cc70a3d9a2dd5095f395dea063ffc4e  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+565d7208b52fcc7e50a468c434c689333d0f067bff52d2193b9a1c25a3f36a4d  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+fd98c941b0bed88dea5c9a71d429ac7f7e64ae1ae3b81fadce8c5f9219193d84  apps/desktop-ui/src/app/use-conversation.ts
+6211a25ef47359a5c143b3fab9d147f61ea09148491bf82511ef1d770fa90d6b  docs/decisions/0025-workbench-boundaries.md
+51f29d889087f965b0e1f9daebf9897c704cb0e2eb9bc77423f181a107496aad  apps/runner/src/server/turn-admission.ts
+f590ace50fd36ce53f42ab6c844cf5fe9ed2cd85873841ca1bdc7395c667f2b2  apps/runner/src/server/handoff.ts
+a43fdabdddaf0951bbfe058ee229b659d2a8dc1bf1572453455483f02b546539  apps/runner/test/provider-handoff.test.ts
+f25890e0a6af507ed6d294a74de4c70a6c90729a679441d737e863be9d13af70  apps/desktop-ui/src/runner/client.ts
+c699d4112ffbe4e20163bfd7c1072e913df8bdb189852123bf003db8dca62536  apps/desktop-ui/src/features/workbench/MainAgent.tsx
+4dee6beb4017293226fe5731dcf6c50c7a4a3e0b4df704bb51649e811dfd5304  apps/desktop-ui/src/features/workbench/handoff-decision.ts
+c0d66365bd987dcbc4d4ba50f534b1566fd59b6ea3cc1019adea50df0b5a5708  apps/desktop-ui/test/handoff-decision.test.ts

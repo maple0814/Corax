@@ -1,0 +1,61 @@
+2026-12-23 UTC | CP10-2 02-A/C/D，01-B/C、03-B/C、08-A/B 关联开发验证
+macOS 27.0.1 arm64，Node 24.14.1，Codex CLI 0.177.4，基线 a505f55b9eb64ecc4c50b447eab878bd9af22c4d 加当前工作树。开发版 0.9.0，协议 v1，SQLite v3。末尾摘要对应本次最新源码与开发包，先前证据对应各自构建。
+
+1. 版本和只读范围
+本机 codex app-server generate-json-schema --experimental：turn/start 的 collaborationMode 支持 plan / default，settings.model 必填，developer_instructions=null 选择原生内建指令，模式优先于普通 model / effort。仅在已登记的空临时目录生成协议，核验后清理完成。原生创建与恢复仍要求 sandbox=read-only 和 approvalPolicy=on-request；未放开审批接受或改动历史开关。
+第一次真实临时线程尝试未声明实验协议，turn/start 被拒绝（-32600），未收到成功启动回执，已清理。另建独立探针声明 experimentalApi 后，原生 Plan 返回 userMessage、reasoning 类型标记和 plan 项，原线程下一轮收到普通 agentMessage，均为 completed。未读私有推理内容；无自动重发。后续增加版本与列表的交集判定：macOS / 0.177.4 才查询 collaborationMode/list，最多等 1500 ms，只认 plan 和 default 各一次。单独空工作区握手观测 plan=true，history=false，事件 0、文件 0，清理完成。
+
+2. node --import tsx scripts/codex-native-plan-smoke.ts
+独立受管空项目，真实临时 Codex sunhub/gpt-6.3-astra、Runner、WebSocket、SQLite。固定无工具的手工排序问题，原生输入不含 /plan 前缀，保留对话中的原始命令。首轮 plan、次轮 default 由两条 thread/settings/updated 核对，每轮一次启动、一个终态，只有首轮有结构化计划，流式结果中恰好包含该计划一次；次轮给出正确顺序。两次重复提交均只取回执。没有 Corax 修订、运行、审批、命令或文件事件。真实通知只允许公开消息、计划和推理类型标识；不记录原文或编号。
+加入运行时列表核验前：1 组 1 线程 2 轮，计划项 1，公开分段 23 / 1，70 条事件；加入核验后：1 组 1 线程 2 轮，计划项 1，公开分段 24 / 3，69 条事件。两次分别全量比较回放通过，工作区文件 0，cleanup verified。本项无个人原生历史读取、持久化或跨客户端验证。
+
+3. 窗口与恢复（模拟适配器）
+npm run desktop:smoke -- --continuity：真实 macOS Tauri 调试窗口和 Runner，合成固定输入，原生端校验 Plan 与 Default 的实际参数。输入 /review 和 /compact 时有不支持提示，编排和发送禁用；空 /plan 不建组，可退出。点 Plan 后第一轮只有 plan 增量，故意丢一段后补齐，后台结束、无效游标和重连后无重复，保留原命令，未出现编排卡。第二轮 Default 中断，等待确认，第三轮跟进不再重复切模式。1 组 3 轮，3 个终态。新增列表核验前后分别通过，首次尚未检查 /review 和 /compact。
+npm run desktop:smoke -- --history：模拟历史导入，已核实恢复模型 fixture-resumed，与目录默认模型不同。恢复后在原线程进入 Plan，保持 medium，旧轮通知未认领本轮；切换文本 API 隐藏入口，取消、离线和显式重试后回到 Codex，确认为 Default、相同模型和推理强度，只传成功增量。后续 Corax 编排和拒绝后主动交回正常，无新组。两种窗口各次 exit=0、gone=true、portsClosed=true、removed=true。窗口阶段名 restart 不代表真实 CLI 重启。
+
+4. 定向与质量检查
+node --import tsx --test apps/runner/test/{app-server,resume-binding,native-command-routing,thread-ownership,thread-model}.test.ts：52/52。含真实 SQLite 冷重开、末轮事件身份限定、模式丢失不发送、错误及重复能力查询、拒绝与去重、自动策略下嵌套指令不触发编排、活跃时旧批准不能启动、错误线程与迟到分段、跨片段脱敏、重复终项、无增量兜底、不同组及独立候选不继承，复位被拒后同线程主执行仍须复位。适配器为模拟。
+npm run quality:check：首版临时线程 360/360。加入启动查询后 363/364：原 supervised crash 夹具不回答模式查询，Runner 完成握手前退出，未写 ready，测试解析空串失败。补充固定列表回执，保留并分别核对启动中退出和启动后退出；node --import tsx --test apps/runner/test/runner-process.test.ts 3/3。全量复验 364/364，零跳过，ESLint、格式、两端类型、前端构建、敏感扫描（归档前 436 文件）和依赖审计（0 漏洞）通过。npm run rust:check 和 git diff --check 通过。
+
+5. 普通回归与打包
+npm run codex:smoke -- --workspace .：两版均按两轮验证，首次 delta 6/6，最终 7/7，流式文本核对通过，stderr 为空。npm run tauri:build：首次临时线程版 129.62 MiB；最终 arm64 129.63 MiB，codesign --verify --deep --strict src-tauri/target/release/bundle/macos/Corax.app 通过，Signature=adhoc。最终 12 个常规文件未检出 36 个测试标记：CP10-7/version-window.txt 中的 28 个，另加 CORAX_RECOVER_F1、CORAX_STOP_F1、three printed cards、native Plan probe failed、bare_plan、plan_restore、unsupported_sent、select_plan。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime：两次构建分别通过 5 轮，sunhub/gpt-6.3-astra 规划，sunhub/gpt-6.2-astra 候选，批准后 Runner 在隔离项目创建 greeting.txt，随后本地 sha256。报告、扩展、记忆复用、计划审阅、执行、校验、备份、隔离还原、回放、验收意见、工作区隔离、崩溃恢复、未知资产保留和退出断言通过。包内用例不测试原生 Plan、原生写入或外部持久历史。
+
+范围：原生模式仅 macOS 经核实版本；无原生交互问答工具、Review、Compact、权限提升或写入。真实 F1 持久化、CLI 重启、官方客户端、真实第二工具运行时、F2 完整改码与 Diff、独立 Reporter、三实例实机计时、Windows、正式签名与安装升级回退卸载尚未齐备。此证据不代表 02-A、02-B 或正式发行通过。
+SHA-256:
+70852ac014117a55025346b1589e650969b1b1510fec5dfe271ff6138d275d46  docs/decisions/0025-workbench-boundaries.md
+05ed9138671873fbc6aa1f7f3487174627a8e1f3d83a3cc4b40a186dcd032cea  packages/protocol/src/agent-routing.ts
+29493f6dd0422c8ba54f5a133868bac8896712b4d8b1d8943cd220d7cf5594c6  packages/protocol/src/index.ts
+0c97da4893ec5ced0e54ab9a22e0c3cb997ab5ea753d68836f7ecb34fa948305  apps/runner/src/codex/app-server.ts
+0b92bc14f35ef177713b1970ec15262819023f47cd6c8b1b1bfde6db48c57af8  apps/runner/src/codex/native-history.ts
+f46b4ff6f217ed5884fb8acbfb84b7213e0cf2d29dd15448a4f2bff8cc4d30f1  apps/runner/src/codex/native-mode.ts
+463058f09acd354de4fe734148b0cc4e4e196845c76c42fa7efb729222e4316f  apps/runner/src/codex/thread-ownership.ts
+862449051684c32eecd90e6cf559cf12926124d4882141afa42d38d90598d2d5  apps/runner/src/codex/profile.ts
+8760f6e5439d52670a94f7186ff024737dacfe5a65788ede1f35870484a90abc  apps/runner/src/server/turn-admission.ts
+c305b6f72803b35b987b5f8a06eb19db58e0d994c949256a135067c234cd33c2  apps/runner/src/server/resume-binding.ts
+472927835b44378b074c0ce08cd523e92de247867ab329410cf0d17b4d434f0a  apps/runner/src/server/turn-start.ts
+f804eac1a47268f36fb64b606e761d1de7da4c0074bd7a7d09062c19412fee80  apps/runner/src/server/turn-service.ts
+7c56fe7e801d3fb8d61a2dd4f32e5e3b934f64c8b6b1e1846de21708589143d8  apps/runner/src/server/session-service.ts
+fff04f0b48cec659d45564d185675cdee08bd5b14b77802d407ad6ecf78f2e79  apps/runner/src/server/native-plan-output.ts
+a14316fb347042e19f27ee82d6cfa94f836f488c850a1246b1c85bbb02fe828a  apps/runner/src/persistence/agent-bindings.ts
+95c70387b5040df5b199356364d7be125ece400d99bb96444deebd96a570d42a  apps/runner/src/persistence/store-port.ts
+8d78eb195f47a00dc765dc5a34a258b6200ef496f8aacc9b2c4780f49fe0b33c  apps/runner/src/orchestration/session-port.ts
+4bb45eef8d540051064fa4fb69dc61d511c06ce99fcde61ffa6a9156829016d1  apps/runner/test/native-command-routing.test.ts
+4b44d6080209b27cbaddd574442e1079a5fa4aa103d8ec13b34ffd091d429633  apps/runner/test/app-server.test.ts
+021958d0d2520532ab07fc63302f603dc83b9c3cbba1a3efd0a0bf13f3c75758  apps/runner/test/thread-ownership.test.ts
+328291bd1191e59c7abc524b4e6fe60dcff795d7682c7e04722cc19385596426  apps/runner/test/resume-binding.test.ts
+35dd18fe29c1d351058730a64e49f7ef99263d0339968ff946147a4c55e4e4ba  apps/runner/test/runner-process.test.ts
+abb30b2de3546a42eb68578954acf7b9bee9262ae3dca8b12bae91e3b1d3da96  apps/runner/test/fixtures/codex-stdio.mjs
+dd6fcdd6eba943073f2a3f9bd9eb70b7f03646a1e150e3e24ffe5f0ff48c874f  apps/desktop-ui/src/app/App.tsx
+cd86ae9153fdcb5cc2a91dec0213fc08336f786db36c753edd4896a5018be115  apps/desktop-ui/src/app/use-conversation.ts
+8e613ea3d5e24bc138e4b184e4704066a2f4177c5131506ddfdf8466c470164b  apps/desktop-ui/src/components/ConversationView.tsx
+68a927294498c56b534d9028b48603441aec8468904b759523b799dc4053b422  apps/desktop-ui/src/styles/composer.css
+29546db3fceb304901d0159f3e03b09fa2364138e5e3737f3338b267bdbf8931  apps/desktop-ui/src/i18n/index.ts
+6c785137d58ec5b05d8abbc946bc2bdb6d2e69d09a2184546792a0f503c4fc36  scripts/codex-native-plan-smoke.ts
+081dd616018b967c6e21101471e9dd8ac010972a939055fad524635a4e4029a2  scripts/fixtures/delegation-runner.ts
+9ecb54d0fcaf5ac9000bd3bc9d90ef6f55c2b8939d29e02fa9d9ecf0fb5d6534  scripts/continuity-window.js
+6c6e1a8b57d60566e8f3e784c38c094987568a446a4c3db2dc8f674489450630  scripts/native-history-window.js
+353ece2b5cacbc35d615ddbc6377abc873ffd345deaf5675d737523f1cb24ce2  scripts/fixtures/observation-adapter.mjs
+afe7ad27d9be2ad0bc64a5f3b3c96e781040b15a14129c0746da3ccf115eb42f  scripts/fixtures/native-history-adapter.mjs
+27ec76c477022b5cde042ca6f781ae6af793ddb400bbe053a84d6aac816ec9dd  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+1f2fe44776c57a7d554f2142327974976d56dbcc7d564637fc780152f94dd684  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

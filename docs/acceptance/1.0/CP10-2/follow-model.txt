@@ -1,0 +1,28 @@
+2026-12-26 · 0051 · 01-F、02-C、08-B · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树
+原问题：撤销手选固定投向 Codex，未使用既有组的 API 连接。此前原生快照下架也会误隐藏恢复 API 的入口。另一个问题是旧组在后台启动时未刷新首页，直到回复结束才更新位置。
+定向 node --import tsx --test apps/desktop-ui/test/{composer-agent,composer-models,handoff-decision,history-summary,monitor-selection,restore-selection,session-labels,session-stream,terminal-model-selection,window-selection}.test.ts：43/43。覆盖原连接删除、默认连接同名时不能替代、目录未核实时不恢复。npm run typecheck:desktop-ui 通过。
+npm run desktop:smoke -- --local-history，隔离 Tauri 调试窗口、合成客户端与原生替身。初测 exit 1 timeout_default_model_chosen_default_model_chosen，项目默认回填后再次点选同一项的检查超时；将换模型与重复点选分开检查，local2、local3 均 exit 0。另在 --history 诊断到模型匹配、菜单关闭但节点仍挂载，见 CP10-8/covered-window.txt。菜单关闭改为直接撤下选项后，final-local-history 和扩展后的 local-extended 均 exit 0；重复点选要求 aria-expanded=false 且菜单节点已消失。最后一次为 dev-window-probe-dbeeb027-92f0-4abf-bf7d-4e98aeaedced，退出 0、gone/portsClosed/removed=true，历史保留。
+扩展入口调用 verifyFollowModel、verifyLocalModelRecovery、verifyDraftBinding（含 verifyMainDefault、verifyHandoffOptions）、verifyLocalCompact、verifyLocalClose、verifyApprovalCards，随后中英两组 320/768/1440 验证列表与 API 回执。不是所有夹具逐宽重复。
+已验证：展开第六条本地组，已绑定 Alpha · same，默认 Beta · same，历史原生快照已下架；手选 Beta 或原生后点击恢复，仍为 Alpha，草稿不变，期间零交接、零发送。一次确认后仅一条 turn.send，原组 / 主模型完整连接身份 / historySource=corax / 预览摘要指纹一致，无原生档位。重放零额外列表请求；实时 starting、running、interrupt_requested 各刷新五条首页一次，旧组置顶，原编号不变，已加载六条无重漏，消息增量不刷新。草稿默认锁定、失效的旧交接确认零派发和单独 /compact 回归通过。
+以上为开发证据，真实 A → B → A 见 CP10-1/local-model-roundtrip.txt；两种 Codex 请求模型不构成第二真实 Harness，按 0026 blocked。Windows、真实跨服务与完整 F1 仍待验。
+SHA-256（本机临时日志及仓库相对路径，脚本哈希对应格式化后文件）：
+e89d337f1ed04805a54a69d86243b9e427426f3aadb7547b8bd384775fffb485  /tmp/corax-0051-focused.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0051-types.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0051-types2.log
+9a8bfe413910d3ddecf92c04bd02fc0b358d4b8852fb72f83a84f93308e9533a  /tmp/corax-0051-local.log
+50f7612c85bea7194cd6acedf36e5f561b5ce4f4fc40c5fb6e7bdf700808462a  /tmp/corax-0051-local2.log
+80c3029ce452b781dd9e91c6acd0f719e09cab06a7125bf6cc5b05b5406b4417  /tmp/corax-0051-local3.log
+58de2c5b38c6d25cb4ed7ed2929c2e9f18b8fece0d9101513d3cbc0437b814ae  /tmp/corax-0052-final-local-history.log
+83d68d4542ba1af3d018f484a58187570030d29acba41189320c73c9dc2390b2  /tmp/corax-0052-local-extended.log
+a2c4d413ff29ad34cfb831382ed5f538bd6f61e2d7064952f5a9505329b6cb5c  docs/decisions/0051-follow-conversation-model.md
+4330fbe70a9d9e7f103846a9e6613a13bc616b909b6fcd8e8df818624a089e07  scripts/local-history-window.js
+42efa24322b8b06b56bf452afe4937a0773bbf869a1787244eb28f97eeec42c3  apps/desktop-ui/src/features/workbench/composer-models.ts
+00110b2ab1bc7d59b94329a77830d3041d64e69d38352fbf28e12a2aedf346b0  apps/desktop-ui/src/features/workbench/use-main-agent.ts
+f5f178ffdb711fceb8bae08e21f8231ff1af08df18641dfefaca833071931ba0  apps/desktop-ui/src/app/use-conversation.ts
+c77249928cbeb859e072f90d2d46f72537efd2220a4bb6c4790467ffc389016e  apps/desktop-ui/src/components/ConversationView.tsx
+2661b553f2da05679c537d78ecd214e6a1afbcee71581eccaadc147cd99fdf49  apps/desktop-ui/src/components/ComposerModel.tsx
+9a59e5deb5209117e3ba6e8105feab036c62eeeefc4e6ce16a6b8101b657726e  apps/desktop-ui/test/composer-models.test.ts
+a34c55a31ff62da6275bbe2aedbe9b863de51644151069e2207ca2a2c7ca0dbf  apps/desktop-ui/test/follow-model-window.ts
+efc6039b00415f19a7d0df16814ac0be4ad083b1df00f60d0dff84b221829ad5  apps/desktop-ui/test/main-default-window.ts
+ce68974c3e5bfd1d36e4a6e9ffb3b3719fe03f4c11a12cf281943e7eacb49b8f  apps/desktop-ui/test/handoff-options-window.ts
+218055c7c73c7683e8bb1e907c22c5dcf1a9c0fcdcfab13d55e5ab12500e54d2  apps/desktop-ui/test/local-model-recovery-window.ts

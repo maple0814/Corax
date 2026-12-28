@@ -1,0 +1,15 @@
+2026-12-25 · 08-A/B/D · 单次只读交接开发包，未发行
+macOS 27.0.1 arm64，Node 24.14.1，Corax 0.9.0，a505f55 + 工作树，协议 v1，SQLite v3。输出摘要按 stdout 后接 stderr 计算 SHA-256，未保存原始日志。
+e561c6cadb0b9159346560dee2fbc33cf571abec9298889460f290956637c813  docs/acceptance/1.0/CP10-2/handoff-tool.txt
+npm run quality:check → exit 0；769/769，fail/cancelled/skipped/todo 均 0。lint、格式、两端类型、Vite、敏感扫描 884 文件、依赖审计均通过，0 漏洞。主 JS 585.14 kB，仍有大于 500 kB 的构建提示。输出 2c4d3234b53f3b09d741508615f96085ec20ccd4397f4158193b012c15165ed4
+npm run rust:check → exit 0，离线 cargo check，输出 791913d88fb8e3f21c0054ae45514de47011f2004a0ef148345842b2af24e9b9
+npm run tauri:build → exit 0，arm64 129.74 MiB，输出 94f12c4011c6cb7ecd6e869a384a2a99bed8b1a2f324ceebad0ea44c2427eb39
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Corax.app → exit 0，输出 f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca
+codesign -dv --verbose=4 src-tauri/target/release/bundle/macos/Corax.app → exit 0，Signature=adhoc，TeamIdentifier=not set，输出 74823ec098081fc9dda87ca720f4fda4df64249b6c225d5c255361c3330767e8
+npm run desktop:runtime -- --lifecycle → exit 0，launches=4 projects=2 policyRestored=true crashReclaimed=true unknownRetained=2 turns=0 shutdown=true，输出 2408a9e4539bd98ca72958015f7ecc93302c93c71477f238ae81116a4d930baf
+npm run desktop:smoke -- --history → exit 0，见上方 02-C/D 记录，调试窗口采用替身。未执行本包业务轮。此前真实 Codex 首轮 httpConnectionFailed（discovery-pages-smoke.txt）未重发，02-C 专用账户与真实工具接收端、受审新建九格、可见前台指标、F2 贯穿人工核图、Windows 及同一候选签名公证和安装升级回退卸载仍待验。08-A 未通过。
+产物 SHA-256：
+ea59078398b431e715f21b709b39563f165a03869a45e10ff8d79bf1210eacab  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+307be261b22859fdcff37f81764cdbcac7b99a28cef6c6a0cd0aed821fde9c43  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+294a6f2c5cb7de3b67421fd0124a54488fa8c2f65bc9552b06dadc04ec1ba5e7  apps/desktop-ui/dist/assets/index-Ch2K2HPE.js
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css

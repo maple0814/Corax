@@ -1,0 +1,7 @@
+2026-12-23 macOS arm64, Node 24.14.1, a505f55 + working tree, 0.9.0 development / protocol 1 / SQLite 3
+node --import tsx --test apps/runner/test/dispatch-recovery.test.ts apps/runner/test/orchestration-policy.test.ts apps/runner/test/execution.test.ts apps/runner/test/plan-flow.test.ts apps/runner/test/providers.test.ts apps/runner/test/session-continuity.test.ts
+33 pass; 0 fail. Fake Codex 0.177.4 + HTTP fixtures; temporary workspace. Scheduler 32x8, peak 3. Case/unicode conflict serialized.
+After extracting request admission:
+node --import tsx --test apps/runner/test/orchestration-policy.test.ts apps/runner/test/dispatch-recovery.test.ts apps/runner/test/providers.test.ts apps/runner/test/provider-handoff.test.ts apps/runner/test/server.lifecycle.test.ts
+53 pass; 0 fail. Nine modes, ordinary chat then approved creation. Rejected premature start. Default change did not change author. Local analysis uses policy_auto. Stop/retry isolated, obsolete attempt rejected.
+npm run typecheck: exit 0 after fixing missing run labels, TS2550 test deferred and TS2322 optional policy predicate.

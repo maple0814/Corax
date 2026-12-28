@@ -92,6 +92,31 @@ test("long streamed answers retain the question and preserve turn and item bound
   assert.equal(history.truncated, false);
 });
 
+test("public commentary remains visible as progress but is excluded from recent answer history", (t) => {
+  const { user, append, read } = historyFixture(t);
+  user("Explain the project flow");
+  append("turn.started", {}, "turn-progress");
+  append(
+    "message.delta",
+    { delta: "Looking through the entry point.", publicProgress: true },
+    "turn-progress",
+    "commentary",
+  );
+  const finalSeq = append(
+    "message.delta",
+    { delta: "The runner starts from main.", publicProgress: false },
+    "turn-progress",
+    "answer",
+  );
+  append("turn.completed", {}, "turn-progress");
+  const history = read();
+  assert.deepEqual(history.rounds[0]?.answers, [
+    "The runner starts from main.",
+  ]);
+  assert.equal(history.throughSeq, finalSeq);
+  assert.doesNotMatch(history.text, /Looking through the entry point/);
+});
+
 test("redaction cannot consume role labels or displace the latest question", (t) => {
   const { user, append, read } = historyFixture(t);
   user("a".repeat(12266) + " token=x");

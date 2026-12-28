@@ -1,0 +1,22 @@
+2026-12-24 · 05-B/C、06-B/C · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 开发工作树 / v1 / SQLite v3
+node --import tsx --test apps/desktop-ui/test/{agent-projection,agent-monitor,workflow-retry}.test.ts apps/runner/test/{workflow-projection,dispatch-recovery,workflow-history}.test.ts   40/40 无跳过
+定向 lint 通过；首次类型检查窗口夹具未声明关闭面板的 undefined，修正后 npm run typecheck:desktop-ui 通过。另补取消中绑定、输入已登记但调用未绑定、产物证据指错事件等反例。旧版无输入字段的记录保留原语义。
+npm run desktop:smoke -- --diagram   两次通过，末次 exit=0 gone/portsClosed/removed=true
+真实调试 WebView、模拟原生端，受管 F2 三版核对；另挂载生产抽屉和 reducer，合成 12 条事实。步骤 A 首次 #2,3,6,7 重试，B 同模型交错，A 再次 #8 待绑定、#9 绑定、#11 成功。从实时工作流与终态图分别点 #7、#11，定位不同实例，隐藏项临时可见。移除实例、错重试索引不跳至同模型兄弟，查看期间零额外派发。未验证真实双工具、实际 F2 改码或 Windows。
+
+8ea7274708e8965752b7c4e0b9a1bb9de9d167c6b367ba2690922c6ce3dd024f  packages/protocol/src/workflow-attempts.ts
+f323662b14c3db90f072f61b9af1e039278915d9c6a2cbfdea85296e1ed0ced1  apps/desktop-ui/src/features/workbench/workflow-attempts.ts
+b2f3cab6e31583e358471a2eaff5c62301934b456b8fbcb149c2c49ab29475c5  apps/desktop-ui/src/features/workbench/workflow-projection.ts
+24cd8930f2bd403218ef894a1e4140c4f2322e7dba488aac0a68d941d3b83f30  apps/desktop-ui/src/features/workbench/AttemptEvidence.tsx
+b2f642b6dd1fb2107626cb71f0e40fbb0158f0342f8e7c93eef9f531e034963e  apps/desktop-ui/src/features/workbench/WorkflowPanel.tsx
+efa42a59599d4dd544c5f0aad0794a2c54c570845b0808acda942c3b315a3979  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+4a5cdb529752b8aedfde1e79e642c81f386f6e3c2da023acc131746ba5a66537  apps/desktop-ui/src/features/workbench/agent-projection.ts
+5169a3c4f32b83b717ed18ab00cf776887b089127003377a0a5e3e0607774799  apps/desktop-ui/src/features/workbench/strings.ts
+f0711c55ad4909735591aed8c2e678b98c3c90b70463e4be9102cbdcbfdd395a  apps/desktop-ui/src/features/workbench/workbench.css
+319ceee8de581c639bfb313552d96b8b29bee10813af339d7c0392d2fe58de3a  apps/desktop-ui/src/features/plan/Workflow.tsx
+ef5a9342723c2933c08b6e06cc156690640aec82121d1a82d386ef1c51bc29af  apps/desktop-ui/src/features/plan/PlanReview.tsx
+399f90ec8f1ba90a1e871a3284e94909b45b87dffbd5d003a11c62fd15bf9bb8  apps/desktop-ui/test/agent-projection.test.ts
+e93ae2ca1af0fbed8e8f9af87fad272f7153410c5e096113ef4aacb9b45c8ee2  apps/desktop-ui/test/workflow-retry-fixture.ts
+f864903218ccafdb08b96e93a2446149bcda9cffc5c146bedce632e30885913a  apps/desktop-ui/test/workflow-retry.test.ts
+0a9d07fc0b39489b9fc1f7743b885724c803cf7082a1d5133eb7b6881a28841f  apps/desktop-ui/test/workflow-retry-window.ts
+243895fae168a13cdbcf6fc5169aa64ee540cf3e584ac70232dcb8fd7b04fb6b  scripts/diagram-window.js

@@ -1,0 +1,19 @@
+2026-12-25 · 08-A/B/D · 从运行实例核对实现图，macOS arm64 开发包，未发行
+macOS 27.0.1 arm64 / Node 24.14.1 / npm 10.9.3 / a505f55 + 未提交工作树 / 协议 v1 / SQLite v3。命令输出 SHA-256 按 stdout 后接 stderr，未保存原始日志。
+质量检查：npm run quality:check → 退出 0，827/827，fail/cancelled/skipped/todo 全部 0。核对 instance-diagram.test.ts 五项均已执行，40 项定向与全仓重叠。lint、格式、类型、构建、敏感信息扫描（904 文件）、审计（0 漏洞）通过。主 JS 587.44 kB，仍有超过 500 kB 的构建提示。输出 273502d2c094a6b32df84c76f3ebe71626bb4c369b789747dba121e74e98e129
+npm run rust:check → 离线退出 0。输出 33d24fcc729781e7242d11743f9d6ec9354b2158920c1f6dd2dea769758a2d3f
+git diff --check → 退出 0，无输出。
+npm run tauri:build → 退出 0，Mach-O arm64，du -sk 132816 KiB。输出 13fb72edd90b9842bf5466a348a2b02da60a298c77841970fae82cf23301e356
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Corax.app → 退出 0。输出 f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca
+codesign -dv --verbose=4 src-tauri/target/release/bundle/macos/Corax.app → 退出 0，Signature=adhoc，TeamIdentifier=not set。输出 137e60ae4d71ac030447ca2e2dcbd7d1f05189d34047ecb4d1a14a977917a8a6
+npm run desktop:runtime -- --lifecycle → 退出 0，四次启动、两个项目，policyRestored=true crashReclaimed=true unknownRetained=2 turns=0 shutdown=true。输出 8b7283c2fd28a154d884c5e2bd7effeb792927037a48b794f2c834e446ea395c
+08-D：plutil 读取 CFBundleShortVersionString=0.9.0、CFBundleIdentifier=ai.corax.desktop。根、Runner、桌面、协议 package.json，Tauri 配置及 Cargo.toml 均为 0.9.0。操作说明已区分「在实现图中查看」和「返回实现图」，核对文件级静态定位与显式读取的区别。
+限制：实现图与续聊在独立的调试窗口验证；前台计时一次未通过首条确认、一次原生窗口失焦，未取得四组完整样本。隔离 Runner 使用 FakeCodex，包内仅验证无对话生命周期。此前源码真实临时双轮首轮 httpConnectionFailed 未重发，不将本次构建计作真实 Agent 验收。专用账户持久续接、官方客户端互通、原生写入与审批、第二真实工具服务、完整策略矩阵、完整 F2/F3 及人工核图、Windows、正式签名公证、双端安装升级回退卸载与 S0–S4 待验。08-A 未通过。
+证据、说明、锁文件及产物 SHA-256：
+e61dcb0c6a7a0580ec26475c5926914f9f1382b005dfb72cd4793dea6f1f6f22  docs/acceptance/1.0/CP10-5/instance-diagram.txt
+161a829b4e181ec953b8aae5b7edec897366fc52f3931ba950e69c472cffa751  docs/README.md
+0d6192ef9e94bb3d1df320460661f5f3ff1d9eabe0e88e57955d4ca14638cc1b  package-lock.json
+15f05e36f582800d3820a3feafaad9a8b2214cfa1f512a7a38f65de4e1314954  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+d9fd711e95e3a7fa43d7e34f39927981dfaa20d4110858db8c6caf2031fc84f5  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+e3be137cffb3f4c1a88af34e29f7a660a5194479957d8e9d07ad54f2ac533041  apps/desktop-ui/dist/assets/index-Dgdu8dAH.js
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css

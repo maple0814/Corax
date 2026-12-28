@@ -1,0 +1,25 @@
+2026-12-24 · macOS arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+00-A、01-B/D/E · 原组导入与重建。桌面客户端使用受控 WebSocket；隔离 Runner、真实 SQLite、模拟原生端与 macOS 调试窗口分项核对。
+
+修前 node --import tsx --test apps/desktop-ui/test/runner-wire.test.ts：6/7，定向导入指定 group，却接纳了 sessionId=other 的回执。修后 7/7。11 组错配注入覆盖错组、缺组、导入或预览混入线程、重建缺线程、误用新原生编号、混入轮次和归属不符的拒绝。清除选择后仍按发出时的原逻辑线程核对，连接关闭，无自动重发，计时器清零。项目导入可选择其他组，定向导入保留原组，明确拒绝与有效重建均保持连接。正常重建使用原逻辑线程，原生换代由已提交事件说明。
+
+node --import tsx --test apps/desktop-ui/test/{runner-wire,session-stream,restore-selection,window-selection,rebuild-replay}.test.ts apps/runner/test/{native-persistence,current-history,rebuild-recovery,import-recovery,recovery-matrix,workbench-wire,uncertain-import,native-preview,session-continuity,resume-binding,cold-processes}.test.ts packages/protocol/test/{native-preview,native-persistence,rebuild-pending,protocol-compat,envelope}.test.ts：89/89，3.294584416 秒。失败、取消、跳过、待办均 0。
+
+npm run desktop:smoke -- --history → exit 0。历史窗口验证导入、重启、交接、面板、来源和设置。内存客户端挂载真实重建组件：取消预览零创建；明确拒绝仍可手动确认；错组、错误或缺失线程、断线、刷新失败及未确认结果均撤下旧摘要与确认入口，保持原组只读。确认后关窗等待，同组迟到成功只刷新一次，切至 B 后迟到成功不刷新 A，不修改 B。窗口未向实际模型发送确认。
+npm run desktop:smoke -- --continuity → exit 0。两组 320/768/1440，停止、追问、重连和回看。两次窗口退出均 gone=true、portsClosed=true、removed=true。未访问个人聊天或外部持久数据，01-C/F 与真实外部增量仍待验。
+
+SHA-256：
+90d3dece5d83e7241cee5586a7b3840c61401294760b6f07cb35aa70c6318dc1  packages/protocol/src/result-target.ts
+ebe3ae6541c7504ef6dd357e475a5e76bc5923332b7b4fc831a6895ba7f885c1  apps/desktop-ui/src/runner/client.ts
+1f4ccd3c99f14ea96bdb770a4e901f81f411e440b7a91b9c50bfd4de50cac928  apps/desktop-ui/src/runner/session-stream.ts
+34fc7069ef23055d8a640bc1e0dbf196c23291257f1f8c9562e13ce49e06acfb  apps/desktop-ui/src/features/workbench/NativeHistory.tsx
+f71357a2916e18b83e0ad9708efe22687796955e4be2aaa1acbfb299b6e05ec8  apps/desktop-ui/src/app/use-conversation.ts
+041a820f08a76e08d1c5ed526632d4d8200e2dcf8cad53ad521eba6cdb22dbab  apps/desktop-ui/src/app/use-session-history.ts
+7500edd3889200f8663b1b35da15fdfcc0a7c023e71b68f1b56d5e88e5498fe7  apps/desktop-ui/src/app/restore-selection.ts
+ee22e4336bab4cd381639fcc7ef8d5a2753e4e1a2ba4009b7e85766c233c48ef  apps/desktop-ui/test/runner-wire.test.ts
+55b4d36c01efaf3cf32d347fc9fd540c52e5e9ead113f92d686386e4f0efe839  apps/desktop-ui/test/rebuild-boundary-window.ts
+cace4b9def357890cccd9ffcb135797c5ab07e2554e49167e628507c0766bdcb  apps/desktop-ui/test/connection-receipts-window.ts
+ef1884cd5f3d299290ff7cb875ae780f9ffd792fdbf79aac3f5d222fcd951dfa  scripts/native-history-window.js
+666f123e8f646243db0f454c84235665524c828b4f65cca7d3bb8c2fffafe964  scripts/continuity-window.js
+127bb824dd05fe833208f37486129c0ea9875974c4757b06627d3e640ee33a6c  apps/runner/src/server/continuity.ts
+e705545ff1d7a73a9d84c1f5c0fe1e2189d416564ff241e71ffa62dad655b179  apps/runner/src/server/native-import.ts

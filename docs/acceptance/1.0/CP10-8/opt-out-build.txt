@@ -1,0 +1,16 @@
+2026-12-26 · 0063 / 08-A～D · macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / a505f55 + 未冻结工作树，0.9.0 开发包
+
+本轮取消策略委派见 ../CP10-3/local-opt-out.txt。npm run quality:check exit 0，1025/1025，失败、取消、跳过、待定均为零。ESLint、Prettier、cargo fmt、两端 TypeScript、Vite、敏感扫描 1180 文件、npm audit 零漏洞。主块 910.32 kB / gzip 296.96 kB，保留超过 500 kB 提醒。npm run rust:check 离线通过。
+macOS npm run tauri:build exit 0，129.97 MiB。codesign --verify --deep --strict --verbose=2、codesign -dv --verbose=4、du -sk 均通过，ai.corax.desktop、arm64、Signature=adhoc、TeamIdentifier=not set、133044 KiB。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime -- --lifecycle exit 0，version=0.9.0、launches=4、projects=2、policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。
+
+ioreg 返回 CGSSessionScreenIsLocked=Yes。未重跑前台观测，前次 timeout_foreground_hidden1_focus0_input1_0 无有效样本；不计入 P95。本次未新增真实模型请求。未测试真实审批与已有文件、第二真实工具运行时、受审新建九格、活动任务崩溃、完整贯穿场景、辅助技术、Windows、正式签名公证与安装回退。非正式发行。
+
+SHA-256（构建时快照，后续构建会覆盖同路径产物）：
+0af8d641a0b5b76cd417ef82fc69c44d926f1f979ac3f26ee1fd926dee342a41  /tmp/corax-0068-quality.log
+79b65ceff3c4866f21bc0d6f9eeac2bc5bcc1895826a99c18065a3c355972ab4  /tmp/corax-0068-rust.log
+233acef800d14ca8b48161006d3126faa4525f6b7f31a22b06c377758ae59c64  /tmp/corax-0068-tauri.log
+339844331137d290fa8b012c71c4ef751a59dfbcbabc29a733f0b6022c1e8a32  /tmp/corax-0068-lifecycle.log
+7ac1fd7c9574aa91fda480104e973d6337bb317b505193623f22d44ca3bd8429  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+cad5a216366ae7ff8617f5324b9fb368e2b9ddfd4f0bbd755a94b2c2ef899488  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+e3b69b8a7896f3b2bbbfd180489e16bf2e0decc3a2f4cbc9e10805fc8d6b87a8  apps/desktop-ui/dist/assets/index-B2mqU7g0.js

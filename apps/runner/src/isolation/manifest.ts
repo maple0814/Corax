@@ -61,6 +61,18 @@ export function isValidInstanceId(value: string): boolean {
   return INSTANCE_ID_PATTERN.test(value);
 }
 
+/** Desktop release projectRoot is already ~/.corax. Dev project roots keep
+ * the historical <projectRoot>/.corax layout. */
+export function managedCoraxDir(
+  projectRoot: string,
+  mode: InstanceManifest["mode"] = "dev-isolated",
+): string {
+  const resolved = resolve(projectRoot);
+  return mode === "desktop" && basename(resolved) === ".corax"
+    ? resolved
+    : join(resolved, ".corax");
+}
+
 function atomicWriteJson(path: string, value: unknown): void {
   const tempPath = `${path}.${process.pid}.tmp`;
   const content = `${JSON.stringify(value, null, 2)}\n`;
@@ -106,8 +118,8 @@ export function createDevInstance(options: {
   const projectRoot = realpathSync(options.projectRoot);
   if (!statSync(projectRoot).isDirectory())
     throw new Error("project root must be a directory");
-  const coraxDir = join(projectRoot, ".corax");
   const desktop = options.mode === "desktop";
+  const coraxDir = managedCoraxDir(projectRoot, options.mode);
   const devDir = join(coraxDir, desktop ? "instances" : "dev");
   const instanceId = options.instanceId ?? newInstanceId();
   if (

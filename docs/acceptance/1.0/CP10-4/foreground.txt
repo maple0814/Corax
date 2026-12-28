@@ -1,0 +1,32 @@
+2026-12-23 macOS arm64 Darwin 27.0.0 / Node 24.14.1 / dev 0.9.0 / protocol v1 / SQLite v3
+Base a505f55b9eb64ecc4c50b447eab878bd9af22c4d + local changes, not a frozen candidate.
+CP10-4/5 F3 synthetic stdio only (synthetic/0.177.4, fixture); no native model call or native history.
+npm run desktop:smoke -- --observation (Tauri debug, desktop-smoke, 1440 x 920 configured)
+Interval 150ms per sample, one additional 150ms pause for each of 3 compactions; UI selects in rotation.
+Runner post-RPC decode -> focused WebView element hit test after two animation frames -> 8ms native poll -> parent receipt; Node hrtime, same machine, conservative upper bound.
+400 decoded, 400 visible, ordered; nearest rank milliseconds:
+series       n       p50         p95         max
+main       100    35.108334   40.769292   50.387917
+alpha      100    35.649167   41.674375   45.933333
+beta       100    34.752833   41.205709   42.127167
+status     100    34.807000   41.371625   42.960375
+Final input/window/total: 100/400/600, 200/800/1100, 300/1200/1600. Each stream cleared its meter at compaction.
+50 child starts + 50 completions; 53 ended instances, 1 conversation; unknown parent and chat claim added zero; hide and restore selected beta passed.
+Exit 0, process trees gone, ports 4173/4310 closed, probe instance removed. SQLite retained by existing user-data policy.
+Runner/UI targeted 10/10 + dispatch-recovery 4/4 (overlap with full suite). Simulated nested delegated observations persisted through SQLite/WS in stop, retry and unknown outcomes; stale compaction dropped.
+npm run quality:check passed 247/247, 0 skipped; Vite 111 modules; sensitive scan 371 files; audit 0.
+npm run rust:check and cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke passed. git diff --check passed.
+Not tested here: actual Codex subagents, native recording, independent runtime, live model timing, Windows, physical display scanout.
+Selected source SHA-256 (fixture and observation path):
+scripts/fixtures/observation-adapter.mjs baf3e62831d47d5646edaed98727269cc0e3413808e0ad073e4eb65df6af124d
+scripts/observation-runner.ts 27aa8cb588829896227115706756d1371df3a7bcea152a103d9117dd33230ea1
+scripts/observation-timings.ts b041a659dfd8efef98ad87a6c7db7849f417eeb1075908f94f4e85dd35e41993
+scripts/observation-window.js f1e86ebb217be6ba2bd988413fe725fb734f3eb880a256fa2657ee98551398b8
+scripts/desktop-smoke.ts da43aa8113fd1d475263dffa707dad72e533d34d96de6bca66e074858a5dcc20
+src-tauri/src/desktop_smoke.rs 0aa44047d36d27297bcd6d4afafb8068884303a1912217582b8ce24cb0730a6e
+src-tauri/src/main.rs 97904f66fe5e1e068115f774fcb6b60b350f6b7bb636ec7c40744d1ed7990551
+apps/runner/src/server/agent-observer.ts d8c9c7e78a99792221977558e79ded324e2d7f0b58099c376d53319539beb344
+apps/desktop-ui/src/features/workbench/agent-projection.ts 7c1380a66794f8ed1536724a2ea6f4a77af1997c13fcb44561632a77de2bfc19
+packages/protocol/src/observation.ts a9ffaf2e0976c21ab2472368f4fd15d5dba95e314b45d1199e12c080cbfb8ea5
+apps/runner/src/server/session-service.ts 406057f788a7fda49d495afb333e1535932460f94d579268804846ec59e28aab
+packages/protocol/src/index.ts 49d02d91b452c1dcc1e728973155f62b8bc1038402948101c7bc7bb1b05ffcc0

@@ -6,6 +6,7 @@ export class Memories {
   constructor(
     private readonly history: PersistenceStore | undefined,
     private readonly workspace: string,
+    private readonly settingsHistoryPath?: string,
   ) {}
   close() {
     this.db?.close();
@@ -13,7 +14,9 @@ export class Memories {
   }
   private open() {
     if (!this.history) throw new Error("memory_unavailable");
-    return (this.db ??= new MemoryStore(memoryPath(this.history.path)));
+    return (this.db ??= new MemoryStore(
+      memoryPath(this.settingsHistoryPath ?? this.history.path),
+    ));
   }
   private latest(sessionId?: string) {
     if (!this.history || !sessionId) return;
@@ -66,9 +69,10 @@ export class Memories {
       const entries = this.open().context(
         memoryOwners(this.workspace, model, proof?.runId),
       );
-      return entries.length ? { text: JSON.stringify(entries) } : undefined;
+      if (!entries.length) return;
+      return { records: entries };
     } catch {
-      return { text: "", state: "unavailable" as const };
+      return { text: "", state: "unavailable" } as const;
     }
   }
 }

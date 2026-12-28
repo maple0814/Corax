@@ -1,0 +1,16 @@
+2026-12-26 · 0035 补充 · macOS 27.0.1 arm64 / Tauri 调试 WebView / 合成原生端，a505f55 + 工作树。
+初测 commands_escape：工作台背景按钮可用 focus() 抢焦。改成按工作台登记打开的弹窗、最后一次清理恢复原先 inert。启动动画会消费第一次普通 Escape，测试先走正常跳过入口，设置里仅选可见按钮。第一次并行检查遇到 monitor_scope_disclosure，独立复验通过；仍将测试夹具切换语言改为同步提交再检查原断言。历史窗口后续完整通过。
+命令菜单的 menu_fill 初测超时，回填时背景仍处于 inert。命令写草稿、切原生 Plan、插入压缩命令前先提交关闭，续聊窗口复验通过。
+npm run desktop:smoke -- --history：通过，dev-window-probe-3cc4f439-9ce4-446d-a9e5-cd0f0dc3928c。命令、设置、显式原生导入和模型交接均检查背景抢焦与合成 composition / keyCode 229 / repeat Escape；命令和设置另验普通 Escape 关闭及回焦。StrictMode 两个弹窗同时打开、先关其中一个、全部关闭、重开后卸载、既有 inert 恢复通过。设置内下拉、历史及交接流程完成。该次窗口在 menu_fill 修正前，菜单写草稿由下方续聊窗口覆盖。
+npm run desktop:smoke -- --diagram：通过，dev-window-probe-7ad2340e-41fd-4b31-b5b7-6f3a40276585，放大图背景抢焦、键盘定位、缩放和关闭回焦。此后未改图表实现。
+npm run desktop:smoke -- --continuity：通过，dev-window-probe-6ea3e392-7c62-435b-ab93-c01feaa093f1，命令回填和焦点、停后续聊、重启、两组 320 / 768 / 1440px。上述三次通过的窗口均退出 0、进程退出、端口释放、实例目录清理，保留历史。合成按键不替代系统输入法、实机读屏、人工核图或 Windows。
+SHA-256（仓库相对路径）：
+1cb9fa348ba1398bf93b8be3dfa179275dd4c9f1cf9fa2c36500455d25c09518  apps/desktop-ui/src/components/ui/ModalBackground.tsx
+f15a5af872a276afad2454c19f4705ce82d992fb689c2ae6defbc0d1272c0836  apps/desktop-ui/src/components/ui/Modal.tsx
+e2974072292f82536c599a59a46843e5c4371088b7fa1a6c4d7ba285bfa8f8cb  apps/desktop-ui/src/components/SettingsPage.tsx
+eacbc3d1599483b47d8738ad14ca8b9d8affd62b0d97bc399259eedf4c8dad49  apps/desktop-ui/src/features/workbench/CoraxCommands.tsx
+b3fd0b1417ee3d6d7f1a0ff9b5ffbdf01e2a19d6180e7dde485c6fec037615f1  apps/desktop-ui/src/features/workbench/DiagramCanvas.tsx
+e4a1ca3973be1c8d7f92968bd47a50aab290031dfc17e169b3f54a5ae62ba971  apps/desktop-ui/src/main.tsx
+964f204d2a4fdc7ab961db631d266a512eb4ee1d792efd3ec60f7c7a2cbd7982  apps/desktop-ui/test/modal-focus-window.ts
+b24b31b5d1c5a02bd130fc60c10ddbabf3b68382df8be13e8133d51f3c755dc3  apps/desktop-ui/test/monitor-window.ts
+4b5fc660ae6d76a2f8d0c1cc667452276f0f3a0331bcc920b572b33792eb1a46  scripts/native-history-window.js

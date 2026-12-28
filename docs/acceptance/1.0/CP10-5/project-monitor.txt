@@ -1,0 +1,11 @@
+2026-12-26 · 0038、0047 / 01-C、02-C、04-B、05-C · macOS 27.0.1 arm64、Node 24.14.1、0.9.0 / a505f55 + 工作树
+
+npm run desktop:smoke -- --projects：exit 0。Tauri 调试窗口 87057，三代真实 Runner 87113、87135、87154，各有独立 stdio 原生替身。后续历史分页及工作流校验改动后再次执行，窗口 95587，Runner 95608、95632、95651，同样 exit 0。两批各为 A → B → A，5/2/2 业务 RPC，打开旧组只读 Corax 回放，回 A 手动选择新模型并追问才创建新载体；原生 thread/list、read、resume 尝试为零。
+
+生产侧栏按阶段显示 A 4 行、B 1 行、恢复 A 4 行、续聊 6 行。旧/新 reviewer 分别归属 old-task、new-task，选中读数为 17/100/80、63/100/180，父轮跳转至 project-a a-three、project-a-return a-four。旧根迟到开始、失败和假读数 99 不改变新轮。各阶段过滤终态后没有活动项或残留详情，显示未上报范围，不给只读子任务控制按钮。B 只显示自己的主轮。
+
+对照 WebSocket 实时、两次完整回放及退出后 SQLite 只读结果：A 一个组四轮、两个临时载体、29 事件，逐项核对 6 条 agent.observed；B 一个组一轮、一个载体、7 事件，子任务观测为零。均 gone/portsClosed/removed=true，各保留两项目和历史。这里是同一窗口正常切换 Runner，不是桌面崩溃恢复或真实多 Agent；其他重启证据不合并计算。前台 P95 另见 ../CP10-8/covered-window-recheck.txt。
+
+SHA-256：
+b1f063fe435ee2ef4840ee9f0e0166c7413b8f95b46f4d541da1aa33ede363cd  /tmp/corax-0061-projects.log
+e2046e0016ab0f082712ad67700577a6023e0f14a0bc328b39112a2cf623374d  /tmp/corax-0062-projects.log

@@ -1,0 +1,30 @@
+2026-12-24 · 03-B、04-A/B、05-A/B/C、06-B/C · 干预后在原主线程追问
+macOS 27.0.1 (26A434) arm64，Node 24.14.1，Codex 0.177.4，a505f55 加既有未提交改动，Corax 0.9.0，协议 v1，SQLite v3。开发子项；无发行结论。
+
+问题：旧版只写两条第一次尝试的请求与重试，以及整个步骤结果。用户或主 Agent 无法由摘录知道新尝试何时派发、是否绑定、最终结果属于哪一次。详情中停止和要求重试也只显示同一种停止中状态。
+1. node --import tsx --test apps/desktop-ui/test/workflow-followup.test.ts
+先 2/6；重试后成功、停止后取消、重试后中断和自动重试后失败均缺明细。修复后与 workflow-retry、workflow-evidence、workflow-comparison、run-ownership 及 Runner dispatch-recovery 共 30/30，零跳过。手动与自动重试、缺失后续派发、已派发未绑定、已绑定未完成、未尝试的兄弟步骤、受限正文和两种语言均检查。普通步骤仍为一行，不凭重试记录补写新尝试。已拒绝不可信的日志继续不允许生成草稿。
+2. npm run desktop:smoke -- --diagram 与 npm run desktop:smoke -- --history
+均通过，退出 0，gone、portsClosed、removed 均 true。macOS 调试窗口，合成工作流与固定原生替身；展开详情可核对请求重试 #6；两种语言的第二次尝试都有派发 #8、绑定 #9、成功 #11。核对只读、离线、预览切换、填入未发、已有草稿和跨组隔离。另验单次执行仍可由窗口主动发送普通追问并回看。窗口没有连接真实模型，不与下项拼成一次实机点击。
+3. node --import tsx scripts/codex-delegation-restore.ts --retry-followup
+第一次在 proposal 阶段退出 1，清理通过；当时无具体类别，原因未确定。增加仅输出固定失败类别的观察后，第二次完整通过。无动态工具、无持久原生历史。与 codex-analysis-tool.ts --followup 的独立实验分列，此结果不消除该实验失败。
+真实临时 Codex、Runner、WebSocket、SQLite。manual / adaptive / parallel 2 / manual report。逐字段审批核对，空工作区两步同模型，唯一重试额度属于第二步。两边同时活动，独立步骤收到一次原生中断，匹配 interrupted 后新线程接手。错运行号、重复重试和过期停止均拒绝。两步成功；一组、三线程、五个不同轮次、67 条事件、零工作区文件，三个正常完成的前置轮次及追问各一次有效用量。运行事实顺序：
+started dispatch dispatch bound bound stopping retry dispatch bound succeeded succeeded completed
+测试客户端在终图后调用实际桌面 reducer 和追问生成函数，逐行核对两步、编号与每次尝试。模拟用户只编辑首句并发送一次，要求返回步骤二第一次请求重试与第二次成功的两个证据号。转发前比对精确提示和目标，原生输入与答案、主线程、模型、轮次、消息和两段流一致。重复提交同消息只得原回执，未增加事件。工作流和 12 项运行事实未变化，无新提案、工具、审批或执行。第一步未受影响，无重试。WebSocket 与热回放一致；临时实例、进程和连接清理确认。原进程退出后核对备份回执和摘要，新空目标接管、恢复中断数 0。全部 67 条事件和终图一致，零新增。桌面再次核对实时与恢复的五行、尝试绑定、三个尝试定位、原预览、追问及回答。受管数据和备份按记录保留。
+
+不证明追加指令、主 Agent 自动收到反馈、真实前台时延、嵌套子任务、不同运行时、账户持久恢复、完整支付项目贯穿或双平台发行。
+SHA-256：
+7031e1f73fcc25e6f3357e9f83c08ad03c94fe3f4f20b20fcb8225669e28552f  apps/desktop-ui/src/features/workbench/workflow-followup.ts
+eb31e0efc02a4145669b9438acfa1c424a91307c166cf59bad14da16ce4aa4ba  apps/desktop-ui/src/features/workbench/workflow-attempts.ts
+d850148b94620dfbdb2cb275b5b7041221a0192eaf818a7ff54a0a2b59744987  apps/desktop-ui/src/features/workbench/AttemptEvidence.tsx
+0e259b5cd43225da875ef13dc1eb6504377c53d5285a73337bae1613719aa512  apps/desktop-ui/test/workflow-followup.test.ts
+966f893a0e6af644d3c9172fe37ebaa68eba6b1f01c2493f3b7a76a72a12772a  apps/desktop-ui/test/workflow-followup-probe.ts
+562f912b804621233056f4b79775ec4afed88613173942eee6e128ecf1cef80f  apps/desktop-ui/test/workflow-retry-window.ts
+3c65ffd3b9a28d97d892590d5d0e96687b935a91c1fcf280c1e7964c703a5e20  apps/desktop-ui/test/delegation-replay.ts
+081e4b20691b395f476980b273fc2dc3ef572eaa63a3d0201aebdfb60ecade3d  scripts/codex-delegation-restore.ts
+55f46af449948d020c95ee24f1d86ca7c4f54431abcdb82e9105522c6d5f58b6  scripts/codex-delegation-smoke.ts
+b6a7b7202a329610b6c945d802b04c3c4d170fe75a92965fd3155a64c4349a67  scripts/fixtures/delegation-intervention.ts
+b78b65cff6f24250fcf433f383c84aac2a934fe31244d127fd7440910176c00c  scripts/fixtures/delegation-observer.ts
+30bf81eb9a18e458a3d442febd2d40680631181297a8b8f4fa3482c873463738  scripts/fixtures/analysis-followup.ts
+65840bf8ca1be5ff450c6c2d8ea9b99fa2eeeed302b82cc9078aa3bbd8270db1  docs/decisions/0025-workbench-boundaries.md
+5f44675b7c35162d58035fa462b0777d54b8ce9f054db1de00b7a4dcf564bc30  docs/acceptance/1.0/CP10-5/delegation-restore.txt

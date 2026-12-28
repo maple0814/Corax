@@ -1,0 +1,44 @@
+2026-12-25 · 04-A、05-A · 编排续聊与 API 回执版本的前台合成流复验
+
+macOS 27.0.1 arm64，Node 24.14.1，npm 10.9.3，a505f55 加未提交工作树。版本仍 0.9.0，协议 v1，SQLite v3。产品源码与 CP10-8/workflow-api-build.txt 的最终 883 项及开发包相同，未改产品或测试源码。
+
+范围为既有 npm run desktop:smoke -- --observation 入口的真实 Tauri 调试窗口，使用固定原生替身及受管隔离项目。目标是同一运行中三实例用量各 100 条、状态变化 100 条，Runner 解码和前台确认都须完整、顺序一致，四组 P95 各不超过 1,000 ms。保留 document.hidden、document.hasFocus、节点连接、视口内中心点、elementFromPoint、逐条数值和顺序核对，以及每条确认前两次 requestAnimationFrame。没有放宽任何前台条件、超时、事件频率或样本数，不使用真实模型或工具服务。
+
+首次按原命令执行，外层退出 1。子进程 exit=0、gone=true、portsClosed=true、removed=true，但没有 CORAX_WINDOW 阶段或可核实的样本总数，外层报告 Corax desktop smoke incomplete。输出没有具体失败原因，不能归因为此前的隐藏、失焦或模型错误。运行期间仅用桌面工具读取应用清单，未打开、点击或激活任何应用。实例 dev-window-probe-28358b87-438e-421c-b8ec-25e769abcb7b 的历史按 user_data 保留。输出 /tmp/corax-workflow-api-observation.log，SHA-256 为 15a75b6897667fec494ed9950245ec013c537281364c303d8dbb526afbc74169。
+
+随后以同一 observation 入口进行一次诊断复测，仅在临时启动器中把 npm 子进程 stdout 和 stderr 另存文件，原采样器继续接收同一管道的数据。该次没有执行桌面工具或额外聚焦操作，沿用测试器原有的启动前单次 set_focus，没有循环抢焦点。额外日志开销包含在原计时路径内，没有减去开销。此做法不证明首次失败的原因，也不证明日志捕获能修复前台环境。
+
+诊断复测退出 0，observation passed。decoded=400、visible=400。四组各 100 项，按排序后第 95 项取 P95。
+
+组        P50 ms       P95 ms       max ms
+main      34.876875    41.911000    49.735000
+alpha     34.158625    40.947542    42.533833
+beta      34.114042    40.713667    43.831875
+status    33.741000    41.094458    62.824083
+
+原始子进程记录中，CORAX_DECODED 与 CORAX_VISIBLE 各自严格覆盖 0 至 399，无重复或缺口，解码时钟严格递增，首末解码相差 61,555.898 ms。包含 CORAX_WINDOW passed，无 CORAX_WINDOW_REASON 或 failed。采样后原有实例干预和上下文检查也已执行，由同一 passed 覆盖。没有将两次运行拼接或借用历史样本。
+
+清理结果为 exit=0、gone=true、portsClosed=true、removed=true。dev-window-probe-bc9c6f5c-9995-4027-bafd-a14a9c65ba49 的历史按 user_data 保留。诊断结果输出 /tmp/corax-workflow-api-observation-diagnostic.log，SHA-256 为 760ac4b7b5b961920312a939c6927730cc0396b3c06bd9d2ce067df9b839817d。原始子进程输出 /tmp/corax-workflow-api-observation-child.log，SHA-256 为 f770df308152feeafe4279334f1c951725391472a2dd1459eddb461d1d59159f。
+
+诊断启动命令如下，日志路径应选择尚不存在的文件。此启动器没有修改仓库源码、变更产品构建或设置 HOME/CODEX_HOME。
+
+node --import tsx --input-type=module - --observation > /tmp/corax-workflow-api-observation-diagnostic.log 2>&1 <<'JS'
+import childProcess from 'node:child_process'
+import { syncBuiltinESMExports } from 'node:module'
+import { createWriteStream } from 'node:fs'
+const capture = createWriteStream('/tmp/corax-workflow-api-observation-child.log', { flags: 'wx', mode: 0o600 })
+const originalSpawn = childProcess.spawn
+childProcess.spawn = function (...args) {
+  const child = originalSpawn.apply(this, args)
+  if (args[0] === 'npm' && Array.isArray(args[1]) && args[1].includes('tauri:dev')) {
+    child.stdout?.on('data', chunk => capture.write(chunk))
+    child.stderr?.on('data', chunk => capture.write(chunk))
+    child.once('close', () => capture.end())
+  }
+  return child
+}
+syncBuiltinESMExports()
+await import('./scripts/desktop-smoke.ts')
+JS
+
+结论仅为当前产品源码在真实 macOS 前台调试窗口的合成流延迟通过。没有验证真实三模型调用、不同运行时、包内前台计时、完整 F3、Windows 或正式发行。04-A 和 05-A 的真实多运行时与完整场景仍待验，08-A 未通过。此前首条未确认、失焦和隐藏的失败记录保留。

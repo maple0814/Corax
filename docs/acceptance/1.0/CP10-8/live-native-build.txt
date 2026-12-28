@@ -1,0 +1,23 @@
+2026-12-26 · 0076、0077 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+08-A/B/D · 同组在线交接去重和按首次事件号核对请求模型。定向、阶段全仓与最终全仓的项目重叠，不累加。
+
+0076 · ../CP10-1/live-native-handoff.txt 记录定向命令和异常路径。定向 73/73、Runner 类型通过、阶段全仓 1051/1051。npm run desktop:smoke -- --local-history 退出 0，两种语言第 5 次交接预览均无多余节选，确认、草稿与三宽历史另有断言。该窗口早于回执异常映射补充。0076 的 i18n 指纹为 0077 加入三个双语文案键之前的快照。
+0077 · ../CP10-4/recent-run-recipients.txt 记录定向命令。npm run desktop:smoke -- --history 退出 0，双语 244 px 历史详情通过。窗口后补测并修正侧栏取目录默认值，最终定向 64/64，桌面类型通过。窗口为受控场景，原生端及 API 均为替身，未验证真实外部服务。
+
+最终 npm run quality:check 退出 0，1054/1054，零失败、取消、跳过、待定。已逐项核对显式与普通工作流补送、启动拒绝与已受理失败的交接、三项最近运行用例确实执行。lint、格式、两端类型、生产构建、敏感扫描 1246 文件及 npm audit（0 漏洞）通过。主块 919.63 kB / gzip 300.04 kB，保留大于 500 kB 提示。Rust 源码无本批变更，离线检查与真实 Codex 0.177.4 临时只读两轮仅引用 0075 既有基线 recipient-connections-build.txt，未重新向真实模型发送请求。
+npm run tauri:build 退出 0，macOS arm64，129.98 MiB。codesign --verify --deep --strict --verbose=2、codesign -dv --verbose=4 和 du -sk 均通过；ai.corax.desktop，Signature=adhoc，TeamIdentifier=not set，133052 KiB。开发包及主程序文件可被后续构建覆盖。
+npm run desktop:runtime -- --lifecycle 退出 0。两项目四次启动，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。未执行包内业务轮。
+
+开发包尚未正式发行。未重启已停的真实新建九格和专用握手。真实已有文件修改、拒绝、取消、过期与重复答复，第二真实工具运行时，活动业务轮崩溃，完整 F1/F2/F3、前台计时、独立人工核图与系统辅助技术，Windows WebView2 和 Job Object，同一冻结候选及签名公证、安装升级卸载回退等发行门禁仍未齐。
+
+SHA-256（当次快照，/tmp 为本机日志，主程序指纹不代表整个包）：
+009315cb471eca676f2b2ed849c04397f42fb23b4358ad9408ae2e2672fd83a8  /tmp/corax-0076-quality.log
+36d8b3678e8c45dba26d4e5f25ea775d429d238995b281ff20d48829b24e05fa  /tmp/corax-0077-quality.log
+aac5df4f5ace5e805ce00536af2b8e0bff01de7b018b1c51ccedc863eaa8cc5e  /tmp/corax-0077-build.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0077-verify.log
+72afb40f3d95b9a615f21c10d22656d7551691dcc4fb5c3b4285eea74ffe55b8  /tmp/corax-0077-sign.log
+89296d33ab1570c54a6254abb67a62cb97b5443e6dd11bb1dfb63aaf420b97c5  /tmp/corax-0077-size.log
+f358c06dde0d103c7fd902bc674fcd42905341cef6b4b4f0d03adf1fbaf026bb  /tmp/corax-0077-runtime.log
+810a90582772f07e017cd60e21401cfaa5dadac559f632abeefb76cd90c26bdc  docs/acceptance/1.0/CP10-1/live-native-handoff.txt
+5f28bdac47f26624865f66ec6a827b8889b340010aeb09acb4dcf349deee607a  docs/acceptance/1.0/CP10-4/recent-run-recipients.txt
+616e5ccafaf6f631218d39d372c6f6b50ddb960ee29b6c36b195b4f2f2ea664b  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop

@@ -1,0 +1,16 @@
+2026-12-24 · 00-A、01-B、02-C/D、04-C、07-B/C、08-A～D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+未冻结开发快照。保留既有及新增文件。记录前 git diff --shortstat 为 98 个已跟踪文件，7431 增、3988 删，不含未跟踪文件。对应开发子项和包指纹见下；之前的开发包记录为历史快照。
+窗口专项：npm run desktop:smoke 分别带 --history、--continuity、--diagram，均通过，真实调试窗口，模拟原生适配器。两个导入组的手选模型、五组离线恢复表单、三页回放、三版实现图和迟到回执分别验证，非同一贯穿窗口。补例类型错误及修正见 composer-thread.txt。定向结果有重叠，不相加。
+npm run quality:check  退出 0。484/484，失败、取消、跳过均 0。观察到线程选模协议、实例及启动结果未知时的模型和记忆拒绝、跨连接双组关闭用例执行。并发两组各 32 个运行，尝试 256 和 194，峰值 3/2/1，槽位归零复用，33 组两次恢复。lint、格式、两端类型和构建通过，Vite 149 模块，主脚本 522.59 kB，gzip 163.73 kB，仍有超过 500 kB 的拆分提示。检查 567 文件，审计 0 漏洞。npm run rust:check、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke  退出 0。
+npm run codex:smoke -- --workspace .  退出 0，真实临时 app-server stdio，两轮各 6 段，流式通过，stderr 空。不是持久化或冷恢复验证。
+npm run tauri:build  退出 0，macOS arm64 129.67 MiB，codesign --verify --deep --strict --verbose=2 通过，codesign -dv 显示 adhoc，无 TeamIdentifier。查包内 12 个常规文件的原始字节，未检出以下 28 个调试标记：
+/test/thread-model-window.ts /test/model-reconnect-window.ts /test/source-close-window.ts verifyThreadModel verifyModelReconnect verifySourceClose thread_model_scope model_send_scope late_model_crossover fixture-resumed CORAX_MODEL_FOLLOW CORAX_MODEL_SELECT catalog_fixture_scope catalog_unexpected_action catalog_obsolete_send catalog_dispatch close_fixture_scope close_released_view late_source_after_close close_purged source_diff_direction source_diff_stale_body /test/participation-window.ts /test/memory-target-window.ts /test/replay-pages-window.ts watchReplayPages /test/monitor-window.ts /test/approval-window.ts
+npm run desktop:runtime -- --lifecycle  退出 0，包内两项目四次启动，策略恢复、受管崩溃回收、两次保留未知项和退出通过，零轮。非包内实机五轮。
+未验齐：专用原生账户同 ID 冷恢复及官方客户端观察、原生写入与逐次批准、另一真实工具运行时、工具式委派、实机写入者矩阵、真实嵌套实例与前台时延、完整 F2 和独立复核、系统输入法及读屏、Windows、双端正式签名及 S0–S4。无发行结论。
+SHA-256：
+9f6b108102d933ff6f4b1935165bfc942ce8bdcc8500260764abbac11e620cd9  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+2a3ca25f2d385db4d794e4914919ccf4004203770a6761673199098d1108446e  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+b9f8dc134ea7136f2d5ac2ada79896122ac6d7adae454dbd8d7bb0ad9dae7c99  docs/acceptance/1.0/CP10-2/composer-thread.txt
+437b744047f804c1b4ce9f573b02eb910c80b524a193df2a19418038ac915b36  docs/acceptance/1.0/CP10-7/source-close.txt
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts

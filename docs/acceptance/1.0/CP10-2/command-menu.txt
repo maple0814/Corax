@@ -1,0 +1,20 @@
+2026-12-24 · macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+02-A、03-A、01-A · 运行中可用的 /corax 命令菜单。仅桌面本地路由。无新增 Runner 命令、数据库记录、模型调用或权限。
+
+原行为：运行时消息输入不可用，无法通过输入停止；空闲提交 /corax stop 却会丢弃输入。node_modules/.bin/tsx --test apps/desktop-ui/test/composer-agent.test.ts → 修前 5/6。首次修复将本地命令本身设为 blocked，触发已移除模型的本地命令回归；调整为只在普通发送入口拒绝 stop，保留本地访问。新增窗口夹具的输入框字面量类型错误已修正。
+node_modules/.bin/tsx --test apps/desktop-ui/test/composer-agent.test.ts packages/protocol/test/agent-routing.test.ts apps/runner/test/native-command-routing.test.ts apps/runner/test/native-compact.test.ts apps/desktop-ui/test/preferences.test.ts → exit 0，21/21。检查指令、地址、普通草稿、四种查看命令、原生模式及目录不可用时的路由。
+npm run desktop:smoke -- --continuity → exit 0。真实 macOS 调试窗口，模拟原生端。/corax 回车及按钮打开，输入法合成及 229 不误触。空闲停止保留输入，三个编排入口仅填入草稿，/review 不被包装，agents、status、summary、workflow 打开对应面板且保留正文，首次真实提交前创建和发送数为 0。独立英文组件启用二次确认，目标 A 首次点击后改为 B，B 必须另行确认；只收到 B 一次回调。正常窗口默认无需二次确认，第二轮经菜单停止，收到请求未报已停止；第三轮原组追问。1 组、3 轮、每轮一个终态，无计划、审批或运行事件。ready、first、second、restart，320/768/1440 各两次；gone/portsClosed/removed 均 true。宽度走查为既有布局检查，未在每档人工核对弹窗。未实测原生写入审批、真实编排中的菜单停止或 Windows。
+
+SHA-256：
+cd1a2aadd41455a91731a7fd6128e3d0831cc7ed4a9bf8350302955f87c32c06  packages/protocol/src/agent-routing.ts
+a9dea4aa2df770766d3f5792e0630cfadaf6d7686f066bb4694d2d3d02fef344  apps/desktop-ui/src/app/App.tsx
+213e205d65afdae6430748b33ea917d89dfb1d8e62d8688720d322938c12f35a  apps/desktop-ui/src/components/ConversationView.tsx
+2f41f31b1008cf32e5e5a753a9850a96a563c6b797079d07e37aa3f8d0dda1b5  apps/desktop-ui/src/components/StopButton.tsx
+5546b658a41a6618fe9b538c59abc16ee4f0561ad556066b1d39c619387d1fcf  apps/desktop-ui/src/features/workbench/composer-agent.ts
+dccafaffe1210551aa21f78b9dd156e90747aabf004d8f31d44d732f6ee63880  apps/desktop-ui/src/features/workbench/CoraxCommands.tsx
+88f0ead3505896a7f9f0e407971a9d7863332d153c77f5147ceb680888545595  apps/desktop-ui/src/features/workbench/local-commands.ts
+e6b472c814452485305212abbf36a6a69e90a5693406757cec2cfd288b4366b5  apps/desktop-ui/src/features/workbench/commands.css
+810f0df3262ddedfe7a48605aaa77e22a387994e106af5fbe4313840cb134742  apps/desktop-ui/src/features/workbench/strings.ts
+bdf0b83df77015dd4ca7ae9030a8633b0643f0226fb8c3df60b6b07c4b19480a  apps/desktop-ui/test/composer-agent.test.ts
+a6d1634267bbad5b54572de184b981fa9b6f890182702fe1ee739999f50d5554  apps/desktop-ui/test/command-menu-window.ts
+d5f941fb9f102f51dbc2e70bebd9d86e51f33c50735295c90cb9a85b9665b62b  scripts/continuity-window.js

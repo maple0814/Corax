@@ -12,6 +12,10 @@ import { SessionService } from "./session-service.js";
 import type { RunnerStateReader } from "./runner-availability.js";
 import { openRunnerHistory } from "./runner-history.js";
 import {
+  legacyWorkspaceDatabasePath,
+  providerDatabasePath,
+} from "../persistence/session-repository.js";
+import {
   createRunnerAssetRegistry,
   type AssetManifestWriter,
   type RunnerAssetRegistry,
@@ -36,18 +40,20 @@ function commandMessage(error: unknown): string {
 async function rollbackBeforeListening(
   assets: RunnerAssetRegistry,
   codex: CodexAppServerPort,
-  releaseStore: () => boolean,
+  releaseStore: (nativeStopped: boolean) => boolean,
 ): Promise<void> {
-  const released = releaseStore();
+  let stopped = false;
   try {
-    if (await codex.stop()) {
+    stopped = await codex.stop();
+    if (stopped) {
       assets.markProcessRemoved();
       assets.markTokenRemoved();
-      if (released && assets.cleanup().removed) return;
     }
   } catch {
     // Startup remains the primary failure. Never infer that an unconfirmed process stopped.
   }
+  const released = releaseStore(stopped);
+  if (stopped && released && assets.cleanup().removed) return;
   retainFailure(assets.instance, "startup");
 }
 
@@ -59,6 +65,9 @@ export async function startRunnerServer(options: {
   codex?: CodexAppServerPort;
   assetWriter?: AssetManifestWriter;
   persistence?: PersistenceStore;
+  settingsHistoryPath?: string;
+  providerSettingsPath?: string;
+  providers?: import("../providers/service.js").Providers;
 }): Promise<RunnerServer> {
   const desktop = options.instance.manifest.mode === "desktop";
   if (
@@ -113,6 +122,14 @@ export async function startRunnerServer(options: {
     emit,
     state,
     store,
+    options.providers,
+    options.settingsHistoryPath ??
+      legacyWorkspaceDatabasePath(
+        options.instance.projectRoot,
+        options.workspace,
+      ),
+    options.providerSettingsPath ??
+      providerDatabasePath(options.instance.projectRoot),
   );
   const onCodexEvent = (handle: () => void): void => {
     if (persistenceFailed) return;
@@ -130,6 +147,9 @@ export async function startRunnerServer(options: {
   codex.on("request", (request) =>
     onCodexEvent(() => sessions.handleServerRequest(request)),
   );
+  codex.on("requestConflict", (id: string | number) =>
+    onCodexEvent(() => sessions.handleRequestConflict(id)),
+  );
   codex.on("diagnostic", (diagnostic: Record<string, unknown>) =>
     onCodexEvent(() => sessions.handleDiagnostic(diagnostic)),
   );
@@ -140,14 +160,28 @@ export async function startRunnerServer(options: {
 
   try {
     assets.markTokenCreated();
-    await codex.start(assets.markProcessCreated);
+    store.recordRunnerProcess(
+      options.instance.manifest.instanceId,
+      process.pid,
+      { nativeStage: "spawning" },
+      "running",
+    );
+    await codex.start((identity) => {
+      store.recordRunnerProcess(
+        options.instance.manifest.instanceId,
+        process.pid,
+        { ...identity, nativeStage: "spawned" },
+        "running",
+      );
+      assets.markProcessCreated(identity);
+    });
     const identity = codex.identity;
     if (!identity) throw new Error("Codex app-server identity is unavailable");
     assets.markProcessCreated(identity);
     store.recordRunnerProcess(
       options.instance.manifest.instanceId,
       process.pid,
-      identity,
+      { ...identity, nativeStage: "spawned" },
       "running",
     );
   } catch (error) {
@@ -204,8 +238,9 @@ export async function startRunnerServer(options: {
         );
       }
     }
+    let stopped = false;
     try {
-      const stopped = await codex.stop();
+      stopped = await codex.stop();
       if (!stopped)
         cleanupFailures.push(
           "Codex app-server did not stop cleanly; manifest retained",
@@ -214,7 +249,7 @@ export async function startRunnerServer(options: {
     } catch (cleanupError) {
       cleanupFailures.push(`Codex app-server: ${commandMessage(cleanupError)}`);
     }
-    if (!releaseStore() || persistenceFailed)
+    if (!releaseStore(stopped) || persistenceFailed)
       cleanupFailures.push("persistence_shutdown_failed");
     if (cleanupFailures.length === 0) {
       const cleanup = assets.cleanup();
@@ -276,7 +311,7 @@ export async function startRunnerServer(options: {
         );
       }
       sessions.dispose();
-      if (!releaseStore() || persistenceFailed)
+      if (!releaseStore(codexStopped) || persistenceFailed)
         failures.push("persistence_shutdown_failed");
       if (codexStopped) {
         try {

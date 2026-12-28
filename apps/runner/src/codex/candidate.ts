@@ -1,6 +1,14 @@
-import { record, shortText } from "@corax/protocol";
-import type { CodexNotification } from "./rpc.js";
+import type { Steer } from "../harness/worker.js";
+import { nativeKey, record } from "@corax/protocol";
+import { CandidateAnswer } from "./candidate-answer.js";
+import { matchesRootTurn } from "./child-lineage.js";
+import { CodexRpcError, type CodexNotification } from "./rpc.js";
 import type { CodexAppServer } from "./app-server.js";
+import { CodexStepFailure } from "./native-failure.js";
+const textOnly = (item: unknown) =>
+  record(item) &&
+  typeof item.type === "string" &&
+  ["userMessage", "reasoning", "agentMessage", "plan"].includes(item.type);
 // Isolate response routing from chat. Never attach worker output to a conversation.
 export async function candidate(
   server: CodexAppServer,
@@ -8,16 +16,25 @@ export async function candidate(
   model: string,
   prompt: string,
   signal: AbortSignal,
+  bound?: (
+    id: { nativeThread: string; nativeTurn: string },
+    steer?: Steer,
+  ) => void,
+  sendSteer?: (turn: string, text: string) => ReturnType<Steer>,
 ) {
   let turnId: string | undefined;
-  let text = "";
+  const answer = new CandidateAnswer();
   let settled = false;
+  let closedForInput = false;
   let stopping: string | undefined;
   let timer: NodeJS.Timeout | undefined;
   let interrupted = false;
   const early: CodexNotification[] = [];
   return new Promise<string>((resolve, reject) => {
-    function finish(success = false, reason = "executor_interrupted") {
+    function finish(
+      success: string | false = false,
+      reason: string | CodexStepFailure = "executor_interrupted",
+    ) {
       if (settled) return;
       settled = true;
       server.off("notification", receive);
@@ -25,11 +42,11 @@ export async function candidate(
       server.off("exit", exited);
       signal.removeEventListener("abort", cancel);
 
-      if (success) resolve(text);
-      else reject(new Error(reason));
+      if (success !== false) resolve(success);
+      else reject(typeof reason === "string" ? new Error(reason) : reason);
     }
     function exited() {
-      finish(false, stopping);
+      finish(false, "executor_unknown");
     }
     function cancel() {
       stop("executor_interrupted");
@@ -37,17 +54,35 @@ export async function candidate(
     function stop(reason: string) {
       if (settled) return;
       stopping ??= reason;
-      timer ??= setTimeout(() => {
-        void server.stop().then(exited, exited);
-      }, 3000);
+      // Even isolated candidate threads share the desktop app-server. Only
+      // the Runner lifecycle can stop that process and all sibling turns.
+      timer ??= setTimeout(() => finish(false, "executor_unknown"), 3000);
       if (turnId && !interrupted) {
         interrupted = true;
         void server.interruptTurn(threadId, turnId).catch(() => {});
       }
     }
     function receive(n: CodexNotification) {
+      if (settled) return;
       const { params: p, method } = n;
       if (p.threadId !== threadId) return;
+      // Candidate turns are standalone roots, including when notifications
+      // race the start reply. Do not let conflicting roots fill the buffer.
+      const nested = record(p.turn) ? p.turn.id : undefined;
+      if (
+        !matchesRootTurn(
+          p.turn,
+          typeof nested === "string" ? nested : undefined,
+        )
+      )
+        return;
+      if (p.turnId !== undefined && nested !== undefined && p.turnId !== nested)
+        return;
+      if (
+        (record(p.thread) && p.thread.id !== threadId) ||
+        (record(p.item) && p.itemId !== undefined && p.item.id !== p.itemId)
+      )
+        return;
       if (!turnId) {
         if (early.length >= 128) return stop("executor_interrupted");
         early.push(n);
@@ -58,28 +93,44 @@ export async function candidate(
         (record(p.turn) && p.turn.id !== turnId)
       )
         return;
-      if (method === "turn/completed" && record(p.turn) && p.turn.id === turnId)
-        return finish(
-          !stopping && p.turn.status === "completed" && !!text,
-          stopping ??
-            (p.turn.status === "completed"
-              ? "executor_empty"
-              : "executor_failed"),
-        );
+      if (
+        method === "turn/completed" &&
+        record(p.turn) &&
+        p.turn.id === turnId
+      ) {
+        const items = p.turn.items;
+        if (
+          items !== undefined &&
+          (!Array.isArray(items) || !items.every(textOnly))
+        )
+          return finish(false, "executor_tool");
+        if (stopping) return finish(false, stopping);
+        if (p.turn.status === "failed")
+          return finish(false, new CodexStepFailure(p.turn.error));
+        if (p.turn.status === "interrupted")
+          return finish(false, "executor_interrupted");
+        if (p.turn.status !== "completed")
+          return finish(false, "executor_failed");
+        const result = answer.result(items);
+        return "text" in result
+          ? finish(result.text)
+          : finish(false, result.error);
+      }
       if (p.turnId !== turnId || !record(p.item)) return;
       if (
-        method === "item/started" &&
-        !["userMessage", "reasoning", "agentMessage", "plan"].includes(
-          String(p.item.type),
-        )
+        (method === "item/started" || method === "item/completed") &&
+        !textOnly(p.item)
       )
         return stop("executor_tool");
       if (
-        method === "item/completed" &&
+        (method === "item/started" || method === "item/completed") &&
         p.item.type === "agentMessage" &&
-        shortText(p.item.text, 65536)
+        p.item.phase !== "commentary" &&
+        p.item.phase !== "partial_answer"
       )
-        text = p.item.text;
+        closedForInput = true;
+      if (method === "item/completed" && p.item.type === "agentMessage")
+        answer.observe(p.item);
     }
     server.on("notification", receive);
     server.on("exit", exited);
@@ -87,12 +138,42 @@ export async function candidate(
     if (signal.aborted) return finish();
     void server.startTurn(threadId, prompt, { id: model }).then(
       (turn) => {
-        turnId = turn.id;
         if (settled) return;
-        if (stopping) stop(stopping);
-        for (const n of early) receive(n);
+        if (!nativeKey(turn.id)) return finish(false, "executor_unknown");
+        turnId = turn.id;
+        try {
+          let ready = false;
+          const steer: Steer | undefined = sendSteer
+            ? async (text, beforeSend) => {
+                if (
+                  !ready ||
+                  settled ||
+                  stopping ||
+                  closedForInput ||
+                  signal.aborted
+                )
+                  return "refused";
+                closedForInput = true;
+                beforeSend();
+                return sendSteer(turn.id, text);
+              }
+            : undefined;
+          bound?.({ nativeThread: threadId, nativeTurn: turn.id }, steer);
+          if (stopping) stop(stopping);
+          for (const n of early) receive(n);
+          early.length = 0;
+          ready = true;
+        } catch {
+          return stop("executor_unknown");
+        }
       },
-      () => stop("executor_start"),
+      (error) =>
+        finish(
+          false,
+          error instanceof CodexRpcError
+            ? "executor_start"
+            : "executor_unknown",
+        ),
     );
   });
 }

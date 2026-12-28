@@ -1,0 +1,17 @@
+2026-12-24 · Corax 0.9.0 / a505f55 + 未提交工作树 · macOS arm64 / Node 24.14.1 / 协议 v1 / SQLite v3
+01-A/B/E、02-C、08-B · 同组导入与本地回执的区分，桌面回放及调试窗口通过。接续 uncertain-import.txt 的隔离试验。真实原生持久化与客户端互通仍待验证。
+node --import tsx --test apps/desktop-ui/test/send-replay.test.ts apps/desktop-ui/test/conversation-reducer.test.ts apps/runner/test/uncertain-import.test.ts
+初次 19/20，合成压缩事件遗漏 main 和 nativeThread，协议拒绝；补齐测试输入后 20/20。核对同文不同来源、重复事件、跨组与跨线程、空压缩增量、无消息 ID 的旧事件、确切的迟到启动和显式新请求。相同显示编号也不能将导入内容改成本地消息、附加压缩或交付回执。Runner 仍以真实临时 SQLite 和模拟 Codex 重开验证。
+npm run desktop:smoke -- --history 退出 0。真实 macOS 调试窗口，模拟原生端，界面中文。首导 3 个带来源的片段，重复核对不增加，后续追加 1 个，空压缩不增加。续聊后共 6 条，末尾本地问答没有导入标签。搜索来源文案无命中，搜索正文命中；临时剪贴板替身与编辑框只收到原正文，清空后不自动发送。剪贴板替身在 finally 恢复。未测试系统剪贴板或将内容写入个人原生历史。
+
+SHA-256：
+0f23dcc9e09e4f5c8fcc7c51e479c1c00ca6eec21a2d2155358cb68943f33eb3  apps/desktop-ui/src/app/conversation-state.ts
+b317cf60f41e1c7f4bef4abd287ea06893a3bc7fd71a47c62a6f9275f3336de4  apps/desktop-ui/src/app/conversation-reducer.ts
+3b4c73769b239d6d8b03452abaded37743546ba2b6408943651554a7ca86dc2a  apps/desktop-ui/src/features/conversation/imported-messages.ts
+910a484dc80b5af7c3fd48069135833a7f225a853a59c7530f240ab5c0dba364  apps/desktop-ui/src/features/workbench/compact-receipt.ts
+07dd333959e40f3354be1dbb30ee4cf9c2f2a798e09c5eb78491355d169702da  apps/desktop-ui/src/features/workbench/MainAgent.tsx
+ed92467edffecab8128dfef75832c0a8f5f3a8195e1319b853f7ae4a94ecea98  apps/desktop-ui/src/features/workbench/strings.ts
+33596412c69cc698c3dbac9a072dc91dfea666e52a08ee0adce99b6e7d8d5638  apps/desktop-ui/src/components/ConversationView.tsx
+cfc2f74624147ae1840b3b4f36e82ca8b4d7f0cbb42c6a4f26443cb130322025  apps/desktop-ui/test/send-replay.test.ts
+5aa7c507af5773ed14841acb30ba4bd58ddfc604548dfefa1265e8bf21c24fbc  apps/desktop-ui/test/imported-text-window.ts
+7be22ea7e5858add91d4c0cc1b4b9e5db523337191fab1d1d921f3cf8035a70d  scripts/native-history-window.js

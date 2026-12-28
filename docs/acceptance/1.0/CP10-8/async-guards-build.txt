@@ -1,0 +1,19 @@
+2026-12-25 · 08-A/B/D · 执行终答、长任务观测和异步实现图 · macOS 开发包，未发行
+macOS 27.0.1 arm64，Node 24.14.1，Corax 0.9.0，a505f55 + 工作树，协议 v1，SQLite v3。命令输出摘要按 stdout 后接 stderr 计算 SHA-256，未保存原始日志。关联验证：
+1edc78dd268e076a8e7cad97035993421571bd29cf5f4c3c35008275ed20c5dd  docs/acceptance/1.0/CP10-3/candidate-answer.txt
+79221282815d1cea1e8483fa61b54c35f66a8419c24c2161bee0f7ee3702e338  docs/acceptance/1.0/CP10-4/observation-retention.txt
+dc8a92c3ca21b0f04368d38fec664fc7c40bd146d35a5f6eb823d54671c340c4  docs/acceptance/1.0/CP10-7/async-guards.txt
+npm run quality:check → exit 0，792/792，fail/cancelled/skipped/todo 均 0。lint、格式、两端类型、Vite、敏感扫描 892 文件、依赖审计均通过，0 漏洞。主 JS 585.14 kB，保留大于 500 kB 的构建提示。输出 804cf01c2600c240ad7fe2d458772524cc4ccc18774f3c94e16a87c07f91b76e
+npm run rust:check → exit 0，离线 cargo check，输出 5cf7a485f1aa89d5224e7a0f5f7aabb07c6192ad76e4f9e2e5d034c6370c454c
+git diff --check → exit 0，无输出。
+npm run tauri:build → exit 0，arm64，du -sk 132812 KiB，输出 3e9afba285a421846a954a611f5dc919d60f9c96dffe79fb9fb0dcb28c9e893b
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Corax.app → exit 0，输出 f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca
+codesign -dv --verbose=4 src-tauri/target/release/bundle/macos/Corax.app → exit 0，Signature=adhoc，TeamIdentifier=not set，输出 20f7f65d0c848a4b09e150192013feaabf262f79b2b1aa7ffbacbf9cedc7bce2
+npm run desktop:runtime -- --lifecycle → exit 0，launches=4 projects=2 policyRestored=true crashReclaimed=true unknownRetained=2 turns=0 shutdown=true，输出 66cedbeedcb30790776432aa9881e14a8f5c39e3a9cd1805a9be6fe5f3b70531
+定向执行 97、观测 57、工作流与图 98，各组与全仓重叠，不累加。相对上一批 769 项新增 23 项（终答 19、观测 1、异步图 3）。支付回调、图调试窗口和固定 SVG 重开通过；前台计时因隐藏且失焦为 0 个有效样本，没有 P95。原生端为替身，窗口结果不代表发布包内业务轮。
+本轮未重发此前真实 Codex 首轮 httpConnectionFailed（discovery-pages-smoke.txt），未执行受审新建实机矩阵或包内模型轮。无已登记的专用测试账户与第二工具服务实测，未验证原生持久冷续、换端、原生写权限、真实 F2 同窗贯穿和独立人工审图。Windows 与同一正式候选的签名、公证、安装、升级、回退、卸载及 S0–S4 仍缺。08-A 未通过，未发行。
+产物 SHA-256：
+8b476a0c15ffbe3162bbfec460942aaf0cccaaf99148004fa6b5bad54912cba7  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+4a3a30d7b9a982bf4af7d1acea011f9a6eb40892169fa857151e587a9b288fc2  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+294a6f2c5cb7de3b67421fd0124a54488fa8c2f65bc9552b06dadc04ec1ba5e7  apps/desktop-ui/dist/assets/index-Ch2K2HPE.js
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css

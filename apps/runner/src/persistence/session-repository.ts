@@ -1,9 +1,16 @@
 import type { DatabaseSync } from "node:sqlite";
+import { searchMessages } from "./message-search.js";
+import { readTranscriptPage } from "./transcript-history.js";
+import { AgentBindings } from "./agent-bindings.js";
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
-import { join, resolve } from "node:path";
-import type { SessionSummary, SessionStatus } from "@corax/protocol";
-import { text, boundedJson } from "./sqlite-values.js";
+import { basename, join, resolve } from "node:path";
+import {
+  isSessionTitle,
+  type SessionSummary,
+  type SessionStatus,
+} from "@corax/protocol";
+import { text, optionalText, boundedJson } from "./sqlite-values.js";
 import type {
   PersistedApproval,
   PersistedTurn,
@@ -27,12 +34,40 @@ function canonicalWorkspacePath(workspace: string): string {
   return process.platform === "win32" ? canonical.toLowerCase() : canonical;
 }
 
+function coraxDataRoot(projectRoot: string): string {
+  const root = resolve(projectRoot);
+  return basename(root) === ".corax"
+    ? join(root, "data")
+    : join(root, ".corax", "data");
+}
+
+/**
+ * Application-owned settings live below the Corax root. They must not be
+ * derived from a workspace history path because Provider identity is shared
+ * when the user changes workspaces.
+ */
+export function providerDatabasePath(projectRoot: string): string {
+  return join(coraxDataRoot(projectRoot), "providers", "settings.sqlite");
+}
+
 export function workspaceDatabasePath(
+  projectRoot: string,
+  workspace = projectRoot,
+): string {
+  const root = resolve(projectRoot);
+  const dataRoot =
+    basename(root) === ".corax" ? root : join(workspace, ".corax");
+  return join(dataRoot, "data", makeWorkspaceId(workspace), "history.sqlite");
+}
+
+export function legacyWorkspaceDatabasePath(
   projectRoot: string,
   workspace: string,
 ): string {
   const workspaceId = makeWorkspaceId(workspace);
-  return join(projectRoot, ".corax", "data", workspaceId, "history.sqlite");
+  const root = resolve(projectRoot);
+  const dataRoot = basename(root) === ".corax" ? root : join(root, ".corax");
+  return join(dataRoot, "data", workspaceId, "history.sqlite");
 }
 
 export class SessionRepository {
@@ -42,79 +77,9 @@ export class SessionRepository {
     private readonly latestSequence: () => number,
   ) {}
   saveSession(session: PersistedSession): void {
-    const canonicalWorkspace = canonicalWorkspacePath(session.workspace);
-    const workspaceId = makeWorkspaceId(canonicalWorkspace);
-    const now = session.updatedAt;
     this.db.exec("BEGIN IMMEDIATE;");
     try {
-      this.db
-        .prepare(
-          `INSERT INTO workspace (workspace_id, canonical_path, identity, display_name, created_at, last_opened_at)
-           VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT(workspace_id) DO UPDATE SET last_opened_at = excluded.last_opened_at`,
-        )
-        .run(
-          workspaceId,
-          canonicalWorkspace,
-          workspaceId,
-          canonicalWorkspace,
-          session.createdAt,
-          now,
-        );
-      const existing = this.db
-        .prepare(
-          "SELECT c.workspace_id, t.codex_thread_id FROM conversation c JOIN thread t ON t.conversation_id = c.conversation_id WHERE c.conversation_id = ?",
-        )
-        .get(session.id);
-      if (
-        existing &&
-        (existing.workspace_id !== workspaceId ||
-          existing.codex_thread_id !== session.threadId)
-      )
-        throw new Error("persistence_session_scope_mismatch");
-      this.db
-        .prepare(
-          `INSERT INTO conversation
-             (conversation_id, workspace_id, status, context_json, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT(conversation_id) DO UPDATE SET
-             status = excluded.status,
-             context_json = excluded.context_json,
-             updated_at = excluded.updated_at`,
-        )
-        .run(
-          session.id,
-          workspaceId,
-          session.status,
-          boundedJson(session.contextSnapshot, "context"),
-          session.createdAt,
-          now,
-        );
-      this.db
-        .prepare(
-          `INSERT INTO thread (thread_id, conversation_id, codex_thread_id, workspace_identity, status, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(thread_id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at`,
-        )
-        .run(
-          `${session.id}:thread`,
-          session.id,
-          session.threadId,
-          workspaceId,
-          session.status,
-          session.createdAt,
-          now,
-        );
-      this.projection.saveSnapshotInTransaction(
-        session.id,
-        session.threadId,
-        this.latestSequence(),
-        {
-          status: session.status,
-          activeTurnId: session.activeTurnId ?? null,
-          lastTerminalTurnId: session.lastTerminalTurnId ?? null,
-        },
-      );
+      this.saveInTransaction(session);
       this.db.exec("COMMIT;");
     } catch (error) {
       if (this.db.isTransaction) this.db.exec("ROLLBACK;");
@@ -122,26 +87,236 @@ export class SessionRepository {
     }
   }
 
-  listSessions(workspace: string): SessionSummary[] {
+  saveInTransaction(session: PersistedSession, initial = false): void {
+    if (!this.db.isTransaction)
+      throw new Error("persistence_transaction_required");
+    const canonicalWorkspace = canonicalWorkspacePath(session.workspace);
+    const workspaceId = makeWorkspaceId(canonicalWorkspace);
+    const now = session.updatedAt;
+    this.db
+      .prepare(
+        `INSERT INTO workspace (workspace_id, canonical_path, identity, display_name, created_at, last_opened_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(workspace_id) DO UPDATE SET last_opened_at = excluded.last_opened_at`,
+      )
+      .run(
+        workspaceId,
+        canonicalWorkspace,
+        workspaceId,
+        canonicalWorkspace,
+        session.createdAt,
+        now,
+      );
+    const existing = this.db
+      .prepare(
+        "SELECT c.workspace_id, t.codex_thread_id FROM conversation c JOIN thread t ON t.conversation_id = c.conversation_id WHERE c.conversation_id = ?",
+      )
+      .get(session.id);
+    if (initial && existing) throw new Error("binding_changed");
+    if (
+      existing &&
+      (existing.workspace_id !== workspaceId ||
+        existing.codex_thread_id !== session.threadId)
+    )
+      throw new Error("persistence_session_scope_mismatch");
+    this.db
+      .prepare(
+        `INSERT INTO conversation
+             (conversation_id, workspace_id, status, context_json, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(conversation_id) DO UPDATE SET
+             status = excluded.status,
+             context_json = excluded.context_json,
+             updated_at = excluded.updated_at`,
+      )
+      .run(
+        session.id,
+        workspaceId,
+        session.status,
+        boundedJson(session.contextSnapshot, "context"),
+        session.createdAt,
+        now,
+      );
+    this.db
+      .prepare(
+        `INSERT INTO thread (thread_id, conversation_id, codex_thread_id, workspace_identity, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(thread_id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at`,
+      )
+      .run(
+        `${session.id}:thread`,
+        session.id,
+        session.threadId,
+        workspaceId,
+        session.status,
+        session.createdAt,
+        now,
+      );
+    if (session.binding) {
+      if (session.binding.conversationId !== session.id)
+        throw new Error("binding_invalid");
+      new AgentBindings(this.db).add(session.binding);
+    }
+    this.projection.saveSnapshotInTransaction(
+      session.id,
+      session.threadId,
+      this.latestSequence(),
+      {
+        status: session.status,
+        activeTurnId: session.activeTurnId ?? null,
+        lastTerminalTurnId: session.lastTerminalTurnId ?? null,
+      },
+    );
+  }
+
+  renameSession(
+    workspace: string,
+    sessionId: string,
+    threadId: string,
+    title: string,
+  ): boolean {
+    if (!isSessionTitle(title))
+      throw new Error("persistence_invalid_session_title");
+    const canonicalWorkspace = canonicalWorkspacePath(workspace);
+    const workspaceId = makeWorkspaceId(canonicalWorkspace);
+    this.db.exec("BEGIN IMMEDIATE;");
+    try {
+      const owner = this.db
+        .prepare(
+          `SELECT 1 AS present FROM conversation c
+           JOIN thread t ON t.conversation_id = c.conversation_id
+           JOIN workspace w ON w.workspace_id = c.workspace_id
+           WHERE c.conversation_id = ? AND c.workspace_id = ?
+             AND t.codex_thread_id = ? AND w.canonical_path = ?
+             AND w.identity = c.workspace_id AND t.workspace_identity = w.identity`,
+        )
+        .get(sessionId, workspaceId, threadId, canonicalWorkspace);
+      if (!owner) {
+        this.db.exec("COMMIT;");
+        return false;
+      }
+      const result = this.db
+        .prepare(
+          "UPDATE conversation SET title = ?, title_origin = 'user' WHERE conversation_id = ? AND workspace_id = ?",
+        )
+        .run(title, sessionId, workspaceId);
+      this.db.exec("COMMIT;");
+      return result.changes === 1;
+    } catch (error) {
+      if (this.db.isTransaction) this.db.exec("ROLLBACK;");
+      throw error;
+    }
+  }
+
+  setGeneratedTitleInTransaction(
+    sessionId: string,
+    threadId: string,
+    title: string,
+  ): void {
+    if (!this.db.isTransaction)
+      throw new Error("persistence_transaction_required");
+    if (!isSessionTitle(title))
+      throw new Error("persistence_invalid_session_title");
+    this.db
+      .prepare(
+        `UPDATE conversation SET title = ?, title_origin = 'generated'
+         WHERE conversation_id = ? AND title IS NULL
+           AND EXISTS (
+             SELECT 1 FROM thread t
+             WHERE t.conversation_id = conversation.conversation_id
+               AND t.codex_thread_id = ?
+           )`,
+      )
+      .run(title, sessionId, threadId);
+  }
+
+  findSession(workspace: string, id: string): SessionSummary | undefined {
+    return this.querySessions(
+      workspace,
+      " AND c.conversation_id = ?",
+      [id],
+      "LIMIT 1",
+    )[0];
+  }
+  searchMessages(
+    workspace: string,
+    command: import("@corax/protocol").MessageSearchCommand,
+  ) {
+    const canonical = canonicalWorkspacePath(workspace);
+    return searchMessages(
+      this.db,
+      canonical,
+      makeWorkspaceId(canonical),
+      command,
+    );
+  }
+  transcriptPage(
+    workspace: string,
+    sessionId: string,
+    threadId: string,
+    beforeSeq?: number,
+  ) {
+    const canonical = canonicalWorkspacePath(workspace);
+    const workspaceId = makeWorkspaceId(canonical);
+    const owner = this.db
+      .prepare(
+        `SELECT 1 AS present FROM conversation c
+         JOIN thread t ON t.conversation_id=c.conversation_id
+         JOIN workspace w ON w.workspace_id=c.workspace_id
+         WHERE c.conversation_id=? AND c.workspace_id=? AND c.status IS NOT NULL
+           AND t.codex_thread_id=? AND w.canonical_path=?
+           AND w.identity=c.workspace_id AND t.workspace_identity=w.identity`,
+      )
+      .get(sessionId, workspaceId, threadId, canonical);
+    if (!owner) throw new Error("transcript_scope_mismatch");
+    return readTranscriptPage(this.db, sessionId, threadId, beforeSeq);
+  }
+  listSessions(
+    workspace: string,
+    page?: import("@corax/protocol").SessionPage,
+  ): SessionSummary[] {
+    return this.querySessions(
+      workspace,
+      page?.before
+        ? " AND (c.updated_at < ? OR (c.updated_at = ? AND c.conversation_id < ?))"
+        : "",
+      page?.before
+        ? [page.before.updatedAt, page.before.updatedAt, page.before.id]
+        : [],
+      `LIMIT ${page ? page.limit + 1 : 128}`,
+    );
+  }
+  private querySessions(
+    workspace: string,
+    where: string,
+    args: string[],
+    limit: string,
+  ): SessionSummary[] {
     const canonicalWorkspace = canonicalWorkspacePath(workspace);
     const workspaceId = makeWorkspaceId(canonicalWorkspace);
     const rows = this.db
       .prepare(
-        `SELECT c.conversation_id, t.codex_thread_id, c.status, c.created_at, c.updated_at
+        `SELECT c.conversation_id, t.codex_thread_id, c.status, c.created_at, c.updated_at, c.title
          FROM conversation c JOIN thread t ON t.conversation_id = c.conversation_id
          JOIN workspace w ON w.workspace_id = c.workspace_id
-         WHERE c.workspace_id = ? AND w.canonical_path = ? AND w.identity = t.workspace_identity AND w.identity = c.workspace_id
-         ORDER BY c.updated_at DESC, c.rowid DESC LIMIT 128`,
+         WHERE c.workspace_id = ? AND w.canonical_path = ? AND w.identity = t.workspace_identity AND w.identity = c.workspace_id${where}
+         ORDER BY c.updated_at DESC, c.conversation_id DESC ${limit}`,
       )
-      .all(workspaceId, canonicalWorkspace);
-    return rows.map((row) => ({
-      id: text(row, "conversation_id"),
-      threadId: text(row, "codex_thread_id"),
-      workspace: canonicalWorkspace,
-      status: text(row, "status") as SessionStatus,
-      createdAt: text(row, "created_at"),
-      updatedAt: text(row, "updated_at"),
-    }));
+      .all(workspaceId, canonicalWorkspace, ...args);
+    return rows.map((row) => {
+      const title = optionalText(row, "title");
+      if (title !== undefined && !isSessionTitle(title))
+        throw new Error("persistence_invalid_session_title");
+      return {
+        id: text(row, "conversation_id"),
+        threadId: text(row, "codex_thread_id"),
+        workspace: canonicalWorkspace,
+        status: text(row, "status") as SessionStatus,
+        createdAt: text(row, "created_at"),
+        updatedAt: text(row, "updated_at"),
+        ...(title === undefined ? {} : { title }),
+      };
+    });
   }
 
   saveTurn(turn: PersistedTurn): void {

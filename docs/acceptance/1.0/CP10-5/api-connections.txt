@@ -1,0 +1,26 @@
+2026-12-26 · 0075 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+04-B/C、05-A/B/C、06-B、08-B · npm run desktop:smoke -- --local-history 退出 0。真实 WebKit 调试窗口，桌面 65863 / Runner 65883，exit=0、gone/portsClosed/removed=true，保留项目历史。以下实例、配置、回执和事件为合成数据，未调用真实服务。
+
+1. 两个 API 连接编号只差最后一位，模型别名与原生模型相同。中文、英文在 320/768/1440 三种外窗宽度分别检查 244 px 容器，无横向溢出。点击运行侧栏，失败和运行中两轮可区分，实例详情及无障碍名称含正确完整编号；按两个编号分别搜索轨迹，只命中对应实例和状态，原生轮仍独立。未收到响应回执时不画用量表，不推断服务是否收到请求。另核对两包回执与空值。设置展开的完整编号在中文选择窗口另验。没有触发实例干预。
+2. 定向测试核对主轮从首次启动记录取号，失败和缺回执时仍可回放；旧数据、引用错误或与请求模型矛盾时不补号。执行实例只有派发方式、模型、版本与批准修订中该步的执行配置匹配时才沿用计划指定的编号，终态文件身份不覆盖它。该编号不证明已绑定或调用成功。命令和全仓结果见 ../CP10-8/recipient-connections-build.txt。
+3. 未测真实多服务调用、系统读屏或前台延迟；未据此关闭完整 F1/F3、并发干预和平台门禁。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+47dd0797bcfd1c4ba39ce6862fe609387436e98bbfa5b058386363cde3a4ace8  /tmp/corax-0075-check.log
+e3bb8701b61e0070852b5033808e92c1c847f2d8e9bd3132a398876cb7386359  /tmp/corax-0075-window.log
+9fc6259f6bd2c8d88b496022ae3a52a78bb853e7f5279edcefdb6f2875c4ed2a  docs/decisions/0075-recorded-api-connections.md
+d51a2d8c65b177c8a942eed6ffdb37a3250fe54cde21bd352ff16ea50ac6efdc  apps/desktop-ui/src/features/workbench/agent-projection.ts
+df3a97c83524a7977b4501d2311850cb4aaa47edf09e7e5154b018ada313470c  apps/desktop-ui/src/features/workbench/api-projection.ts
+a67d8ec95d7d18441fec4f211af97b2e67799dcc2f165f2f615ebc4421e265b8  apps/desktop-ui/src/features/workbench/instance-label.ts
+bd97e512c4afad9be765cb4aed403a42e94585d0db6aa157337a7ad9b1712920  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+3da9172e81c7010f6cfebbbfe63f87ac4b501f4215a3ec4b9c11aa3071ce4d47  apps/desktop-ui/src/features/workbench/ContextInspector.tsx
+0a6b35f289232122fdd2853a96f9413ab8162cbfa76d77031418c7d35d85f8fe  apps/desktop-ui/src/features/workbench/strings.ts
+84f90b3253a97330ec2082dd884a79312eed1537a3ec996e16acc91315c6cb11  apps/desktop-ui/src/features/desk/Records.tsx
+893ef028b518f195d2d7026e74b4dfe17868d2bd766a4e77961f5c685d57d6c4  apps/desktop-ui/src/features/desk/Trajectory.tsx
+5734a9e78a5768630ea9a8258d5e9eaf1f4af83fe7c8e819653d6fe20efe5f29  apps/desktop-ui/src/features/providers/ProviderPanel.tsx
+e6e4955ad847c4517a9bda870930c5d0651cc096323f675119db678ec63a32f6  apps/desktop-ui/test/api-response-fixture.ts
+380a0d0f930cf1e9f3014368f65eee244b862cd720b48d7e28aa989800b31980  apps/desktop-ui/test/api-response.test.ts
+12268f1585f2bf824343cf7b3216d94a3c97895f05e8a074a1bcc619c28c1beb  apps/desktop-ui/test/instance-label-fixture.ts
+43c1865a1ba86e140334144e30a6810feea3bd3a4ee23d74711dce303aa74759  apps/desktop-ui/test/instance-label.test.ts
+c529c889f0aa150bed2d0c8e57356fa8d5bb53258a7b854b86ba7d8cc29950b4  apps/desktop-ui/test/api-response-window.ts
+0d617b32c5ace7822c1ea34763bc941d2293ec9266c6ff6b1165bf24ee01ef5c  apps/desktop-ui/test/connection-label-window.ts

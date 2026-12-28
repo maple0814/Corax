@@ -1,0 +1,16 @@
+2026-12-25 · 01-A/B/C/E、02-A/C、08-A/B · macOS arm64 · 0.9.0 · a505f55 + 工作树 · Codex CLI 0.177.4 · Node v24.14.1
+沿用 discovery-pages-build.txt SHA-256 2f0f43e529425d7011cb58f48bac5ba0d634c85fe5d33be43b3f10d57e40b2d8 所列源码与构建物。窗口走受控原生替身，普通源码双轮用真实 Codex 临时线程；两项独立，均不作为包内模型验证。
+验收：历史窗口须按现有断言核对同组预览、同步及用户主动追问，确认窗口退出和资源清理；源码命令独立执行一次，须两轮均收到固定回复并正常清理。失败不重发。
+npm run desktop:smoke -- --history exit=1 output sha256 e1f4cb75372ba1b9b9a8180e4b5f4f3e7d7864c9bd4c6e947bf3d1c28330afe6
+history created {
+}
+history ready
+history first
+history second
+history restart
+history reason not_same_thread
+history failed
+history { exit: 0, gone: true, portsClosed: true, removed: true }
+npm run codex:smoke -- --workspace . exit=1 output sha256 1d93818a9c7a278ac89ed4b8d62f8d748616811c3ce1405766ce2de67dfca278
+Corax Codex smoke failed during turn.1: turn_failed:httpConnectionFailed
+历史调试窗口（模拟原生端）未通过；源码真实临时 Codex 双轮未通过。本次未执行包内业务轮；此前失败保留。专用账户冷续、第二工具运行时和双平台发行仍待验。

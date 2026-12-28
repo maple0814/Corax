@@ -37,10 +37,22 @@ export class ApprovedFiles {
       throw new Error("invalid_scope");
     return join(this.root, file);
   }
-  read(file: string) {
+  // Check the entire step before exposing inputs or starting its first write.
+  // A dangling link also occupies the name. Only create() can claim it.
+  requireVacant(files: readonly string[]) {
+    for (const file of files) {
+      if (lstatSync(this.target(file), { throwIfNoEntry: false }))
+        throw new Error("target_exists");
+    }
+  }
+  read(file: string, expected?: { dev: bigint; ino: bigint; ctimeNs: bigint }) {
     const target = this.target(file);
     const before = lstatSync(target, { bigint: true });
     if (
+      (expected &&
+        (expected.dev !== before.dev ||
+          expected.ino !== before.ino ||
+          expected.ctimeNs !== before.ctimeNs)) ||
       !before.isFile() ||
       before.nlink !== 1n ||
       before.size > 32768n ||
@@ -61,11 +73,17 @@ export class ApprovedFiles {
         st.ino !== before.ino ||
         st.dev !== before.dev ||
         st.nlink !== 1n ||
-        st.size !== before.size
+        st.size !== before.size ||
+        st.ctimeNs !== before.ctimeNs
       )
         throw new Error("invalid_input");
       const buffer = Buffer.alloc(Number(st.size) + 1);
       const n = readSync(fd, buffer, 0, buffer.length, 0);
+      if (
+        expected &&
+        fstatSync(fd, { bigint: true }).ctimeNs !== expected.ctimeNs
+      )
+        throw new Error("invalid_input");
       const text = buffer.toString("utf8", 0, n);
       if (
         n !== Number(st.size) ||

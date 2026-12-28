@@ -1,0 +1,7 @@
+0043 · 2026-12-25 · 01-C、02-C/D · 本地组预览与同名连接往返
+
+apps/runner/test/local-conversation.test.ts：修复前 4/5，切回原生省略来源时预览只含 KOALA 和 API 回答，丢失早先已完成的 PANDA。修复后 5/5，已激活本地组的两种来源写法返回完全相同的预览；不带确认返回 handoff_required，旧裁剪摘要返回 binding_changed，拒绝前后无新增临时线程。新确认发送同组上下文含 KOALA、PANDA；同一消息重查原回执，四轮 API → 原生 → API → 原生只创建两个临时原生载体。原生与 API 为测试端。
+
+apps/runner/test/local-same-model.test.ts：单独 1/1，全仓再次通过。隔离项目、三个独立 Runner 进程、真实 WebSocket、生产 Providers、SQLite 设置和工作区历史；替身凭据及 fetch，不访问网络或系统密钥库。两个连接 east、west 都提供 same，在每次启动通过完整连接标识解析，同组 east → west → east。逐次比对目标地址、请求模型、问答顺序、预览原文与实际投递正文。跨连接挪用确认和省略确认均在投递前拒绝。三次成功发送、三个回执、一个逻辑组；重启查看与回执重查无额外投递。实际记录只有三个 API 请求，原生 thread/start、turn/start、list/read/resume 均为零。
+
+这验证了请求地址和已授权内容，不证明真实服务、系统凭据跨进程读取或第二种工具运行时通过。冷启动仍由桌面显式传 historySource=corax；未修改旧版兼容恢复的默认合同。开发包见 ../CP10-8/local-model-build.txt。

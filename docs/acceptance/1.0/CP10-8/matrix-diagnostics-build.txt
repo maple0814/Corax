@@ -1,0 +1,17 @@
+2026-12-26 · 0057 编排矩阵诊断探针开发包
+
+本增量仅增加 CP10-3 真实矩阵探针的失败诊断字段和对应测试，不改变产品运行时、协议、权限、重试、超时或固定验收断言。
+
+- `node --import tsx --test apps/runner/test/matrix-diagnostics.test.ts`：4/4。
+- `npm run quality:check`：通过，完整测试 996/996；lint、Prettier、Rust 格式检查、Runner/Desktop UI 类型检查、Vite 构建、敏感信息扫描（1138 个文件）和 `npm audit --audit-level=high` 均通过。
+- `git diff --check`：通过。
+
+构建结果：失败收尾日志现在最多增加最后一条 `run.fact` 的安全 `state` 与枚举格式 `detail`。敏感文本、路径、哈希、身份、输入和模型输出均被丢弃。
+
+文件 SHA-256：
+
+    bad520c21efc810c37e783c91fa543024319d09c378ab391cb47e7aa298f4ea9  scripts/fixtures/policy-matrix.ts
+    9683c3c197d9a571a71bf39ef2cd6545ab751eb37a8d2c4fd65cfee3f04b3df2  apps/runner/test/matrix-diagnostics.test.ts
+    81c6394fdf1600c6b924837de77a8209fd5647b84d27fd492702747a7ed342bd  docs/decisions/0057-policy-matrix-failure-diagnostics.md
+
+这只是开发验证，不是 CP10-8 正式通过。真实矩阵稳定性、真实原生写入与审批、第二 Harness、完整 F2、Windows、签名公证、安装升级卸载和人工前台验收仍未完成。

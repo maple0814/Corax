@@ -1,0 +1,7 @@
+2026-12-27 · CP10-4 context source visibility, macOS arm64, 0.9.0 development worktree.
+
+Scope: fixed decoded context fragments in the isolated desktop history window. This is a visible-label contract check, not a live-context timing sample or real multi-runtime F3 run.
+
+`npm run typecheck:desktop-ui` exited 0. `npm run desktop:smoke -- --history` exited 0. The debug window checked missing, unavailable, omitted, included, and empty source states in Chinese and English. An omitted source shows the budget omission label without a duplicate generic truncation label. An included source marked both redacted and truncated shows both labels. Existing history source, narrow-window, and lifecycle checks passed. Final smoke result: `history passed`, `exit=0`, `gone=true`, `portsClosed=true`, `removed=true`.
+
+No Provider or Codex model request was made. This evidence does not close the full CP10-4 matrix, real multi-runtime F3, foreground timing, or release gates.

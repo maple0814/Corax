@@ -1,0 +1,22 @@
+2026-12-26 · 0035、0051、0052 · 08-B · macOS 27.0.1 arm64 / Tauri 调试 WebView，原生端替身 / a505f55 + 未冻结工作树
+前台条件：本批次诊断中系统报告 CGSSessionScreenIsLocked=Yes，WebView 实际报告 hidden / blurred。没有尝试解锁、抢占前台、放宽检查或降低时序要求。锁屏状态为诊断时观察，不断言它是所有超时的唯一原因。下列三组窗口均须在已解锁的桌面重验。
+1. npm run desktop:smoke -- --history，0051-history 和 0052-history 均 exit 1 timeout_commands_return；diagnostic exit 1 window_history_commands_return（首版诊断字段不在既有字符集内），diagnostic2 exit 1 commands_return_body_hidden_blurred_free_live，已关闭，原触发器仍在工作台且非 inert，焦点在 body。首次仅补 body 回焦的 return 同样失败。覆盖尚在关闭弹窗内的旧焦点并核对打开代际后，return2 通过命令和设置回焦，随后 exit 1 timeout_model_selected。picker exit 1 model_selected_matched_mounted_closed_hidden，模型已匹配，aria-expanded=false，但菜单节点仍存在。
+2. 改为关闭时直接撤下模型选项，禁用时清空本次搜索。final-history 已过命令/设置回焦、原生选模及下一轮请求，后续 exit 1 timeout_quick_close（未等到快捷提示节点消失），未完成整个历史场景。final-local-history 与扩展后的 local-extended 均 exit 0，包含同名 API 恢复、重选菜单关闭，后者独立复核审批卡与草稿交接，不能抵消 --history 失败。
+3. npm run desktop:smoke -- --continuity exit 1 timeout_capability_closed（权限菜单移除和回焦的联合断言未通过）。npm run desktop:smoke -- --diagram exit 1 timeout_large（未确认放大图获得焦点）。未据此认定后续命令回填、系统输入法、人工核图或读屏通过。各窗口均退出 0，gone / portsClosed / removed 为 true，保留工作区历史；不以清理结果抵消场景失败。04-A/05-A 前台 400 项另见 CP10-4/context-reading-basis.txt。
+SHA-256（本机临时日志及仓库相对路径）：
+ff0f0dec0c9ae81b2c174e1e2f819a8d0e4f980034d697ad86946f9591e9f926  /tmp/corax-0051-history.log
+044f990a3d529ee091cabc10f30d1e0ab89783692af0950c7250ccb93cf61383  /tmp/corax-0052-history.log
+5af99047ffed4cf118a7003a59ec39f2e48bf099fd17a72ace841a27823c4add  /tmp/corax-0052-diagnostic.log
+a8080f56c0270b7de5fabb698a2df7d9f00e966464290382605e1bafd72bfb7c  /tmp/corax-0052-diagnostic2.log
+81617e730430b11574149b5c9bb7e07173b5c8cf61a26a8406db12c0b2d29da8  /tmp/corax-0052-return.log
+ea65701a86e8d0973e917aabd07877688f813ef7324733b06dc8e2564b50b15a  /tmp/corax-0052-return2.log
+2379a508ec5159c393de92fe92ad69b2599e9a982dd32d87cb1d43bc62c6b66a  /tmp/corax-0052-picker.log
+fe9b7042024a1d05aa1de7d91f341a6e48692c30397e2dcf7860e586fd73634d  /tmp/corax-0052-final-history.log
+58de2c5b38c6d25cb4ed7ed2929c2e9f18b8fece0d9101513d3cbc0437b814ae  /tmp/corax-0052-final-local-history.log
+2eefb18587a80137fd8421c1a468b1f640ca6053fe33942326639c5387bd8a49  /tmp/corax-0052-final-continuity.log
+6e8ccab0b8fa78b8829f2ec7ee2adb562df8ec07f32581f809e9ad0f8e638882  /tmp/corax-0052-final-diagram.log
+83d68d4542ba1af3d018f484a58187570030d29acba41189320c73c9dc2390b2  /tmp/corax-0052-local-extended.log
+3d8283b7268a48c7655689caa7d0728c4ca9238f9795777158df5d4fcfa3e5c7  docs/decisions/0035-base-ui.md
+4792233488535100e77dadff26d868a8178ee9645694b20512b5b887cc4f9c21  apps/desktop-ui/src/components/ui/ModalBackground.tsx
+242f14fe3023b1d659ecf9a50693ebff220f35e496e6deb03a8a22a528b6d750  apps/desktop-ui/test/modal-focus-window.ts
+cf3b3c6376938d7f7587d38036bf2daaecaaa233acbe6e98d0746b9fe8011f70  scripts/native-history-window.js

@@ -1,0 +1,22 @@
+2026-12-24 · macOS 27.0.1 (26A434) arm64，Node 24.14.1，Codex CLI 0.177.4，Corax 0.9.0，协议 v1，SQLite v3。a505f55 + 未提交工作树，归档前 102 files changed, 8728 insertions(+), 4262 deletions(-)；未跟踪 441 文件。开发验证，未冻结版本。
+01-A/B、02-C、08-B · 主 Agent 交接迟到回执
+npm run desktop:smoke -- --history：修复前 delivery_confirmed_stale，窗口退出，gone=true portsClosed=true removed=true。修复后通过；扩充中断、旧轮次与新消息错配后再通过。最终窗口：
+history ready
+history first
+history second
+history restart
+history handoff
+history panels
+history sources
+history preferences
+history passed
+history { exit: 0, gone: true, portsClosed: true, removed: true }
+使用真实 macOS 调试窗口及隔离内存客户端，固定替身，无外部 API。客户端总计预览 12 次、发送 9 次，未知期间尝试提交命令数不增；确认后成功回收系统回填、编辑成其他内容再改回原文保留、失败恢复草稿和接收方、确认中断清除自动回填、终态先于超时回执时不再填入。切组、取消及明确拒绝继续覆盖。
+node --import tsx --test apps/desktop-ui/test/{send-replay,conversation-reducer,handoff-decision,window-selection}.test.ts：新增旧轮错配断言修前 running 而非 start_unknown，修复后 23/23。验证错误归属、过期轮次完成后仍可接收正确启动、四种迟到回执及断管不覆盖真实失败。修复测试异步状态缩窄与 ES2022 不支持 findLast 两处类型检查问题。仍需真实第二工具运行时、冷续和系统输入法。
+SHA-256：
+bbf5983d87afe5bdab947a5101b96da02393ecd8fd8e0a4e0d67784eb0ef5a9c  apps/desktop-ui/src/features/workbench/MainAgent.tsx
+343f9048bb6429d211253a1d26c5f391a8ed6b68a599528646e1f4a62eb8438a  apps/desktop-ui/src/app/conversation-reducer.ts
+58c3e846541389dee70d5bcf9956a2c5d8350c70e7b7be2769acf099832b9445  apps/desktop-ui/src/app/conversation-state.ts
+db5701ddd7c8b17c8042d44d6ccdad8ae6ceb014245d122a943c369dfae5579a  apps/desktop-ui/src/app/use-conversation.ts
+54dff8ad0aa352d799b7295ae30e1dcc2024fe7ca09b8555ebca820378b97e69  apps/desktop-ui/test/draft-binding-window.ts
+c2a632661232254ace4894be12fa2f0b3b36827b61d3cc7b32da1ffae5a37fa0  apps/desktop-ui/test/send-replay.test.ts

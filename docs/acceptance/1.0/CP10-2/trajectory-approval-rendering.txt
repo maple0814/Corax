@@ -1,0 +1,20 @@
+2026-12-26 · CP10-2 · Trajectory 审批回执可见语义 · macOS arm64 / Node 24.14.1 / Corax 0.9.0 开发窗口
+
+范围：在既有生产 `Trajectory` 组件中验证审批终态的可见文案。构造同一 native run 下的 `status=failed` 与 `status=cancelled, decision=cancel`，另加入一个不属于当前 native run 的孤立失败审批；只读展示，不发送原生审批决定，不改变回合状态。
+
+命令：
+
+    npm run desktop:smoke -- --local-history
+
+结果：
+
+- 通过。中英文各挂载生产 `Trajectory` 和 `ApprovalStack`。审批夹具在 320/768/1440 宽度循环前运行，非逐宽执行。
+- 当次检查轨迹整体的 `approvalClosedFailed`、`approvalCancelledDetail` 和 `data-reading="main:current"`，未出现 `turnStopped`。该批未逐项核对孤立审批与行内失败的位置。
+- 后续独立 itemId、位置、数量、动作与命令检查见 ../CP10-8/covered-window-recheck.txt。
+- 进程、端口和隔离 workspace 清理/保留检查通过。
+
+边界：该回归只证明 Desktop UI 生产组件的可见语义；真实原生审批请求、允许写入、第二真实 Harness、Windows 和正式发行门禁仍未通过。
+
+证据 SHA-256：
+
+    8e11fd29aa408ddf1ad600b672c701dc512a1bfbcc7d400662a9f5b809b7ec76  /tmp/corax-0059-local-history.log

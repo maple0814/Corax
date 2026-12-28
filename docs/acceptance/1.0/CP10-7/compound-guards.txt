@@ -1,0 +1,24 @@
+2026-12-24 · 06-C、07-A/B/C/D/E、08-B · macOS 27.0.1 arm64 · Node 24.14.1 · a505f55 + 未提交工作台改动 / 0.9.0 / v1 / SQLite v3
+首次复现：与判断首项为假时仍进入未知判断，可达成功；或判断首项为真也能进入失败。均未标 source_partial。连续与判断丢掉条件和调用。已按 0025 限定可表示的前向短路。旧记录保留原图；按当前语法重验不能对应的节点拒绝定位，不改写旧事件。
+CORAX_VERIFY_SVG=1 node --import tsx --test apps/runner/test/{compound-guard,implementation-diagram,f2-payment,reporter,report-recovery,workflow-projection}.test.ts apps/desktop-ui/test/{diagram-versions,agent-projection,workflow-assignments,workflow-retry,workflow-evidence}.test.ts packages/protocol/test/protocol-compat.test.ts
+46/46 无取消或跳过。三种混合逻辑 × 两种语法 × 16 真值组合均进入正确分支，另核对调用次序和短路、无否则、空分支、连续与、两文件、异常、无效/越界/冲突跳转及过期拒绝。嵌套函数体未分析时提示缺口，外层分支可汇合。两种逻辑只换运算符，节点相同，仍能看到出口变更；移动行号和前置文件不误报。额外只读枚举二至六个调用按原顺序的全部二叉括号组合和与/或分配，共 1618 份静态结果通过协议解码，未执行项目源码。
+F2 临时 Git 两版 Node 真实测试和模拟命令回执分列，既有固定图离线重开 SVG 1370×860 / 555×860，Mermaid 按文本断言。新复合条件用受限夹具比较 Mermaid 边、SVG 标记及脱敏，不宣称外部 Mermaid 渲染。未验证原生 Agent 真实改码、独立人工复核或真实分支覆盖。
+复核 CP10-6/terminal-evidence.txt：同一个运行跨修订的事实/图冲突不予关联；各入口缺证据显示不完整，审阅日志不把缺图的完成条目当作已核对。手动关联文件须与同名全部已确认回执一致。
+npm run desktop:smoke -- --diagram  通过，exit=0 gone/portsClosed/removed=true。真实调试 WebView、固定模拟原生端与受管文件，另用合成快照核对版本差异、真假出口文字、终态与独立意见冲突；未改变原生权限。
+
+a5cc0d76b5a2b97f2058234eb352d03f8dae721ba18136635a328e2c52c6ee01  packages/protocol/src/implementation.ts
+212b577baf3ab733995b1ebec4126aca97d20b6a25878088f7b860c3b77b112b  packages/protocol/src/diagram-layout.ts
+268f126c97a971abe682d1f2563dc2174a5f206428e4db098d859c18b4774036  apps/runner/src/orchestration/source-analysis.ts
+9068b09f337d74366259702796c5ae0cb333a802cc616e5d12ce8b76466b2704  apps/runner/src/orchestration/compound-guard.ts
+2845219f4192bcbc5e6ba7c6a643788938b32cce087b11cab7d3201e5082d9c4  apps/runner/src/orchestration/implementation.ts
+784882aad3f2c0a83d1ef59ec10e912b49df405f70aa8633f62cacf54a39487b  apps/runner/src/orchestration/diagram-export.ts
+912090c500b6d72d7e5307a10718f31a94a43820eabfba63f994a52c66f27d0e  apps/runner/test/compound-guard.test.ts
+29851cbcf8b5c6d9ee8f5e3d9c1981896f8ebaed9f1c709d5c80aa3fa5dc595e  apps/desktop-ui/src/features/workbench/workflow-evidence.ts
+d05dce499711cd78b9e8e2182072d3e489ccaa16e20441b502095493fa4da2ea  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+6a3baf9015fe00e29717e063d6352445aca959c20002e0e89471c8014093a45a  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+fa736f00f7153e3e6a830a49620c79c87ca59e6dc607fb0aacd9f0b7fa63ac36  apps/desktop-ui/src/features/workbench/diagram-changes.ts
+13701d1e9345e4bc11787fccfc0d2ceb1a0e535778e8ebe008c8feb3aba34a50  apps/desktop-ui/src/features/workbench/DiagramCanvas.tsx
+c72db42c5a674549cb65c8b4167596184e3862acc2a68e27b07f2c5d4ba2b51e  apps/desktop-ui/src/features/plan/PlanReview.tsx
+b60264b67031e7b40054d77f8b633fafeac5b9650c473aeab4dab47fe879b3fd  apps/desktop-ui/test/workflow-evidence.test.ts
+6a11ed9125cf3dd712e390e2178f83e37c0fcfbcea379958f14c52cd6e94f065  apps/desktop-ui/test/workflow-retry-window.ts
+24cce99469f421b488d49df8340b20323ac8f970fa3aafcd53a45f0c88ac64c8  apps/desktop-ui/test/diagram-versions.test.ts

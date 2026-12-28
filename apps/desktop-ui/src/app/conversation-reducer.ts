@@ -1,12 +1,47 @@
+import { projectResume, refreshBinding } from "./binding-projection.js";
+import { settledModel } from "../features/workbench/turn-model.js";
+import { recentRun } from "../features/workbench/recent-run.js";
+import { projectApproval } from "../features/workbench/approval-projection.js";
 import {
+  closeUserInputs,
+  projectUserInput,
+} from "../features/conversation/user-input-projection.js";
+import { projectAgents } from "../features/workbench/agent-projection.js";
+import { projectDiagram } from "../features/workbench/diagram-projection.js";
+import { compactReceipt } from "../features/workbench/compact-receipt.js";
+import { finishStreaming } from "../features/conversation/reply-outcome.js";
+import {
+  recordTurnStart,
+  recordTurnTerminal,
+} from "../features/conversation/turn-timing.js";
+import { projectStartDelivery } from "../features/conversation/start-delivery.js";
+import {
+  importedMessages,
+  localSend,
+  pendingRow,
+  mismatchedStart,
+} from "../features/conversation/imported-messages.js";
+import { projectRun } from "../features/workbench/run-projection.js";
+import { withMonitorNotice } from "../features/workbench/monitor-notice.js";
+import { recordedContext } from "../features/workbench/recorded-context.js";
+import {
+  acceptsAssessment,
+  projectReporter,
+} from "../features/workbench/reporter-projection.js";
+import {
+  isHandoffToolReceipt,
   isWorkflowAssessment,
   isWorkflowGraph,
   isWorkflowIssue,
   isRunFact,
   isPlanView,
-  isContextAudit,
+  nextExecutorReturn,
+  planWindow,
+  isImportedHistory,
+  mainRef,
   type CoraxEvent,
 } from "@corax/protocol";
+import { isCodexTurnFailureCode } from "@corax/protocol";
 import { failureKey, type TranslationKey } from "../i18n/index.js";
 import {
   closeUnconfirmed,
@@ -16,6 +51,7 @@ import {
 
 import {
   initialConversationState,
+  uncertainSend,
   type ConversationAction,
   type ConversationMessage,
   type ConversationUiState,
@@ -53,14 +89,6 @@ function withActivity(
   };
 }
 
-function finishStreaming(
-  messages: ConversationMessage[],
-): ConversationMessage[] {
-  return messages.map((message) =>
-    message.streaming ? { ...message, streaming: false } : message,
-  );
-}
-
 function remember(
   values: string[],
   value: string | undefined,
@@ -70,23 +98,73 @@ function remember(
   return [...values, value].slice(-limit);
 }
 
-function approvalIdFromEvent(event: CoraxEvent): string | undefined {
-  return typeof event.payload.approvalId === "string"
-    ? event.payload.approvalId
-    : undefined;
-}
-
-function upsertApproval(
-  approvals: ConversationUiState["approvals"],
-  approval: ConversationUiState["approvals"][number],
-): ConversationUiState["approvals"] {
-  const index = approvals.findIndex(
-    (candidate) => candidate.approvalId === approval.approvalId,
+function mergeTranscriptPage(
+  state: ConversationUiState,
+  action: Extract<ConversationAction, { type: "transcript_page" }>,
+): ConversationUiState {
+  const fromPage: ConversationMessage[] = action.page.messages.map(
+    (message) => {
+      let incomplete: ConversationMessage["incomplete"];
+      if (message.incomplete === "stopped") incomplete = "replyStopped";
+      if (message.incomplete === "failed") incomplete = "replyFailed";
+      if (message.incomplete === "unconfirmed") incomplete = "replyUnconfirmed";
+      return {
+        id: message.id,
+        role: message.role,
+        text: message.text,
+        firstSeq: message.firstSeq,
+        ...(message.lastSeq === undefined ? {} : { lastSeq: message.lastSeq }),
+        ...(message.replyTurnId === undefined
+          ? {}
+          : { replyTurnId: message.replyTurnId }),
+        ...(message.imported ? { imported: true as const } : {}),
+        ...(message.streaming ? { streaming: true as const } : {}),
+        ...(incomplete ? { incomplete } : {}),
+      };
+    },
   );
-  if (index < 0) return [approval, ...approvals].slice(0, 32);
-  return approvals.map((candidate, candidateIndex) =>
-    candidateIndex === index ? approval : candidate,
+  const filtered =
+    action.mode === "prepend"
+      ? state.messages
+      : state.messages.filter(
+          (message) =>
+            (message.firstSeq ?? 0) > action.page.throughSeq ||
+            (message.lastSeq ?? 0) > action.page.throughSeq,
+        );
+  const current =
+    filtered.length === state.messages.length &&
+    filtered.every((message, index) => message === state.messages[index])
+      ? state.messages
+      : filtered;
+  const byId = new Map(current.map((message) => [message.id, message]));
+  for (const message of fromPage) {
+    const old = byId.get(message.id);
+    byId.set(
+      message.id,
+      old &&
+        (old.lastSeq ?? old.firstSeq ?? 0) >
+          (message.lastSeq ?? message.firstSeq ?? 0)
+        ? old
+        : message,
+    );
+  }
+  const messages = [...byId.values()].sort(
+    (a, b) =>
+      (a.firstSeq ?? Number.MAX_SAFE_INTEGER) -
+        (b.firstSeq ?? Number.MAX_SAFE_INTEGER) || a.id.localeCompare(b.id),
   );
+  const stableMessages =
+    messages.length === current.length &&
+    messages.every((message, index) => message === current[index])
+      ? current
+      : messages;
+  return {
+    ...state,
+    messages: stableMessages,
+    transcriptBeforeSeq: action.page.beforeSeq,
+    transcriptComplete: action.page.complete,
+    transcriptPageCount: state.transcriptPageCount + 1,
+  };
 }
 
 function resetConversation(
@@ -116,19 +194,60 @@ function recordEvent(
 function applyEvent(
   state: ConversationUiState,
   event: CoraxEvent,
+  live = false,
 ): ConversationUiState {
   if (state.seenEventIds.includes(event.eventId)) return state;
   if (state.retiredSessionIds.includes(event.sessionId)) return state;
+  // A live Runner can emit unrelated events before the selected conversation
+  // is bound. Only the authoritative session.started event may resolve an
+  // uncertain create; never let another session's first event claim the UI.
+  if (live && !state.sessionId) {
+    const pendingCreate =
+      state.turnStatus === "starting" || state.sessionCreationUnknown;
+    if (event.type !== "session.started" || !pendingCreate) return state;
+  }
   if (state.sessionId && event.sessionId !== state.sessionId) return state;
   if (state.threadId && event.threadId && event.threadId !== state.threadId)
     return state;
   if (event.seq <= state.lastSequence) return state;
   const recorded = recordEvent(state, event);
-  if (event.type === "workflow.assessed" && isWorkflowAssessment(event.payload))
+  if (
+    live &&
+    event.type === "session.status" &&
+    event.payload.reason === "native_resumed"
+  )
+    return projectResume(recorded, event);
+  if (event.type === "diagram.created" || event.type === "diagram.reviewed")
+    return projectDiagram(recorded, event);
+  if (
+    event.type === "attempt.steering" ||
+    event.type === "agent.observed" ||
+    (event.type === "item.completed" && isHandoffToolReceipt(event.payload))
+  )
+    return { ...recorded, instances: projectAgents(state, event) };
+  if (event.type === "history.imported" && isImportedHistory(event.payload))
     return {
       ...recorded,
+      importTruncated: state.importTruncated || event.payload.truncated,
+      messages: [
+        ...recorded.messages,
+        ...importedMessages(event.eventId, event.payload).map((message) => ({
+          ...message,
+          firstSeq: event.seq,
+        })),
+      ],
+    };
+  if (
+    event.type === "workflow.assessed" &&
+    isWorkflowAssessment(event.payload)
+  ) {
+    if (!acceptsAssessment(state, event.payload)) return recorded;
+    return {
+      ...recorded,
+      instances: projectReporter(state, event.payload, event),
       assessments: [...(state.assessments ?? []), event.payload].slice(-16),
     };
+  }
   if (event.type === "workflow.unavailable" && isWorkflowIssue(event.payload))
     return {
       ...recorded,
@@ -142,11 +261,9 @@ function applyEvent(
       workflows: [...(state.workflows ?? []), event.payload].slice(-16),
     };
   if (event.type === "run.fact" && isRunFact(event.payload))
-    return {
-      ...recorded,
-      facts: [...(state.facts ?? []), event.payload].slice(-4096),
-    };
-  if (event.type === "plan.invalid") return { ...recorded, invalidPlan: true };
+    return projectRun(recorded, event, event.payload);
+  if (event.type === "plan.invalid")
+    return { ...recorded, invalidPlan: true, executorReturn: undefined };
   if (
     (event.type === "plan.revised" || event.type === "plan.reviewed") &&
     isPlanView(event.payload)
@@ -155,89 +272,94 @@ function applyEvent(
     return {
       ...recorded,
       invalidPlan: false,
+      executorReturn:
+        event.type === "plan.revised"
+          ? nextExecutorReturn(
+              state.invalidPlan ? undefined : state.plans?.at(-1)?.revision,
+              view.revision,
+              event,
+              state.executorReturn,
+            )
+          : state.executorReturn?.targetHash === view.revision.hash
+            ? state.executorReturn
+            : undefined,
       plans: [
         ...(state.plans ?? []).filter(
           (p) => p.revision.revisionId !== view.revision.revisionId,
         ),
         view,
-      ].slice(-16),
+      ].slice(-planWindow),
     };
   }
   if (event.type === "activity.updated")
-    return { ...recorded, activities: projectActivity(state, event) };
+    return projectActivity(recorded, event);
 
   const isTerminalEvent =
     event.type === "turn.completed" ||
     event.type === "turn.interrupted" ||
     event.type === "turn.failed";
-  const isApprovalEvent =
-    event.type === "approval.requested" || event.type === "approval.resolved";
-  const approvalId = isApprovalEvent ? approvalIdFromEvent(event) : undefined;
-  const knownApproval = approvalId
-    ? state.approvals.some((approval) => approval.approvalId === approvalId)
-    : false;
+  const isRunnerRestartEvent =
+    event.type === "session.status" &&
+    event.payload.status === "interrupted" &&
+    event.payload.reason === "runner_restart";
+  if (event.type === "approval.requested" || event.type === "approval.resolved")
+    return projectApproval(recorded, event);
   if (
-    event.turnId &&
-    state.settledTurnIds.includes(event.turnId) &&
-    !(isApprovalEvent && knownApproval)
+    event.type === "user_input.requested" ||
+    event.type === "user_input.resolved" ||
+    event.type === "user_input.delivery"
   )
-    return recorded;
-  if (
-    isApprovalEvent &&
-    !knownApproval &&
-    event.type === "approval.requested" &&
-    event.turnId !== state.turnId
-  )
+    return projectUserInput(recorded, event);
+  if (event.turnId && state.settledTurnIds.includes(event.turnId))
     return recorded;
   if (
     event.turnId &&
     state.turnId &&
     event.turnId !== state.turnId &&
-    (!isApprovalEvent || !knownApproval || isTerminalEvent) &&
     (isTerminalEvent ||
       event.type === "turn.started" ||
       event.type === "turn.starting" ||
       event.type === "turn.interrupt_requested" ||
-      event.type === "message.delta" ||
-      isApprovalEvent)
+      event.type === "message.delta")
   )
     return recorded;
 
+  // An old start and its subsequent terminal must not settle a newer send.
+  if (
+    event.type === "turn.started" &&
+    event.turnId &&
+    event.payload.messageId !== undefined &&
+    (state.turnStatus === "starting" || state.turnStatus === "start_unknown") &&
+    mismatchedStart(state.messages, event.payload.messageId)
+  ) {
+    return {
+      ...recorded,
+      settledTurnIds: remember(state.settledTurnIds, event.turnId, 64),
+    };
+  }
   const tracked: ConversationUiState = {
-    ...state,
+    ...recorded,
+    messages: compactReceipt(state, event),
+    ...projectStartDelivery(state, event),
+    instances: projectAgents(state, event),
     sessionId: state.sessionId ?? event.sessionId,
     threadId: event.threadId ?? state.threadId,
-    turnId:
-      event.type === "approval.resolved"
-        ? state.turnId
-        : (event.turnId ?? state.turnId),
+    turnId: event.turnId ?? state.turnId,
     lastSequence: recorded.lastSequence,
     seenEventIds: recorded.seenEventIds,
   };
-
-  if (
-    isTerminalEvent ||
-    (event.type === "session.status" &&
-      event.payload.status === "interrupted" &&
-      event.payload.reason === "runner_restart")
-  ) {
+  if (isTerminalEvent || isRunnerRestartEvent) {
+    tracked.lastNativeSelection = settledModel(state, event);
+    tracked.settledTurnIds = remember(
+      state.settledTurnIds,
+      isTerminalEvent ? event.turnId : (event.turnId ?? state.turnId),
+      64,
+    );
     tracked.activities = closeUnconfirmed(tracked.activities);
+    tracked.userInputs = closeUserInputs(tracked, event.turnId);
     tracked.activeContext = undefined;
     tracked.context = state.activeContext;
-    tracked.runs = [
-      {
-        sequence: event.seq,
-        occurredAt: event.occurredAt,
-        context: state.activeContext,
-        status:
-          event.type === "turn.completed"
-            ? ("completed" as const)
-            : event.type === "turn.failed"
-              ? ("failed" as const)
-              : ("interrupted" as const),
-      },
-      ...state.runs,
-    ].slice(0, 32);
+    tracked.runs = [recentRun(state, event), ...state.runs].slice(0, 32);
   }
   if (event.type === "session.started") {
     const wasUncertainSessionCreate = tracked.sessionCreationUnknown;
@@ -249,6 +371,9 @@ function applyEvent(
             ? "idle"
             : tracked.turnStatus,
         sessionCreationUnknown: false,
+        ...(event.payload.historySource === "corax"
+          ? { continuation: "local" as const }
+          : {}),
       },
       event.eventId,
       "threadOpened",
@@ -258,13 +383,38 @@ function applyEvent(
   }
   if (event.type === "session.status") {
     const status = event.payload.status;
+    if (
+      status === "interrupted" ||
+      status === "failed" ||
+      status === "closed"
+    ) {
+      tracked.userInputs = closeUserInputs(tracked);
+      tracked.settledTurnIds = remember(
+        state.settledTurnIds,
+        event.turnId ?? state.turnId,
+        64,
+      );
+    }
+    if (status === "idle" && event.payload.reason === "history_rebuilt") {
+      tracked.main = "codex";
+      tracked.rebuiltAt = event.occurredAt;
+      if (tracked.nativePersistence !== "persistent")
+        tracked.nativePersistence = undefined;
+    }
     if (status === "interrupted")
       return withActivity(
         {
           ...tracked,
           turnStatus: "interrupted",
           turnId: undefined,
-          messages: finishStreaming(tracked.messages),
+          turnTimings: recordTurnTerminal(
+            tracked.turnTimings,
+            state.turnId,
+            event.seq,
+            event.occurredAt,
+            "interrupted",
+          ),
+          messages: finishStreaming(tracked.messages, tracked, event),
         },
         event.eventId,
         "sessionRecovered",
@@ -274,8 +424,10 @@ function applyEvent(
     if (status === "failed" || status === "closed")
       return {
         ...tracked,
+        ...(status === "closed" ? { lastCloseEvent: event.eventId } : {}),
         activeContext: undefined,
-        historyReadOnly: status === "closed" || state.historyReadOnly,
+        historyReadOnly:
+          (status === "closed" && !state.continuation) || state.historyReadOnly,
         turnStatus: status === "failed" ? "failed" : "idle",
         turnId: undefined,
         messages: finishStreaming(tracked.messages),
@@ -296,9 +448,7 @@ function applyEvent(
       };
   }
   if (event.type === "turn.starting") {
-    const context = isContextAudit(event.payload.context)
-      ? event.payload.context
-      : undefined;
+    const context = recordedContext(event.payload);
     return withActivity(
       {
         ...tracked,
@@ -319,11 +469,21 @@ function applyEvent(
         ...tracked,
         context: state.activeContext,
         turnStatus: "running",
+        turnTimings: event.turnId
+          ? recordTurnStart(
+              tracked.turnTimings,
+              event.turnId,
+              event.seq,
+              event.occurredAt,
+            )
+          : tracked.turnTimings,
         sessionCreationUnknown: false,
       },
       event.eventId,
       "turnStarted",
-      "workingInWorkspace",
+      event.payload.nativeMode === "compact"
+        ? "compactRunning"
+        : "workingInWorkspace",
       event.occurredAt,
     );
   }
@@ -331,12 +491,13 @@ function applyEvent(
     const messageId = String(event.payload.messageId);
     const messageText = String(event.payload.text);
     const existing = tracked.messages.findIndex(
-      (message) => message.id === messageId && message.role === "user",
+      (message) => message.id === messageId && localSend(message),
     );
     const message: ConversationMessage = {
       id: messageId,
       role: "user",
       text: messageText,
+      firstSeq: event.seq,
     };
     return {
       ...tracked,
@@ -353,15 +514,61 @@ function applyEvent(
   if (event.type === "message.delta") {
     const delta =
       typeof event.payload.delta === "string" ? event.payload.delta : "";
+    if (event.payload.publicProgress === true) {
+      if (!event.turnId || !event.itemId || !delta) return tracked;
+      const id = JSON.stringify([
+        "public-progress",
+        event.turnId,
+        event.itemId,
+      ]);
+      const previous = tracked.progress.find((entry) => entry.id === id);
+      const progress = previous
+        ? tracked.progress.map((entry) =>
+            entry.id === id
+              ? {
+                  ...entry,
+                  text: entry.text + delta,
+                  lastSeq: event.seq,
+                }
+              : entry,
+          )
+        : [
+            ...tracked.progress,
+            {
+              id,
+              turnId: event.turnId,
+              itemId: event.itemId,
+              firstSeq: event.seq,
+              lastSeq: event.seq,
+              text: delta,
+            },
+          ];
+      return {
+        ...tracked,
+        turnStatus:
+          tracked.turnStatus === "start_unknown"
+            ? "running"
+            : tracked.turnStatus,
+        progress,
+      };
+    }
     const messageId = JSON.stringify(["assistant", event.turnId, event.itemId]);
     const messageIndex = tracked.messages.findIndex(
-      (message) => message.id === messageId && message.role === "assistant",
+      (message) =>
+        !message.imported &&
+        message.id === messageId &&
+        message.role === "assistant",
     );
     const messages =
       messageIndex >= 0
         ? tracked.messages.map((message, index) =>
             index === messageIndex
-              ? { ...message, text: message.text + delta, streaming: true }
+              ? {
+                  ...message,
+                  text: message.text + delta,
+                  lastSeq: event.seq,
+                  streaming: true,
+                }
               : message,
           )
         : [
@@ -369,6 +576,9 @@ function applyEvent(
             {
               id: messageId,
               role: "assistant" as const,
+              firstSeq: event.seq,
+              lastSeq: event.seq,
+              replyTurnId: event.turnId,
               text: delta,
               streaming: true,
             },
@@ -395,8 +605,14 @@ function applyEvent(
         ...tracked,
         turnStatus: "interrupted",
         turnId: undefined,
-        settledTurnIds: remember(tracked.settledTurnIds, event.turnId, 64),
-        messages: finishStreaming(tracked.messages),
+        turnTimings: recordTurnTerminal(
+          tracked.turnTimings,
+          event.turnId,
+          event.seq,
+          event.occurredAt,
+          "interrupted",
+        ),
+        messages: finishStreaming(tracked.messages, tracked, event),
       },
       event.eventId,
       "turnStopped",
@@ -409,13 +625,22 @@ function applyEvent(
       {
         ...tracked,
         turnStatus: "completed",
+        main: mainRef(event.payload.main) ? event.payload.main : tracked.main,
         turnId: undefined,
-        settledTurnIds: remember(tracked.settledTurnIds, event.turnId, 64),
+        turnTimings: recordTurnTerminal(
+          tracked.turnTimings,
+          event.turnId,
+          event.seq,
+          event.occurredAt,
+          "completed",
+        ),
         messages: finishStreaming(tracked.messages),
       },
       event.eventId,
       "turnComplete",
-      "responseReceived",
+      event.payload.nativeMode === "compact"
+        ? "compactDone"
+        : "responseReceived",
       event.occurredAt,
     );
   }
@@ -425,85 +650,26 @@ function applyEvent(
         ...tracked,
         turnStatus: "failed",
         turnId: undefined,
-        settledTurnIds: remember(tracked.settledTurnIds, event.turnId, 64),
-        messages: finishStreaming(tracked.messages),
+        turnTimings: recordTurnTerminal(
+          tracked.turnTimings,
+          event.turnId,
+          event.seq,
+          event.occurredAt,
+          "failed",
+        ),
+        messages: finishStreaming(tracked.messages, tracked, event),
         error: state.historyReadOnly
           ? undefined
-          : failureKey(event.payload.code),
+          : event.payload.code === "compact_unconfirmed"
+            ? "compactUnknown"
+            : failureKey(event.payload.code),
       },
       event.eventId,
       "executionError",
-      "seeMessageForDetails",
-      event.occurredAt,
-    );
-  }
-  if (event.type === "approval.requested") {
-    const payload = event.payload;
-    const approval = {
-      approvalId: String(payload.approvalId),
-      kind: payload.kind as ConversationUiState["approvals"][number]["kind"],
-      status: "requested" as const,
-      canAccept: payload.canAccept === true,
-      occurredAt: String(payload.occurredAt),
-      expiresAt: String(payload.expiresAt),
-      ...(typeof payload.command === "string"
-        ? { command: payload.command }
-        : {}),
-      ...(typeof payload.cwd === "string" ? { cwd: payload.cwd } : {}),
-      ...(typeof payload.target === "string" ? { target: payload.target } : {}),
-      ...(typeof payload.reason === "string" ? { reason: payload.reason } : {}),
-      responseState: "idle" as const,
-    };
-    return withActivity(
-      {
-        ...tracked,
-        approvals: upsertApproval(tracked.approvals, approval),
-      },
-      event.eventId,
-      "approvalRequested",
-      "approvalNeedsDecision",
-      event.occurredAt,
-    );
-  }
-  if (event.type === "approval.resolved") {
-    if (!approvalId || !knownApproval) return recorded;
-    const existing = tracked.approvals.find(
-      (candidate) => candidate.approvalId === approvalId,
-    );
-    if (!existing) return recorded;
-    const decision =
-      payloadDecision(event.payload.decision) ?? existing.decision;
-    const status = event.payload
-      .status as ConversationUiState["approvals"][number]["status"];
-    const label =
-      decision === "cancel" ? "approvalCancelled" : "approvalResolved";
-    const detail =
-      status === "unknown"
-        ? "approvalResponseUnknown"
-        : status === "failed"
-          ? "approvalResponseFailed"
-          : status === "expired"
-            ? "approvalExpired"
-            : decision === "accept"
-              ? "approvalAccepted"
-              : decision === "decline"
-                ? "approvalDeclined"
-                : decision === "cancel"
-                  ? "approvalCancelledDetail"
-                  : "approvalFinalized";
-    return withActivity(
-      {
-        ...tracked,
-        approvals: upsertApproval(tracked.approvals, {
-          ...existing,
-          status,
-          ...(decision ? { decision } : {}),
-          responseState: "idle",
-        }),
-      },
-      event.eventId,
-      label,
-      detail,
+      event.payload.main === "codex" &&
+        isCodexTurnFailureCode(event.payload.code)
+        ? failureKey(event.payload.code)
+        : "seeMessageForDetails",
       event.occurredAt,
     );
   }
@@ -551,54 +717,105 @@ function reduceConversation(
   action: ConversationAction,
 ): ConversationUiState {
   if (action.type === "runner_changed") return initialConversationState;
+  if (action.type === "transcript_page")
+    return mergeTranscriptPage(state, action);
   if (action.type === "reset") return resetConversation(state);
   if (action.type === "clear_error") return { ...state, error: undefined };
+  if (action.type === "binding_notice") return refreshBinding(state, action);
+  if (action.type === "readonly_access") {
+    if (
+      !state.historyReadOnly ||
+      state.selectionBlocked ||
+      state.sessionId !== action.sessionId ||
+      state.threadId !== action.threadId
+    )
+      return state;
+    return {
+      ...state,
+      continuation: action.continuation,
+      rebuildPending: action.rebuildPending,
+      ...(action.rebuildPending ? { nativePersistence: undefined } : {}),
+      error:
+        state.error === "nativeRebuildNeeded" &&
+        action.continuation !== "rebuild"
+          ? undefined
+          : state.error,
+    };
+  }
   if (action.type === "send_requested") {
     return {
       ...state,
-      messages: [...state.messages, action.message],
+      messages: [
+        ...state.messages,
+        { ...action.message, firstSeq: state.lastSequence + 1 },
+      ],
+      pendingLocalSend: undefined,
+      confirmedMessageId: undefined,
       turnStatus: "starting",
       error: undefined,
     };
   }
-  if (action.type === "approval_response_requested") {
+  if (
+    action.type === "approval_response_requested" ||
+    action.type === "approval_response_result" ||
+    action.type === "approval_response_transport_failed"
+  ) {
+    const approval = state.approvals.find(
+      (a) => a.approvalId === action.approvalId,
+    );
+    if (!approval || approval.status !== "requested") return state;
+    if (action.type === "approval_response_requested") {
+      if (
+        approval.turnId !== state.turnId ||
+        approval.responseState === "sending" ||
+        approval.responseState === "unknown"
+      )
+        return state;
+      return {
+        ...state,
+        approvals: state.approvals.map((a) =>
+          a !== approval
+            ? a
+            : { ...a, responseState: "sending", decision: action.decision },
+        ),
+      };
+    }
+    if (
+      approval.responseState !== "sending" ||
+      (action.type === "approval_response_result" && action.result.ok)
+    )
+      return state;
+    const lost = action.type === "approval_response_transport_failed";
     return {
       ...state,
-      approvals: state.approvals.map((approval) =>
-        approval.approvalId === action.approvalId &&
-        approval.status === "requested"
-          ? { ...approval, responseState: "sending", decision: action.decision }
-          : approval,
+      approvals: state.approvals.map((a) =>
+        a !== approval
+          ? a
+          : { ...a, responseState: lost ? "unknown" : "failed" },
       ),
+      error:
+        approval.turnId !== state.turnId
+          ? state.error
+          : lost
+            ? action.message
+            : failureKey(action.result.error?.code),
     };
   }
-  if (action.type === "approval_response_result") {
-    if (action.result.ok) return state;
-    return {
-      ...state,
-      approvals: state.approvals.map((approval) =>
-        approval.approvalId === action.approvalId &&
-        approval.status === "requested"
-          ? { ...approval, responseState: "failed" }
-          : approval,
-      ),
-      error: failureKey(action.result.error?.code),
-    };
+  if (action.type === "runner_event") {
+    const next = applyEvent(state, action.event, action.live);
+    return action.live && action.direct !== false
+      ? withMonitorNotice(state, next, action.event)
+      : next;
   }
-  if (action.type === "approval_response_transport_failed") {
-    return {
-      ...state,
-      approvals: state.approvals.map((approval) =>
-        approval.approvalId === action.approvalId &&
-        approval.status === "requested"
-          ? { ...approval, responseState: "unknown" }
-          : approval,
-      ),
-      error: action.message,
-    };
-  }
-  if (action.type === "runner_event") return applyEvent(state, action.event);
   if (action.type === "command_transport_failed") {
+    if (
+      action.commandType === "turn.send" &&
+      state.confirmedMessageId &&
+      (state.turnStatus === "running" ||
+        state.turnStatus === "interrupt_requested" ||
+        TERMINAL_TURN_STATUSES.has(state.turnStatus))
+    )
+      return state;
     const nextStatus =
       action.commandType === "session.create" && state.sessionId
         ? state.turnStatus === "starting"
@@ -631,6 +848,7 @@ function reduceConversation(
         ...state,
         sessionId: result.sessionId ?? state.sessionId,
         threadId: result.threadId ?? state.threadId,
+        nativePersistence: result.nativePersistence,
         sessionCreationUnknown: false,
       };
     }
@@ -654,12 +872,21 @@ function reduceConversation(
 
   if (commandType === "session.open") {
     if (!result.ok || !result.sessionId || !result.threadId)
-      return { ...state, error: failureKey(result.error?.code) };
+      return {
+        ...state,
+        ...(!state.sessionId
+          ? { historyReadOnly: true, selectionBlocked: true }
+          : {}),
+        error: "historyOpenRefused",
+      };
     return {
       ...initialConversationState,
       sessionId: result.sessionId,
       threadId: result.threadId,
       historyReadOnly: result.readOnly === true,
+      continuation: result.continuation,
+      nativePersistence: result.nativePersistence,
+      rebuildPending: result.rebuildPending,
       retiredSessionIds: remember(
         state.retiredSessionIds,
         state.sessionId,
@@ -670,10 +897,21 @@ function reduceConversation(
 
   if (commandType === "turn.send") {
     if (result.ok) {
+      // The native start event is authoritative. A delayed command result must
+      // not replace its turn while a stop is being acknowledged (or after a
+      // terminal event has already settled it).
+      if (
+        state.confirmedMessageId &&
+        (state.turnStatus === "running" ||
+          state.turnStatus === "interrupt_requested" ||
+          TERMINAL_TURN_STATUSES.has(state.turnStatus))
+      )
+        return state;
       const isTerminal = TERMINAL_TURN_STATUSES.has(state.turnStatus);
       return {
         ...state,
         sessionId: result.sessionId ?? state.sessionId,
+        continuation: state.continuation === "local" ? "local" : "live",
         threadId: result.threadId ?? state.threadId,
         turnId: isTerminal ? undefined : (result.turnId ?? state.turnId),
         turnStatus:
@@ -685,25 +923,39 @@ function reduceConversation(
     }
     if (
       state.turnStatus === "running" ||
+      state.turnStatus === "interrupt_requested" ||
       TERMINAL_TURN_STATUSES.has(state.turnStatus)
     ) {
+      // A matching start is stronger evidence than the delayed command result.
+      if (state.confirmedMessageId) return state;
       return { ...state, error: failureKey(result.error?.code) };
     }
     const code = result.error?.code;
-    const uncertain =
-      code === "turn_start_uncertain" ||
-      code === "turn_state_unknown" ||
-      code === "command_failed" ||
-      code === "turn_active";
+    const rebuild =
+      state.turnStatus === "starting" &&
+      state.sessionId !== undefined &&
+      result.sessionId === state.sessionId &&
+      (code === "native_invalid" || code === "rebuild_required");
+    const uncertain = uncertainSend(code);
     return {
       ...state,
+      ...(rebuild
+        ? { continuation: "rebuild" as const, historyReadOnly: true }
+        : {}),
       turnStatus: uncertain
         ? "start_unknown"
         : state.turnStatus === "starting"
           ? "idle"
           : state.turnStatus,
-      sessionId: code === "session_not_found" ? undefined : state.sessionId,
-      threadId: code === "session_not_found" ? undefined : state.threadId,
+      ...(code === "session_not_found" &&
+      state.sessionId &&
+      (!result.sessionId || result.sessionId === state.sessionId)
+        ? {
+            historyReadOnly: true,
+            selectionBlocked: true,
+            continuation: undefined,
+          }
+        : {}),
       turnId: uncertain ? state.turnId : undefined,
       error: failureKey(result.error?.code),
     };
@@ -754,14 +1006,6 @@ function reduceConversation(
   return state;
 }
 
-function payloadDecision(
-  value: unknown,
-): "accept" | "decline" | "cancel" | undefined {
-  return value === "accept" || value === "decline" || value === "cancel"
-    ? value
-    : undefined;
-}
-
 export function conversationReducer(
   state: ConversationUiState,
   action: ConversationAction,
@@ -775,11 +1019,15 @@ export function conversationReducer(
   const confirmed =
     action.type === "runner_event" &&
     action.event.type === "turn.started" &&
+    next !== state &&
+    next.turnId === action.event.turnId &&
     next.turnStatus === "running";
   if ((!failed && !confirmed) || (failed && state.turnStatus !== "starting"))
     return next;
-  const last = next.messages.at(-1);
-  if (!last || last.role !== "user") return next;
+  const index = pendingRow(next.messages);
+  const last = next.messages[index];
+  if (!last) return next;
+  if (confirmed && action.event.payload.messageId !== last.id) return next;
   const delivery = confirmed
     ? undefined
     : next.turnStatus === "start_unknown"
@@ -787,6 +1035,16 @@ export function conversationReducer(
       : "failed";
   return {
     ...next,
-    messages: [...next.messages.slice(0, -1), { ...last, delivery }],
+    ...(confirmed
+      ? {
+          confirmedMessageId: last.id,
+          ...(last.delivery === "unknown" && next.error === "sendUnknown"
+            ? { error: undefined }
+            : {}),
+        }
+      : {}),
+    messages: next.messages.map((message, i) =>
+      i === index ? { ...last, delivery } : message,
+    ),
   };
 }

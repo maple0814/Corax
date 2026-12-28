@@ -1,0 +1,32 @@
+2026-12-25 · CP10-7 07-A/E、08-A · macOS arm64，Node 24.14.1，Corax 0.9.0 / a505f55 + 工作树。
+独立离线重开复验。先从 https://registry.npmjs.org/mermaid/-/mermaid-11.12.2.tgz 取入内存，归档 14387599 字节，SHA-512 与 fixtures/mermaid-reopen.ts 固定值一致，之后通过 stdin 交给测试，未安装或将导出发送到外部。
+CORAX_VERIFY_MERMAID=1 CORAX_VERIFY_SVG=1 node --import tsx --test --test-isolation=none apps/runner/test/implementation-diagram.test.ts apps/runner/test/f2-payment.test.ts < mermaid-11.12.2.tgz → exit 0
+Mermaid 11.12.2 browser SHA-256 d0830a6c05546e9edb8fe20a8f545f3e0dc7c4c3134d584bad9c13a99d7a71e0
+offline SVG reopened sequence 2450 1372
+offline Mermaid reopened sequence:20 pass 2650 1105
+offline SVG reopened flow 555 1372
+offline Mermaid reopened flow:20 pass 1458 794
+offline SVG reopened sequence 2630 1564
+offline Mermaid reopened sequence:23 pass 2850 1279
+offline SVG reopened flow 555 1564
+offline Mermaid reopened flow:23 pass 1564 1160
+offline SVG reopened sequence 1370 860
+offline Mermaid reopened sequence:12 pass 1450 751
+offline SVG reopened flow 555 860
+offline Mermaid reopened flow:12 pass 537 1402
+✔ two versions, exact locator, stale refusal, review replay and safe SVG/Mermaid across the Runner bridge (1146.992667ms)
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+单文件和支付夹具，模拟原生端；不证明人工审图、真实工具写入、双端发行。
+SHA-256：
+d6396482b7b027b9ef4b89e8c971e6a398a831cd5a72185250ec5574103e83d9  apps/runner/test/implementation-diagram.test.ts
+91503eca8f4e48ecb4f016a8bb956e05b6cce00b7a57df09b0e7ea85f7d438bd  apps/runner/test/f2-payment.test.ts
+788f6082ffe869fffc0c0ad37af8cd57c4d4cde568025897e58a36af27cfefea  apps/runner/test/fixtures/mermaid-reopen.ts
+3a5f812391c02b74a06e24889be2e70b0fc044857cbe53f00b759dff971152ec  apps/runner/test/fixtures/mermaid-inspect.js
+42cdb9d2221f99bc8586c2fbbe6175af06e64d58a63fd511d9bd15b3207b8b97  apps/runner/test/fixtures/diagram-reopen.ts
+784882aad3f2c0a83d1ef59ec10e912b49df405f70aa8633f62cacf54a39487b  apps/runner/src/orchestration/diagram-export.ts
+9de72a57075289687a08bfd7f0b9b3bb0ca5dc7c1e34822d5524dbdcac0a3c80  packages/protocol/src/diagram-layout.ts

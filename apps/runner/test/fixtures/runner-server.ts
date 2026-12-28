@@ -10,6 +10,7 @@ import type {
 } from "@corax/protocol";
 import {
   CodexRpcError,
+  type AppServerIdentity,
   type CodexAppServerPort,
   type CodexNotification,
   type CodexServerRequest,
@@ -35,15 +36,21 @@ export type ResultMessage = {
 };
 
 export class FakeCodex extends EventEmitter implements CodexAppServerPort {
-  readonly identity = {
-    pid: process.pid,
-    processGroupId: null,
-    version: "0.177.4",
-    cwd: tmpdir(),
-    startedAt: new Date().toISOString(),
-    executable: "fake-codex",
-    parentPid: process.pid,
+  readonly identity: {
+    -readonly [K in keyof AppServerIdentity]: AppServerIdentity[K];
   };
+  constructor(processGroupId: number | null = null) {
+    super();
+    this.identity = {
+      pid: process.pid,
+      processGroupId,
+      version: "0.177.4",
+      cwd: tmpdir(),
+      startedAt: new Date().toISOString(),
+      executable: "fake-codex",
+      parentPid: process.pid,
+    };
+  }
   readonly stderrText = "";
   threadStarts = 0;
   turnStarts = 0;
@@ -80,9 +87,9 @@ export class FakeCodex extends EventEmitter implements CodexAppServerPort {
     return this.threadMatches;
   }
   async startThread(): Promise<{ id: string; raw: Record<string, unknown> }> {
-    this.threadStarts += 1;
+    const id = `thread-${++this.threadStarts}`;
     await this.threadStartGate;
-    return { id: `thread-${this.threadStarts}`, raw: {} };
+    return { id, raw: {} };
   }
 
   async listModels(): Promise<ModelOption[]> {
@@ -147,8 +154,8 @@ export class FakeCodex extends EventEmitter implements CodexAppServerPort {
   }
 }
 
-export type Fixture = {
-  codex: FakeCodex;
+export type Fixture<T extends CodexAppServerPort = FakeCodex> = {
+  codex: T;
   socket: WebSocket;
   host: "127.0.0.1";
   port: number;
@@ -162,17 +169,58 @@ export type Fixture = {
 
 export async function openFixture(
   configureStore?: (store: SqliteStore) => void,
+  createProviders?: (
+    history: string,
+  ) => import("../../src/providers/service.js").Providers,
 ): Promise<Fixture> {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "corax-server-test-")));
   const workspace = join(root, "workspace");
   mkdirSync(workspace);
+  return startFixture(
+    root,
+    workspace,
+    "dev-server-test",
+    configureStore,
+    createProviders,
+  );
+}
+
+export async function startFixture(
+  root: string,
+  workspace: string,
+  instanceId: string,
+  configureStore?: (store: SqliteStore) => void,
+  createProviders?: (
+    history: string,
+  ) => import("../../src/providers/service.js").Providers,
+  codex: FakeCodex = new FakeCodex(),
+): Promise<Fixture> {
+  return startPortFixture(
+    root,
+    workspace,
+    instanceId,
+    codex,
+    configureStore,
+    createProviders,
+  );
+}
+
+export async function startPortFixture<T extends CodexAppServerPort>(
+  root: string,
+  workspace: string,
+  instanceId: string,
+  codex: T,
+  configureStore?: (store: SqliteStore) => void,
+  createProviders?: (
+    history: string,
+  ) => import("../../src/providers/service.js").Providers,
+): Promise<Fixture<T>> {
   const instance = createDevInstance({
     projectRoot: root,
     workspace,
     coraxVersion: "0.1.0",
-    instanceId: "dev-server-test",
+    instanceId,
   });
-  const codex = new FakeCodex();
   const persistence = configureStore
     ? new SqliteStore(workspaceDatabasePath(root, workspace))
     : undefined;
@@ -180,6 +228,7 @@ export async function openFixture(
   const runner = await startRunnerServer({
     instance,
     persistence,
+    providers: createProviders?.(workspaceDatabasePath(root, workspace)),
     workspace,
     requestedPort: 0,
     codex,
@@ -246,7 +295,7 @@ export function waitForMessage(
 }
 
 export async function sendCommand(
-  fixture: Fixture,
+  fixture: Pick<Fixture, "socket">,
   requestId: string,
   command: Command,
 ): Promise<ResultMessage> {

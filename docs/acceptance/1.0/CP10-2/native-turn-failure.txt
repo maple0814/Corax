@@ -1,0 +1,21 @@
+2026-12-24 · macOS arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+02-A/D、08-A · 主对话失败分类，局部通过。原生通知使用替身，真实 SessionService 与隔离 SQLite，未访问个人历史或真实凭据。
+
+node_modules/.bin/tsx --test apps/runner/test/native-turn-failure.test.ts apps/desktop-ui/test/native-turn-failure.test.ts apps/runner/test/runtime-turn.test.ts → 首次 10/24，修后 24/24。此前各类原生错误因夹带 unauthorized 字样误报鉴权失败，另有桌面通用错误、包内分类丢失。追加只读回放反例，修前为 seeMessageForDetails；补齐活动原因。修复测试类型推断后 npm run typecheck、git diff --check 通过。
+同三文件加 apps/runner/test/{compact-failures,execution-failure,native-command-routing,server.lifecycle,provider-handoff,codex-smoke}.test.ts 和 apps/desktop-ui/test/{activity,conversation-reducer}.test.ts → 107/107（17.80988275 秒）。核对限额、鉴权、连接、建流、断流、过载、请求与内部错误，另测未知、多义、数组、空值及旧版鉴权。错组、错轮、冲突标识、无关通知和迟到成功不改归属。每项冷重开核对原事件，原消息重查不再派发，额外载荷与错误正文不进入持久事件。主对话八类中英文提示，回放仅显示活动，不弹新错误。包内验收器识别固定原因，陌生值保留 failed。
+
+npm run desktop:smoke -- --history → exit 0。macOS 调试窗口、模拟原生端，历史、重开、交接和面板回归通过，gone/portsClosed/removed 均 true。八类失败通过 Runner 和桌面状态测试注入，未在该窗口逐项注入。不能追认上一包失败原因。
+
+SHA-256：
+8a2523ebd099c9fe6217b7de15f20079653e04f33951fb0b5b8a0693625188a0  packages/protocol/src/index.ts
+1c90ca6200e489c598e0d7ec3156adbe042d8af1776a7231d9a699f0c373a41f  packages/protocol/src/codex-turn-failure.ts
+e3e04a7229c9825895b764d6afb133675421d94e2ca135edf58e9df22482f464  apps/runner/src/codex/native-failure.ts
+55e4bf9a0c7593e0393fad6c78a8513b3f5d13f1206ab56c60e4459ce95cb2b6  apps/runner/src/codex/turn-failure.ts
+375bc5168eaa87df3e108ae783780f5396b55c5264ce223c009fcd104dd4c058  apps/runner/src/server/turn-service.ts
+84fd6f7a80703aa42769dea67106c4728fbe1eea8351826fee80d90bbd1e5c07  apps/runner/test/native-turn-failure.test.ts
+9e64521459fba5898e869c8b403b6c3880569d3754cbf2e6900dda6d0348e807  apps/runner/test/runtime-turn.test.ts
+61684ee2a40eee3ce3e2fcee7d5aea1db68edb5429fb6b2b5fff022f3fcbe3b8  scripts/fixtures/runtime-turn.ts
+c7790a1e3e46885c093ce86a8e5e85c57ce5c55177a5d618298be875516ca802  apps/desktop-ui/src/app/conversation-reducer.ts
+11b5b75fcde4c7ddb8dc60993936640c7f1854476d52f3d56061e46e95f1f19f  apps/desktop-ui/src/i18n/index.ts
+ddf2305e444073e8c797769b760f1d75193c7799ec5971a0549dece9c7cfb762  apps/desktop-ui/src/features/workbench/strings.ts
+d22b77b24cc8eef4277d8c54474f6dabb614ba1fc1497549448b9a75cf7c6d91  apps/desktop-ui/test/native-turn-failure.test.ts

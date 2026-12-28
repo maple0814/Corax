@@ -1,0 +1,17 @@
+2026-12-26 · 0072 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+05-B/C、06-B、07-C、08-B · npm run desktop:smoke -- --diagram，macOS 调试窗口。原生替身，定位部分为独立挂载的生产 ActivityDrawer、工作台及固定实例数据。无新增业务指令。
+
+修复前退出 1：在目标之前加入 24 条同模型记录，点击工作流 #7，实例身份正确，但详情首行不在运行面板可视范围内（focus_outside_viewport）。退出时桌面、Runner 和适配器均已结束，端口已关闭，受管临时实例已移除。
+修复后退出 0：桌面 57344 / Runner 57371 / 替身 57373，ready → first → second → passed。中英文各在 960 × 460 宿主中从工作流尝试 #7 定位 first one，再从实现图创建回执定位 second two。检查详情首行上下边界均在面板内、键盘焦点位于详情，且滚动高度大于两倍面板高度。手动聚焦首项并回到顶部，刷新数据后保留列表焦点和位置；普通切页返回不再次跳转。原窗口 V1/V2/回退、版本意见、源码差异、回填和无额外发送断言同时通过。
+退出核对 gone、portsClosed、removed 均为 true；保留历史 dev-window-probe-6a6f574d-0224-44c0-b279-e32d50fc3fc5。仅验证窗口内 DOM 位置与焦点；不代表前台性能、系统读屏、真实并发实例或 Windows。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+20788d3c9533f39aefc7999c987e931f3c4143a05682581c4fe80f5f3e0607e8  apps/desktop-ui/src/components/ActivityDrawer.tsx
+8d158eb0932fd534d2d44f4b4e4a760f3a4fd1f9a4ce4cbb62aa70873584b728  apps/desktop-ui/src/features/workbench/use-instance-focus.ts
+a214e4fb26d9665209d6b1bb2b73c89dd9424530abda79f89d7a53bdef4308b5  apps/desktop-ui/src/features/workbench/monitor-selection.ts
+6e5bd5f72ed7d9a2c47df20bb69ee98f14fdc13ddfca3ed3b883410586ec8dee  apps/desktop-ui/src/features/desk/use-desk.ts
+ff3a1642b7d4004d5c78eb43e8299dfe55294fd8b94432129c8743080c5144a4  apps/desktop-ui/test/instance-navigation-window.ts
+dc2ad4932dfe693872ee7a1bc79541899a1a4926a613eaee9eacbb840cfd83b3  apps/desktop-ui/test/artifact-attempt-fixture.ts
+208cc56e282303313fddf766883f12b0be0feb00c47a05b854e4885b282462cd  scripts/diagram-window.js
+455953906df6ab0497920ec9c45accc7781871ccbd771246f2689418ff3241cd  /tmp/corax-0072-before-focus.log
+22d4f86130e7881126d6d8cea5fd545e4205e78946e34dc0d864c1bf3d18ca77  /tmp/corax-0072-focus.log

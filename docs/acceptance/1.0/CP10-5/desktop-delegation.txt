@@ -1,0 +1,21 @@
+2026-12-26 · 0102 · macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 / v1 / SQLite v3 / a505f55 加未冻结工作树
+
+按 [0102](../../../decisions/0102-desktop-delegation.md) 分别创建三个登记的空项目。窗口为 Tauri desktop-smoke，主 UI、WebSocket、调度与 SQLite 均为实际实现。前两项共用 scripts/delegation-window.js 和 apps/desktop-ui/test/delegation-window.ts，监听并解码该窗口的往返，不注入命令、替换结果或丢弃事件。只有固定替身走 observation-runner；真实项走 apps/runner/src/main.ts。三次均退出 0，gone、portsClosed、removed 均为 true。保留各自 Corax 项目历史和清单，未读取个人历史，未新增业务文件。
+
+操作：从发送旁明确选择模型，发送一次 /corax orchestrate。仅首版、同组、同项目、模型与载体一致、默认 suggest/adaptive/parallel=3/threshold=80/report=workflow、唯一 codex 配置、两个无依赖的只读步骤 guard/notify、无文件范围和产物、超时各 120 秒、重试上限 1/0、全量草案相等时点击批准。核实 local_user、同修订同摘要及审批前零派发后点开始。两个尝试均绑定且尚无终态，右栏先点 notify 再点 guard，对照原生线程与轮次，只点一次 guard 停止后重试。结束后逐一重选三个尝试和主轮，对照最后原生输入、窗口、累计量、百分比或无上报状态；切到工作流核对两个节点与意见。退出后 scripts/fixtures/intervention-history.ts 只读检查已登记库、quick_check、四组不同的原生身份、用量来源、批准、逐步事实、图及意见。下列数据库 SHA-256 均在退出后核对，WAL 均为 0 字节。未保存真实线程号、对话正文或凭据到本记录。
+
+1. npm run desktop:smoke -- --delegation-fixture：固定 stdio 模型 fixture-next。26 条事件，规划 601/4096/1413，notify 输入从 1080 更新到 1201，末值 1201/4096/2013；guard 首次无用量且无仪表，第二次 2008/4096/2820。工作流 completed，意见 evidence_only。替身核对业务 RPC：thread/start 5、turn/start 5、turn/interrupt 1、thread/unsubscribe 4，无其他业务 RPC。
+   dev-window-probe-517a44a4-36a4-4678-9153-e33460554470  9c43ae92b34a8ab707587c11fde959f7235cccbbe0aee11a7ac75fa57388c66d
+
+2. npm run desktop:smoke -- --native-delegation：真实临时 Codex 0.177.4，sunhub/gpt-6.3-astra，单次执行。50 条事件，1 个本地组、1 个逻辑线程、1 个主轮次、1 个临时主绑定。12 条运行事实：#1 开始；#2–3 两步派发；#4–5 均绑定；#6 guard 停止请求；#7 定向重试；#8–9 新尝试派发并绑定；#10 guard 第二次成功；#11 notify 首次成功；#12 完成。工作流 completed，模型意见 needs_review，未改写执行终态，也不当作用户验收通过。主轮 19000/256500/19254（7%），guard 首次没有上报且未借用其他读数，第二次 12304/256500/12363（4%），notify 首次 12312/256500/12366（4%）。公开事件无活动或原生审批，图无命令、测试或产物。未统计底层真实 RPC，未断言模型内部行为或文本标记的语义正确性。
+   dev-window-probe-d9a7e6a4-7f6e-47e7-a17b-ba29324d7c8d  b45e20c293d345a0f78a84a2521624f05aa662b9b0d618ee700223078a0e2b26
+
+3. npm run desktop:smoke -- --intervention：原有受控断线和丢包窗口回归通过，22 条事件，12 条事实，3 次尝试，1 次重试，RPC 断言通过。未将此处断线归入第 2 项实机。
+   dev-window-probe-e82b2536-097b-4e78-a186-c98f761738cb  8e5b17a401ab26f1f0b3214ba1a63058e565d62ee24d48dd043c8f2d3e20271d
+
+$TMPDIR/corax-0102-wOujqv/ 当次日志 SHA-256（stdout 后接 stderr）：
+08cea5ad2cfdfbf4ec9f4e299977152c0772e39961cc3c6f14fe526536b68342  fixture1.log
+5913529c366505d7656498d8635b163fe925a426fd42408f51f3a26282bc06c2  native.log
+5ee93adaa34811eb67db20c6554f52521185157261f0c9f4e205971b4079fdfe  intervention.log
+
+结论：05-B 同模型只读定向重试子项通过，补充 03-B、04-A/B、05-A、06-B、07-D。仅验证运行时身份和最后读数，非前台时延。追加指令、原生嵌套、第二真实运行时、受批写入九格、完整 F2/F3、Windows、正式发行均未由此覆盖。

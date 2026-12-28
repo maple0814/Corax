@@ -1,7 +1,49 @@
 import type { DatabaseSync } from "node:sqlite";
-import { isPlanView } from "@corax/protocol";
-import { integer, text } from "./sqlite-values.js";
+import {
+  isPlanView,
+  nextExecutorReturn,
+  planWindow,
+  type PlanRevision,
+  type ExecutorReturn,
+} from "@corax/protocol";
+import { integer, text, optionalText } from "./sqlite-values.js";
 export class InvalidPlanHistory extends Error {}
+export function readExecutorReturn(db: DatabaseSync, sessionId: string) {
+  const rows = db
+    .prepare(
+      `SELECT type,turn_id,item_id,payload_json FROM event
+    WHERE session_id=? AND type IN ('plan.revised','plan.invalid')
+    ORDER BY seq DESC LIMIT ?`,
+    )
+    .all(sessionId, planWindow);
+  let parent: PlanRevision | undefined;
+  let choice: ExecutorReturn | undefined;
+  for (const row of rows.reverse()) {
+    if (row.type === "plan.invalid") {
+      parent = choice = undefined;
+      continue;
+    }
+    const value: unknown = JSON.parse(text(row, "payload_json"));
+    if (
+      !isPlanView(value) ||
+      value.review ||
+      value.revision.sessionId !== sessionId
+    )
+      throw new InvalidPlanHistory("invalid_persisted_plan");
+    choice = nextExecutorReturn(
+      parent,
+      value.revision,
+      {
+        itemId: optionalText(row, "item_id"),
+        turnId: optionalText(row, "turn_id"),
+      },
+      choice,
+    );
+    parent = value.revision;
+  }
+  return choice;
+}
+
 export function readPlanBefore(
   db: DatabaseSync,
   sessionId: string,

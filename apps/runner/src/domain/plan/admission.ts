@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   isPlanDraft,
+  isAutomaticAnalysis,
   isPlanView,
   type PlanView,
   type PlanRevision,
@@ -10,6 +11,8 @@ import {
   type Capability,
 } from "@corax/protocol";
 export type Profile = {
+  agentInstanceId?: string;
+  ref?: string;
   id: string;
   model: string;
   harness: string;
@@ -22,6 +25,10 @@ export type Profile = {
   rootIdentity?: string;
 };
 export type Scope = {
+  orchestration?: {
+    policy: import("@corax/protocol").AgentPolicy;
+    mainInstance: string;
+  };
   sessionId: string;
   workspace: string;
   profiles: readonly Profile[];
@@ -106,6 +113,7 @@ export function revise(
   scope: Scope,
   author: string,
   parent?: PlanRevision,
+  plannerRef?: string,
 ): PlanRevision {
   if (!isPlanDraft(input)) throw new Error("invalid_plan");
   const { bindings } = compilePlan(input, scope.profiles);
@@ -130,14 +138,17 @@ export function revise(
     else if (digest(old) !== digest(s)) changes.push("~" + s.stepId);
   }
   const revision = {
+    ...scope.orchestration,
     revisionId: randomUUID(),
     parentId: parent?.revisionId ?? null,
     sessionId: scope.sessionId,
     workspace: scope.workspace,
     author,
+    ...(plannerRef ? { plannerRef } : {}),
     executors: scope.profiles
       .filter((p) => input.steps.some((s) => s.executorProfileId === p.id))
-      .map(({ id, provider, model, harness, version }) => ({
+      .map(({ id, provider, model, harness, version, ref }) => ({
+        ...(ref ? { ref } : {}),
         id,
         provider: provider ?? harness,
         model,
@@ -152,8 +163,9 @@ export function revise(
 }
 export function revisionExecutor(view: PlanView) {
   const profile = view.revision.executors?.find(
-    (x) => x.harness !== "checksum",
+    (x) => x.harness !== "checksum" && x.id !== "main",
   );
+  if (profile?.ref) return profile.ref;
   return profile?.harness === "api" ? "api:deepseek" : profile?.model;
 }
 export function verifyRevision(view: PlanView, scope: Scope) {
@@ -164,6 +176,11 @@ export function verifyRevision(view: PlanView, scope: Scope) {
   )
     throw new Error("plan_scope_mismatch");
   const { hash, ...revision } = view.revision;
+  if (
+    revision.mainInstance &&
+    revision.mainInstance !== scope.orchestration?.mainInstance
+  )
+    throw new Error("plan_scope_mismatch");
   const compiled = compilePlan(revision.draft, scope.profiles);
   if (digest({ revision, bindings: compiled.bindings }) !== hash)
     throw new Error("plan_hash_mismatch");
@@ -175,9 +192,12 @@ export function reviewPlan(
   revisionId: string,
   hash: string,
   decision: ReviewDecision,
+  actor: Review["actor"] = "local_user",
 ): Review {
   const { bindings } = verifyRevision(view, scope);
   if (
+    (actor === "policy_auto" &&
+      (!isAutomaticAnalysis(view.revision) || decision !== "approved")) ||
     view.review ||
     view.revision.revisionId !== revisionId ||
     view.revision.hash !== hash
@@ -189,7 +209,7 @@ export function reviewPlan(
     revisionId,
     hash,
     decision,
-    actor: "local_user",
+    actor,
     at: new Date().toISOString(),
     bindings,
   };

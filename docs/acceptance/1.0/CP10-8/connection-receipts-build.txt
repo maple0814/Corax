@@ -1,0 +1,18 @@
+2026-12-24 · macOS arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+00-A、01-B、02-D、08-A～D · 连接回执开发包。构建前 git diff --shortstat：109 files changed, 9825 insertions(+), 4533 deletions(-)，另有 609 个未跟踪文件。未冻结正式候选。
+
+npm run quality:check → exit 0，721/721，失败、取消、跳过和待办均 0，42.100504583 秒。五条桌面回执测试和一条回环 Runner 测试实际执行。ESLint、Prettier、Rust 格式、两套 TypeScript、构建、敏感扫描（842）及依赖审计通过，0 漏洞。git diff --check、npm run rust:check 通过。定向 72/72、历史与续聊调试窗口见 ../CP10-0/connection-receipts.txt。
+dist/assets/index-HtUvGd-D.css   62.84 kB │ gzip: 13.13 kB
+dist/assets/index-BS52DLNx.js   576.65 kB │ gzip: 181.15 kB。主块仍超过 500 kB。
+npm run tauri:build → exit 0。Corax.app 132800 KiB，codesign --verify --deep --strict --verbose=2 通过。Signature=adhoc、TeamIdentifier=not set，非正式签名与公证。
+npm run desktop:runtime -- --lifecycle → exit 0。{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+08-A 未通过。此前源码首轮 httpConnectionFailed，此前包内首轮失败原因未明，本次未重发真实请求。跨会话记忆、专用原生域和官方客户端、原生写入审批、第二工具运行时、受审新建九格、多实例干预、F2 同窗人工走查、Windows 和双平台发行验证仍缺。
+
+SHA-256：
+679ec04a99b2a4779cc992e1052cfe91a4c6d5360e04362f3b369787ffe5e4d4  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+41059ff6d8f3b6ce6b960486e1ef7efbce295e251b7f13cd3394657e4aa84bdd  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css
+877ff07fce74218613d9ff64406cc9a05e6d793b3628e909ca29b682459642d9  apps/desktop-ui/dist/assets/index-BS52DLNx.js
+ef4103ee28cac2dda99e0662211de679d022078327c48006609eb9effb0edda5  scripts/desktop-runtime.ts
+a1168b2c66fd471ffec85e6b943b74c70c9d2719e7e1329e6fb6e6a184388cef  docs/acceptance/1.0/CP10-0/connection-receipts.txt
+9852e1ff9957ccf1e61ffb101759cd76760614d240f5e95a609ac09f3e611d6b  docs/acceptance/1.0/CP10-8/native-persistence-build.txt

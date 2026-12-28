@@ -1,0 +1,15 @@
+2026-12-24 · 04-B、05-A · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+node --import tsx --test --test-name-pattern 'context thresholds' apps/desktop-ui/test/agent-monitor.test.ts  修正前 0/1，输入 4999 / 10000 的占比为 50，预期 49。
+node --import tsx --test apps/desktop-ui/test/agent-monitor.test.ts apps/desktop-ui/test/agent-projection.test.ts apps/runner/test/context-inspector.test.ts apps/runner/test/live-native-context.test.ts  修正后 28/28。覆盖 50/80/100 三个整点及各少一单位、9950 / 10000、双精度乘法舍入和超限；累计量不决定提醒。等待、压缩、终态、连接断开、缺分母和状态不明不计入活动提醒。npm run typecheck:desktop-ui  退出 0。
+npm run desktop:smoke -- --history  退出 0，ready、first、second、restart、handoff、panels、sources、preferences、passed，gone/portsClosed/removed 均 true。隔离 macOS 调试窗口、模拟历史和面板数据，主选择不变。中英文分别检查 7999 / 10000 无提醒、8000 / 10000 未选中的独立总结者有标记、9950 / 10000 选择器仍能定位、切回详情 99%，断开后收起。面板仅一处数量状态，连续超阈值时 DOM 观察未见该状态的文本变化和重复挂载。无额外命令。另验已有的隐藏选项与工作流定位；未测读屏实际播报。
+调整计时夹具对整数显示的预期，未采集前台计时数据；只验证合成用量，不能证明驻留量、真实嵌套实例、Windows 或双端发行。全量门禁及开发包另记。
+SHA-256：
+acfddb16111f87007fd4f0777d715387612e0decd8cd68817efba17df9ee7ac6  packages/protocol/src/observation.ts
+b448aa0d406abe3b14ff31940a6fe0c6987985493719c77f4920a4bca143ab67  apps/desktop-ui/src/features/workbench/instance-tree.ts
+20d4c7798d55bb05f2fde4c9bca45d66a7c84193c733005e0f9c8efb8984d955  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+4218e357217fed65bb3feb4e77dc37691de2aa9116a0375725d1a242cecc3896  apps/desktop-ui/src/features/workbench/ContextInspector.tsx
+911b2e954829b2e412a0f1972fc8b4b60756d4e7d01856737c89a5bb8cf90d88  apps/desktop-ui/src/features/workbench/strings.ts
+900d08f5f0b86a25239253d74b28f76a6afdd1c6613cc303434b01817723dd88  apps/desktop-ui/test/agent-monitor.test.ts
+18a2bbb5e7ae65a8f6db72d0783a3eb7cea161bbe5f70a67b315783d9d254d78  apps/desktop-ui/test/monitor-window.ts
+0fb47f62ecdb32f69cf0344459514bfe096a224d86202563098f41a46cfc5322  scripts/observation-window.js
+c21d9264554b871aa6e67c3e36dbfce9f0fc3cc95d40da480a1ec2339843546e  scripts/native-history-window.js

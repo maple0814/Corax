@@ -1,0 +1,15 @@
+2026-12-24 · 07-A/B/E · macOS 27.0.1 arm64，Node 24.14.1，0.9.0 a505f55 + 工作树 / v1 / SQLite v3
+node --import tsx --test apps/runner/test/diagram-bindings.test.ts：首次 0/2。顶层变量绑定的回调全部缺失（source_empty），嵌套体未标记不完整。修复后与 diagram-directions、implementation-diagram、compound-guard 联合 12/12。覆盖函数表达式、箭头块体、单行及跨行隐式返回、多声明、局部初始化、条件早返、捕获、嵌套、解构、行重验和过期拒绝、超限。定向 lint 与 Runner 类型通过。
+CORAX_VERIFY_SVG=1 node --import tsx --test apps/runner/test/{diagram-bindings,diagram-directions,implementation-diagram,f2-payment,compound-guard}.test.ts：13/13，零跳过。固定预期未复用产品解析、布局或导出。按源码另核局部边；跨文件同名的调用点与定义按所在文件分列，不按导入名自动合并。此为自动化对照，不代替独立人工审图。
+多文件 F2：独立 Git 的两个树只差 service.mjs。V1 实跑 node --test 退出 1，重复回调失败；V2 退出 0。模拟活动回执只纳入相应轮次的测试与退出码，不采纳相似命令。V1 的 20 节点/13 泳道/15 条流程边及 V2 的 23 节点/14 泳道/18 条流程边分别完整核验，43 个节点经本机桥返回相应版本的源码行。拒签终止、首次记账、V2 重复早返、通知正常与异常捕获逐项核对。通知失败仅静态，未运行该分支。仅 2 次模拟原生发送，备份双次重开快照一致。
+停服后重开 V1/V2 各四份导出，核验回执、摘要、脱敏、完整 Mermaid 文本与 SVG 的实际端点、标签及方向。系统 XML 解析器和 librsvg 离线渲染 V1 时序 2450×1372、流程 555×1372，V2 时序 2630×1564、流程 555×1564；原单文件 V2 两份 SVG 1370×860、555×860 亦通过。无第三方 Mermaid 渲染。
+npm run desktop:smoke -- --diagram：desktop 94031，ready → first → second → passed，退出 0、gone/portsClosed/removed=true。调试窗口为另一单文件固定三版和模拟原生端，未验证原生改码、完整 F2 单窗口、系统无障碍或 Windows。
+
+2026-12-25 追加复验：`node --import tsx --test apps/runner/test/f2-payment.test.ts` 通过 2/2。隔离子进程分别运行 V1/V2；V1 仍按预期以 1 退出（重复回调测试失败，3 pass/1 fail），V2 以 0 退出（4 pass/0 fail）。两版都实际让通知抛错并记录入队：通知失败调用只入账一次、只排队一次；V2 再次回调返回 duplicate，入账与入队都不重复。该子进程分支只验证固定本地夹具语义，未把活动回执或行覆盖伪装成实现图证据。
+SHA-256：
+3f3d219b748053883d1e31c3d01415b2b51184abbf9cdaaa44ae39345ffb7132  apps/runner/src/orchestration/source-analysis.ts
+e7fafaa97233ade840f5cf96563d4226a4c6cb3e682af140eb99c4494e60da7e  apps/runner/test/diagram-bindings.test.ts
+d5750998d4e3820940023639a6c4bfc04951bb518326668dac7b9c12885b4905  apps/runner/test/f2-payment.test.ts
+5141d85f91ab949ba903e1137ce1e6ce7c66e4232fdf3c02c52b084df32ac101  apps/runner/test/fixtures/payment-expectations.ts
+6d6f53ad383718fa9625d346c5f289f49562b36c9339e7bbee052cd9e6b43f20  apps/runner/test/fixtures/diagram-reopen.ts
+555b23f13270fc9b5c4010f39e8b682c6ef665b183f3732064ac98a97374b3fe  apps/runner/test/fixtures/svg-connections.ts

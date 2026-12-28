@@ -1,0 +1,17 @@
+2026-12-25 · 00-A / 01-E / 08-A/C/D · macOS arm64 · 0.9.0 · a505f55 + 工作树 · Node v24.14.1
+前包记录：discovery-build.txt SHA-256 ff187cf534fe0fb91bb52e8e59ac2b9a4e7c395c3afe626154d4134a12482b6f。前包源码临时双轮 exit=1，保留失败；本包只验离线功能和无模型生命周期。
+本次回归和失败详情：../CP10-1/discovery-pages.txt SHA-256 6870f76deb95880b61b81af4186ba50c03a09eec8b6303ff65da9a236f67e781
+npm run quality:check exit=0，745/745（含满页后游标循环与第五页冲突），fail/cancelled/skipped/todo 均为 0，duration_ms 39255.720583。lint、格式、两端类型、Vite、敏感信息扫描 867 个文件及依赖审计通过，0 个漏洞。主脚本 581.11 kB，超过 500 kB 提示。
+output sha256 2a77c772f613e47d22eac93ca3d65719d4d861e9ce680eae22d812c5fa25268a
+npm run rust:check exit=0 output sha256 79b65ceff3c4866f21bc0d6f9eeac2bc5bcc1895826a99c18065a3c355972ab4
+npm run tauri:build exit=0，arm64 129.74 MiB output sha256 3d8220839f4a58b255635e5d84575eee38bcb48fb30d689474b9f72bb2b1447e
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Corax.app exit=0
+codesign -dv --verbose=4 src-tauri/target/release/bundle/macos/Corax.app exit=0，Signature=adhoc，TeamIdentifier=not set
+npm run desktop:runtime -- --lifecycle exit=0，launches=4 projects=2 policyRestored=true crashReclaimed=true unknownRetained=2 turns=0 shutdown=true
+output sha256 1157a1280b3e73af9087518128605f5e069aa67f8f52f9c50b83cad9e3ea2070
+产物 SHA-256：
+301a92542e73feb0f1a4a298b164c7e5f28861a3d885b602d655895e22acd44a  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+8a212c80715bce39735f96c778395590d01a3dd6a075b818cf06637de0199d19  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+017c67e70da6fec5b8ae702e11c4f6726a59dac73aab4e8478d5c55598227054  apps/desktop-ui/dist/assets/index-C-zqtqCR.js
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css
+与前包相比桌面可执行文件和 Runner 均变更，主 JS 和 CSS 不变。此包非发行候选；不计入持久化、原生修改、第二运行时、前台采样、F2 贯穿及双平台发行验收。

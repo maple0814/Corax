@@ -1,0 +1,14 @@
+2026-12-25 · 00-A / 01-E · macOS arm64 · Codex 协议替身，隔离 SQLite · Node v24.14.1 · a505f55 + 工作树
+前次按整页排除冲突的记录保留：discovery-conflicts.txt SHA-256 3babb4cc6372aa6d099361a3e5db2f0216b8d50084c917feb12bab3e48ede6e2。该记录的源码和通过数仅适用于前次版本。
+范围：可见列表上限 100 项，最多五页，每页最多 100 条；公开预览须在已扫描范围内一致才可导入。只核对合成历史，未访问个人原生历史，未改变权限或外部资产。
+首次跨满页改动：npm run quality:check exit=1，742/744，失败 2，取消、跳过、待办均为 0。current-history.test.ts:112 预期 100 实际 undefined；native-history.test.ts:178 触发 native_unknown。两个测试的模拟分页各自始终返回同一游标，原先满页提前返回掩盖了循环。
+复验：项目列表第二页只返回第 101 条且游标结束，保证该条不进入列表但原组核对可见；另以步进游标重复相同满页，五页仍未结束必须报截断。新增满页后的循环拒绝及第五页归档冲突移除首项、补入原第 101 项的回归，未扫描第六页。保留已结束且恰好 100、真实溢出、迟到冲突后 99、过滤、刷新重选、拒读正文与增量合并一次的断言。
+node --import tsx --test apps/runner/test/native-discovery-conflicts.test.ts apps/runner/test/native-history.test.ts apps/runner/test/native-preview.test.ts apps/runner/test/native-scope.test.ts apps/runner/test/current-history.test.ts apps/runner/test/native-prefix.test.ts apps/runner/test/resume-isolation.test.ts apps/runner/test/native-continuation.test.ts apps/runner/test/import-recovery.test.ts apps/runner/test/uncertain-import.test.ts apps/runner/test/cold-processes.test.ts exit=0
+pass 67/67, fail 0, cancelled 0, skipped 0, todo 0; duration_ms 2856.451583
+output sha256 dd15961c5593491edf755134b28928d95b33bb294a7b4cc4179dadc55b2e92cc
+源码及测试 SHA-256：
+ef9b19361b4f2c2c9282d6c4602ba9955a8e8dd9ae427b0fe275ac57fcca5284  apps/runner/src/codex/native-history.ts
+3de12d1191173270ee70d8f8afe5e9de7f1fd16473e12c4677f23defe8851de7  apps/runner/test/native-discovery-conflicts.test.ts
+c4086c749c05334d506b161cb00a1ae72aaa731e551171d0f4fd0a4829b819ef  apps/runner/test/current-history.test.ts
+0613cefee57a5420b3d091f40db17907dc8f5cf0c7bcfb1a87f594ea7013d507  apps/runner/test/native-history.test.ts
+01-C、01-F 的专用账户与同域客户端前置条件未齐，仍为 blocked。01-E 真实外部增量 not_run。

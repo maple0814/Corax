@@ -1,0 +1,15 @@
+2026-12-24 · 07-B/C · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+node --import tsx --test apps/runner/test/{source-diff,implementation-diagram,report-recovery,report-activity-limit,f2-payment,thread-model,memory-target,thread-ownership}.test.ts apps/desktop-ui/test/{diagram-versions,workflow-evidence,composer-agent,conversation-reducer}.test.ts packages/protocol/test/protocol-compat.test.ts  初次 71/71，补充启动结果未知的选模用例后 72/72。失败、取消、跳过均 0。与 composer-thread.txt 同一批。npm run typecheck  退出 0。
+临时 SQLite、真实本地 WebSocket、模拟原生端：同一工作区两会话对同名文件分别有两版记录，在第二条连接重查。关闭 A 后用原请求号查 A，差异 diff_unavailable 且无 sourceDiff，状态 session_not_found。B 的比较仍成功。改变文件后按原号读取 A 的单行，evidence_stale 且无 sourceLine。关闭 A 后显式生成两份新图仍无差异快照。
+npm run desktop:smoke -- --diagram  退出 0，ready、first、second、passed，gone/portsClosed/removed 均 true。实际 macOS 调试窗口、模拟原生端和受管 F2 三版文件。独立挂载面板复用同组两版真实夹具及成功回执，分别在展示后和回执前注入关闭事件；旧面板清空，交还迟到结果后没有重新展示源码，恰好两次组件内查询，无新增桥命令。
+关闭在本地桥测试中由实际命令触发，额外面板使用合成事件。没有真实 Agent 修改、跨进程保留源码、独立审查、完整 F2 贯穿或 Windows 结论。
+SHA-256：
+7aee7bb29f0236c6208d6b57303ce9dfcd31a5339438132885bf14909c426103  apps/runner/src/server/bridge.ts
+2578cf85709b05e51f988f9c392dd121a858dce9201b75e4e1e69d3cbb723dad  apps/runner/src/server/diagram-service.ts
+749ddac69998dfd3cff1bd19782e1ef70d5348d769e7332cd567222a813cbb64  apps/runner/src/server/session-service.ts
+a7eadbbed88ba3570ddee138b8d55741e6100c565942032dd59d01d8ad3ebf4f  apps/runner/test/source-diff.test.ts
+75c79488b5850f64b3d514131e08405c2517f53cbb29bb0523d63996ebb76768  apps/desktop-ui/src/app/conversation-state.ts
+a766af82d868a684c9202341f22a2f5ea90bed95c3b3dd7a48f1ab560db66cd0  apps/desktop-ui/src/app/conversation-reducer.ts
+248678c6986efa9f444b2498ca8b2252ef14d880c1f873910589a4704f1eaeb0  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+ffb9b623376e700a0788fc05b45621addfcec2bca7abc8de2d751b7781b92ca2  apps/desktop-ui/test/source-close-window.ts
+862b2908405c4a596c8881ecc24ed58bc23effb3ea4a43780e98cfe42cfb1a84  scripts/diagram-window.js

@@ -1,0 +1,81 @@
+.session-context-menu {
+  z-index: 1000;
+  min-width: 168px;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
+}
+.session-context-item {
+  display: flex;
+  width: 100%;
+  min-height: 34px;
+  align-items: center;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+.session-context-item[data-highlighted] {
+  background: var(--hover);
+}
+.session-rename-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  box-shadow: 0 18px 56px rgb(0 0 0 / 28%);
+}
+.session-rename-form {
+  display: grid;
+  gap: 12px;
+}
+.session-rename-form h2 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.session-rename-form label {
+  color: var(--color-muted);
+  font-size: 0.82rem;
+}
+.session-rename-input {
+  width: 100%;
+}
+.session-rename-error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 0.82rem;
+}
+.session-rename-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+.session-rename-actions button {
+  min-width: 76px;
+  padding: 7px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.session-rename-actions .session-rename-save {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.session-rename-actions button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}

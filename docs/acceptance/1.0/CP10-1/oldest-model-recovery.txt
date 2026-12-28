@@ -1,0 +1,9 @@
+2026-12-27 · 0121 · 01-F、02-C 开发分项 · macOS arm64 · a505f55 未冻结工作树 · 0.9.0 / v1 / SQLite v3
+
+决策 ../../../decisions/0121-oldest-model-recovery.md。npm run desktop:smoke -- --local-history 通过，dev-window-probe-2a8d77b7-4095-4e2b-bfe2-e9384b7765b9，exit 0，gone、portsClosed、removed 均 true，项目历史保留。受控客户端，未调用 .env 或其他真实模型。
+
+既有列表：中文、英文各 320 / 768 / 1440。新增组合：中文和英文各在 1440 宽度执行一次。apps/desktop-ui/test/oldest-recovery-window.ts 和 oldest-recovery-client.ts 在同一 useRunnerConversation 上挂载 Sidebar 与 ConversationView。使用受控 session.list/open/replay、模型目录和合成业务回执，复用生产 SessionStream 分页回放。
+
+每种语言初始打开 local-144，仅五条。为它保留草稿，点击七次“展开更多”，每页 20 条，合计 8 次列表请求、145 个不同组，末页 more=false。点击最老 local-000。回放游标 0、8，第二轮部分回答与 runner_restart 分页，未确认完成提示和下架的 retired-model 均可核对。此时新草稿不含首组内容，发送禁用，直接调用提交也未派发。手选 compact-fixture / medium 后仍为零次，草稿不变。点击发送产生唯一一次 turn.send，main=codex、historySource=corax，无新建、无交接，旧组与逻辑线程不变。合成第三轮完成，原组回到首位。
+
+再点击第二行，原首组草稿仍在，无旧组的未完成提示。回首行后再次从 0、8 回放，保留原片段、确认缺失提示、新模型和完成答复。四次打开依次为最近、最老、最近、最老；145 行，追问只出现一次。该项验证 UI 发送与回放归属；未模拟外部真实服务下架、数据库跨进程或模型输入召回。真实 Runner 的停机与上下文另见 local-stop-project-crash.txt。

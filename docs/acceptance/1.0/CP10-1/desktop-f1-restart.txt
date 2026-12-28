@@ -1,0 +1,9 @@
+2026-12-27 · 0122 · CP10-1 / 01-A、01-C、02-C · macOS arm64 · 0.9.0 未冻结工作树 a505f55 · Node 24.14.1 · Codex 0.177.4
+
+决策：../../../decisions/0122-desktop-f1-restart.md。显式入口：npm run desktop:smoke -- --f1-window --synthetic；缺少 --real 或 --synthetic 时在启动模型前拒绝。脚本使用两个登记同名不同目录 workspace、窗口内实际 Sidebar/ConversationView、普通 Corax Runner WebSocket、隔离 SQLite 和临时 Codex 载体；不使用 .env 三模型。合成复跑在本轮严格校验和清理修复后通过，输出明确为 F1 desktop synthetic verified、realCodex=false：A 22 条事件、B 8 条事件、A 重开 30 条事件，五轮、三载体、nativeHistory=0；两个窗口、四代 Runner 均 gone/portsClosed/removed，两个 workspace 历史保留。
+
+离线窗口动作：A 先选 Codex gpt-6.2-astra，三轮为完成、主动停止、完成；停止前侧栏不可切换，终态后回复提示和草稿均保留。切 B 仅一轮不同标记，A 的标记、草稿、正文不进入 B。返回 A 只执行 session.open/replay，回放和草稿恢复，发送数为零。第一窗口完全关闭并核对 A/B 数据库后，第二窗口打开 A；发送旁选 Codex gpt-6.3-astra，只点击一次发送，原组和逻辑 thread 不变，回答召回首轮标记和规则。旧组消息不会重复派发，原生 list/read/resume 为零。
+
+真实批次：本轮之前同一入口 npm run desktop:smoke -- --f1-window --real 已完成一次，保持同样的显式问题和隔离边界：A 368 条事件、B 29 条事件、重开 A 398 条事件，五轮、三载体、原生历史 0，所有进程退出且 workspace 保留。回放真实 A 库后，生产 conversationReducer 只将停止轮标为 replyStopped，其余完成回答无状态；第 4 轮切换 gpt-6.3-astra，nativeSelection effort 为 xhigh。因用户要求控制模型调用频率，本轮未重发真实批次；严格 BLUE 序列校验、合成窗口和持久库只读审计已复验。
+
+反例与边界：apps/runner/test/desktop-f1.test.ts 验证未显式选模式、污染历史、错模型、重复派发和原生历史调用均拒绝。BLUE 中断片段按完整 token 前缀核对，不能以少量或多余文本通过。Runner 异常路径显式 close/stop；桌面 watchdog 超时通过 ShutdownUnverified 保留失败资产。该证据不替代真实异常退出、第二运行时、外部导入、F2、Windows 或正式发行。

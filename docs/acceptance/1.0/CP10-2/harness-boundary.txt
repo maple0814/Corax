@@ -1,0 +1,31 @@
+2026-12-25 · CP10-2 / 0026 · macOS arm64 · 工作树 a505f55 + 既有未提交改动
+
+目的
+----
+记录 1.0 计划中的跨运行时发布要求与当前规范“首版仅支持 Codex app-server”之间的边界裁决。该文件只记录能力和前置条件，不代表第二运行时已通过。
+
+源码核对
+--------
+- packages/protocol/src/workbench.ts:30 定义 runtime 为 codex | api | claude；同文件:81 的解码器只验证允许值，不能由枚举推出适配器存在。
+- apps/runner/src/harness/registry.ts:6-92 实际注册 checksum、受限文本 API、Codex candidate，以及可选的 DeepSeek 文本 provider；没有 Claude 进程、协议或能力探测注册。
+- apps/runner/src/harness/text.ts:40-48 的 textHarness 只把已批准步骤包装成无工具 JSON 文本请求，不能证明原生线程、工具、审批、子任务、写入或历史恢复。
+- apps/runner/src/codex/profile.ts:19-65 只为 Codex 0.177.4 生成原生能力；未知版本返回空能力。
+- apps/runner/src/server/session-service.ts:70-79、204-240 按已登记 Codex/API worker 构建绑定，未知目标拒绝，不自动换模。
+- apps/runner/src/codex/environment.ts:3-51 的安全环境仅为受管 Codex 进程准备，未定义 Claude 数据域或凭据边界。
+- `codex --version` 返回 `codex-cli 0.177.4`；`claude --version` 返回 `2.1.335`，仅说明 CLI 安装存在，不构成接入或授权证据。
+
+规则核对
+--------
+- docs/spec/SPEC.md:17、119-121：首个可交付版本唯一外部 Harness 为 Codex app-server；第二 Harness 必须有独立版本计划、能力清单、适配器决策和测试矩阵。
+- docs/PLAN_1.0.md:14：跨运行时真实交接是发布候选的阻塞前置，当前 `api` 文本 provider 与同 Codex 换模型均不计入。
+- docs/decisions/0026-1.0-harness-release-boundary.md：冻结隔离、能力合同、专用账户、双平台证据及 fail-closed 条件。
+
+安全边界
+--------
+未设置 `CORAX_TEST_HOME`、`CORAX_TEST_CODEX_HOME`、`CORAX_TEST_ACCOUNT` 或 `CORAX_TEST_CLAUDE_HOME`。没有读取个人原生历史、配置或凭据，没有向外部账户发请求，没有启动 Claude 交接，没有新增工作区或进程资产。
+
+结果
+----
+第二真实 Harness：blocked（专用测试账户、隔离数据域、适配器和双平台实测缺失）。
+Codex 原生与受限 API 的既有开发证据：保留在本目录其他记录，不能提升本项状态。
+正式 1.0 发行：blocked；当前仍为 0.9.0 macOS 开发包，未发行。

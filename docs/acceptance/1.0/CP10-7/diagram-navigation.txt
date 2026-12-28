@@ -1,0 +1,18 @@
+2026-12-24 · CP10-7 07-C、08-B 局部 · 实现图键盘定位、平移及跨视图回看
+macOS 27.0.1 arm64，Node 24.14.1，HEAD a505f55 + 工作树，Corax 0.9.0 / v1 / SQLite v3。真实 Tauri 调试 WebView、Runner、SQLite，原生端固定替身。窗口由脚本派发合成按键并检查 DOM 焦点、可见区域和实际滚动位置，不等同于系统辅助技术实测。
+
+复现：npm run desktop:smoke -- --payment。修复前 V1 重复回调测试按预期失败，V2 三项通过，筛选后 ArrowDown 未进入结果，窗口以 search_entry 失败，命令退出 1。桌面退出 0，子进程、端口及受管实例清理确认。先修复，再增加空格与选词确认反例。
+修复后：窗口退出 0。V2 同一张时序图共 23 个节点。无结果时不拦截方向键；按 queue 筛出三个不连续的节点。Ctrl、Meta、Alt、Shift、isComposing 和键码 229 不移动焦点。上下键、Home、End 仅浏览，选词中的 Enter / 空格不确认。空格定位 #13 后 End 不改选，Enter 才定位 #23。清空筛选，结果区只留一个 Tab 入口，选中项中心仍在列表内。
+放大、170% 缩放、Esc 返回、切业务流程图及切回 UML 时序图，均检查 #23 的图形标签中心在视口内；方向键平移两轴并返回（误差小于 2px），Alt+方向键不触发平移。Esc 后焦点回到放大按钮。此段没有向 Runner 发送额外命令，也没有换版。中英文提示与焦点样式已加入，本次窗口为中文。
+第一窗口通过 ready → first → second → passed，V1 payment-1 测试 #6 退出 1、图 #9、遗漏 #10，V2 payment-2 测试 #15 退出 0、图 #18、认可 #19。两版共八份导出及回执核对通过。真实 Node 测试由外层程序执行，替身模拟命令回执；通知失败分支未实测。第二进程从设置页备份恢复，ready → restart → passed；一组两轮、19 条事件一致、零新增、原库不变。另跑 npm run desktop:smoke -- --diagram 单文件三版回归通过。三次窗口均 exit=0、gone/portsClosed/removed=true。
+仍待：系统键盘、真实输入法及读屏、Windows、实机原生改码、完整 F2 编排与独立人工核图。以上不替代完整矩阵。构建与质量门禁见 CP10-8/diagram-navigation-build.txt。
+
+SHA-256：
+fc5196420a2f45a96eaf6f07715258fd64e52224a0a63f7025d769b6d8b0e1de  apps/desktop-ui/src/features/workbench/DiagramCanvas.tsx
+d104de464a148990a768ad9ff0fe392642af157c73edd7617b9a9e2ac3aec467  apps/desktop-ui/src/features/workbench/DiagramNavigation.tsx
+77964bf10d148101bafcebe3537039df774201d5395d880c63302926e1459ef9  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+6f7df9bb03b41ab3e007e29b586e5c9eaaf7679c6dd345b19ef3e9f53ec0ee02  apps/desktop-ui/src/features/workbench/diagram.css
+05dd94921d70907b18f45d1ea0c3a41565d715fd4cbcffcf073fc2bbf8e9963b  apps/desktop-ui/test/diagram-keys-window.ts
+20a6a6883de08e1642f0d638e2c6780b76923a1e736de1dd5fe4058b6b60d1fd  scripts/payment-window.js
+9a5394fc3f3c3807012d96f3ffb1e8ea433da6087317fa95e85f2b0f0fe2bb69  scripts/payment-replay-window.js
+f36cf384704ecd75da1cb789fc3d40bcd4a600691da42fa93905628f05a760e1  scripts/diagram-window.js

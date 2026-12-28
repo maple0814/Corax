@@ -1,0 +1,14 @@
+2026-12-27 · CP10-4 · SessionStream gap 回放与上下文观测组合 · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / 未冻结工作树
+
+范围：把实时 `SessionStream` 的缺口恢复和桌面 `conversationReducer → agent-projection` 组合起来，核对 `usage → gap → compacted → usage` 的顺序语义。测试使用仓库现有协议事件夹具，不读取 Provider `.env`，不调用模型、原生 Agent 或工作区写入。
+
+`node --disable-warning=ExperimentalWarning --import tsx --test apps/desktop-ui/test/session-stream.test.ts` 通过 **10/10**。新增场景 `gap replay preserves compaction before the latest context usage` 验证：
+
+- 初始 live 帧建立同一 child 实例和 20/30、50 的 40% 用量读数；
+- seq=5 的 live 用量因缺少 seq=4 停止直接投递，并从 cursor=3 请求持久化回放；
+- 回放按 seq=4 `compacted`、seq=5 最新 `usage` 交付，事件顺序为 1、2、3、4、5；
+- 压缩帧提交后窗口读数短暂为 unknown/不可见，旧 40% 不会复活；
+- 最新用量提交后恢复为 30/50、60%，`observationSeq=5`、`lastTotal=40`，回放开启和关闭信号成对出现；
+- 重叠 live 帧只提交一次。该 gap 恢复由 live 帧触发，因此生产 reducer 使用 `live: true`，但恢复期间 `direct=false`，不会产生新的 direct 运行提示；失败计数保持为 0。
+
+该分项证明本机 SessionStream、持久化回放顺序和桌面上下文投影的组合合同，不证明真实 Codex 事件生成时序、跨运行时 F3、真实压缩断线、Windows 或 CP10-4 整阶段通过。工作树未冻结，CP10-0 至 CP10-8 完整验收仍为 **0/9**，Corax 1.0 尚未正式发行。

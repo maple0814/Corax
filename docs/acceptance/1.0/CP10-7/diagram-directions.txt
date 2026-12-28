@@ -1,0 +1,20 @@
+2026-12-24 · 07-A/E、08-B · macOS 27.0.1 arm64 · Node 24.14.1 · Corax 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+修复前：node --import tsx --test --test-reporter=spec apps/runner/test/{diagram-directions,implementation-diagram}.test.ts，5/7。两个文件各自声明 caller 和调用 check，旧图实际只有 P0、P1，入口 P0->>P0、返回 P0-->>P0，误将同名符号合并且认作外部调用者。八层条件的跨行路径触发 arrow_crosses_node。原 F2 和错误箭头检出测试通过。
+修复后：CORAX_VERIFY_SVG=1 node --import tsx --test --test-reporter=spec apps/runner/test/{diagram-directions,implementation-diagram,f2-payment,compound-guard}.test.ts，11/11，零跳过、取消。定向 ESLint 和 npm run typecheck 通过。
+1. 跨文件同名：独立外部调用者和两文件共 5 个参与者，SVG 和 Mermaid 分别得到 P0→P1、P1→P2、P1⇢P0、P0→P3、P3→P4、P3⇢P0，⇢ 为返回。仅按文件与静态符号分组，不推断跨文件关系或动态调用。未改变旧报告中的动作。8、16、31 层嵌套的 17、33、63 条边均在画布内、无穿框，所有否分支汇合到预期返回节点。
+2. 真实 Runner、WebSocket 和 SQLite，固定协议替身。F2 V2 生成后回退 V1，再导出 V2，停服后核对四份创建回执和摘要。按手写期望逐行比对 Mermaid，独立解析两份 SVG 的坐标、起止、箭头和虚实，无需应用布局代码；7 个参与者、12 条消息、12 个节点与 12 条流程边。反向消息在标签未变时可辨，漏箭头、异常实线被拒绝。系统 xmllint --nonet、rsvg-convert 离线重开时序图 1370×860、流程图 555×860。独立 Git 夹具 V1 重复回调失败、V2 通过；通知失败仍无测试覆盖。进程外真实 Agent 未参与改码。
+3. npm run desktop:smoke -- --diagram 退出 0，真实 macOS 调试窗口、模拟协议。固定三版夹具额外声明同名函数，核实“调用方”和 caller 的 x 坐标不同，入口从前者指向后者，返回为反向虚线。原有节点选择、源码对比、意见、导出和回填检查通过，退出后进程、监听与实例清理通过。跨文件同名与深层跳转仅独立自动化验证。
+本机未发现 mmdc 或项目内 Mermaid 渲染器；不以文本核对代替独立 Mermaid 渲染。未验证全图像素级遮挡、双端手动重开、人工独立审图、完整 F2 贯穿和 Windows。未增加运行依赖、联网渲染或新权限。
+SHA-256：
+9de72a57075289687a08bfd7f0b9b3bb0ca5dc7c1e34822d5524dbdcac0a3c80  packages/protocol/src/diagram-layout.ts
+640ed982ab4ca59cec410b3fd20ad9f9d7f0c04a40f7537f6772004a6f8fb8b2  apps/desktop-ui/src/features/workbench/DiagramCanvas.tsx
+d79e241b870602c2d0dc3c1e01e306064dc7e903ffb67e9f96f7657f5b4b5653  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+784882aad3f2c0a83d1ef59ec10e912b49df405f70aa8633f62cacf54a39487b  apps/runner/src/orchestration/diagram-export.ts
+555b23f13270fc9b5c4010f39e8b682c6ef665b183f3732064ac98a97374b3fe  apps/runner/test/fixtures/svg-connections.ts
+5fb229890071cc30fd22c6447a583e30453e39a9302c1bc651af960a3c62cf38  apps/runner/test/fixtures/diagram-reopen.ts
+f3f63ec6134f0362f21e3bb33f618fe772cdfe921b2136ff2c78cc493e5b0063  apps/runner/test/diagram-directions.test.ts
+d6396482b7b027b9ef4b89e8c971e6a398a831cd5a72185250ec5574103e83d9  apps/runner/test/implementation-diagram.test.ts
+980c527171590675cf887dcc54086454f8f6f3ddd1acec807246bed732e7ae1c  apps/runner/test/f2-payment.test.ts
+912090c500b6d72d7e5307a10718f31a94a43820eabfba63f994a52c66f27d0e  apps/runner/test/compound-guard.test.ts
+a7bab7d1e25ec639d2d1ecb1f7473d10e8601a99192be3f4b2adbd0145869167  scripts/fixtures/diagram-project.ts
+f36cf384704ecd75da1cb789fc3d40bcd4a600691da42fa93905628f05a760e1  scripts/diagram-window.js

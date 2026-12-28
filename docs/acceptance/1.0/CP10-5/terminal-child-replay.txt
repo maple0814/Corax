@@ -1,0 +1,7 @@
+2026-12-27 · CP10-5 · terminal-first child observation
+
+定向命令：`node --disable-warning=ExperimentalWarning --import tsx --test apps/desktop-ui/test/agent-monitor.test.ts apps/desktop-ui/test/agent-projection.test.ts apps/desktop-ui/test/parent-instance.test.ts apps/desktop-ui/test/monitor-selection.test.ts`；26/26 通过。
+
+新增回归覆盖持久化/回放裁剪后首个可见 child 事件直接为 `failed` 的情况。投影现在在父实例、线程和根校验通过时保留终态 child，写入 `role=child`、`state=failed`、`end` 和父子树位置；既有 running-first、迟到终态、跨根和错父拒绝规则不变。
+
+这条证据补强侧栏投影合同，不证明真实 Codex 一定会以终态作为首个事件，也不覆盖真实嵌套调度、跨运行时、Windows 或完整桌面回放。

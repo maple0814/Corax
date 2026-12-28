@@ -1,0 +1,14 @@
+2026-12-24 · 03-B/C、04-A、05-B、06-C · macOS arm64 / 0.9.0 / a505f55 + 工作树 / Node 24.14.1 / v1 / SQLite v3 / Codex 0.177.4，sunhub/gpt-6.2-sol
+命令：node --import tsx scripts/codex-analysis-tool.ts --followup。按 0025 使用新建空项目、本地 Runner、WebSocket、SQLite、真实临时线程和固定只读动态工具，手动编排 / 仅编排 / 手动总结。批准与追问由专用测试客户端发起；不答复原生审批。前六次见 analysis-followup.txt，第七次见 03-macos.md，保留原结论。
+第八次：普通双轮已独立通过后执行。退出 1，followup receipt failed: answer。规划工具开始、请求、完成各 1，calls=1，sent=1，转发 3，invalid=false，追问 draft checked 和 accepted；未通过回答精确核对，不能推断具体差异。工作区 0 文件，cleanup: verified。该次 scripts/fixtures/analysis-followup.ts 指纹 30bf81eb9a18e458a3d442febd2d40680631181297a8b8f4fa3482c873463738。
+只把测试操作者的问题改为从 Run 行原样复制 UUID 和 Completed 后的带 # 记录号，保留其余三行与所有比对，不在问题中给出预期答案。细分固定错误类别，不回显实际回答。未改产品、默认桌面注册或五轮干预实验问题。此变更在全量 595 项与开发包构建之后。npm run typecheck:runner、该文件 ESLint 和 Prettier 通过。node --import tsx --test apps/runner/test/{analysis-tool,send-receipts,orchestration-policy,executor-choice,plan-flow}.test.ts apps/desktop-ui/test/{workflow-followup,conversation-reducer,run-context}.test.ts：64/64 通过。
+第九次：重新隔离运行，退出 0。一次完整运行内 groups=1，threads=2，turns=3，forwarded=3，files=0，early=refused，review=approved，facts=5，events=56。trace=started → request → completed，calls=1，sent=1，invalid=false。工具只接收待审提案，批准前 run.start 被拒；测试客户端核对固定空范围、模型、修订与摘要后审阅。独立线程输入无文件、零重试，事件为 started → dispatch → bound → succeeded → completed。步骤成功 #4，终态 #5。原主线程收到经编辑的普通追问，原生输入和回答精确匹配。1 条主用量，2 段增量，消息和日志一致，同消息重取原回执不新增事件；三次尝试的实例用量分别对照，全部 56 条事件与 SQLite 回放逐条一致。无新增工具、审批、工作流或工作区文件。cleanup: verified。
+结论：pass（真实临时工具提案、批准后独立分析和显式原组追问子集）。不得当作自动回送、真实用户窗口点击、默认桌面工具已开放、持久线程、官方客户端、跨运行时、原生写权限或正式发行证据。旧失败未与新结果拼接。
+SHA-256：
+73bf20f5d2156d282a721fab046c9f3ad4c7e6069db084f48fe97f1c88a75691  scripts/codex-analysis-tool.ts
+f1cb5654a3bda387390bf03193cfa00640349dc1e5c5bb50fa56f95d326d4ac2  scripts/fixtures/analysis-followup.ts
+84631c65a2d369678869a2dcc4de602a68b5f390354d2ffa764919fcc021f5c7  scripts/fixtures/delegation-runner.ts
+966f893a0e6af644d3c9172fe37ebaa68eba6b1f01c2493f3b7a76a72a12772a  apps/desktop-ui/test/workflow-followup-probe.ts
+b555feae7aa911a3f618540014634bbb4ae63519c229e3af3e22e4e49f816a1f  apps/desktop-ui/src/features/workbench/workflow-followup.ts
+13afc0ea65304ccb0e9376edd17faaf00165051e9bb41339afe21deaeb057d6d  apps/desktop-ui/src/features/workbench/workflow-attempts.ts
+834ba351ac5ce53fecad567244c07b74c790e6a4ba4389557dec7e8cb91a827e  docs/acceptance/1.0/CP10-8/dispatch-conflict-build.txt

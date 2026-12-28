@@ -1,0 +1,31 @@
+2026-12-25 · 01-A/B/C/D/F、00-B/C · Corax 本地续聊、workspace 迁移与最近五条
+
+macOS 27.0.1 arm64，Node 24.14.1，npm 10.9.3，a505f55 加未提交工作树，协议 v1，SQLite v3，开发版本 0.9.0，未发行。按 0027 实施，旧原生恢复证据仍保留在各自记录中。
+
+本地历史由 workspace/.corax/data/workspace-<digest>/history.sqlite 保存。session.create/open/replay/turn.send 显式使用 historySource=corax，打开回执为 continuation=local。普通打开只读 Corax 数据，发送按需要准备受管临时载体。逻辑 sessionId/threadId 与原生执行编号分开，停止、换模型和重启不增加对话组。
+
+local-conversation.test.ts 的五项检查覆盖创建时零原生线程、在线载体复用、停止后追问、包含未完成要求的冷续聊、未知 carrier 创建跨重启不重复、首次编排使用目录默认模型、145 条稳定分页与精确打开，以及 API→native→API→native 的同组上下文。所有原生 history list/read/resume 和 workspace 索引查询在本地路径被设为失败，调用计数为零。API 首轮零原生线程。
+
+独立进程验证使用真实 Runner 服务、WebSocket、CodexAppServer stdio 传输和 SQLite，原生端为 local-cold-native.mjs 替身。local-cold-processes.test.ts 经四次独立启动，先用 local-a 记住随机标记，另一个合成数据域只打开本地记录，返回原域使用 local-b 不重述标记追问，再次重开查询两个旧 messageId。同一逻辑对话和历史前缀不变，只有新用户消息产生两次 thread/start 和两次 turn/start，均要求 ephemeral=true、read-only、on-request。第二载体不读原生状态文件，只从 Corax 注入的公开问答召回标记。list/read/resume 及其他意外原生调用均会使替身报错，实际调用日志仅四条。旧回执和相同 ID 的冲突正文不再次派发。
+
+定向命令为 node --import tsx --test apps/runner/test/local-cold-processes.test.ts apps/runner/test/cold-processes.test.ts apps/runner/test/runner-owner-recovery.test.ts apps/runner/test/runner-native-lifecycle.test.ts apps/runner/test/workspace-history-migration.test.ts。11/11，fail/cancelled/skipped/todo 均为 0。旧兼容原生恢复测试与本地路径测试分别执行，没有将旧兼容调用算作新路径通过条件。初次本地进程夹具未加载模型目录，被正常拒绝为 model_not_available；补齐真实入口的 models.list 后通过。
+
+workspace-history-migration.test.ts 五项覆盖已提交 WAL 的一致性快照、原库保留、新库不覆盖、活跃旧 Runner 拒绝、复制中断后保留 staging 并重试、计数不变的源行修改检测，以及 published 目标丢失的拒绝。迁移在临时快照验证完整性、schema、计数、序号及全表内容摘要后才 rename 到正式目标。源库变化时拒绝接受旧快照，不自动重建或删除现场。Provider、扩展配置和全局 Memory 继续使用原应用数据位置，不随本次历史路径迁移。
+
+协议检查覆盖 historySource 解码、limit 1..100、游标时间和 ID、非法日期及 next cursor 与页尾一致。仓储以 updatedAt DESC、conversationId DESC 做 seek 分页，直接 findSession 不受旧 128 条限制。
+
+macOS 窗口命令为 npm run desktop:smoke -- --local-history。真实 Tauri 开发窗口、真实 Sidebar/useSessionHistory/ComposerModel，固定 SyntheticServer 和合成客户端，无真实模型调用。中文、英文各检查 320/768/1440，覆盖 0、5、6、145 条，首屏五条、展开与收起缓存、相同更新时间、最旧组打开、失败重试、分页挂起期间连续刷新、耗尽后刷新不退回旧游标、跨 workspace 迟到回执、键盘与按钮可见边界。最新一轮还覆盖本地模型沿用与 /compact，详见 CP10-2/unified-model.txt。
+
+首次窗口执行在 before_first 超时，后续分别暴露 React commit 前取 API、等待行数不足和测试清理仍假定 workspace 为空的问题。修正夹具等待及已登记历史资产保留后，local-window-final 的全部检查通过。新增压缩回归时，前两次夹具分别误读 compactReady 和未在终态提供真实 nativeSelection，之后成功复现 local_compact_not_dispatched。产品修复后的 local-window-verified 全阶段通过。没有将失败日志覆盖或计为通过。
+
+最新窗口出现 ready、first、两套 width320→768→1440、passed，exit=0，gone=true，portsClosed=true，removed=true。外层夹具 dev-window-probe-16a5c822-7400-4ada-b193-32216681258b 的 workspace 历史以 user_data 保留，日志为 history_retained。该保留包含数据与资产凭证，Runner、原生替身、socket、token 和内层实例已清理，不能把用户历史保留误判为运行资源泄漏。
+
+Context 最多八轮，原始 UTF-8 与 JSON 编码后内容各 8,000 字节预算，长回答另有长度上限。裁剪和未完成内容有来源标记，完整 History 不因 Context 裁剪而删除。跨服务仍遵守交接授权。旧 v1 客户端保留原生恢复兼容入口，当前桌面普通操作不使用它。
+
+本记录证明隔离开发路径及合成桌面结果。真实模型跨进程召回、真实原生异常退出、完整 F1/F2/F3、第二真实工具运行时和 Windows 另验。未读取个人原生历史，未重发此前停止或失败的真实探针，未开放原生写入或审批放行。异常退出的进程门禁另见 CP10-0/restart-process.txt。
+
+以下为原命令输出的 SHA-256，原始日志保留在本机 /tmp，文档不复制完整命令输出。
+86e51a9070f285fd9475d9fb98f9e65cd755ac36f70a6bc6cab5b2b42c335b24  /tmp/corax-local-cold-final.log
+966c24bacbfcd24cd1e63fb27e84a6f7f3f421b793e0a5cc96ce792ff7af3ef0  /tmp/corax-local-window-final.log
+de76baa8c6306c0c0e902c3c79a036308c4156c7a1412126469e6b6843e2e517  /tmp/corax-local-compact-repro-final.log
+7916dcd4c4cb4d2a5a78752ed666a334d4974f91fe7661e6e172f4215bd20bfa  /tmp/corax-local-window-verified.log

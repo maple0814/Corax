@@ -1,0 +1,16 @@
+# CP10-1 受控文件副作用后的 Runner SIGKILL 恢复
+
+2026-12-28 · macOS 本机受控回归。定向命令：
+
+```sh
+node --disable-warning=ExperimentalWarning --import tsx --test \
+  apps/runner/test/approval-side-effect-crash.test.ts \
+  apps/runner/test/approval-wire.test.ts \
+  apps/runner/test/approval-recovery.test.ts
+```
+
+三份测试共 **14/14** 通过，失败、取消、跳过和 todo 均为零。新回归以独立 Runner 子进程、隔离 workspace 和同一 SQLite 数据库运行。受控原生 stdio fixture 收到一次 `accept` 后在 workspace 写入 sentinel 文件并追加一条 `accepted` 日志。测试确认副作用已发生后，对 Runner 子进程发送 `SIGKILL`，随后以同一 workspace/SQLite 重启 Runner。
+
+冷恢复回放中审批为 `unknown` 且没有 decision，没有 `turn.completed`。共享原生协议记录只有一次 `turn/start` 和一次 accept 响应，副作用日志仍只有一行。Runner 和原生 fixture 进程均由测试清理。
+
+该结果证明此受控原生协议 fixture 的文件副作用发生后、Runner 终态持久化前崩溃时，会保留不确定状态且不自动重放。它没有验证真实 Codex/system-tool 写入的副作用去重、完整 F1 五轮命令、完整故障矩阵或 Windows。测试在 Windows 上标记跳过，本批没有调用 Provider 或模型，也没有读取 `.env`。CP10-1 和完整 1.0 仍未通过，完整阶段保持 **0/9**。

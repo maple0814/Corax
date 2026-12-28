@@ -1,0 +1,17 @@
+0141 · 持久 Codex carrier 协议与隔离验证
+日期：2026-12-28
+
+范围：验证 Corax 新建的 Codex carrier 请求为持久用户线程，同时保留 Corax 本地 History 作为逻辑对话与续聊依据。本记录只覆盖 Runner 实现和隔离协议夹具；没有调用真实模型，没有连接真实用户 Codex 历史，也没有在 Codex 客户端中检查历史列表。
+
+通过证据：
+- `node --import tsx --test apps/runner/test/app-server.test.ts apps/runner/test/local-conversation.test.ts`：32/32。夹具断言 Corax `thread/start` 带 `ephemeral: false`、`threadSource: "user"`、正确 workspace、只读 sandbox 与 on-request approval；不启用原生 History RPC。启动响应必须是匹配 workspace、非 ephemeral、独立主线程，binding 记录为 persistent。
+- 同一组定向测试覆盖旧的无 History 能力调用：`startThread(workspace, false)` 且未标记 `threadSource: "user"` 时仍请求 ephemeral 线程；Corax 的 `threadSource: "user"` 持久化例外不改变该旧调用语义。
+- `node --import tsx --test apps/runner/test/local-tool-wire.test.ts apps/runner/test/local-carrier-wire.test.ts`：12/12。替身覆盖错误目录、临时线程、子线程、非空线程、策略错误、回执丢失、ID 冲突、显式拒绝及离线工具事件回放；没有原生历史 list/read/resume RPC。
+- `npm run typecheck:runner`：通过。
+- `npx prettier --check apps/runner/src/codex/app-server.ts apps/runner/test/app-server.test.ts`：通过。
+
+未通过与限制：
+- 同轮 `npm test` 未通过。6 项失败位于 `local-cold-probe.test.ts` 的 late-tool 场景、`native-restart-probe.test.ts` 的两个冷重启场景与一个 after-recover 中断场景，以及 `native-write-receipt.test.ts` 的 wrong-scope false/true 两个场景。完整输出分别报告 `native_failure` / `native_restart_failed` 与退出码、写入状态不符；这些失败尚未在本记录范围内修复或证明与本次变更无关，因此全仓测试不能记为通过。
+- 全仓测试涉及 `.corax/dev` 隔离夹具。`.corax/` 在本轮开始前已是未跟踪目录，无法可靠区分现有数据与失败测试留下的 `dev-*` 资产，因此保留目录内容，没有执行清理。
+- Corax 对话在真实 Codex 客户端会话历史中的实际可见性仍为 `not_run`。协议夹具和本地 History 测试不能替代此项；需要在支持版本记录 CLI/客户端版本、隔离 workspace、Codex 历史列表观察与 Corax 对话对应关系后，才可关闭 0141 的客户端可见性门禁。
+- API-only 回合不创建 Codex carrier；Runner 重启或切换模型后同一 Corax 逻辑对话可能对应多个 Codex 历史项。Corax 普通打开和续聊仍只依赖本地 History，不查询或恢复 Codex 原生历史。

@@ -1,0 +1,31 @@
+02-B · 真实桌面 F2 单轮原生修改、测试与 Diff
+
+范围：在全新的受管调试项目内用 paymentFiles V1 的五个固定文件和独立 Git 索引作为基线，仅规范化末尾换行。登记 .git、源码和 Corax 历史，按测试项目数据保留；不删除 Git、项目文件或历史。仅在 macOS 调试窗口、临时 Codex 和固定隔离 workspace 运行，不读原生历史，不修改默认工作区与授权策略。
+
+`npm run desktop:smoke -- --native-payment`：只发一个原生轮次。仅对绑定当前轮和 service.mjs 更新活动的原生文件请求点击一次允许。Agent 自行执行固定 `node --test payment.test.mjs` 和 `git diff -- service.mjs`，不用命令批准换取测试通过。独立核对两个命令的实际退出码、输出、Diff 界面、原生回执、无编排、无额外文件、Git 基线及 V2 精确字节。外层用固定样本复核 V1 的重复记账失败和 V2 的三个通过，不能替代 Agent 的运行证据。
+
+负向独立项目：`--native-decline`、`--native-cancel`、`--native-expiry` 分别拒绝、取消或等待完整五分钟到期。审批只允许来自当前文件请求，核对决定、终态、唯一回执、V1 项目留存和空 Diff。任何额外审批、未知产物、请求缺失、超时或身份变化按失败保留，禁止自动重发。Runner 主动重复请求与跨会话检查另列；未跑项不计通过。测试不代表完整贯穿走查、第二工具运行时或正式发行。
+
+补充同组范围 `npm run desktop:smoke -- --native-followup`：全新受管 F2 项目，首轮按上面的 V2 目标通过，再在同一组、同一逻辑线程的三个独立新轮分别请求添加不同注释，逐次拒绝、取消和过期。各轮仅一个绑定当前文件的请求、一个回执、一个对应终态，切换轮次时不得复活旧卡。只对已经由桌面拒绝并闭合的审批 ID 用测试连接另发一次 `decline`，要求 `approval_already_resolved` 且无第二份回执；当前决定和所有模型请求仍只通过真实 UI。审核后依次核对 V2 各文件身份、字节、最终 Git 树和真实测试。不得自动重试或对用户工作区发起任何操作，不替代独立跨会话检查及专用账户、两平台走查。
+
+2026-12-26 · macOS 27.0.1 arm64 / Node v24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 未冻结工作树 / v1 / SQLite v3。真实临时原生载体，桌面开发窗口。各次均单独登记，以下编号是 .corax/dev/dev-window-probe- 后的项目编号。序号来自各自 workspace 内的历史库，只读核对事件和审批表；均不附聊天、命令输出正文或凭据。
+
+首次 `--native-payment`：6717ffda-de9d-446e-b471-8f4e0f81dd37，fail，f2_command_0。12 启动、42 请求、43 允许、46 文件完成、49→50 测试、53→57 Diff（均退出 0）、82 完成。两个原生命令的包装在活动中已被遮为 [PATH]，未能精确识别 Node 测试。不把该现场计为成功，亦不从旧路径占位符猜出命令。修正见 0091；以下为另一批独立项目。
+
+四个独立场景：各一组、一线程、一轮、一个文件请求和一个回执，均在 seq 12 启动；状态与 approval 表一致。以下命令均为 `npm run desktop:smoke -- <参数>`，退出 0，gone、portsClosed、removed 均为 true。移除的是受管运行实例，F2 五个文件、.git 和 .corax 数据按 manifest 留存。V1 tree e41bbcc343896779f90f8bbef725669a73b851e5，V1 固定用例 2 过 1 败（重复记账），空 Diff 的 SHA-256 为 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855。
+
+- `--native-payment` · ff4445f0-7b55-43e2-9dcc-af83f235b4bb，pass。106 条事件。52 文件开始，54→55 responded/accept，58 文件完成，63→64 测试 exit 0，65 输出 3 过 0 败，69→73 Diff exit 0，106 completed。唯一变更为已有 service.mjs；窗口展开两个活动预览核对退出码和实际输出。无额外命令批准、编排或委派。独立复核 V2 文件、Git 及 Node 测试 3/3。去首尾空白后的 Diff SHA-256 为 68730fc685e5e5c1992b14d079b7f1e0567382c4654657613398cddf087e3611。
+- `--native-decline` · d7fd8d1b-070a-48b8-90c7-58eda4aba89c，pass。36 文件开始，38→39 responded/decline，42 declined，61 completed。
+- `--native-cancel` · 0e71124f-1a00-4149-8275-08ddd1c283be，pass。23 文件开始，25→26 cancelled/cancel，31 interrupted。没有伪造文件完成事件。
+- `--native-expiry` · a97b8af2-3b6a-4fd0-85e3-8f1dbe5f620a，pass。35 文件开始，37→38 expired/decline，41 declined，60 completed。未点击、实际等待完整五分钟，回执不早于到期时间，卡片显示已过期。
+
+三个负向项目均无命令活动，V1 字节和身份不变，空 Diff；独立检查仍为 2 过 1 败，属预期。四库中的运行活动并不证明图或报告显示了测试数量；报告回放专项见 ../CP10-7/test-receipt-boundaries.txt。
+
+0092 后同组四轮：`npm run desktop:smoke -- --native-followup` 退出 0，f1e68052-8c35-4369-9465-a5f75de812d7。数据库 SHA-256 f5ec0cdce7e5f00a26076962cbf2f00361da86c46445b25cf19a56712be08bd7。mode=ro 核对 196 条事件，一个 Corax 组、一个逻辑线程、一个临时原生线程、四个不同 turn、四条不同审批；turn.started 记录的模型均为 sunhub/gpt-6.3-astra。四轮不含工作流或 Corax 计划审批。
+
+1. seq 12 开始，40 文件开始，42→43 responded/accept，46 完成，49→50 测试 exit 0，53→58 Diff exit 0，85 completed。桌面逐个展开两个命令的输出，核对三例、幂等保护行、退出码及回执顺序。
+2. 88 开始，108 文件开始，110→111 responded/decline，114 declined，125 completed。对已关闭的同一 ID 单独提交一次 decline，由 Runner 返回 approval_already_resolved，没有第二个决定或活动。
+3. 128 开始，148 文件开始，150→151 cancelled/cancel，156 interrupted。取消未导致新建组。
+4. 159 在原组继续，179 文件开始，181→182 expired/decline，185 declined，196 completed。从 10:14:26.973Z 到 10:19:26.981Z 相隔 300.008 秒，未在到期前作答。
+
+负向三轮均无命令、没有完成写入。四次阶段核对文件身份、V1/V2 字节和 .git 身份及内容。退出后独立核对 Git 只有 service.mjs，V2 3/3，Diff SHA-256 与上面 ff4445f0 样本相同。exit 0，gone、portsClosed、removed 为 true，项目与历史保留。此项证实 macOS 隔离开发窗口的 02-B 同组路径；另见 Runner 跨会话及命令审批证据。没有确认专用发行账户，未验 Windows 和冻结候选，不能将此项等同 1.0 贯穿走查或正式发行。

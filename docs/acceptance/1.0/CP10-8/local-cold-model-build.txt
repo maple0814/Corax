@@ -1,0 +1,27 @@
+2026-12-25 · 01-B/C、02-C、08-A/B/D · 本地冷续真实模型与开发包
+
+macOS 27.0.1 arm64，Node 24.14.1，npm 10.9.3，a505f55 加未提交工作树。包版本仍为 0.9.0，协议 v1，SQLite v3，未发行。既有改动保留，没有提交、推送或部署。范围与非目标见 0032，真实行为证据见 CP10-1/local-cold-model.txt。
+
+新增三进程有限探针及有版本 IPC。前两阶段各显式选择一种 Codex 模型，仅发送一次。第三阶段只从 Corax 本地历史回放并核对旧回执。原生历史接口在出站写出之前被观察和阻止。实际发送输入从公开 startTurn 入口核对，原生 echo、线程、轮次、接受回执与输入摘要绑定。临时载体的原生权限保持 read-only/on-request，所有真实对话留在本次 workspace 的 .corax/data。外层资产记录保留，各 Runner 短期实例正常清理。
+
+一次真实探针通过三个独立 Runner、两个不同临时载体、两次模型发送、一个逻辑对话。重启换模型后准确召回未重述标记，打开、回放和旧回执核对不产生额外原生调用，thread/list/read/resume 尝试均为零。模型分别为 sunhub/gpt-6.2-astra 与 sunhub/gpt-6.3-astra，属于请求模型身份。完整输入不写验收日志，独立只读聚合核对一个对话、两轮完成和三个 Runner 已退出。真实日志 /tmp/corax-local-cold-real.log，SHA-256 为 7f0059fe81ce82563be3b3571229c609d5b2916afabaa393239f98c761114b0f。
+
+npm run quality:check 退出 0，891/891，fail、cancelled、skipped、todo 均为零，比此前 883 项新增八项。lint、格式、类型、前端构建、敏感扫描与依赖审计通过，扫描 985 文件无发现，依赖审计 0 漏洞。主 JS 为 index-zepzCi_9.js，628.81 kB，gzip 196.05 kB。主 CSS 为 index-fQ62vrQB.css，69.06 kB，gzip 14.24 kB。Vite 仍提示主 JS 超过 500 kB，属于非阻断提示。输出 /tmp/corax-local-cold-quality.log，SHA-256 为 d62e6486d43d7969357e51d42d90c73dbec2c4f287299640b52e8e36f7ceaa60。
+
+定向 9/9 和合成入口三阶段通过，含错误回答、历史调用、原生提前退出和收尾期失败。详细命令与日志摘要见 CP10-1/local-cold-model.txt。全仓与真实探针之后只更新文档，没有再改产品或探针源码。
+
+独立标准 npm run codex:smoke -- --workspace . 退出 1，首轮失败为 turn_failed:httpConnectionFailed，第二轮未发，没有重试，也没有清理失败提示。输出 /tmp/corax-local-cold-standard-smoke.log，SHA-256 为 1d93818a9c7a278ac89ed4b8d62f8d748616811c3ce1405766ce2de67dfca278。没有证据确定具体根因。该标准冒烟与上述真实本地冷续分开记录，完整质量与发行门禁不能标为全部通过。
+
+npm run rust:check 退出 0，离线 cargo check 通过。输出 /tmp/corax-local-cold-rust.log，SHA-256 为 e83030b8ea51baebd1980acf2ab3882038966800180ebcb9ab28c82d1db758df。
+
+npm run tauri:build 退出 0，生成 macOS arm64 Corax.app，129.79 MiB，位置为 src-tauri/target/release/bundle/macos/Corax.app。输出 /tmp/corax-local-cold-build.log，SHA-256 为 5adeaa5d76374ab9a41b9677fde08f7069823972465af3f2bf41e290ee2132d6。包内 Contents/MacOS/corax-desktop 的 SHA-256 为 f0bbaa0d1a5794262083827be337e5f7e66593a92633d8efcc5b7a26704a1d57。Contents/Resources/runtime/runner.mjs 为 e3e29cb428ca9dcc4e4ad88dc5a018a395c65caf204377654fb73d8ca1e4b768。前端 index-zepzCi_9.js 为 5c553ca0c68a41f28793af7bd7dd4757c078992d39c03fe136375d1cdff781e9。
+
+codesign --verify --deep --strict --verbose=2 退出 0，valid on disk 与 satisfies its Designated Requirement。签名为 adhoc，TeamIdentifier 未设置，仅证明开发签名完整性。核验输出 /tmp/corax-local-cold-signature.log，SHA-256 为 f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca。签名详情 /tmp/corax-local-cold-signature-details.log，SHA-256 为 e66dda44fccbe5a72eddbcdf37396fc466494cf702b40933feaf90a73ab2f6a0。
+
+npm run desktop:smoke -- --local-history 退出 0。macOS 真实 Tauri 调试窗口以合成客户端检查中英文各 320、768、1440 三种宽度，覆盖最近五条、展开分页、模型菜单、终态沿用、/compact 和 API 回执。exit=0、gone=true、portsClosed=true、removed=true，本次窗口历史按 user_data 保留。输出 /tmp/corax-local-cold-desktop.log，SHA-256 为 3148b69ba24849b0d63f4e43a2c7a26ba6f7dbbd6f54c75490a8fab605ec8286。该项使用合成业务数据，不证明真实模型桌面完整走查。
+
+npm run desktop:runtime -- --lifecycle 退出 0。实际包内 Node/Runner 与本机 Codex，launches=4、projects=2、policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。两项未知残留按清单保留，没有模型请求，不标记 clean。输出 /tmp/corax-local-cold-runtime.log，SHA-256 为 c6e428613b7cfc8e09e405ae6ab64d3f63026eec493e3714fc9ba0b3632f05b7。
+
+本次没有重跑已停止的实机九格矩阵，没有读取个人原生历史或接受审批。普通本地冷续新增真实证据，编排结果跨进程召回、完整 F1/F2/F3、原生异常退出与实际写权限审批、第二真实工具运行时、真实多运行时前台延迟、独立人工核图、Windows 原生实测、正式签名公证、两平台安装升级回退卸载及 S0–S4 仍未齐备。标准冒烟本次未通过。08-A 未通过，正式候选未冻结，目标保持 active。
+
+验收文档更新后 git diff --check 通过，五份 Markdown 的 636 个本地链接均存在。再次 npm run security:secrets 检查 987 文件，无发现，输出 /tmp/corax-local-cold-docs-scan.log，SHA-256 为 23d02be8e89cb3ab826a26afbd20806493db28f9f9c4531e62a77f4595c88407。真实探针、全仓门禁和构建后的探针源码摘要保持一致，后续仅更新文档，没有为本次结果重复模型请求。

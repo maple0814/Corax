@@ -1,0 +1,14 @@
+2026-12-26 · 0070 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+05-C、08-B · npm run desktop:smoke -- --history，受控原生端，监控偏好为隔离组件、内存状态。
+修复前命令退出 1，窗口 42883 在 preferences 报 monitor_reselected_parent。已结束的父实例刚被临时定位，重选该行却会取消临时显示。修复后窗口 44101 退出 0，ready → monitor → first → second → restart → handoff → panels → sources → preferences → passed。两次均 gone、portsClosed、removed=true，保留 workspace 历史。
+
+同名 child 的 c1 已结束、c2 运行中，另有 nested leaf。开启隐藏结束项，从叶节点定位到真实父轮 c1，再点击选中行，选中态、详情与临时提示仍指向 c1。继续定位到根轮后只显示三行，原 c1 按过滤规则隐藏，焦点在根详情。上下文定位、关面板后过滤、跨组返回、父项移出保留区和无新增命令均通过。不用此结果证明真实活动中断、延迟或第二运行时。定向与全仓计数见 ../CP10-8/visible-status-build.txt。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+2b2106adfbbf57312398f5ca6c963b0db3c8391acf3ad81f1eee6f55b17b99ef  /tmp/corax-0075-before-monitor.log
+b3c04ecc70cf3129ba59e6630097cdc6271853b5d2f055a214bde6c5536e4079  /tmp/corax-0075-monitor.log
+9a43098ea13a3ce9ff70358da167ab30fa43dccca999828a70db1469ffc70775  docs/decisions/0070-visible-status-and-branches.md
+6c1a6e4fe9c3cca19e14a10bec70862eb1917e360a62537f741ac959721d0fae  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+a214e4fb26d9665209d6b1bb2b73c89dd9424530abda79f89d7a53bdef4308b5  apps/desktop-ui/src/features/workbench/monitor-selection.ts
+8176af9b9d850b54fb2b5cb751bc8a49755c09852205b563b4df25eb37d8c953  apps/desktop-ui/src/features/workbench/instance-tree.ts
+e95e7ba49b5da9e24fc948c329cd43aa0c03ccb199a2d032c0573378ce5f3bea  apps/desktop-ui/test/monitor-preferences-window.ts

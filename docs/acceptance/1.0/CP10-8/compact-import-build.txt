@@ -1,0 +1,15 @@
+2026-12-24 · 01-C/E、08-A～D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+未冻结开发快照。记录前 git diff --shortstat 为已跟踪 99 文件、7769 增、4028 删，不含未跟踪。新增外部压缩增量的复现、修复和 macOS 历史窗口见 CP10-1/compact-import.txt。实际临时三轮主动压缩和续聊调试窗口见此前 CP10-2/native-compact.txt，未在本次增量后重新调用三轮。
+npm run quality:check 退出 0，518/518，失败、取消、跳过均 0。新增外部压缩后恢复与普通轮自动压缩的指纹测试均执行。两组各 32 个运行，尝试 256 和 194，峰值 3/2/1，槽位归零可复用。lint、格式、类型、构建通过；Vite 151 模块，主脚本 526.41 kB、gzip 165.09 kB，仍有超过 500 kB 的拆分提示。扫描 597 文件无发现，依赖审计 0 漏洞。
+npm run rust:check、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 均退出 0。npm run desktop:smoke -- --history 退出 0，真实 macOS 调试窗口与固定历史替身，进程、端口与清理通过。npm run codex:smoke -- --workspace . 退出 0；真实临时 app-server stdio 两轮各 7 段，正文验证通过，stderr 空。
+npm run tauri:build 退出 0，macOS arm64 129.69 MiB。codesign --verify --deep --strict --verbose=2 显示 valid on disk 及 satisfies its Designated Requirement。codesign -dv 为 adhoc，TeamIdentifier 未设置。包内 Runner 含 compactionOnly、thread/compact/start、compact_unconfirmed、currentAccountOnly、includedThreadIds。12 个常规文件原始字节未检出 native-compact-build.txt 对应 66 个标记与以下 5 个标记：
+PRIVATE_COMPACT_ITEM;external-maintenance;maintenance_import;only a confirmed external compaction gap;native-public.test.ts
+npm run desktop:runtime -- --lifecycle 退出 0。包内 2 项目、4 次启动、策略恢复、受管崩溃回收、2 次未知项保留、关停通过；零轮对话。未在此包复跑五轮或三版图窗口。
+未验齐：专用原生账户持久历史与 CLI 和客户端，原生批准写入、第二真实工具运行时、工具式委派及写入者矩阵，真实嵌套实例和前台时延，完整 F2 单窗口及人工独立核验，第三方 Mermaid 渲染、系统输入法和读屏、Windows、双平台正式签名及安装升级回退卸载 S0–S4。非正式发行结论。
+SHA-256：
+fe4c428957f796a5b106adea0f68362f559fdb392852dac82c18c496cd2f5743  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+bae14ecc66f85954f1e0279f0537bc60c0d2587fa1a4ef6c60fabf318d360569  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+2ec683970c1cf9196aeea75727cdbeefaac1450f6ba50b6feda7b76603c0b060  docs/acceptance/1.0/CP10-1/compact-import.txt
+ad323b4a068f3e79eb8cab3cd555ab91d9a0280e616d594a98607d597cf535da  docs/acceptance/1.0/CP10-2/native-compact.txt
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts

@@ -1,4 +1,5 @@
 import {
+  expectsAssessment,
   isWorkflowAssessment,
   record,
   shortText,
@@ -8,14 +9,25 @@ import {
 } from "@corax/protocol";
 import { redactSensitiveText } from "../security/redaction.js";
 import type { CodexAppServerPort } from "../codex/app-server.js";
-import type { SessionEventContext, SessionEventSink } from "./session-port.js";
+import type {
+  Session,
+  SessionEventContext,
+  SessionEventSink,
+} from "./session-port.js";
+import { independentReport } from "./independent-reporter.js";
 
-export function assessmentPrompt(plan: PlanRevision, graph: WorkflowGraph) {
+type Feedback = import("../persistence/steering-history.js").SteeringHistory;
+export function assessmentPrompt(
+  plan: PlanRevision,
+  graph: WorkflowGraph,
+  steering?: Feedback,
+) {
   const input = {
     goal: plan.draft.summary,
     status: graph.status,
     steps: graph.nodes.map((n) => ({
       id: n.stepId,
+      steeringByAttempt: steering?.get(n.stepId),
       status: n.state,
       error: n.error,
       evidence: n.evidence,
@@ -63,7 +75,7 @@ export function decodeAssessment(
     runId: graph.runId,
     revisionId: graph.revisionId,
     hash: graph.hash,
-    model: plan.author,
+    model: plan.policy?.reporter?.model ?? plan.author,
     result: graph.status === "completed" ? x.result : "needs_review",
     summary: x.summary,
   };
@@ -76,64 +88,102 @@ export class Assessments {
     { session: string; control: AbortController; done: Promise<void> }
   >();
   private stopping = false;
+  private disposed = false;
   constructor(
     private readonly codex: CodexAppServerPort,
     private readonly emit: SessionEventSink,
+    private readonly remote?: (
+      ref: string,
+      prompt: string,
+      signal: AbortSignal,
+    ) => Promise<string>,
   ) {}
-  review(session: SessionEventContext, plan: PlanRevision, g: WorkflowGraph) {
+  review(
+    session: SessionEventContext &
+      Pick<Session, "providerInstance" | "nativeId">,
+    plan: PlanRevision,
+    g: WorkflowGraph,
+    steering?: Feedback,
+  ) {
     if (
       this.stopping ||
       this.active.has(g.runId) ||
       plan.sessionId !== session.id ||
       plan.hash !== g.hash ||
       plan.revisionId !== g.revisionId ||
-      !["completed", "failed"].includes(g.status)
+      !expectsAssessment(plan.policy, g)
     )
       return;
-    const control = new AbortController();
-    const signal = AbortSignal.any([
-      control.signal,
-      AbortSignal.timeout(45000),
-    ]);
     const unavailable: WorkflowAssessment = {
       runId: g.runId,
       revisionId: g.revisionId,
       hash: g.hash,
-      model: plan.author,
+      model: plan.policy?.reporter?.model ?? plan.author,
       result: "unavailable",
       summary: null,
     };
     const target = { id: session.id, threadId: session.threadId };
     if (
       this.active.size >= 2 ||
-      !this.codex.generateCandidate ||
-      plan.author === "codex:default"
+      (plan.plannerRef ? !this.remote : !this.codex.generateCandidate) ||
+      (!plan.policy?.reporter && plan.author === "codex:default")
     ) {
       this.emit("workflow.assessed", target, unavailable);
       return;
     }
+    const control = new AbortController();
+    const signal = AbortSignal.any([
+      control.signal,
+      AbortSignal.timeout(45000),
+    ]);
     const assess = async () => {
-      let assessment = unavailable;
-      try {
-        const prompt = assessmentPrompt(plan, g);
-        const answer = await this.codex.generateCandidate!(
-          prompt,
-          plan.author,
-          signal,
-        );
-        signal.throwIfAborted();
-        assessment = decodeAssessment(answer, plan, g);
-      } catch {
-        /* Only persist the stable unavailable result. */
-      }
-      if (!this.stopping && !control.signal.aborted)
-        this.emit("workflow.assessed", target, assessment);
+      const answer = plan.policy?.reporter
+        ? await independentReport(
+            this.codex,
+            session,
+            plan,
+            g,
+            signal,
+            (binding) => this.emit("agent.observed", target, binding),
+          )
+        : plan.plannerRef
+          ? await this.remote!(
+              plan.plannerRef,
+              assessmentPrompt(plan, g, steering),
+              signal,
+            )
+          : await this.codex.generateCandidate!(
+              assessmentPrompt(plan, g, steering),
+              plan.author,
+              signal,
+            );
+      signal.throwIfAborted();
+      return decodeAssessment(answer, plan, g);
     };
-    const done = assess().finally(() => this.active.delete(g.runId));
-    this.active.set(g.runId, { session: session.id, control, done });
-    void done.catch(() => {
-      /* persistence failures already stop the Runner */
+    // Closing waits for the local record, even if the upstream request ignores
+    // cancellation. Whichever settles first owns the only possible write.
+    let settle!: (value: WorkflowAssessment) => void;
+    const outcome = new Promise<WorkflowAssessment>((resolve) => {
+      settle = resolve;
     });
+    const cancel = () => settle(unavailable);
+    signal.addEventListener("abort", cancel, { once: true });
+    const done = outcome.then((assessment) => {
+      signal.removeEventListener("abort", cancel);
+      if (!this.disposed)
+        this.emit(
+          "workflow.assessed",
+          target,
+          signal.aborted ? unavailable : assessment,
+        );
+    });
+    this.active.set(g.runId, { session: session.id, control, done });
+    // A timed-out request still occupies its slot until it actually returns.
+    // Store failures already stop the Runner; neither failure warrants a retry.
+    const request = assess().then(settle, cancel);
+    void Promise.allSettled([request, done]).then(() =>
+      this.active.delete(g.runId),
+    );
   }
   async stop(id?: string) {
     if (!id) this.stopping = true;
@@ -142,5 +192,9 @@ export class Assessments {
     );
     for (const entry of list) entry.control.abort();
     await Promise.allSettled(list.map((x) => x.done));
+  }
+  dispose() {
+    this.disposed = true;
+    void this.stop();
   }
 }

@@ -1,0 +1,13 @@
+2026-12-25 · 03-B、05-B、06-C · Codex 执行候选终答归属
+macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3。
+本地隔离 Runner、真实临时文件代理、WebSocket、SQLite 与只读备份；由 CodexAppServer 替身注入通知，不访问模型或个人原生历史。输出摘要按 stdout 接 stderr 取 SHA-256。
+node --import tsx --test apps/runner/test/execution-failure.test.ts
+修复前 exit 1，12/16，输出 d881a2ddc25651c8a0b5bbda97db535a33a6beca1348eaf9aaefd07b75a0e99e。四个已批准的隔离测试都意外产生 task.txt：主线程空终答、委派终态正文冲突、主线程只有进度、委派随后收到非法终答。夹具退出清理。
+修复后 exit 0，16/16，输出 5525ac1d9345938b538a4d508c7fbba58bad968876ffc87fd70cb2cd4dadf468。新增四例各一次启动，事实依次 started / dispatch / bound / failed / failed；仅进度 executor_empty，其余 invalid_output。零 intent、零 created、零文件，依赖 skipped，产物为空，原文未写入事件或报告；备份重建的工作流与当前终图相同，监听释放。
+node --import tsx --test apps/runner/test/{candidate-terminal,candidate-isolation,execution-failure,thread-ownership,independent-reporter,executor-choice,executor-identity,reporter}.test.ts
+exit 0，97/97，含上方 16 项，未跳过，输出 17b152eec446299f62257e6ce8d5952c14bc9d9187d7b8e9c7a0a864a4694938。含有阶段的终答、相同编号重复、早到与错轮、旧版单条无阶段、非法和超限、快照冲突与不可用终态。旧通知不靠快照补答；不从进度正文取值。无额外授权、原生开关或重试。不能解释历史实机故障，03-A 九格仍未通过。
+SHA-256：
+0ef0b3a8f048263e0af16ccb352b8a5fc449065546cb99288ce524ccf473d104  apps/runner/src/codex/candidate-answer.ts
+f0530d423565e56a65e6f639db7d19d78c79e83d32c52087f2c2924a9935d998  apps/runner/src/codex/candidate.ts
+e7add14b5ce9f6cc239f9f2060df22feda4d484870948df324f67660ee435d22  apps/runner/test/execution-failure.test.ts
+504b1d7d5bac4139fe603041384a230decd2239bee373cba6b237c65db477428  apps/runner/test/candidate-terminal.test.ts

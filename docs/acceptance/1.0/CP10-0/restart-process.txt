@@ -1,0 +1,21 @@
+2026-12-25 · 00-A/B、01-C/D、08-B · Runner 重启前核验原生进程
+
+依据 0028。发现旧实现只验证 Runner PID 消失便把 start_unknown/running 恢复成 interrupted，没有先确认旧原生 PID 与进程组已结束。未观察到真实 Codex 重叠执行，本次修复的是可确认的恢复门禁缺口。
+
+assertRunnerStopped 对 runner_process 的持久身份做有界解码，先核对旧 Runner，再检查原生 PID 和 Unix 进程组，只有 ESRCH 作为消失依据。记录损坏、spawning 缺少后续身份、spawned 缺少 Unix 组、EPERM 或不可验证均保持拒绝。只使用信号 0 观察，不终止未知进程。claimRunnerProcess 在 BEGIN IMMEDIATE 事务内检查，拒绝不改变旧 owner、状态、绑定和恢复事件。旧库路径迁移及 schema 迁移备份前复用同一门禁。
+
+原生 start 前持久化 nativeStage=spawning，onSpawn 在 initialize 握手前持久化 PID/PGID 和 spawned。启动回滚、listener 失败和正常 close 均先调用 stop，再按确认结果释放数据库 owner。stop=false 或抛错不写 exited，保留资产清单和 running 记录。
+
+runner-owner-recovery.test.ts 使用已登记的合成父进程与独立进程组，实际启动并等待进程。旧 Runner 已退出但原生 PID 存活时拒绝 claim 与 workspace 迁移，组长退出但成员存活时仍拒绝。组消失后重试恢复一次，后续恢复无新增事件。另覆盖损坏 JSON、非法 PID/PGID、未完成 spawn 和 Unix 缺组，均保持原 owner、start_unknown 和零事件。未对真实 Codex 发送 SIGKILL。
+
+runner-native-lifecycle.test.ts 在合成适配器握手失败前直接读库，确认 spawning 与 spawned 已提交。clean stop 回滚后可以重新启动，unclean stop 保留 running owner，下一实例不能接管。两文件联合 4/4，fail/cancelled/skipped/todo 均为 0。输出 /tmp/corax-local-guard-final.log 的 SHA-256 为 e0f884d80049fbc7ecb544fc05b978ce76f9e53c410cd1d711549ffb81e805f0。
+
+更严格的 Unix spawned 组核验使旧 dispatch-crash 合成夹具九项被拒，原因是夹具在 Runner 内运行 FakeCodex 却记录了空进程组。夹具现使用 detached fault 进程，并以该实际进程组登记合成适配器；不删门禁、不改故障点和业务回执断言。预派发、提交后、发送后、intent 前后、部分写入、完整写入、回执及停止共九项两次重启检查通过。最终定向输出 /tmp/corax-local-crash-final.log，9/9，SHA-256 为 50f687513756e206c76e63ffda487e7c3a5f1d1d573369f709c741ca879fc004。
+
+spawning 已写但 PID 尚未登记的崩溃窗口无法自动解除，当前会持续拒绝启动该 workspace Runner，保留现场以供核对。PID 重用或权限不足也保持拒绝。旧版已经标记 exited 的记录缺少当时的停止证明，无法追补。底层 recoverInterrupted 用于隔离副本投影，当前生产启动调用 claimRunnerProcess，未把前者当作启动捷径。
+
+真实模型异常退出、平台进程树和 Windows Job 继承仍需独立实测，不能由本记录或正常生命周期通过推断。正式发行未通过。
+
+本轮追加旧进程级升级专项的夹具修正，范围仅为 scripts/verify-upgrade.mjs 与 scripts/fixtures/upgrade-{recovery,failures}.mjs。原版 Runner 的原库、升级副本和回退副本继续按原版路径分别建立；当前 Runner 的三种迁移故障分别使用独立 workspace 和已登记的旧库快照。验收保留两项目六次故障拒启、六次显式重试、旧版拒读新库和四次旧版回退启动，以及原库内容与文件清单不变的断言。不修改生产迁移逻辑、权限、故障类型或清理规则，不调用真实模型。
+
+node --import tsx scripts/verify-upgrade.mjs --recovery 退出 0。原版 Runner SHA-256 为 762b329c9c98e33e716356bb2d487ca2b083bd0bca9c064b75cd7a4b3fe47e9f；两份原记录各 12 条事件，回退后各 14 条，仅追加预期中断及审批过期事件。refusals=2、rollbackStarts=4、startupFailures=6、retryOpens=6、nativeTurns=0。随后同一命令继续完成旧存储层双次升级、双次回退和设置归属检查，oldRefused、unchanged、oldGraphMatches 均为 true，凭据或网络调用及偏好读写为零。原生端只合成握手，未调用真实模型。输出 /tmp/corax-local-delivery-recovery.log 的 SHA-256 为 bbf89befa30d263112aeab9c985e924852b7f3c86b7ee57a09f1dbe4ed5d744f。

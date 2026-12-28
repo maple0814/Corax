@@ -1,0 +1,10 @@
+2026-12-24 · 07-E · macOS 27.0.1 arm64 · Node 24.14.1 · Corax 0.9.0 受管测试服务 / v1 / SQLite v3
+CORAX_VERIFY_SVG=1 node --import tsx --test apps/runner/test/implementation-diagram.test.ts
+首次 3/4：测试正则对闭合标签可选斜线发生回溯，合法 SVG 被拒绝，未进入外部渲染。修正前瞻位置后 4/4 无跳过。无效符号、超限、脚本、事件属性、外部引用和文件协议拒绝测试通过。
+真实 Runner / WebSocket / SQLite、模拟原生端。固定 V2 在版本回退后导出两种视图与格式，停服后重新读取四份文件和创建回执，核对文件名、归属、SHA-256、脱敏、独立预写的 12 个节点、7 个参与者、12 条消息及 12 条流程边。Mermaid 两份逐行完整比较通过。SVG 标签核对并经系统 xmllint (libxml 20913) --nonet --noout、Homebrew rsvg-convert 2.61.3 从标准输入重开，PNG 头及尺寸正确：时序图 1370×860，流程图 555×860，均超过 1024 字节。无持久化图片，未改应用依赖、调用外部网络渲染服务或加载任意文件。
+本机未安装 mmdc，未验证第三方 Mermaid 渲染、双端用户手动打开、布局人工复核、实际原生工具改码或测试版本绑定。
+SHA-256：
+d6396482b7b027b9ef4b89e8c971e6a398a831cd5a72185250ec5574103e83d9  apps/runner/test/implementation-diagram.test.ts
+5968503474fcc82ff9bd432e8d7e2a99e792af253e77938e878b50bb2a6fa3b8  apps/runner/test/fixtures/diagram-reopen.ts
+784882aad3f2c0a83d1ef59ec10e912b49df405f70aa8633f62cacf54a39487b  apps/runner/src/orchestration/diagram-export.ts
+7cd47b53ffe14fb32de3c18483d63b131d823a2fcb9d97f955846e08a16c6f21  packages/protocol/src/diagram-layout.ts

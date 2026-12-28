@@ -33,6 +33,10 @@ while IFS= read -r line; do
       ${mode === "startup-eof" ? "continue" : `printf '%s\\n' '{"id":1,"result":{"userAgent":"codex/0.177.4"}}'`}
       ;;
     *'"method":"initialized"'*)
+      ${mode === "crash" && process.platform !== "darwin" ? "sleep 1; exit 23" : "continue"}
+      ;;
+    *'"method":"collaborationMode/list"'*)
+      printf '%s\\n' '{"id":2,"result":{"data":[{"mode":"plan"},{"mode":"default"}]}}'
       ${mode === "crash" ? "sleep 1; exit 23" : "continue"}
       ;;
   esac

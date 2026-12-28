@@ -1,0 +1,34 @@
+2026-12-24 · macOS arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+00-A、01-C/D/F · 会话顶部展示 Codex 保存方式。仅验证本地协议、隔离 Runner 和调试 WebView，不是官方客户端可见性证明。
+
+普通桌面启动启用 --native-history，已初始化的 Codex 0.177.4 在数据域可识别时请求持久线程，按原生创建回执核对。续聊探针使用临时线程。保存方式取自本组绑定，不按当前能力或本地消息推断；不读取个人历史、不修改原生记录和权限。
+
+初次 Runner 定向 1/2，创建未返回 temporary。修后 20/20；最终 node --import tsx --test apps/runner/test/{native-persistence,rebuild-recovery,session-continuity,native-scope}.test.ts apps/desktop-ui/test/restore-selection.test.ts packages/protocol/test/{native-persistence,rebuild-pending}.test.ts 通过 33/33，1.681937667 秒。两组分别临时、持久，活跃、关闭历史能力重开和恢复能力重开，保存方式均不变。共创建 2 次，0 发送、0 resume。含旧库确认重建换代、12 种重建结果、旧版缺字段、混用字段及错误状态。类型检查及 git diff --check 通过。
+
+npm run desktop:smoke -- --history 通过。模拟导入持久线程；核对临时、持久、旧版、未核实四种双语说明，展开不发请求，换代更新、未决隐藏。npm run desktop:smoke -- --continuity 通过。首次发送前无标志；临时线程在断线恢复后仍为临时。两组、320/768/1440。两个窗口 gone/portsClosed/removed 均 true。未对真实持久线程执行冷续，未检查官方客户端列表。
+
+SHA-256：
+b755e193adcc04356bed9fb4ed5ddf00d8942753a3e1a09710a35addceb99f43  src-tauri/src/main.rs
+a1517ae43affe6c95f17fcced0570b5f6785de07788f814078092977a64fb771  src-tauri/src/runtime.rs
+2bc29caa5e6defb2b4b36803f05e4ed8b2c3cb429902766177afa7785f9d6a49  apps/runner/src/main.ts
+63739101e450264eb3a5ccce4c553bbdbab19140cff0344ee1041846f7de5ce9  apps/runner/src/codex/app-server.ts
+e873eea41ab0180cb2420e5fb01e893b1a759e9263930722648007b6ff2a764d  apps/runner/src/codex/thread-ownership.ts
+72b90dd1015c5091f031db82b786a549fc99dd26695facbf55803794ea08f176  packages/protocol/src/index.ts
+c887fadadd7010554503edebfe223791fd39a772a70fcec81d16be8a2e64b746  packages/protocol/src/continuity.ts
+f5904ea646f9b2a4402a42d3b51b8c87422150b43654493ab1b069600ccfd65e  apps/runner/src/server/history-service.ts
+9eaedcbe3763d8146228090b0fa8acfb48b376419d8b813da3ef209ce265beb5  apps/runner/src/server/session-service.ts
+76a89577cda7dbb5f0f3b2e17b0e56562e3d15060be4cbf555ddb15273ed57cf  apps/desktop-ui/src/app/conversation-state.ts
+4087d01fef9b6df0bba24cb40da3626e199f5bdb69d4222fa38b9b3ff267dbc8  apps/desktop-ui/src/app/conversation-reducer.ts
+7500edd3889200f8663b1b35da15fdfcc0a7c023e71b68f1b56d5e88e5498fe7  apps/desktop-ui/src/app/restore-selection.ts
+87a63141bb83f2c60975bd8684ad82d01f1f4364f3e02879d05de69c82c94b8f  apps/desktop-ui/src/features/workbench/NativeHistory.tsx
+f35a9c262b5adab2f9dff9921ef19dd80879a529e561f0f84c5a4dd00b8629b9  apps/desktop-ui/src/features/workbench/NativeStorage.tsx
+57c776702be16639b92fd084207f9d86716bcaffe6f3af6845901286872ba906  apps/desktop-ui/src/features/workbench/strings.ts
+adbe2dc161a69983ff1b931b09664e7e6baec05bcd3afe087bfa0c88aae2b917  apps/desktop-ui/src/features/workbench/workbench.css
+fb9093ec0fcac26686b326ccedce34a0d0869e39f8776c59a349123660f5b9aa  packages/protocol/test/native-persistence.test.ts
+49da7028ed03c22eee81a07f35a3ad3259b1d22c9919bf06f53311323c36db12  apps/runner/test/native-persistence.test.ts
+81edc5fdcf70335aa5a6fedc2c9454f9a469b5a4646dc71e57b833f9150655af  apps/runner/test/rebuild-recovery.test.ts
+7f06491112be23570c1f798e698e46e3a215cffaf3a8daab1826528bde39eaed  apps/runner/test/session-continuity.test.ts
+83637b90d46a3f1beaa280a4a275be2bbf5e592fd567ee31488c33c929a74335  apps/desktop-ui/test/restore-selection.test.ts
+14834731af69e67dd0070e941e8470054ffc44190f1bf11b64eb878b319ad566  apps/desktop-ui/test/rebuild-boundary-window.ts
+666f123e8f646243db0f454c84235665524c828b4f65cca7d3bb8c2fffafe964  scripts/continuity-window.js
+ef1884cd5f3d299290ff7cb875ae780f9ffd792fdbf79aac3f5d222fcd951dfa  scripts/native-history-window.js

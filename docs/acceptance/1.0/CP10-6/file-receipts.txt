@@ -1,0 +1,27 @@
+2026-12-24 · 03-A、05-B、06-A/B/C · macOS 27.0.1 arm64 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+范围：只调整呈现和定位；不更改计划、审批、调度、工作区权限、协议或导出。窗口使用隔离夹具，双语控件与回放投影为真实桌面组件，运行记录、线程和工作区操作均为合成。另有真实 Codex 受审新建的部分结果，不能将两项相加作为实机前台证明。
+
+原问题：审阅与终图均以“预期产物”为标题。用户在终图中看到的是文件操作回执；同一文件可出现重试创建与独立校验，操作号与步骤终态号不同。没有创建回执的写入意图无法证明文件已存在。
+实现：计划列出预期文件和新建边界。工作流、实现图中的运行记录和审阅卡的终图共用操作记录，注明 Corax 新建、提供内容的执行者与尝试，校验列为本地 SHA-256，未确认意图标明预期摘要。工作流侧栏仅能跳到可核实的实例；按终态图、当次日志、步骤、尝试、动作、文件和摘要定位。无文件时提示没有记录，不以此断言磁盘状态。
+
+npm run typecheck:desktop-ui 首次发现实现图内运行记录未传入步骤证据，补齐后通过。相关组件与探针 ESLint 通过。
+node --import tsx --test --test-reporter=spec apps/desktop-ui/test/{artifact-attempts,workflow-evidence,workflow-retry,workflow-followup,workflow-comparison}.test.ts
+21/21 通过，无失败、跳过或取消。含错尝试、同名文件、重复或错绑定、缺失与越界记录、图与事实错配、创建和未确认区分。
+npm run desktop:smoke -- --diagram  退出 0；diagram ready / first / second / passed；gone=true portsClosed=true removed=true。
+固定入口 scripts/diagram-window.js → verifyRetryNavigation → verifyLateReceipts → verifyFileReceipts。两语言各核对：#12 新建定位第二次尝试 #13，未打开失败的首次 #7；#15 同名文件独立校验定位 #16。离线仍可定位，未暴露干预。去掉创建者只隐藏其定位，保留校验入口；仅意图 #11 不显示已创建，显示预期摘要。无产物、无文件操作记录时没有新建说明。非人工 F2 贯穿、真实多运行时或 Windows 验收。
+
+SHA-256：
+6a7207152dc5df07237bfd4dacd385c1fa5ac766e33b81dae19bc52d16e9aad2  apps/desktop-ui/src/features/plan/PlanReview.tsx
+9468e9e64c951e1d2b1f9dd435cf8d9e2660acb8a50e8fc3103342c00df92664  apps/desktop-ui/src/features/plan/Workflow.tsx
+f5d2bb5ca2cf9b42bbf64294fa95f380898fee55b8534c8698517af281a507f5  apps/desktop-ui/src/features/plan/FileReceipts.tsx
+6065bf7927ad36518ac28dbbb17395d02b86c541be6027ae3f4eba6045d7ce56  apps/desktop-ui/src/features/plan/plan.css
+08f0d554d86237821931d816c52937564d72a3436a5117538446d906cf2b21a7  apps/desktop-ui/src/features/workbench/WorkflowPanel.tsx
+10c411c9dbc13be7cf94c5533cf780feec6f2bc1eb6e19d4da64f758357829b4  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+4e5742e87100feabc9e40f6692d37d86b53726d3e13a093d1a3512ddedba3144  apps/desktop-ui/src/features/workbench/artifact-attempts.ts
+954d7893a403344ecd78f1469cc124164c0483f63fe49b31dd8206b9f4d2e542  apps/desktop-ui/src/features/workbench/attempt-strings.ts
+8940962e1b5ec4ba306ee3242085c416ca44ba405684e03eb6ed1082f0b78666  apps/desktop-ui/test/workflow-receipts-window.ts
+5059b9984d06450ecada85a8fb0b8c0b10d3918bd3708e81f717c21a1aeeada9  apps/desktop-ui/test/file-receipts-window.ts
+dc2ad4932dfe693872ee7a1bc79541899a1a4926a613eaee9eacbb840cfd83b3  apps/desktop-ui/test/artifact-attempt-fixture.ts
+7aa6e2b429616abbce47c5f40c496732856e5a82599b2a62aa12debe1d96d321  apps/desktop-ui/test/artifact-attempts.test.ts
+bf5507dd1ca071f468ddf1287badbe9b363051e18be3fdc1aa9641b6b900ae22  apps/desktop-ui/test/workflow-retry-window.ts
+d2712cbef940c5630e3dc4f60f76f928774f04b2257f5b74330fc4c9b2e459a9  scripts/diagram-window.js

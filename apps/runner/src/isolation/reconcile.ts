@@ -11,6 +11,7 @@ import { isDeepStrictEqual } from "node:util";
 import { isAbsolute, join } from "node:path";
 import { CORAX_VERSION } from "@corax/protocol";
 import { workspaceDatabasePath } from "../persistence/session-repository.js";
+import { managedCoraxDir } from "./manifest.js";
 
 function absent(pid: unknown, group = false): boolean {
   if (
@@ -185,7 +186,8 @@ function reclaim(root: string, dir: string, id: string): boolean {
   return true;
 }
 export function reconcileDesktop(root: string): number {
-  const base = join(root, ".corax", "instances");
+  const coraxDir = managedCoraxDir(root, "desktop");
+  const base = join(coraxDir, "instances");
   let retained = 0;
   for (const name of readdirSync(root)) {
     if (!/^app-[a-f0-9]{32}\.launch\.json$/.test(name)) continue;
@@ -222,7 +224,7 @@ export function reconcileDesktop(root: string): number {
       retained++;
     }
   }
-  for (const dir of [join(root, ".corax"), base]) {
+  for (const dir of [coraxDir, base]) {
     const info = lstatSync(dir, { throwIfNoEntry: false });
     if (!info) return retained;
     if (!info.isDirectory() || realpathSync(dir) !== dir)

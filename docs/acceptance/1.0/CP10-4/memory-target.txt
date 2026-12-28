@@ -1,0 +1,16 @@
+2026-12-24 · 04-C · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+原有界面使用已保存的 Exec，未传执行者的旧命令也会取该候选。新增显式原生管理协议前 memory-target 0/2，native 标志不被接收；加入协议和 Runner 路由后 2/2。保留旧命令对候选 B 的取值，显式原生请求按当前绑定 A，未迁移数据库或重写所有者。
+node --import tsx --test apps/runner/test/{memory-target,memory,thread-model,providers,context-isolation,workflow-history,provider-handoff}.test.ts packages/protocol/test/protocol-compat.test.ts  37/37，无跳过。模拟原生四轮和真实临时 SQLite，核对 A 确认前、确认后、显式 B、撤销后输入；A、B 跨模型确认或撤销拒绝。未知模型不补用候选，仍能管理项目范围。另有同名项目、冷重开、提供方和交接隔离。npm run typecheck、加入窗口夹具后 npm run typecheck:desktop-ui  均退出 0。
+npm run desktop:smoke -- --history  退出 0，ready、first、second、restart、handoff、panels、sources、preferences、passed；gone/portsClosed/removed 均 true。实际设置页在模拟原生续聊与交接后按当前 sessionId 和 native:true 读取，未带旧执行者。合成检查器分别使用中文当前线程和英文显式模型，切换到旧候选并暂扣响应，再切回后释放，旧列表未覆盖，未向 Runner 派发合成命令。
+仅管理和验证本地记忆，未调用真实提供方或访问个人历史，未验证正式发行、Windows 或外部原生账户。
+SHA-256：
+822c5e0bbcc351eeb140597e9754f279929f7d9501eae4dedfae92cffcc12021  packages/protocol/src/memory.ts
+8a878183c5ac4b4f1f27d3d5a9bf3cfeda6816be5ef8d6f8210cebcd1e59a3b0  apps/runner/src/server/session-service.ts
+eae6f178b9e82b43abe900a44bce24dee629c4a409c6137589c4f0a6bbedbb25  apps/runner/test/memory-target.test.ts
+55d990804cbb164e444388b51094dfd21cc598d6db1b063631c74cfe6b0f7010  apps/desktop-ui/src/app/use-conversation.ts
+4186329d3b4263fa1e42e9406071b8c8af507ba6d49d25e37de8a972de208c76  apps/desktop-ui/src/app/App.tsx
+1b265e6cb351bc4d86887a740e8e9a1a31c259f5abea5f89bc303d237f10f66f  apps/desktop-ui/src/components/SettingsPage.tsx
+300fee456db4d8bf285ce164cd51d24c9ebc10d0f36a4eb196b87a4dd27dd1d3  apps/desktop-ui/src/features/memory/MemoryInspector.tsx
+90da2fc283ff834001f11f78ff112f41a3d1be615ffd4f3557f161a37b5c638c  apps/desktop-ui/src/features/workbench/strings.ts
+dc90b4ca790fdf658b967ab93bf6063f6729524f1a0f1c969b5f999eff123dfb  apps/desktop-ui/test/memory-target-window.ts
+68d09a7cf3227830e60ae201ceca3bfe5cf190d719d813c4df4e15b91f42f57f  scripts/native-history-window.js

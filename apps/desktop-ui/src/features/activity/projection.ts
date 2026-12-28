@@ -50,7 +50,7 @@ const statuses = {
 export function projectActivity(
   state: ConversationUiState,
   event: CoraxEvent,
-): ConversationActivity[] {
+): ConversationUiState {
   const { activities } = state;
   const { payload, turnId, itemId, occurredAt } = event;
   if (
@@ -60,9 +60,9 @@ export function projectActivity(
     state.threadId !== event.threadId ||
     !isActivityItem(payload)
   )
-    return activities;
+    return state;
   if (payload.kind === "diagnostic")
-    return prependActivity(activities, {
+    return observe(state, turnId, {
       id: event.eventId,
       label: "activityLimit",
       occurredAt,
@@ -79,22 +79,25 @@ export function projectActivity(
       execution.tool.kind !== "command" ||
       execution.truncated
     )
-      return activities;
+      return state;
     const next = execution.output + payload.delta;
     const over =
       new TextEncoder().encode(next).byteLength > MAX_ACTIVITY_OUTPUT_BYTES;
-    return activities.map((entry) =>
-      entry === previous
-        ? {
-            ...entry,
-            execution: {
-              ...execution,
-              output: over ? execution.output : next,
-              truncated: over || payload.truncated,
-            },
-          }
-        : entry,
-    );
+    return {
+      ...state,
+      activities: activities.map((entry) =>
+        entry === previous
+          ? {
+              ...entry,
+              execution: {
+                ...execution,
+                output: over ? execution.output : next,
+                truncated: over || payload.truncated,
+              },
+            }
+          : entry,
+      ),
+    };
   }
   if (
     execution &&
@@ -104,7 +107,7 @@ export function projectActivity(
         execution.tool.command !== payload.command) ||
       execution.tool.status !== "running")
   )
-    return activities;
+    return state;
   const entry: ConversationActivity = {
     id: previous?.id ?? event.eventId,
     occurredAt: previous?.occurredAt ?? occurredAt,
@@ -113,16 +116,43 @@ export function projectActivity(
     execution: {
       turnId,
       itemId,
+      firstSeq: execution?.firstSeq ?? event.seq,
+      statusSeq: event.seq,
       tool: payload,
       output: execution?.output ?? "",
       truncated: execution?.truncated ?? false,
     },
   };
-  return previous
-    ? activities.map((candidate) =>
-        candidate === previous ? entry : candidate,
-      )
-    : prependActivity(activities, entry);
+  if (!previous) return observe(state, turnId, entry);
+  return {
+    ...state,
+    activities: activities.map((candidate) =>
+      candidate === previous ? entry : candidate,
+    ),
+  };
+}
+
+// Only keep a count with the originating native instance. The bounded activity
+// list remains the sole owner of the command, file and output previews.
+function observe(
+  state: ConversationUiState,
+  turnId: string,
+  entry: ConversationActivity,
+): ConversationUiState {
+  const activities = prependActivity(state.activities, entry);
+  const instances = state.instances?.map((item) => {
+    if (
+      item.role !== "main" ||
+      item.turn !== turnId ||
+      !item.nativeReceipt ||
+      item.end
+    )
+      return item;
+    return entry.execution
+      ? { ...item, observedTools: (item.observedTools ?? 0) + 1 }
+      : { ...item, activityLimited: true };
+  });
+  return { ...state, activities, instances };
 }
 
 export function closeUnconfirmed(

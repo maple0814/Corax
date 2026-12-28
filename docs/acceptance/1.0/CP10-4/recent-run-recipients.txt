@@ -1,0 +1,34 @@
+2026-12-26 · 0077 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+01-C、02-C、04-B/C、05-C、08-B · 活动 → 最近运行。合成事件、隔离 Runner 和桌面调试窗口；未调用真实 API 或真实模型。
+
+node --import tsx --test apps/desktop-ui/test/{recent-run,run-context,history-summary,terminal-model-selection,api-response,instance-label,i18n,activity,send-stop-receipts,resume-continuation,agent-projection,parent-instance}.test.ts apps/runner/test/{local-same-model,api-response,thread-model}.test.ts
+初次 3/3，相关回归 48/48。增加主实例对照后 2/3，修正后上述定向 64/64，零失败、取消、跳过、待定。npm run typecheck:desktop-ui 两次退出 0。最终 npm run quality:check 1054/1054，详见 ../CP10-8/live-native-build.txt。各次结果不累加。
+
+1. 同一请求名：#2 为失败的 API 连接一，#4 为已完成的 Codex，#6 为同前缀的 API 连接二。重复启动不换接收方。无轮号 Runner 重启只关联当前未结束的主轮，结果未知，迟到终态不再添加一轮。分页回放再接实时事件一致。服务返回模型和后来选择不覆盖请求，复制脱敏摘要不带模型名、连接号和首次事件字段。
+2. npm run desktop:smoke -- --history 退出 0，桌面 72839 / Runner 72868，monitor、first、second、restart、handoff、panels、sources、preferences、passed，exit=0，gone/portsClosed/removed=true，历史保留。sources 阶段由 scripts/native-history-window.js 调用 verifySources；在中英文 244 px 容器逐行核对 #8 的 127 字符原生模型与 high 档位，#6、#4、#2 的连接全号与状态，缺启动归属提示和原 399/400 字节来源，检查标题可见且无横向溢出，未增加命令。这里的窗口证据针对活动详情，早于下项侧栏修正，不作为前台计时或真实崩溃结果。
+3. 后续对照先复现侧栏为 Codex · catalogue-default、已确认模型为 picked。修正为主实例和最近运行共用启动时的选择；定向测试核实运行中、重启中断后和回放时实例及原生轨迹均为 picked，首次事件号一致，未改变下轮模型。另核对压缩独立标记、无受理、矛盾连接及原生归属、侧栏移除实例后仍按首次事件号保留并依次裁去超出 32 轮的记录。请求记录不能证明服务实际用模或计费。
+
+SHA-256（最终文件及各次本机日志，窗口前后差异见上）：
+e47fe8d5cc955bc3a3e785d49436459f8923352367d0550160547979767764f1  /tmp/corax-0077-recent.log
+c89d83d919d1582ab068f7f15c0b048871567cde4d561e2a20b5f50afc599503  /tmp/corax-0077-focused.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0077-type.log
+07cf2f7034bb6ba3298bdd59b31d9711e0b53490f687ea89c533ff9f1bdd29cf  /tmp/corax-0077-window.log
+e8b8e31ae554bbdb3caa70ea0521a1223860bb2b6f2e1886bea6d8d98f05dca2  /tmp/corax-0077-sidebar-before.log
+c24204a3693ac3239e2837b67c291e8597f940ff1e08ed2bc8a947d5bb7348ce  /tmp/corax-0077-verified.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0077-verified-type.log
+36d8b3678e8c45dba26d4e5f25ea775d429d238995b281ff20d48829b24e05fa  /tmp/corax-0077-quality.log
+e98aaeed8eaeb22aa656ae264d4f94cab44b6806a9a2c33696573dd9e1099f7f  docs/decisions/0077-recent-run-recipients.md
+070e57cc7bfc2d4c4cee4786cf8f010242bee7d7719d3725f0f96359ae03b19b  apps/desktop-ui/src/features/workbench/recent-run.ts
+1eabf280d45eb7bdf60fe6334c59c8f30f2441a8cd545e686cce10982fa343f0  apps/desktop-ui/src/features/workbench/agent-projection.ts
+a67d8ec95d7d18441fec4f211af97b2e67799dcc2f165f2f615ebc4421e265b8  apps/desktop-ui/src/features/workbench/instance-label.ts
+9806073947ac4c37141c14cf5a2098e1e198862f0855b99d87f3ac58bb671253  apps/desktop-ui/src/features/workbench/native-flow.ts
+9ffcec81304ad98ec272239154a310555c2be6affb09303c1115aecc424e592d  apps/desktop-ui/src/app/conversation-state.ts
+c472b1550a03713b7484b6bf0a41324d4484c4305d48b05a56819332dc099242  apps/desktop-ui/src/app/conversation-reducer.ts
+09242d7f941a23d9d25b20eec813497278368069410586c7ef5f4cfc3d851f13  apps/desktop-ui/src/app/history-summary.ts
+f23773c383561c1ecf24964365e023779835744f79d9b8ec09b689212ff555b2  apps/desktop-ui/src/components/HistoryDetails.tsx
+bc7506b4f3b369535b53d82cea707deb210f69e74b6d26af1267eeef9c7b7800  apps/desktop-ui/src/i18n/index.ts
+fedcafa07715881bc2e24756c669f6bef13a0bb6666beea64c0603ca640a7807  apps/desktop-ui/src/styles/activity.css
+c06f1b742eef215dd36f48457189d1a22f6504a6925d13f4adad27c7c0a32403  apps/desktop-ui/test/recent-run.test.ts
+4cc98f96b29aff0d55ddafbc275afcc5c56e7159be103b448b7ac6caaacc776d  apps/desktop-ui/test/context-window.ts
+e6e4955ad847c4517a9bda870930c5d0651cc096323f675119db678ec63a32f6  apps/desktop-ui/test/api-response-fixture.ts
+e18ad824a3fe7cdd24f09fb635bae8196bfaf0962e297bf2ae55f589ae33ba43  scripts/native-history-window.js

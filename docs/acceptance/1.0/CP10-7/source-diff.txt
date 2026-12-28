@@ -1,0 +1,23 @@
+2026-12-24 · 07-B/C · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+node --import tsx --test apps/runner/test/{source-diff,implementation-diagram,report-recovery,report-activity-limit,f2-payment}.test.ts apps/desktop-ui/test/{diagram-versions,workflow-evidence}.test.ts packages/protocol/test/protocol-compat.test.ts  首次 23/24，新增重开夹具的实例号缺 dev- 前缀，按清单规则更正后 24/24，无跳过。npm run typecheck、加入测试后 npm run typecheck:runner  退出 0。
+真实本地 WebSocket、SQLite 和固定模拟原生端：同节点修改常量，第 2 行一删一增，读取不新增事件，历史未写入旧源码行。相同请求号换节点被拒；原请求号重查遇硬链接、原目录移走并在同路径重建或后续变更时，拒绝旧结果。跨会话、跨版本、超过 4 份缓存不可借用。冷重开可见原五版，行差异不可用，未派发。另核对重复行、空行、换行符、行号、128 项与 16 KiB 上限、中文字节数、无效请求和回执。
+npm run desktop:smoke -- --diagram  退出 0，ready、first、second、passed，gone/portsClosed/removed 均 true。固定 F2 回调文件由测试端写入，窗口选择 V2 幂等节点，核对两版文件摘要前缀和第 3 行增加的条件，回退后核对第 3 行删除。重开面板查看 V2 过期文件，提示变化且不显示旧差异。总计 3 次源码比较、2 条有效意见、1 次导出、1 次模拟发送，1 个对话，无工作流派发。
+仅比较同组相邻两版的根文件文本快照。未取得 Git 或原生改码补丁；未验证真实写入者、完整 F2 贯穿走查、独立审查或 Windows。
+SHA-256：
+111f824d77f0e29546d599e38da9f3fab998d7b292fbaba29b5ba6f5ea262bbd  packages/protocol/src/source-diff.ts
+34483d5fd574499af26b7dfe76efc8e7c4c25041f949352a5d0c34f089a3d3ed  packages/protocol/src/implementation.ts
+aa8c9b57a717c4b179078b4f801c44cc826420713b50cbdb404d3126616733a2  packages/protocol/src/index.ts
+7e8530da955a7245b2a6923001eec36b0307820ab39c39be287c32f727878a2c  apps/runner/src/orchestration/implementation.ts
+013670c3dd3b867fcad3549658b6de5edf39a262c40e16275be7c08209933c65  apps/runner/src/orchestration/source-diff.ts
+3acb9cbf5a4667620a32a457cf0df2ec4b9f47c36987fdfcc2ced45709eee368  apps/runner/src/server/bridge.ts
+cf0d67f8323163ef1f64527500d108928ec4593390dc59f0e2748cc7f03cc84a  apps/runner/src/server/diagram-evidence.ts
+5b10b2a40fa6933b56b7a1680de726da648ce1f815ae1b38bd20cf7131b4ad8d  apps/runner/src/server/diagram-service.ts
+39024b4aa25356e8ac89d95247c9444d15ba4c63f57bc84669d2de319b8d9991  apps/runner/src/server/diagram-sources.ts
+5c5dcf6837e8c2953bbdd35474160512fe52bab82cbd53cf0b0372c3faca5b0b  apps/runner/src/server/session-service.ts
+f268e5993e91c67091bb52bfd1cc849dc9e8ca91b24543b6be16b582d4eb1739  apps/runner/test/source-diff.test.ts
+046bf162606b6072d44581aed0c5b3591c71d08335b8099c237e9b60d4fb0eb4  apps/desktop-ui/src/features/workbench/DiagramNodeDetails.tsx
+3bc078c04f199016cc0e44ba839c4f4b948dbff360413f67d8b9c676bfe0a5e9  apps/desktop-ui/src/features/workbench/SourceDiffView.tsx
+cfeb7d36c9a9e0d9dca4b24f8ce648f3e0cdc7dbc06a6ab0fc26d56450ba252d  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+5133a21c972225c7aa51fc91a030b76d9585f98449c9544d5e5a1e0fdfbbb6ce  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+c98aa15b4a0fa30d246e4dd9e822d76a6fc9bb1b06c2a9ad19ae51dd25f361c4  apps/desktop-ui/src/features/workbench/use-diagram-actions.ts
+14ae99343a1324ec8f5f7954a2d2641a2108c16155ef07bfcf484accc5b47874  scripts/diagram-window.js

@@ -1,0 +1,19 @@
+Corax 1.0 · CP10-8 UI 字体角色专项
+日期：2026-12-28
+
+范围
+- 界面和输入文字排除系统字体目录中标记为等宽的字体。
+- Fira Code、JetBrains Mono、Source Code Pro 仅列为代码字体推荐项。
+- 旧偏好中的等宽界面字体保留，但运行时回退到系统字体并提示原因。
+- 代码字体仍可应用本机等宽字体。
+
+验证
+- `npm run quality:check`：通过。lint、format、全仓 1,299 项测试、TypeScript、UI build、敏感信息扫描和 npm audit 全部通过。
+- `npm run rust:check`：通过，离线 Cargo 检查通过。
+- `npm run codex:smoke -- --workspace .`：通过。app-server stdio 两轮，deltaCounts 为 6/6，流式正文断言通过，stderr 为空。
+- `npm run tauri:build`：通过，生成 arm64 macOS Corax.app；资源预检核对 11 项资产。Vite 提示主 JavaScript chunk 超过 500 kB。
+- 定向字体/i18n/偏好测试：13/13 通过。
+
+限制
+- 本次没有打开正在运行的 Corax 窗口，因此没有取得截图对应元素的 computed style 或修复后的实时截图。视觉结论由用户截图、CSS 扫描和字体设置/运行时代码共同支持，双语窗口复验仍待执行。
+- 本记录不代表 CP10-8 或 1.0 发布验收通过。

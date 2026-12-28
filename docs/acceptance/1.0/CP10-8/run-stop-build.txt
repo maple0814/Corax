@@ -1,0 +1,18 @@
+2026-12-24 · macOS arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+02-A、05-B、06-B/C、08-A～D · 运行停止开发包。构建前 git diff --shortstat：109 files changed, 9741 insertions(+), 4519 deletions(-)，另有 596 个未跟踪文件。未冻结正式候选。
+
+npm run quality:check → exit 0。708/708，失败、取消、跳过和待办均 0，37.987923542 秒。已核对新增三个 run-stop 用例和两个 32 × 8 调度用例实际执行。ESLint、Prettier、Rust 格式、两套 TypeScript、桌面构建、敏感扫描和依赖审计通过，0 漏洞。npm run rust:check → exit 0。定向 35/35 和双语续聊调试窗口见 ../CP10-5/run-stop.txt。
+dist/assets/index-B3plWy-g.css   62.65 kB │ gzip: 13.09 kB
+dist/assets/index-BnUQfOCC.js   571.41 kB │ gzip: 179.72 kB。构建保留压缩前单块超过 500 kB 提示。
+npm run tauri:build → exit 0。Corax.app 132800 KiB，codesign --verify --deep --strict --verbose=2 通过。Signature=adhoc、TeamIdentifier=not set，非发行签名与公证。
+npm run desktop:runtime -- --lifecycle → exit 0。{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+08-A 未通过：上一工作树源码临时冒烟首轮 httpConnectionFailed，前包实机首轮失败但原因不明。本次未重发源码及包内请求，不把历史结果算作本包。跨会话记忆与包内完整任务待复验；专用原生数据域及官方客户端、原生写入审批、第二工具运行时、实机九格、多实例干预、F2 同窗人工走查、Windows 与双平台正式发行验证仍缺。
+
+SHA-256：
+44fc22002d563b747cf49102ed5347ef24300c8ad255def4cf053dcbb5d82106  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+ed48631d4c8cd235ec6f9cf0274488d1f323f1f36ead4acc781294b60b8e2dac  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+178ae5bc029aded2b353840bc144a5c138b9a83f027f462f88323407897efac5  apps/desktop-ui/dist/assets/index-B3plWy-g.css
+15e7ba603f914da2106479947a07a06ada3e4318176d8bb355279a4a271f9c13  apps/desktop-ui/dist/assets/index-BnUQfOCC.js
+ef4103ee28cac2dda99e0662211de679d022078327c48006609eb9effb0edda5  scripts/desktop-runtime.ts
+ea89581ad8aa84877ceb7a782f0a4f427385d24ac7494bb918435b539f62f33c  docs/acceptance/1.0/CP10-5/run-stop.txt
+21da50d0992987bce6ee1d4b7b3ecdd425f228813a39954d2bf7063d4055cec1  docs/acceptance/1.0/CP10-8/native-turn-failure-build.txt

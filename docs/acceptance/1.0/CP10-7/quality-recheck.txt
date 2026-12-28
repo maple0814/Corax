@@ -1,0 +1,15 @@
+# CP10-7 · 当前工作树质量门禁复验
+
+2026-12-25 13:22 UTC
+
+`npm run quality:check` → exit 0。
+
+- `npm run lint`：通过。
+- `npm run format:check`：通过，Prettier 与 Rust 格式检查均通过。
+- `npm test`：962/962 通过。
+- `npm run typecheck`：Runner 与 Desktop UI 均通过。
+- `npm run build`：Desktop UI production build 通过；保留既有 bundle 大小提示（JS gzip 293.07 kB）。
+- `npm run security:secrets`：检查 1080 个版本控制或非忽略文件，无发现。
+- `npm run security:audit -- --audit-level=high`：0 个 high 级别漏洞。
+
+本次门禁覆盖新增的导出回执 helper、异常矩阵夹具和既有全部测试；不等于真实原生 Agent 改码、Windows、签名安装升级回退卸载、人工核图或正式发行门禁通过。

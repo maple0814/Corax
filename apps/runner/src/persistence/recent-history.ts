@@ -31,7 +31,9 @@ export function readRecentHistory(
   const latest = db
     .prepare(
       `SELECT seq FROM event WHERE session_id = ? AND thread_id = ?
-    AND type IN ('message.created','message.delta') ORDER BY seq DESC LIMIT 1`,
+    AND type IN ('message.created','message.delta')
+    AND (type != 'message.delta' OR json_extract(payload_json,'$.publicProgress') IS NOT 1)
+    ORDER BY seq DESC LIMIT 1`,
     )
     .get(sessionId, threadId);
   if (!latest) return { rounds: [], throughSeq: 0, truncated: false };
@@ -46,7 +48,9 @@ export function readRecentHistory(
   const events =
     db.prepare(`SELECT type, turn_id, item_id, payload_json FROM event
     WHERE session_id = ? AND thread_id = ? AND seq BETWEEN ? AND ?
-    AND type IN ('message.created','turn.started','message.delta') ORDER BY seq LIMIT ?`);
+    AND type IN ('message.created','turn.started','message.delta')
+    AND (type != 'message.delta' OR json_extract(payload_json,'$.publicProgress') IS NOT 1)
+    ORDER BY seq LIMIT ?`);
   let end = throughSeq;
   let remaining = maxRows;
   let bytes = maxBytes;

@@ -1,0 +1,25 @@
+2026-12-25 · 0047 / 04-A / 05-A、05-C · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 工作树 / 0.9.0
+本机 codex --version 为 codex-cli 0.177.4。核对 rust-v0.177.4 的 Thread、SubAgentSource、Turn、TurnStartedNotification、TurnCompletedNotification、TurnStartParams 声明，出处见 docs/decisions/0047-child-turn-lineage.md。未读取原生历史，也未以协议声明当作实机子任务录样。
+
+node --import tsx --test apps/runner/test/child-lineage.test.ts 修复前 0/3。复现：旧轮子任务首次出现时，其开始、输入 42、结束全部写到了第二轮；主线程来源可冒充子任务；父轮复用后两个迟到的后代开始均被错误记录。
+修复后 node --import tsx --test apps/runner/test/{child-lineage,context-inspector,observation-retention,dispatch-recovery,independent-reporter,local-conversation}.test.ts 28/28，失败、取消、跳过、待定为零。补入编排重试断言后仍为 28/28，两遍结果不相加。npm run typecheck:runner 通过。
+本地续聊用实际 SessionService 与 SQLite、模拟 Codex。前两轮同载体；错误或非法根轮无记录，正确开始未被占号，错根终态未结束当前子轮；原轮最后三条为 running / 42 / completed。重新打开服务和数据库后第三轮换载体，旧父线程与错根均无记录，正确根轮已记录，共 1 组、2 个临时线程、3 次主轮启动、0 次原生 resume。明确错误来源被拒绝。嵌套场景：已在运行的后代可采样及完成，闲置关联不转移，新登记可开始。委派重试拒绝首次尝试与兄弟尝试的根轮，接受本次已提交的绑定。
+
+npm run desktop:smoke -- --observation 退出 0。macOS 前台 WebView，模拟原生 stdio 0.177.4。alpha 正确开始前注入旧根首次开始，beta 运行后注入带当前子轮号的错根完成。仍只有两个 running 子实例；后续用量、压缩、状态、同线程下一轮和折叠核对通过。未改窗口计时方法或阈值。400 decoded / 400 visible，焦点、视口命中、双帧确认，各组 P95 ≤ 1,000 ms。单位 ms：
+main   n=100 p50=34.862625 p95=42.786084 max=45.014583
+alpha  n=100 p50=34.957375 p95=41.727584 max=43.380250
+beta   n=100 p50=35.192708 p95=41.288083 max=43.826416
+status n=100 p50=34.961458 p95=41.283292 max=45.724333
+gone / portsClosed / removed 均 true，workspace history_retained dev-window-probe-e359b801-9925-4960-a2d0-2d4ca10102f1。
+
+边界：本地恢复换用新临时载体；旧版持久原生恢复不是 0027 普通路径。缺省或 null 的 rootTurnId 兼容原检查，不能排除同父线程上无根标识、从未见过的旧子轮首次到达。未证明真实运行时是否会发送此顺序，未验完整 F3、多运行时、Windows 或正式发行。
+SHA-256：
+046cbabc9ee7ec6c4b489ca61cc309b8a82f30309d691f6bf29f824f838f5a8e  apps/runner/src/codex/child-lineage.ts
+e9a6b0ab8bc2e9918039a067e13c84ef2b76cc7d74455b7cbe2647e80f2df07d  apps/runner/src/server/agent-observer.ts
+9f961971903acc1b7876114617f777d76d2ec4c6fd2ae6cb145d876c7d88f9ca  apps/runner/test/child-lineage.test.ts
+e26056973ca9f8b0b975ee0afaf749a2aa04977d5a59b8a88b18e8e1b11da180  apps/runner/test/context-inspector.test.ts
+1113850010d26a3e8272a0056c7ae007fd1d8b97aec7f89a18c2fcd5363d69ff  scripts/fixtures/observation-adapter.mjs
+44793f54d2ea01a8ebca437e5f98c90473a3430cd7fbc00d89ca094cbce5326a  scripts/observation-window.js
+b041a659dfd8efef98ad87a6c7db7849f417eeb1075908f94f4e85dd35e41993  scripts/observation-timings.ts
+dc96b6284363f1cb48744027acd6f784b9a7bda6661be69cb5d201a544fa347a  scripts/desktop-smoke.ts
+ccfcbb2092ffbc343f5bdf487ac8315bd336bacc1d72cdd9f54739346af662d6  src-tauri/src/desktop_smoke.rs

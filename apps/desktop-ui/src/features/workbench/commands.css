@@ -1,0 +1,60 @@
+.command-trigger {
+  flex: none;
+  font-family: var(--font-mono, monospace);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 3px 7px;
+  color: var(--color-muted);
+}
+.command-trigger:hover {
+  color: var(--color-ink);
+  background: var(--hover);
+}
+.workbench-dialog.corax-commands {
+  width: min(440px, calc(100vw - 28px));
+  max-height: 85vh;
+  overflow: auto;
+}
+.corax-commands > button,
+.command-groups > button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 9px;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.corax-commands button:enabled:hover {
+  background: var(--hover);
+}
+.corax-commands button:disabled {
+  opacity: 0.55;
+}
+.command-panels {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.command-panels button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.corax-commands hr {
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+.corax-commands code {
+  color: var(--color-muted);
+  white-space: normal;
+}

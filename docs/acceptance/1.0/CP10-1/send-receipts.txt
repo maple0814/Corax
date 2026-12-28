@@ -1,0 +1,20 @@
+2026-12-23 | 01-A/B, 08-A | macOS arm64 | Node v24.14.1 | Corax 0.9.0 dev | protocol v1 | SQLite v3
+Base a505f55b9eb64ecc4c50b447eab878bd9af22c4d + existing uncommitted changes to protocol, Runner, desktop and documentation. Temporary project directories, local Runner WebSocket and real SQLite. FakeCodex (simulated version 0.177.4), no model calls, native history, credentials or workspace operations. UI evidence is reducer replay, not a window.
+node_modules/.bin/tsx --test apps/runner/test/{late-send,send-receipts,runner-late-results,session-continuity,runner-drain,provider-handoff,server.lifecycle,import-recovery}.test.ts apps/desktop-ui/test/{send-replay,conversation-reducer}.test.ts
+First extended run: 73/76 passed; all three late-send cases failed because the generic protocol accepted internal spaces in a native turn ID. Corrected native response and notification checks while retaining protocol message ID compatibility. Rerun: 76 passed, 0 failed, 0 skipped; included in the full suite below.
+WebSocket: simulate loss of start response, ignore foreign thread, accept one late turn/started, duplicate ignored. Close the socket between two deltas; finish in background. Reconnect, replay after the last observed cursor, verify contiguous events in this isolated stream, one user message, complete answer and one terminal. Reject a cursor past the end. Same request and new request/same message ID resolve the original turn, including two cold Runner opens. Changed text conflicts. Dispatch counts across the three Runner instances: 1, 0, 0.
+Fault cases: turn/start rejection and auth denial remain definite after two opens, allow an explicit new message. Wrong RPC method, lost response and snapshot trigger abort leave the old request unresolved, no automatic replay. Snapshot abort rolls back turn, native head and receipt together. Stale prior turns and malformed starts do not displace a later valid confirmation. UI replay preserves rejected and unconfirmed message states and clears the latter on confirmation.
+npm run quality:check: 275/275 passed, 0 skipped; lint, format, both typechecks and desktop build passed; 387 scanned files clean; npm audit 0 vulnerabilities. npm run rust:check and git diff --check passed.
+npm run tauri:build: Corax.app 129.60 MiB. codesign --verify --deep --strict --verbose=2 passed; ad hoc only. SHA-256 of Contents/MacOS/corax-desktop: 95686f15d9b494b82249f74cca69d40831cf78c23228f574bb8995c7f68b5eca.
+Not covered by this run: actual desktop window disconnect or CLI/official-client continuity, in-stream dropped sequence injection in the window, independent runtime, Windows and release gates. No release verdict.
+Selected SHA-256:
+62e5ce3e2dc57825a18767ec9828518d5e623f47968f841b8f5b3ce4ae724ed6  apps/runner/src/server/continuity.ts
+76a262303251c3e8542e864491257450b28d87c4800248853ed30f78055151a2  apps/runner/src/server/turn-start.ts
+e1e594981d16f9f6ad217b60adaae3057df3de7a36609f699729a12a67f2e58a  apps/runner/src/server/turn-service.ts
+fd3cfd20fd1d393ebba4a73e5b21437c7998cca8b856f485c226124fae6bdc0f  apps/runner/src/server/bridge.ts
+c9a14739c31c172041121de045d14b0e53f4c8ce58c5177b7772026fe170d903  apps/runner/src/persistence/agent-bindings.ts
+6a19d11fd9abca2b1b1d99c144274c5ee0c17d59b689f16fca4e984e87953c3f  apps/runner/src/persistence/event-projection.ts
+09673878d1c012156e8049d19d2a8cc6a641b06fd9f4b29547b146df2a5a3015  packages/protocol/src/continuity.ts
+5ab35df4789e69636715458a98db58a9586f24b7b6c897f3b5ec882f9c004b98  apps/runner/test/send-receipts.test.ts
+f0d7dc20d7600bf7ac685a09baf713f42885cc692d4e19d451f27727c09de5b1  apps/runner/test/late-send.test.ts
+8184afb566f6622c8e93ccc502336d977c9eabc21f34cfcf24f97b8949dba161  apps/desktop-ui/test/send-replay.test.ts

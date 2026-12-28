@@ -1,0 +1,46 @@
+2026-12-27 · 0140 · 02-C/D · 单次真实 Provider 只读工具交接
+macOS arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 未冻结工作树 / 协议 v1
+范围与预先验收条件见 provider-tool-probe.md，沿用决策 0026、0027 和 0117。
+
+配置只由显式探针解析根 .env。B 固定选择 api1 的 model1，内存 Vault 按账户保存凭据，退出清空。没有写入桌面生产 Provider 设置或系统凭据库。未请求编排模型或 model2，未查询个人原生历史。服务版本未独立取得，不据此确认专用账户或正式候选。
+
+合成演练
+node --disable-warning=ExperimentalWarning --import tsx scripts/provider-tool-smoke.ts
+修正探针对 Corax threadId 与临时原生 carrier 的混淆，并按生产合同核对从 API 切回后的完整公开历史及新载体。此前三次合成中止的项目为 dev-local-cold-9d318a95-56ca-4de4-8f90-72e398e93a5e、dev-local-cold-3d3e62e5-bd4b-4e12-a881-b1fa43ad602d、dev-local-cold-b459a997-0e22-43d6-9e7d-2f0e8e0b2ded，均关闭 Runner、保留历史，真实外部请求均为零。修正后先完整通过，再经独立只读核验补齐初始化异常清理范围，以及请求尝试数与 HTTP 响应数的区分。
+最终合成演练退出 0，项目 dev-local-cold-a5b0df65-540f-4166-9541-a5fa714ef5e1；16 条事件、1 项工具记录、2 份响应回执、2 轮原生替身、0 业务文件、逐事件回放一致。HTTP 响应计数 0/0，Runner 实例清理和 history 身份核验通过。
+共享 env 提取后 scripts/paired-provider-smoke.ts 默认离线入口也退出 0，22 个事件、2 个步骤、2 个产物和 4 个实现动作，真实网络请求为零。Runner 类型检查、四个受影响脚本的 ESLint 及 Prettier 通过。
+
+唯一真实调用
+node --disable-warning=ExperimentalWarning --import tsx scripts/provider-tool-smoke.ts --live
+2026-12-27T10:14Z 附近完成，退出 0。项目 dev-local-cold-a01049bc-393f-4056-945a-5b0c6620ce0d。
+provider 1 GET 200
+provider 1 POST 200
+provider 1 POST 200
+verified { events: 16, toolItems: 1, receipts: 2, replay: matched, syntheticNativeTurns: 2, realNativeTurns: 0, workspaceFiles: 0 }
+attempts { catalogs: 1, posts: 2 }
+http responses { catalogs: 1, posts: 2 }
+tool terminal turn.completed
+runner shutdown verified
+workspace history retained dev-local-cold-a01049bc-393f-4056-945a-5b0c6620ce0d
+cleanup { runnerInstanceRemoved: true, historyVerified: true }
+
+核验事实
+- 空组无工具指纹；公开约束持久化后，普通指纹及移除工具模式的两次交叉请求均返回 binding_changed，实际模型 POST 为零。
+- 第一次真实 POST 只有固定工具设置，唯一无参 corax_read_handoff，未携带问题、marker、历史或项目路径。服务返回符合所选模型和严格单工具调用合同的响应，Runner 持久化唯一 corax.read_handoff.v1 完成项。
+- 第二次真实 POST 只有固定设置、净化后的调用、用户确认的公开节选和固定问题，tool_choice 为 none。终答精确符合公开 marker，未执行任何远程文件工具或代码。两份解码回执模型一致，首份与工具项中的 firstResponse 全等。
+- 同一 messageId 重查返回原 turnId，POST 仍为 2，没有重试、自动降级或换模型。请求包装器在原生 fetch 前拒绝第三次 POST。
+- 切回合成 Codex 保持原 Corax 对话 ID，公开历史包含初始约束和 B 回答，按本地历史合同新建临时原生载体。全量公开事件回放与现场 16 条逐条一致。
+- 客户端和 Runner 正常关闭，受管 Runner 实例目录移除。保留的隔离 workspace 仅含 .corax，项目与 SQLite 按 user_data 资产回执保留，没有业务源码修改。Provider 设置和公开对话沿正常合同保存在隔离库；控制台及本文没有抄录密钥、服务地址、原始响应或回答正文。
+
+判定
+通过本机真实 API B 的一次 read_summary_v1 工具分项，以及 Corax 公开命令、持久化回放和合成 A 回程。不同于此前仅有三模型文本规划/候选的实测，本批取得了真实函数调用和两包工具回执。
+原生 A 始终为 FakeCodex。没有真实 Codex A → B → A、真实服务停止/拒绝、冷启动重开、桌面人工操作、Windows 或同候选专用账户的完整证据。CP10-2 整阶段和 02-C/D 完整验收仍未通过，完整阶段保持 0/9，1.0 未发行。
+
+本批源码 SHA-256 字节快照
+c82d0f5635cdd0c246a91a5688e921c5d538561c31ad6f5f026cb10679cd7bca  scripts/provider-tool-smoke.ts
+7f5cc1442212709e2c28b9936794aaad88b8f478f1c5354f8c42bccdd27e39c9  scripts/fixtures/provider-tool-api.ts
+904f911fc98f3be869a0f61e4126c58f2543ce4bc3be128150baf8ccc162bd6e  scripts/fixtures/provider-probe-env.ts
+617e6335ac7020ea0a561b02f829d4ea1f922c379a0766d7c87615044051ffaa  scripts/fixtures/paired-api.ts
+4e9538abd6767d3144a75481f8245c79c9e5c0364204278d27903f08e0b2bc19  apps/runner/src/providers/handoff-tool.ts
+6d285e59a846e13581c0d81d4574efbe7aebc23c64cd41f7ce714d14a961576d  apps/runner/src/server/handoff.ts
+173ddbff7047d358575839a5311795fce4baabec32e8dbf925597121965b0c76  apps/runner/src/server/turn-service.ts

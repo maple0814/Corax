@@ -1,0 +1,49 @@
+2026-12-26 · CP10-2 / 02-B · 原生审批卡单次允许动作
+
+0090、0092 增量：`availableDecisions` 是原生请求与本轮权限的交集。能力明确的普通原生输入显示“默认只读”，按每张卡提供的实际选项逐次答复；Plan、内建 review、编排和文本入口不提供原生写入承诺。正在请求停止时卡片暂停操作。旧事件缺集合时保留兼容展示；错误集合回执不能覆盖当前卡。
+
+`npm run desktop:smoke -- --history` 先在 801e6f35-dd5a-4e7f-a584-432e226e3719 通过中英文各 16 张卡、13 个可用回调。更新权限菜单后 d5f572ad-f206-4d45-81c7-7861dbc99a77 因英文 Plan 仍要求旧拒绝提示而失败（wrong_history_profile），保留。改为核对 Plan 只读、没有允许文案后 b613994a-bde4-447f-b830-f72b2ddc880d 通过。`npm run desktop:smoke -- --continuity` 在 8f095668-4432-42ec-b362-17fc1b8e36c3 通过，含普通原生能力、失联、Plan 和双语 320/768/1440。各次进程与端口关闭。窗口用隔离替身；独立真实文件及命令见 command-approval-ui.txt，真实 F2 见 native-payment-window.txt。
+
+以下是 0088 原始记录，保留各次构建和失败边界。
+
+macOS 27.0.1 arm64，Node v24.14.1，Codex 0.177.4，a505f55 + 未冻结工作树，Corax 0.9.0。此证据核对生产审批卡是否按 Runner 解码的单次范围开放允许，并由回调再次检查当前连接、会话、轮次、请求项和 Runner 状态。Runner 仍是最终权限边界。
+
+`ApprovalCard` 仅在 `canAccept` 为真且当前请求仍可响应时启用“允许一次”。点击发送 `accept`；Runner 再按原生请求范围核验，不可把扩大权限的请求转换成允许。拒绝和取消继续遵循 `onlyDecision`。中文与英文提示分别说明允许只对当前请求生效。
+
+定向检查：`node --import tsx --test apps/desktop-ui/test/approval-projection.test.ts`，5/5 通过。调试窗口测试覆盖当前绑定、脱机、只读历史、旧轮、缺少能力、在途、未知、响应失败、拒绝专用、取消专用、过期、终态失败及文件目标缺失。允许按钮只在带有 `canAccept: true` 的当前夹具中可用，点击回调只记录本地断言值。
+
+首次 `npm run desktop:smoke -- --history` 失败于 `approval_card_scope`。窗口生命周期与端口清理成功，命令保留失败 workspace。原因是新增的正确按钮状态使旧夹具预期总可用按钮数量多算一个；实际响应失败夹具的 `canAccept` 为 false。修正断言后第二次运行显示 `history passed`，进程和端口退出验证通过，历史 workspace 按现有 smoke 规则保留。两次运行均没有从审批卡向 Runner 发送真实原生允许。
+
+真实窗口的局部复验：`npm run desktop:smoke -- --approval` 退出 0，启动 Codex 0.177.4、Corax Runner 和隔离 macOS 调试窗口。窗口请求仅修改本次预置的 `target.txt`，审批卡收到一个 `file_change` 请求并允许一次；Runner 返回与当前请求绑定的 `accept` 回执，单轮完成，未出现第二个审批、工作流或委派事件。测试 harness 随后核对文件精确内容为 `approved\n`，执行同一 workspace 内预置的 `node check.mjs`，得到 `F2_APPROVAL_TEST_PASSED`，再核对资产身份和内容并移除两个受登记临时文件。实例进程与端口均关闭。`dev-window-probe-93723391-9a8e-4780-9219-d8627d19154e` 的保留库中有 1 个对话，审批请求、审批回执、回合启动和完成各 1 条。
+
+另一次扩展尝试要求 Agent 在改写后自行运行 `node check.mjs` 并接受命令审批。在等待首次审批时超时。只读打开 `dev-window-probe-bdf7464e-9210-4a4d-afbc-4541caab0646` 的已关闭历史库，核对到 1 次 `turn.started`，`approval.requested`、`approval.resolved` 和 `turn.completed` 均为 0。没有证据表明文件获准或命令已提交。保留 workspace；只读检查显示 `target.txt` 仍为 `before\n`，`check.mjs` 与初始内容一致，资产清单将二者记录为 `created`。此失败不并入成功复验。当前通过的单文件路径不要求 Agent 发起命令审批，测试由 harness 在回合结束后执行。
+
+最终工作树复验 `npm run quality:check` 退出 0，1,088/1,088 测试通过。ESLint、格式、Runner 与桌面类型检查、桌面生产构建、敏感信息扫描和依赖审计通过；扫描 1,306 个文件，0 个发现，0 个依赖漏洞。Vite 主块 925.38 kB，gzip 301.81 kB，保留超过 500 kB 的提示。`npm run rust:check` 通过。
+
+最终 `npm run tauri:build` 退出 0。实际包为 `src-tauri/target/release/bundle/macos/Corax.app`，0.9.0，`ai.corax.desktop`，arm64，129.99 MiB。`codesign --verify --deep --strict --verbose=2` 通过。签名为 adhoc，TeamIdentifier 未设置。主程序 SHA-256 `6553f2ab92507491c5ee4d60cb6e72fd6446e0ef5428dd34eab60549e5e6362b`，该值不是整个 app bundle 的摘要。
+
+`npm run desktop:runtime -- --lifecycle` 通过：4 次启动、2 个项目、策略恢复和崩溃回收为 true，未知资产保留 2 项，业务轮 0，正常关闭。
+
+2026-12-26 · 当前工作树的审批 smoke 复验失败，不能计为一次新通过。`npm run desktop:smoke -- --approval` 启动 macOS 调试窗口、Runner 和 Codex 0.177.4，窗口与 WebSocket 就绪，提交了一条普通文件变更请求，Runner 收到一个 `turn.started`。50 秒等待内没有 `approval.requested`、`approval.resolved`、`turn.completed` 或 `turn.failed`；smoke 超时后请求中断，历史中记录一个 `turn.interrupt_requested` 和一个 `turn.interrupted`。Runner、Codex、桌面进程及端口随后均确认退出。本次没有到达审批卡，也没有批准文件。只读核对保留 workspace 的 fixture 后，`target.txt` 仍为 `before\n`，检查脚本未改。原有单文件允许成功样本仍按其自身范围保留；当前未能复验该路径，原因尚未证实。
+
+边界：审批卡现有一条真实原生 Runner/UI 单文件允许路径证据，但目标是隔离 workspace 的临时 fixture。它不能替代项目工作区中的 F2 修改、Agent 同轮测试、真实 Diff 走查，也没有验证拒绝、取消、过期与重复答复完整矩阵。02-B 仍为 `blocked`。macOS adhoc 开发包未签正式发行证书、未公证，未在 Windows 或冻结候选上验证。
+
+2026-12-26 · 后续当前工作树 `npm run quality:check` 复验退出 0，1,093/1,093 测试，敏感扫描 1,314 个文件无发现，依赖审计 0 个漏洞。该质量门禁不改变上方审批 smoke 的失败结果或 02-B 状态。汇总见 [当前开发门禁](../CP10-8/quality-current.txt)。
+
+相关源码 SHA-256：
+
+`9e27b42baa20d18afddf5cc5c385eb7af7d2c3f5cbba048c46bf4491836ab8da`  `apps/desktop-ui/src/components/ApprovalCard.tsx`
+
+`952f322c7b5c80b8e62ccc6145699527339f9768dd1a3479486e6b8f153f08f8`  `apps/desktop-ui/src/features/workbench/approval-projection.ts`
+
+`a8f3bfc2e19ec13da14dbe9e582da3fa9c6e69da4522f4091d9d544f74093cd1`  `apps/desktop-ui/src/i18n/index.ts`
+
+`a22d1ac7ab2f90e11678446fd6373e3475540bf1860a454153d64565293f5fff`  `apps/desktop-ui/test/approval-projection.test.ts`
+
+`de89b3b778206d305d41079dca589684f3f89a38526ac481f7cbdf81af82c94a`  `apps/desktop-ui/test/approval-window.ts`
+
+本轮 smoke harness：
+
+`e3e63034f2e00ee8937b68aec8308d601d934ff937368432a47ecc71a973eacf`  `scripts/desktop-window.js`
+
+`299420d90ab854bf197980a2b4086023fd6831e6824d371feaa428e16ac972f2`  `scripts/desktop-smoke.ts`

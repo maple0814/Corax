@@ -1,0 +1,10 @@
+2026-12-26 · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / a505f55 + 未冻结工作树 / 隔离 Runner 与 Codex 替身
+
+03-A · 新建矩阵的模型载体前置保护，仓内自动化子项通过。将 `threadModel` 设为与固定样本不匹配后运行 `matrixCell`。它在 `carrier_model` 阶段拒绝，模型身份检查只执行一次，普通轮和计划轮均未发送，`turnStarts` 为 0；受管 workspace 仅保留 `.corax`，关闭探针后连接已关闭。
+
+`node --import tsx --test apps/runner/test/matrix-diagnostics.test.ts` · 5/5 通过，失败、取消、跳过均为 0。`npm run typecheck:runner` 和 `npx prettier --check apps/runner/test/matrix-diagnostics.test.ts` 通过。
+
+该用例验证固定样本与新建 carrier 默认模型不匹配时，隔离矩阵会在发送任何轮次前停止。它没有请求真实模型，不改变 0057 对产品选模和实机矩阵的限定。03-A 的受审新建九格仍为 `fail`，不得与其他批次拼接。
+
+SHA-256：
+`d554abcbaca4d6e26f17a3d291a46380bb35528cba2c4db5f1463d6b383ab247`  `apps/runner/test/matrix-diagnostics.test.ts`

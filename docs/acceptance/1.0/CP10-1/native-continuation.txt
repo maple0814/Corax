@@ -1,0 +1,19 @@
+2026-12-24 · 01-C/E、03-B、08-A/B · 0.9.0 / a505f55 + 工作树 · macOS arm64 / Node 24.14.1 / 协议 v1 / SQLite v3
+隔离工作区，真实 Runner 会话服务、SQLite 文件关闭重开、模拟 Codex。两条路径：直接创建持久线程；或先导入两轮后在原线程续聊。各在本地发送三次，原生依次确认完成、中断、失败。
+node --import tsx --test apps/runner/test/native-continuation.test.ts 修复前 3/15，12 个反例未通过，合法追加两例和未知终态一例通过。修复后 15/15。
+保留第三轮编号，替换、删除、插入、重排、改第二轮终态、改终态后再追加。每类均检查重复导入和重启后新请求，两端均为 native_diverged，不发 thread/resume，原事件页和头不变，原生新建与新增发送均为零。仅在末尾追加时先拒绝直接续聊，两次显式同步合计新增一个导入事件，新问题只派发一次。未收到原生终态就退出，重启时本地的 interrupted 不覆盖原生读回的 failed。
+主线程按真实计划审批并运行两次主 Agent 只读步骤和一次独立候选（执行器替身）。移除第一个主线程步骤时仅 list、read，事件序号未推进。补齐该步、不混入独立候选时，恢复一次，下一轮发送成功。
+node --import tsx --test apps/runner/test/{native-continuation,native-prefix,native-public,native-history,native-preview,current-history,after-orchestration,resume-binding,resume-isolation,rebuild-recovery,cold-processes,uncertain-import,session-continuity,history-migration}.test.ts  83/83，失败、跳过、取消均 0。
+npm run quality:check 退出 0。578/578，失败、跳过、取消均 0，lint、格式、类型、构建、敏感信息扫描通过，审计 0 漏洞。164 模块，主包 549.71 kB，仍有 500 kB 警告。
+npm run desktop:smoke -- --history  退出 0。macOS 调试窗口，历史替身，gone / portsClosed / removed 均 true。
+未增加原生调用、历史副本或数据库迁移。上次导入头以后未建立正文基线的本地轮次仅核对轮次编号、顺序和明确原生终态；无法据此发现同号同状态的正文变化。专用账户真实冷恢复、官方客户端互通和双平台发行仍待验。
+SHA-256：
+19a475e0d2742f5da837629ae8e6e3242ae68dab452c4ead13921ea4c959e2bf  apps/runner/src/domain/native-sequence.ts
+93089c09bb01ed2cf84a27d6258c4217d88cf33205701140681c6747b0d4c672  apps/runner/src/persistence/native-sequence.ts
+24137162bfbf64394d0147c8548d8322d52368a7d4e4c3b33067afb2c0c69c88  apps/runner/src/persistence/store-port.ts
+86f9ef696d51107a7c25da8bc456d605d4862cb0266a7fa18bd1a18066159fec  apps/runner/src/persistence/agent-bindings.ts
+b56d1f22f5837811b56538cb7a44e6d7999ccf26171de8e8545c33427f7d1422  apps/runner/src/codex/native-history.ts
+b69292600a654d389496475103a1ae9831c1cf0391c125c34f6497d06bd3a3fc  apps/runner/src/server/native-import.ts
+acbf8dc85767a80d7cb85a95463bd39cd26af2d39ac26f57ada07b5235b0bba8  apps/runner/src/server/resume-binding.ts
+909ecae6b0196a4efa33b87b5274e5030cb74f3ce9449f85af2ac8e741423afe  apps/runner/test/native-continuation.test.ts
+3d415b0b318d0ccb10e54bce3f5dc6340a47bb9f4dbb78526ed0f49e2ae373f4  apps/runner/test/after-orchestration.test.ts

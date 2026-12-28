@@ -1,0 +1,15 @@
+2026-12-26 · 0070 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+01-F、08-B · npm run desktop:smoke -- --local-history，调试 WebView、合成列表、隔离原生替身。
+修复前命令退出 1，窗口 42402 在中文 320 报 notice_matches_sessionRunning_notice_filter_sessionRunning。「运行中」漏掉底层状态为正在启动和已请求停止的两条。修正后窗口 43563 通过，复用同一读行函数后的最终窗口 45880 也通过。三次均 gone、portsClosed、removed=true，workspace 历史保留。
+
+中英文各 320、768、1440，首屏最多五条，展开后六条。分别输入本地化的待确认（英文 Unconfirmed）和运行中，命中原第 5 条、原第 1/2/3/4/6 条；按底层的正在启动和已请求停止仍能分别定位第 4、3 条。按标题逐条核对顺序，每次清除后第六条仍选中。筛选、清空和缓存再次展开均无额外请求。0/5/6/145 组、原游标、跨项目迟到和加载失败重试同时通过。仅已加载的对话，不检索未加载正文。定向与全仓计数见 ../CP10-8/visible-status-build.txt。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+47b9a1f04c8d7ec2cb7062de5f191f829a2b9cd78c6a7f32a03421695ee1cafe  /tmp/corax-0075-before-local.log
+7100177e9d9b3c96e584ca5494177c186df7ad89b707a208c32abd812a53d44a  /tmp/corax-0075-local.log
+044fed57e5724e7cb09350495d4e1cd13c78b192dace1581a89fd98ff0ff007b  /tmp/corax-0075-local-final.log
+9a43098ea13a3ce9ff70358da167ab30fa43dccca999828a70db1469ffc70775  docs/decisions/0070-visible-status-and-branches.md
+17b67af233a9a78ca98b8db0362383831e020c76626b94fc1c33c7d02de23dd0  apps/desktop-ui/src/components/Sidebar.tsx
+d7cf5a6af1bc6af7adc74b8a5457185241d80f5e43293db71d29285e23463b02  apps/desktop-ui/src/features/desk/attention.ts
+f40eb151acfbfc7f1257733b309cfbd496be92aea480df290e66d5620a28a640  apps/desktop-ui/test/local-history-window.ts
+109b03c4f2ce555759e970eea3826364ace83d0bf1e4fe6efbc2dc433c8acf1a  scripts/local-history-window.js

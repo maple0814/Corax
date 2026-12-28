@@ -20,18 +20,31 @@ import WebSocket from "ws";
 import {
   CORAX_VERSION,
   CORAX_PROTOCOL_VERSION,
+  defaultPolicy,
   isRunnerReady,
+  isContextAudit,
+  isContextMemoryScopes,
   isPlanView,
   isCoraxCommandResultEnvelope,
   isCoraxEvent,
   type CoraxCommand,
 } from "@corax/protocol";
 import { safeEnvironment } from "../apps/runner/src/codex/environment.js";
-import { workspaceDatabasePath } from "../apps/runner/src/persistence/session-repository.js";
+import { DatabaseAssets } from "../apps/runner/src/persistence/database-assets.js";
+import { validateMacosRuntimePackage } from "./runtime-package.js";
+import {
+  legacyWorkspaceDatabasePath,
+  workspaceDatabasePath,
+} from "../apps/runner/src/persistence/session-repository.js";
+
+import { checkRuntimeTurn } from "./fixtures/runtime-turn.js";
 
 const windows = process.platform === "win32";
+const lifecycle = process.argv[2] === "--lifecycle";
+const args = process.argv.slice(lifecycle ? 3 : 2);
+assert(args.length <= 1 && !args[0]?.startsWith("-"), "invalid_runtime_args");
 const source =
-  process.argv[2] ??
+  args[0] ??
   "src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime";
 const origin = windows ? "http://tauri.localhost" : "tauri://localhost";
 const base = realpathSync(mkdtempSync(join(tmpdir(), "Corax 桌面验证 ")));
@@ -159,6 +172,11 @@ async function scenario(
     await until(() => verified || undefined);
     await action(
       async (command) => {
+        if (
+          lifecycle &&
+          !["policy.get", "policy.set", "session.list"].includes(command.type)
+        )
+          throw new Error("unexpected_lifecycle_command");
         const requestId = randomUUID();
         ws.send(
           JSON.stringify({
@@ -183,6 +201,7 @@ async function scenario(
     try {
       await until(() => child.exitCode ?? child.signalCode ?? undefined);
       if (pid) await until(() => gone(windows ? pid! : -pid!));
+      if (crash && !windows) assert.equal(child.signalCode, "SIGKILL");
       if (!crash) {
         assert.equal(child.exitCode, 0);
         assert(!existsSync(instanceDir(instanceId)));
@@ -197,9 +216,137 @@ async function scenario(
     throw new AggregateError(failures, "runtime_check_failed");
   return instanceId;
 }
+function unknownFixture() {
+  const other = instanceDir("app-" + "0".repeat(32));
+  mkdirSync(other);
+  const sentinel = join(other, "unknown");
+  writeFileSync(sentinel, "preserve", { flag: "wx" });
+  return () => {
+    assert.deepEqual(readdirSync(other), ["unknown"]);
+    assert.equal(readFileSync(sentinel, "utf8"), "preserve");
+  };
+}
+
+function externalUserDataFixture() {
+  const root = join(base, "external-user-data");
+  const database = join(root, "history.sqlite");
+  const receipt = join(root, "asset-manifest.json");
+  const wal = `${database}-wal`;
+  const shm = `${database}-shm`;
+  const sentinel = join(root, "user-data-sentinel");
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  const assets = new DatabaseAssets(database);
+  assets.writeAssetReceipt("created");
+  writeFileSync(wal, "external-wal", { flag: "wx", mode: 0o600 });
+  writeFileSync(shm, "external-shm", { flag: "wx", mode: 0o600 });
+  writeFileSync(sentinel, "preserve", { flag: "wx", mode: 0o600 });
+  const files = [receipt, database, wal, shm, sentinel].map((path) => ({
+    path,
+    bytes: readFileSync(path),
+  }));
+  return () => {
+    for (const file of files) {
+      assert(existsSync(file.path));
+      assert.deepEqual(readFileSync(file.path), file.bytes);
+    }
+  };
+}
+
+// Exercise the packaged startup and reconciliation paths without creating a
+// thread. In particular, confirm that a crash does not reset or mix policies.
+async function checkLifecycle() {
+  const policies = [
+    {
+      ...defaultPolicy,
+      mode: "manual",
+      parallel: 1,
+      threshold: 71,
+      report: "manual",
+    },
+    {
+      ...defaultPolicy,
+      participation: "coordinate",
+      parallel: 2,
+      threshold: 92,
+    },
+  ] as const;
+  let stale: string | undefined;
+  let preserved: (() => void) | undefined;
+  const externalUserData = externalUserDataFixture();
+  for (const [index, workspace] of [a, b, a, b].entries()) {
+    const first = index < 2;
+    const policy = policies[index % 2];
+    const id = await scenario(
+      workspace,
+      async (command, events, retained) => {
+        assert.equal(retained, first ? 0 : 1);
+        if (stale) assert(!existsSync(instanceDir(stale)));
+        preserved?.();
+        externalUserData();
+        assert.deepEqual(
+          (await command({ type: "session.list" })).sessions,
+          [],
+        );
+        assert.deepEqual(
+          (await command({ type: "policy.get" })).policy,
+          first ? defaultPolicy : policy,
+        );
+        if (first) {
+          assert.deepEqual(
+            (await command({ type: "policy.set", policy })).policy,
+            policy,
+          );
+          assert.deepEqual(
+            (await command({ type: "policy.get" })).policy,
+            policy,
+          );
+        }
+        assert.equal(events.length, 0);
+      },
+      index === 1,
+    );
+    if (index === 1) {
+      stale = id;
+      assert(existsSync(join(instanceDir(stale), "manifest.json")));
+      preserved = unknownFixture();
+    }
+    for (const project of [a, b])
+      assert.deepEqual(
+        readdirSync(project),
+        existsSync(workspaceDatabasePath(projectRoot, project))
+          ? [".corax"]
+          : [],
+      );
+    preserved?.();
+    externalUserData();
+  }
+  console.log(
+    JSON.stringify({
+      check: "packaged-lifecycle",
+      version: CORAX_VERSION,
+      launches: 4,
+      projects: 2,
+      policyRestored: true,
+      crashReclaimed: true,
+      unknownRetained: 2,
+      externalUserDataRetained: true,
+      turns: 0,
+      shutdown: true,
+    }),
+  );
+}
 async function check() {
-  cpSync(source, runtime, { recursive: true });
+  validateMacosRuntimePackage(source, {
+    product: "Corax",
+    identifier: "ai.corax.desktop",
+    version: CORAX_VERSION,
+    protocolVersion: CORAX_PROTOCOL_VERSION,
+    platform: process.platform,
+    arch: process.arch,
+  });
+  cpSync(realpathSync(source), runtime, { recursive: true });
   for (const dir of [a, b, projectRoot]) mkdirSync(dir);
+  if (lifecycle) return checkLifecycle();
   let id = "";
   let snapshot = "";
   let assessmentSnapshot = "";
@@ -207,28 +354,19 @@ async function check() {
     assert.equal(retained, 0);
     id = (await command({ type: "session.create" })).sessionId!;
     assert(id);
-    for (const marker of ["CORAX_A", "CORAX_B"]) {
-      const { turnId } = await command({
-        type: "turn.send",
-        sessionId: id,
-        messageId: randomUUID(),
-        text: `Do not use tools. Reply exactly ${marker}`,
-      });
-      const terminal = await until(
-        () =>
-          events.find(
-            (e) =>
-              e.turnId === turnId &&
-              ["turn.completed", "turn.failed", "turn.interrupted"].includes(
-                e.type,
-              ),
-          ),
-        90000,
+    for (const [stage, marker] of [
+      ["first", "CORAX_A"],
+      ["second", "CORAX_B"],
+    ] as const) {
+      const turn = await checkRuntimeTurn(events, id, stage, () =>
+        command({
+          type: "turn.send",
+          sessionId: id,
+          messageId: randomUUID(),
+          text: `Do not use tools. Reply exactly ${marker}`,
+        }),
       );
-      assert.equal(terminal.type, "turn.completed");
-      assert(
-        events.some((e) => e.turnId === turnId && e.type === "message.delta"),
-      );
+      assert(turn.events.some((e) => e.type === "message.delta"));
     }
     const ext = async (
       action: import("@corax/protocol").ExtensionAction,
@@ -242,22 +380,16 @@ async function check() {
         })
       ).extension!;
     assert.equal((await ext("enable")).state, "active");
-    const beforeReview = events.length;
-    const review = await command({
-      type: "turn.send",
-      sessionId: id,
-      text: "/skill review Review only this sentence: hello. No tools.",
-    });
-    await until(
-      () =>
-        events.find(
-          (e) => e.type === "turn.completed" && e.turnId === review.turnId,
-        ),
-      90000,
+    const review = await checkRuntimeTurn(events, id, "review", () =>
+      command({
+        type: "turn.send",
+        sessionId: id,
+        text: "/skill review Review only this sentence: hello. No tools.",
+      }),
     );
     assert(
       events
-        .slice(beforeReview)
+        .slice(review.start, review.end)
         .some(
           (e) =>
             e.sessionId === id &&
@@ -269,7 +401,7 @@ async function check() {
     assert.equal((await ext("uninstall", plan.ticket)).result, "removed");
     const audit = new DatabaseSync(
       join(
-        dirname(workspaceDatabasePath(projectRoot, a)),
+        dirname(legacyWorkspaceDatabasePath(projectRoot, a)),
         "extensions",
         "registry.sqlite",
       ),
@@ -298,24 +430,61 @@ async function check() {
           (x) => x.id === requested,
         ),
       );
-    const planned = await command({
-      ...(requested ? { executor: requested } : {}),
-      type: "turn.send",
-      sessionId: id,
-      text: "/plan Create one new greeting.txt containing HELLO. Use exactly one codex create step followed by one dependent checksum verification step reading greeting.txt. Explicitly use executorProfileId checksum for the second step. No tools.",
-    });
-    await until(
-      () =>
-        events.find(
-          (e) => e.turnId === planned.turnId && e.type === "turn.completed",
-        ),
-      90000,
+    if (requested) {
+      const roles = await command({
+        type: "provider.manage",
+        action: "roles",
+        plan: "",
+        exec: requested,
+      });
+      assert.equal(roles.providers?.exec, requested);
+    }
+    const planned = await checkRuntimeTurn(events, id, "planning", () =>
+      command({
+        type: "turn.send",
+        sessionId: id,
+        ...(requested ? { executor: requested } : {}),
+        text: "/corax orchestrate Create one new greeting.txt containing HELLO. Use exactly one codex create step followed by one dependent checksum verification step reading greeting.txt. Use executorProfileId codex for the first step and checksum for the second. Both steps must have retryPolicy.maxRetries 0. No tools.",
+      }),
     );
-    const view = events.find(
-      (e) => e.turnId === planned.turnId && e.type === "plan.revised",
-    )?.payload;
+    const view = planned.events.find((e) => e.type === "plan.revised")?.payload;
     assert(isPlanView(view));
-    assert.deepEqual(readdirSync(a), []);
+    assert.deepEqual(readdirSync(a), [".corax"]);
+    const { draft, executors, author, workspace } = view.revision;
+    assert(workspace === a && view.revision.sessionId === id && !view.review);
+    const [create, verify] = draft.steps;
+    assert(
+      draft.steps.length === 2 &&
+        create.executorProfileId === "codex" &&
+        verify.executorProfileId === "checksum",
+    );
+    assert(
+      executors?.length === 2 &&
+        executors.some(
+          (e) =>
+            e.id === "codex" &&
+            e.harness === "codex" &&
+            e.model === (requested ?? author) &&
+            e.version === "0.177.4" &&
+            !e.ref,
+        ) &&
+        executors.some(
+          (e) =>
+            e.id === "checksum" &&
+            e.harness === "checksum" &&
+            e.model === "sha256",
+        ),
+    );
+    assert.deepEqual(create.dependsOn, []);
+    assert.deepEqual(verify.dependsOn, [create.stepId]);
+    assert.deepEqual(create.expectedArtifacts, ["greeting.txt"]);
+    assert.deepEqual(verify.expectedArtifacts, []);
+    assert(create.allowedCapabilities.includes("create"));
+    assert.deepEqual(verify.allowedCapabilities, ["read"]);
+    for (const step of draft.steps) {
+      assert.deepEqual(step.workspaceScope, ["greeting.txt"]);
+      assert(step.retryPolicy.maxRetries === 0);
+    }
     const { revisionId, hash } = view.revision;
     await command({
       type: "plan.review",
@@ -332,7 +501,7 @@ async function check() {
           e.payload.review?.hash === hash,
       ),
     );
-    assert.deepEqual(readdirSync(a), []);
+    assert.deepEqual(readdirSync(a), [".corax"]);
     const start = {
       type: "run.start",
       sessionId: id,
@@ -450,33 +619,63 @@ async function check() {
       })
     ).memories![0]!;
     assert.equal(memory.state, "candidate");
-    await command({ type: "memory.confirm", id: memory.id });
+    const confirmed = await command({ type: "memory.confirm", id: memory.id });
+    assert(
+      confirmed.memories?.some(
+        (x) =>
+          x.id === memory.id &&
+          x.state === "active" &&
+          x.scope === "project" &&
+          x.value === "CORAX_MEMORY_OK",
+      ),
+      "runtime_memory_not_active",
+    );
     const next = (await command({ type: "session.create" })).sessionId!;
-    const remembered = await command({
-      type: "turn.send",
-      sessionId: next,
-      text: "Reply only with the value of the confirmed memory named greeting. No tools.",
-    });
-    await until(
-      () =>
-        events.find(
-          (e) => e.type === "turn.completed" && e.turnId === remembered.turnId,
-        ),
-      90000,
+    assert(next && next !== id, "runtime_memory_session");
+    const beforeMemory = events.length;
+    const remembered = await checkRuntimeTurn(
+      events,
+      next,
+      "memory",
+      async () => {
+        const reply = await command({
+          type: "turn.send",
+          sessionId: next,
+          text: "Reply only with the value of the confirmed memory named greeting. No tools.",
+        });
+        const starts = events
+          .slice(beforeMemory)
+          .filter((e) => e.type === "turn.starting" && e.sessionId === next);
+        const payload = starts[0]?.payload;
+        assert(
+          starts.length === 1 &&
+            payload &&
+            isContextAudit(payload.context) &&
+            isContextMemoryScopes(payload.memoryScopes, payload.context) &&
+            payload.memoryScopes.length === 1 &&
+            payload.memoryScopes[0] === "project",
+          "runtime_memory_audit_missing",
+        );
+        console.log(
+          JSON.stringify({ check: "memory-assembly", projectSource: true }),
+        );
+        return reply;
+      },
     );
     assert(
-      events
-        .filter(
-          (e) => e.turnId === remembered.turnId && e.type === "message.delta",
-        )
+      remembered.events
+        .filter((e) => e.type === "message.delta")
         .map((e) => e.payload.delta)
         .join("")
         .includes("CORAX_MEMORY_OK"),
+      "runtime_memory_marker_mismatch",
     );
-    assert.equal(
-      (await command({ type: "memory.revoke", id: memory.id })).memories![0]
-        ?.state,
-      "revoked",
+    const revoked = await command({ type: "memory.revoke", id: memory.id });
+    assert(
+      revoked.memories?.some(
+        (x) => x.id === memory.id && x.state === "revoked",
+      ),
+      "runtime_memory_not_revoked",
     );
     const name = (await command({ type: "history.backup" })).backupName!;
     assert.match(name, /^backup-[a-f0-9-]+\.sqlite$/);
@@ -525,17 +724,25 @@ async function check() {
     b,
     async (command) => {
       assert.deepEqual((await command({ type: "session.list" })).sessions, []);
+      assert.equal(
+        (await command({ type: "provider.manage", action: "list" })).providers
+          ?.exec,
+        "",
+      );
     },
     true,
   );
   assert(existsSync(instanceDir(stale)));
-  const other = join(instanceDir("app-" + "0".repeat(32)));
-  mkdirSync(other);
-  writeFileSync(join(other, "unknown"), "preserve");
+  const preserved = unknownFixture();
   await scenario(a, async (command, _, retained) => {
     assert.equal(retained, 1);
+    assert.equal(
+      (await command({ type: "provider.manage", action: "list" })).providers
+        ?.exec,
+      process.env.CORAX_TEST_EXECUTOR || "",
+    );
     assert(!existsSync(instanceDir(stale)));
-    assert.equal(readFileSync(join(other, "unknown"), "utf8"), "preserve");
+    preserved();
     assert(
       (await command({ type: "session.list" })).sessions?.some(
         (x) => x.id === id,
@@ -564,8 +771,8 @@ async function check() {
     assert.deepEqual(replayed, [snapshot]);
     assert.deepEqual(assessments, [assessmentSnapshot]);
   });
-  assert.deepEqual(readdirSync(a), ["greeting.txt"]);
-  assert.deepEqual(readdirSync(b), []);
+  assert.deepEqual(readdirSync(a).sort(), [".corax", "greeting.txt"]);
+  assert.deepEqual(readdirSync(b), [".corax"]);
   console.log(
     JSON.stringify({
       check: "desktop-runtime",

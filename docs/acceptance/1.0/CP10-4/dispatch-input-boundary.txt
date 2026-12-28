@@ -1,0 +1,21 @@
+2026-12-27 · 04-C/05-B 委派输入快照边界 · Corax 0.9.0 · 未冻结工作树
+
+本地合同已补齐并通过定向验证：
+
+- 共享协议常量明确每次尝试最多 32 个输入、单项最多 32 KiB、合计最多 64 KiB；计划准入按 `workspaceScope` 排除 `expectedArtifacts` 后检查输入数量，允许 32 个输入加已批准产物。
+- 执行器在派发前对实际 `ApprovedFiles.read()` 结果按 UTF-8 内容字节做二次校验，再写入 `run.fact.dispatch.inputs`；校验不再把路径、JSON 包装和 SHA-256 元数据计入正文总量。
+- 32 个输入、正文恰好 64 KiB 且带较长文件名通过；第 33 个输入、单文件超过 32 KiB 或正文总量超过 64 KiB 均拒绝，拒绝发生在 adapter 调用和 dispatch fact 之前。
+- 协议回放对 32 项、单项和合计超限均 fail closed；预期产物不计入输入数量。
+
+定向证据：
+
+```text
+node --import tsx --test apps/runner/test/plan-admission.test.ts apps/runner/test/input-boundary.test.ts packages/protocol/test/api-observation.test.ts
+9/9 passed
+npm run typecheck:runner
+passed
+node --import tsx --test apps/runner/test/execution.test.ts
+9/9 passed
+```
+
+本项验证的是 Runner、协议和本地文件边界，不代表真实模型、真实工具运行时或完整 F3 前台时序；未调用 `.env` Provider。

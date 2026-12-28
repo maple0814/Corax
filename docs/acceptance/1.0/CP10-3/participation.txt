@@ -1,0 +1,13 @@
+2026-12-24 · 03-A/B · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+node --import tsx --test packages/protocol/test/agent-routing.test.ts apps/desktop-ui/test/composer-agent.test.ts apps/runner/test/executor-choice.test.ts apps/runner/test/orchestration-policy.test.ts apps/runner/test/native-command-routing.test.ts  35/35，无跳过。模拟生成端，真实 Runner 审阅、SQLite 与临时根文件。无点名 parallel + selfFirst 审批前无调用或产物，批准后只调用主线程生成内容，由文件代理独占创建。另验明确委派、点名冲突、不可用、调整重审和九格分工。npm run typecheck  退出 0。
+npm run desktop:smoke -- --history  首次抵达 preferences 后 timeout_before_passed，外层 1，窗口 0，进程、端口与临时目录清理通过。将双语三种策略的独立合成表单在同一窗口并列挂载，保留时限、窗口步骤与断言，npm run typecheck:desktop-ui  退出 0。复验 ready、first、second、restart、handoff、panels、sources、preferences、passed，退出 0，gone/portsClosed/removed 均 true。
+实际桌面输入框核对请委派、无点名并行、建议、退出与缺失候选，不新增交接和发送。中英文合成表单核对主 Agent 偏好、勾选再取消、强制候选、点名 Codex、切主 Agent、策略未取得及退出，FormData 与提示一致，未发出命令。仅验证选择与派发条件，不证明实机写入者、工具式委派、前台时延或其他平台。
+SHA-256：
+51b44fb8e7f277cdfdbfd3b72d37c6d83f32fd85ab55613d506511cd2e84502c  packages/protocol/src/agent-routing.ts
+57fcf2f3f894db06f8bbc318b9ecd1faec5d78523347df8c48822327fa59ad98  apps/runner/src/orchestration/policy.ts
+c3adfe59140cbbb422a93732e736668e48d32cab9460911e207c84484188a0b8  apps/runner/test/executor-choice.test.ts
+88ff2b4b9f723e97b32f5f321d964f9a654e7ee6cd90fb8a7c23f2197f559237  apps/desktop-ui/src/components/ConversationView.tsx
+23af5a66591ddec93d011ed6a56bd672e77610c1843abb4440a219fcc7d2e161  apps/desktop-ui/src/features/workbench/ComposerRouting.tsx
+2c00e2de1b5b2f77b12cc635b7978d8602b605376a7914cf08c324d9bb620519  apps/desktop-ui/src/features/workbench/strings.ts
+ca595bdc45f961e3aff738b40f8cbcd7ebc7141a046acef319bd0548fb7504f5  apps/desktop-ui/test/participation-window.ts
+652fcddbaa015a8d1bc0b1d9928a74324d67a7050ecb4f2c31968dd43cf90daf  scripts/native-history-window.js

@@ -1,0 +1,16 @@
+2026-12-26 · 0108 · macOS arm64，a505f55 + 未冻结 0.9.0，协议 v1、SQLite v3。01-B、02-C、04-C、06-C、07-B/C、08-B，受控桌面走查。
+
+命令：npm run desktop:smoke -- --paired-followup。真实 Tauri 调试窗口、Runner、SQLite、两文件独占创建。API 和原生端均为离线替身，原生端标记 synthetic/0.177.4；不访问用户 Provider、原生历史接口和真实模型，不执行产物。原先 --paired-fixture 三段保留，只有新的显式入口才再进入追问和回看。
+
+首次失败 dev-window-probe-8804124f-3226-4df7-862e-355f49b24d40，exit 1，第四次启动 failed_terminal。取消交接恢复原接收方后，脚本漏点「重新选择」，错误地确认了原 API 模型的预览。适配器拒绝非预期请求，#26 API、#27 provider_network，未连接外部服务。未复用现场。history.sqlite SHA-256 3d7f311fd8cc8d51f85e6f2dfb9a150cca084d8239478b11094dab4c9f8a5170；日志 SHA-256 914079c6553dc78dd63ddb00add31ad96c527302e6ec8059b4335ffe17b22c19。
+
+修正走查步骤：取消时必须恢复原 API 接收方和编辑后的草稿，明确重选 Codex，每次预览都核对选模器、弹窗标题和发出的 agent.handoff 目标，再次确认前无发送。没有改变取消语义，前后两次预览不等于两次调用。
+
+新批 dev-window-probe-9823c8d2-0ea6-4c14-ad24-465a8428fa2c，exit 0。五次独立桌面进程均正常关闭，进程、端口和运行实例回收；一个项目、一组对话、一条逻辑线程，两个文件与历史保留。日志 SHA-256 8d4cd95a2fa930385e2249835ceeaa717cf6aa055a595527137d5d93c3cef3eb。
+1. 发送旁选择主模型和两个不同连接的同名 worker，取消勾选清空第二选择，再次选择并提交。7 条事件，未批准、未执行。
+2. 退出重开，切回原组；审阅不可变修订 467e1e0d664ce3d4b0f6929653ba7744201206322834a9c87c8decf70e108a16，单独批准并启动。并发切换两名执行者，核对调用号、服务响应与各自用量。#21 工作流，#22 手动生成实现图，两个文件四个动作，tests=unknown，UML 和业务流程图可切换。
+3. 再次重开回看，前 22 行、项目、库、两产物身份与配置摘要一致，零业务调用。检查点 d3137e8149b91bf966f802446a37068f48c6f3501231f0f576820e03915f760e。
+4. 原组核对 guard.js:1 的 shouldCredit 返回节点。#23 标记遗漏；回填草稿包含所选版本、节点、文件摘要及运行 8b109c8e-eca0-4358-9ef8-1cd4189987ea 的第 1 步、第 1 次尝试、文件创建回执 #7，区别于步骤成功 #8 和 notify #10/#11。改写请求限制为只说明风险，不调用工具。取消一次，重新选择并确认。#24 提问、#25 上下文、#26 原生启动、#27 回复、#28 完成。公开历史至 #21 共 1577 字节，当前请求 357 字节，组装后 2241 字节，合成端校验完整请求 SHA-256 942040f290708dbfd2ea9198477b9392d089353025c56941d48ef0a4c6159aee。原生业务仅 thread/start、turn/start 各一次。两次预览均逐字核对原问题及工作流结果，未额外引入其他文件、源码或模型输出。
+5. 再开原组确认 Codex · fixture、原图、遗漏意见、两名执行者及新问答，原 22 条逐行不变，完整 28 条回看增量 0。未重审、重派、重发或额外调用 API。检查点 b7b1ca3dc8ebd829db81f5a5335783a5214d6980e4ac2fd85d53e551f3941128；history.sqlite SHA-256 d4fbe1670fdc284d720afae2d093f33bb9a3beb54deee3cfc5a8b5e2f5c81043。退出后另用 mode=ro&immutable=1 复核两批次事件、实际来源和产物摘要。
+
+定向验证：artifact-attempts.test.ts、local-workflow-context.test.ts、provider-handoff.test.ts 合计 10/10，含双语草稿、重试与独立校验、错版、摘要冲突和双向切换。cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过。未执行真实跨运行时、原生改码、同组 V2、备份恢复、人工核图或 Windows。与 0104、0107 分列，不拼接成贯穿通过。

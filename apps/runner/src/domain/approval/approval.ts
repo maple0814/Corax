@@ -1,8 +1,11 @@
 import {
   isIdentifier,
   type ApprovalDecision,
+  type ApprovalEventPayload,
   type ApprovalKind,
 } from "@corax/protocol";
+import { realpathSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import type { CodexServerRequest } from "../../codex/app-server.js";
 import { redactSensitiveText } from "../../security/redaction.js";
 
@@ -20,6 +23,8 @@ export type DecodedApprovalRequest = {
   target?: string;
   reason?: string;
   canAccept: boolean;
+  availableDecisions: ApprovalDecision[];
+  onlyDecision?: ApprovalEventPayload["onlyDecision"];
   expiresAt: number;
 };
 
@@ -39,6 +44,17 @@ const MAX_COMMAND_LENGTH = 8_192;
 const MAX_PATH_LENGTH = 4_096;
 const MAX_REASON_LENGTH = 2_000;
 
+function sameWorkspacePath(actual: string, expected: string): boolean {
+  if (!isAbsolute(actual) || !isAbsolute(expected) || /\p{Cc}/u.test(actual))
+    return false;
+  if (actual === expected) return true;
+  try {
+    return realpathSync(actual) === realpathSync(expected);
+  } catch {
+    return false;
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -52,17 +68,33 @@ function boundedOptionalText(
   return value;
 }
 
-function oneTimeAcceptIsAvailable(params: Record<string, unknown>): boolean {
-  const available = params.availableDecisions;
-  return (
-    available === undefined ||
-    (Array.isArray(available) && available.includes("accept"))
-  );
+function decisionScope(
+  available: unknown,
+  file: boolean,
+): ApprovalDecision[] | undefined {
+  // The file-change RPC has a fixed decision enum when the list is absent.
+  if (file && available === undefined) return ["accept", "decline", "cancel"];
+  if (
+    !Array.isArray(available) ||
+    available.length > 32 ||
+    !available.every(
+      (v) => (typeof v === "string" && v.length <= 128) || isRecord(v),
+    ) ||
+    (!available.includes("decline") && !available.includes("cancel"))
+  )
+    return;
+  const supported: ApprovalDecision[] = ["accept", "decline", "cancel"];
+  return supported.filter((decision) => available.includes(decision));
 }
 
 export function decodeApprovalRequest(
   request: CodexServerRequest,
-  expected: { threadId: string; turnId: string; workspace: string },
+  expected: {
+    threadId: string;
+    turnId: string;
+    workspace: string;
+    allowOnce: boolean;
+  },
   createApprovalId: () => string,
   now = Date.now(),
 ): ApprovalDecodeResult {
@@ -101,36 +133,49 @@ export function decodeApprovalRequest(
   if (isCommand && (typeof command !== "string" || typeof cwd !== "string"))
     return { ok: false, code: "approval_invalid_params" };
 
-  const canAccept = isCommand
-    ? typeof command === "string" &&
-      typeof cwd === "string" &&
-      cwd === expected.workspace &&
-      params.kind === "command" &&
-      (params.environmentId === undefined ||
-        params.environmentId === null ||
-        (typeof params.environmentId === "string" &&
-          params.environmentId.length <= 128)) &&
-      (params.additionalPermissions === undefined ||
-        params.additionalPermissions === null) &&
-      oneTimeAcceptIsAvailable(params)
-    : grantRoot === undefined;
-
+  const scope = decisionScope(params.availableDecisions, isFileChange);
+  if (!scope) return { ok: false, code: "approval_invalid_params" };
+  const workspaceMatch =
+    typeof cwd === "string" && sameWorkspacePath(cwd, expected.workspace);
   const safeCommand =
     typeof command === "string"
       ? redactSensitiveText(command, MAX_COMMAND_LENGTH)
       : undefined;
+  const canAccept =
+    expected.allowOnce &&
+    scope.includes("accept") &&
+    grantRoot === undefined &&
+    (params.additionalPermissions === undefined ||
+      params.additionalPermissions === null) &&
+    (isCommand
+      ? !!command?.trim() &&
+        safeCommand === command &&
+        !/[\p{Cc}\p{Cf}]/u.test(command) &&
+        workspaceMatch &&
+        params.kind === "command" &&
+        (params.environmentId === undefined ||
+          params.environmentId === null ||
+          (typeof params.environmentId === "string" &&
+            params.environmentId.length <= 128))
+      : (cwd === undefined || workspaceMatch) && command === undefined);
+  const availableDecisions = scope.filter(
+    (decision) => decision !== "accept" || canAccept,
+  );
+  const onlyDecision =
+    availableDecisions.length === 1 && availableDecisions[0] !== "accept"
+      ? availableDecisions[0]
+      : undefined;
+
   const safeCwd =
     typeof cwd === "string"
-      ? cwd === expected.workspace
-        ? cwd
+      ? workspaceMatch
+        ? expected.workspace
         : redactSensitiveText(cwd, MAX_PATH_LENGTH)
       : undefined;
   const safeTarget =
     isFileChange && grantRoot !== undefined
       ? redactSensitiveText(grantRoot, MAX_PATH_LENGTH)
-      : isFileChange
-        ? "Selected workspace files"
-        : undefined;
+      : undefined;
   const safeReason =
     typeof reason === "string"
       ? redactSensitiveText(reason, MAX_REASON_LENGTH)
@@ -151,6 +196,8 @@ export function decodeApprovalRequest(
       target: safeTarget,
       reason: safeReason,
       canAccept,
+      availableDecisions,
+      onlyDecision,
       expiresAt: now + APPROVAL_TTL_MS,
     },
   };
@@ -160,5 +207,5 @@ export function canRespondToApproval(
   approval: DecodedApprovalRequest,
   decision: ApprovalDecision,
 ): boolean {
-  return decision !== "accept" || approval.canAccept;
+  return approval.availableDecisions.includes(decision);
 }

@@ -1,0 +1,13 @@
+2026-12-24 · 02-C/D、03-A、08-B · macOS arm64 / 0.9.0 / a505f55 + 工作树 / Node 24.14.1 / 协议 v1
+窗口命令：npm run desktop:smoke -- --history。固定原生替身 0.177.4、真实调试 WebView；选项场景独立挂载 ConversationView 和 useRunnerConversation，使用内存客户端，无真实账户、个人历史、外部推理或凭据。外层连接在隔离表单期间无新增命令。
+修复前：options_sent_effort。切回 Codex 并选高档；延迟 agent.handoff 返回，真实控件改为低档，旧预览仍允许确认并出现 turn.send。初版测试回调类型检查 TS2349，已改为取当前挂起的回调。
+修复后：窗口两次退出 0，history passed，gone/portsClosed/removed 均 true。依次核对同模型换档、换模型、撤销手选、勾选本轮候选、取消勾选后改回、已显示预览时改主 Agent 参与策略、更新候选配置。七次失效均未交付、草稿与当前选择保留，迟到确认不重置接收方。仅打开选项列表不使新预览失效。第八次由提交按钮发起，新确认后累计只发一条；核对原组、正文、Codex、模型与 high、新候选及本次摘要。最后请求由替身明确拒绝以检查回填，不证明实际模型执行成功。
+定向：node --import tsx --test apps/desktop-ui/test/{handoff-decision,composer-agent,conversation-reducer,window-selection,restore-selection}.test.ts apps/runner/test/{handoff-retry,provider-handoff}.test.ts，39/39 通过。npm run typecheck、npm run quality:check 通过，全量 595/595。与 CP10-3 定向和全量有交集，不能相加。02-C 仍缺真实第二种工具运行时。
+SHA-256：
+bd05b5c7a9916d3e945eb515b255f7c33e9a1bdb2bf1e85cb3393c90b6111403  apps/desktop-ui/src/app/App.tsx
+d4bce738464bf0f47b80229880fe346d7535da5850a09e941bd042e1ec9fd667  apps/desktop-ui/src/app/use-conversation.ts
+079a855cbf30834bd8ac8744a94ca4c3f3dc9e6e2d9a6b646742ac15b79a85a8  apps/desktop-ui/src/components/ConversationView.tsx
+321d3442e933b3c1dab3ef82d5a491d2364c1644060b7d91f11a9a82bfe546f6  apps/desktop-ui/src/features/workbench/ComposerRouting.tsx
+262f63936872846a433b5753121e548199ec0e033001b8d1aca45a14df62a262  apps/desktop-ui/src/features/workbench/MainAgent.tsx
+c4070400856e6099a9bccf3f506c0c47f9ce0952b5ce80758d18cb38091abb9f  apps/desktop-ui/test/draft-binding-window.ts
+a8f72da4ab569c3de3a6f50e21c0d63203c96bd0c3443fb8d3a2f048845141a9  apps/desktop-ui/test/handoff-options-window.ts

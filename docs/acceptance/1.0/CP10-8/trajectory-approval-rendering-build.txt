@@ -1,0 +1,15 @@
+2026-12-26 · CP10-2 / CP10-8 · Trajectory 审批回执渲染开发包
+
+本增量只扩展生产 Desktop UI 的审批轨迹可见语义回归，未改变 Runner 协议、原生权限或工作区副作用。
+
+- `node --import tsx --test apps/runner/test/approval-wire.test.ts apps/runner/test/approval.test.ts apps/desktop-ui/test/approval-projection.test.ts`：21/21。
+- `npm run desktop:smoke -- --local-history`：通过；先挂载中英文生产 `ApprovalStack` 与 `Trajectory`，后运行列表等场景的 320/768/1440 宽度回归。旧检查只核对整体失败、取消文案，未逐项验证孤立审批位置。workspace 保留且进程和端口清理通过。后续精确验证见 covered-window-recheck.txt。
+- `npm run quality:check`：通过，完整测试 998/998；lint、格式、Runner/Desktop UI 类型检查、Vite 构建、敏感扫描和 `npm audit --audit-level=high` 均通过。
+- `git diff --check`：通过。
+
+日志 SHA-256：
+
+    8e11fd29aa408ddf1ad600b672c701dc512a1bfbcc7d400662a9f5b809b7ec76  /tmp/corax-0059-local-history.log
+    7d7122055ffa67c322aa81a2db0db5cf4db91ffe4ceb41f7c5dbffe41ba10303  /tmp/corax-0059-quality.log
+
+这只是开发验证，不是 CP10-8 正式通过。真实原生审批、第二 Harness、Windows、签名公证、安装升级卸载及人工前台验收仍未完成。

@@ -1,0 +1,14 @@
+# CP10-8 Runner 写入请求重放后的开发质量门禁
+
+2026-12-27，在 CP10-1 已批准 Runner 写入请求重放回归后运行 `npm run quality:check`，退出码为 0。
+
+- ESLint 与 Prettier 检查通过，Rust 格式检查通过。
+- Runner、Desktop UI 与共享协议测试共 **1,252/1,252** 通过。
+- Runner 和 Desktop UI TypeScript 类型检查通过，Vite 构建通过。
+- Vite 主 chunk 为 **958.27 kB**，保留超过 500 kB 的构建提示。
+- 敏感扫描检查 **1,543** 个版本控制或非忽略文件，无发现。
+- `npm audit` 发现 **0** 个漏洞。
+- `git diff --check` 通过，新增验收文档的本地链接目标存在。
+- 补齐本证据文件后再次运行 `npm run security:secrets`，检查 **1,544** 个文件，无发现。
+
+本次没有调用 Provider 或模型。该开发门禁不代表冻结候选、Windows、正式签名与公证、安装器升级回退或 1.0 发行通过。

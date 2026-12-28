@@ -1,0 +1,27 @@
+2026-12-27 · macOS arm64 / Node 24.14.1 / Corax 0.9.0 v1 / a505f55 + 未冻结工作树
+CP10-4/5/6/7 · 真实停机记录只读核对、受控 Tauri 窗口、自动化分列。未读取凭据、未新增模型请求。
+
+1. 历史回放：以下两条分别退出 0。仅对各自已登记的受管夹具手动执行，不枚举用户工作区，不启动原库 Runner。
+TSX_TSCONFIG_PATH=apps/desktop-ui/tsconfig.json node --disable-warning=ExperimentalWarning --import tsx apps/desktop-ui/test/paired-replay.ts dev-local-cold-5c2f451f-aa7c-45a5-b78f-6d31407cadb4 dev-local-cold-5c2f451f-aa7c-45a5-b78f-6d31407cadb4 5596bab16bba0a07392d10ff2386704bded504ddc0a4b4384bff6279c6ff53a9
+TSX_TSCONFIG_PATH=apps/desktop-ui/tsconfig.json node --disable-warning=ExperimentalWarning --import tsx apps/desktop-ui/test/paired-replay.ts dev-local-cold-796ce115-44af-4563-ac93-3a6cc8ab2f0a dev-local-cold-7c2d6ac5-d80d-4ade-a374-5ebde06c1f54 ef03d44f4b79ab8295b7289f6d4b6b00bb4dfacfa62547b88fea781228b69bdd
+
+第一批一次启动，第二批跨两次启动，各自进程均 exited。前后数据库与产物摘要一致，WAL 空或不存在，integrity_check=ok。两批各 1 个对话、22 条事件、12 条运行事实；依次投影每个前缀并重复回放，已审步骤从等待到绑定再退出，两个不同调用曾同时在途。核对批准的连接和模型，结束后运行列表清空。中文和英文静态组件核对上下文与创建回执、实现图反向定位；各自 3 种 callId 错配均拒收。
+单次启动：主轮 1091/493/1584，notify #7 224/99/323，guard #10 5234/45/5279（输入/输出/合计）。
+冷续办：主轮 1034/853/1887，notify #7 224/114/338，guard #10 5234/45/5279。
+原始调用分项见 ../CP10-3/paired-api.txt。每版 2 个文件、4 个静态动作，tests=unknown。回放不证明服务实时延迟、原生工具调用或源码测试通过。
+
+2. npm run desktop:smoke -- --paired-intervention：exit 0，dev-window-probe-3b4759cf-4a5e-4c2d-8881-3222c02dcbf2。真实 macOS 调试窗口、Runner、SQLite 和 WebSocket，两个同名 API 执行者为离线替身。左侧依次点击 notify、guard；右侧选中行、焦点、调用号一致。断线时两行均显示未知，重连仅 guard 定向重试一次，补放后保留第一次尝试详情，结束行从左侧消失。1 次建组、1 次发送、1 次审阅、1 次启动、3 次同组 replay、12 条运行事实、终图 completed。
+
+3. npm run desktop:smoke -- --history：首次 dev-window-probe-08f1881b-cc97-4d13-9e69-88a1f5cbe20f exit 1，sources 阶段 reading_contextnative。旧用例把更高序号、较低累计量误作迟到读数。按 0048 分开注入新样本和旧事件，未改投影。复验 dev-window-probe-21525902-9ca3-4f67-9188-69409d946b58 exit 0。双语窗口核对 85% → 10%、旧序号不回升、补放隐藏比例、压缩后旧读数不复活、等累计量的新样本恢复；244px 容器下核对隐藏原生子项、补放未知、已结束行隐藏、点击子项收起导航并聚焦、同键不同首次事件显示缺失。两项 smoke 及失败批次均 gone/portsClosed/removed=true，保留隔离项目历史。不是全量不同分辨率或原生嵌套实测。
+
+4. node --import tsx --test apps/desktop-ui/test/{artifact-attempts,sidebar-agents,workflow-evidence,agent-monitor}.test.ts apps/runner/test/diagram-cleanup.test.ts：25/25，含 0128 partial 仍逐文件核对 step/evidence/digest、手工 null/null 以及其他 gap 不豁免来源遗漏。
+node --import tsx --test apps/desktop-ui/test/{sidebar-agents,monitor-selection,agent-monitor,agent-projection,terminal-model-selection,history-pages,restore-selection}.test.ts：45/45。两组有重叠，不相加。
+
+SHA-256：
+fb73332dcf331d996faa35ad61b685c95a8297a122c75d25520d7d6340685610  apps/desktop-ui/src/components/SidebarAgents.tsx
+9fed5f7dbb61c0216d97c5a18309e3eb8ea1923a4bb02429a698b9ea0bb88591  apps/desktop-ui/test/paired-replay.ts
+c9bbbfb3e1ed40e9c44bb34cb30bddfafae7f45e1c86fd6a66277dd4d41b7ec8  apps/desktop-ui/test/paired-replay-sidebar.ts
+1f3339d92a02ecebcce2820cd15f6f346b6fddfd47acf733ff4f8b713a7cb6d2  apps/desktop-ui/test/paired-replay-source.ts
+fd4b08af21c3560f568691f92a0eb38f6f53eb958f4a1d7b1744a5f8eab8d931  apps/desktop-ui/test/sidebar-navigation-window.ts
+3359fdf4141996b83be871d1655d029006bfe6c4fc9dc56de9508c5245b47d3a  apps/desktop-ui/test/live-readings-window.ts
+bec365dee6e273c7c43a98496872f4877427c13dbf3a296c4a024d36dc512c12  scripts/paired-intervention-window.js

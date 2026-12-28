@@ -1,0 +1,25 @@
+2026-12-24 · 04-A、05-A、06-C、07-A/E、08-A～D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+本轮包含当前连接能力菜单、主 Agent 切换和同组恢复检查、同名实例、分工与直接父修订对照、终态和总结来源、布尔短路与文字出口。此前记录见 packaged-lifecycle.txt。非冻结发行候选。
+npm run quality:check  第一次在格式门禁退出 1，AgentMonitor.tsx 排版未符合 Prettier，未进入测试。仅格式化该文件后从 lint 重新执行，退出 0。424/424、失败/取消/跳过均为 0；隔离并发正常及混合组 32 个运行，256 和 194 次尝试，峰值 3/2/1，槽位归零且可复用，33 组两次恢复。类型、格式、lint、132 模块前端打包、扫描 502 个文件、审计 0 漏洞。Vite 主脚本 502.27 kB（gzip 156.76 kB），有超过 500 kB 的分块建议，未调阈值。npm run rust:check、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 和 git diff --check 均通过。
+npm run codex:smoke -- --workspace .  通过；临时真实 Codex stdio 同线程两轮，各 7 段，流式文本核验通过，stderr 空。
+npm run desktop:smoke -- --observation  退出 1；timeout_foreground_hidden1_focus0_input1_0，窗口隐藏、无焦点，起测条件未满足，0 个有效样本、无本轮 P95。桌面退出码 0，gone/portsClosed/removed=true。保留原来可见性和时延门禁。历史合成窗口记录不得代替当前前台验收或真实嵌套任务。
+npm run tauri:build  通过，macOS arm64 129.66 MiB；codesign --verify --deep --strict 通过，codesign -dv 为 ad hoc、无团队标识。逐一读取包内 12 个常规文件，未检出 122 个调试标记：packaged-lifecycle.txt 的 102 个加 ambiguous_instance_labels、wrong_instance_context、instance_selection_lost、sameNameFixture、assignment_wrong_target、verifyAssignment、assignment_panel_dispatch、/test/assignment-window.ts、assignment_missing_parent、capability_wrong_scope、capability_stale、wrong_history_profile、text_native_profile、profile_carry_over、workflow_opinion_missing、workflow_record_conflict、workflow_native_collision、fixture-opinion、guard_text_mismatch、/test/workflow-evidence-fixture.ts。
+npm run desktop:runtime -- --lifecycle  通过；同一包、双项目共四次启动，策略恢复、受管崩溃回收、两次核对保留未知项及正常退出，零轮次。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime  通过；同包五轮真实临时调用，sunhub/gpt-6.3-astra 规划、sunhub/gpt-6.2-astra 独立候选、sha256 校验。批准前无文件，批准后仅受管单个新文件，重复启动拒绝。扩展、记忆复用、审阅、执行、报告、备份、隔离还原、回放与快照、只读意见、项目隔离、崩溃恢复、未知保留和退出通过。
+同一运行时的两个模型不能充当跨服务验收。无个人历史和原生放行。专用账户持久线程与客户端互通、真实原生权限、真实第二工具运行时、工具委派、真实前台时延及嵌套、完整 F2 和独立人工复核、Windows、正式签名及双平台 S0–S4 均未齐。开发包检查不替代安装升级或完整卸载，不作发行结论。
+SHA-256：
+de7e000d60c554f12a0e24b8333da206af71572d23afd0fd252bee7e683fd227  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+1e04d4c6aa3354deecd16281802e8eae4f12899552e456ada74eaff02312006a  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+9747f43a45e32befbea27b1283fde80bf0b7fa63493a9d44f7830b057064206e  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+b6eba389effa7106010f8991137af4216c556023de38148f8020cc147cb994ea  scripts/observation-window.js
+9ccd4ff1651c827304bb564cc423efaca3cef57d66810eeb23739409f33d8a72  scripts/desktop-smoke.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+0a3d256e654f4a8dfcf342138455d3a1df39269a288dde92c7fe7d9369159d89  scripts/codex-smoke.ts
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+8b772f965c50bb1af9ec8b21f60721f7dea388a88fbbe0e932706df6d61e7eb9  docs/acceptance/1.0/CP10-2/connection-capabilities.txt
+5aa4f71b9d79e1598b5385a36ad69cffe2d74d8ae3fb2363d5c6b49e13eea045  docs/acceptance/1.0/CP10-2/return-failure.txt
+745d14cdaf2c5b75037669b49f63436215c0c5e3733ebf0a6f1099c6835849a4  docs/acceptance/1.0/CP10-5/instance-labels.txt
+80c191c50fc36122f8c2087a250fccd68298b4f056b90d5a932f2bb2ddaef444  docs/acceptance/1.0/CP10-6/assignment-revision.txt
+8f2b607dd66ab0053e060884d15ff5a85cd96e7d5a16e119f12362b6dc46aff4  docs/acceptance/1.0/CP10-6/terminal-evidence.txt
+c2e5bda0c824d5ca8b6184d3363fbca30def96ccea5496b49907faa4f96188ee  docs/acceptance/1.0/CP10-7/offline-export.txt
+a921b36841d826787c083482f8c9f55acb9c10606574a1fa97d1e6faf08d2d60  docs/acceptance/1.0/CP10-7/compound-guards.txt

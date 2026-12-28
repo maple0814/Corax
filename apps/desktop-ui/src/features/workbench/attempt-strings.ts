@@ -1,0 +1,91 @@
+export const zhAttempt = {
+  planCreateBoundary:
+    "执行者提供文件内容。批准并启动后，Corax 只新建清单中的文件，不覆盖已有文件。",
+  flowFileReceipts: "文件操作记录",
+  flowNoFileReceipts: "本次运行没有文件写入或校验记录。",
+  flowCreatedByCorax: "Corax 已新建",
+  flowChecksum: "已校验 SHA-256",
+  flowContentProvider: "内容提供者",
+  flowExpectedDigest: "预期 SHA-256",
+  assessmentMissing: "本次记录中尚无可核对的模型意见。请先查看运行证据。",
+  instanceToolReceipts: "本轮工具活动",
+  instanceToolScope:
+    "仅显示已记录的命令和文件操作，不能确认模型是否收到或保留结果。",
+  stepQueued: "等待派发",
+  stepAwaitingBinding: "已派发，等待绑定",
+  stepNoDispatch: "没有派发记录。",
+  inputNoDispatch: "没有派发记录，无法确认读取了哪些文件。",
+  inputNotListed: "这次派发未记录输入文件清单。",
+  usageNotReported: "未收到本次尝试的用量数据。",
+  stepInputInvalid: "无法核实输入文件。请检查文件内容和读取范围。",
+  stepInputLimit: "输入超出大小限制。请缩小输入范围后重新编排。",
+  stepOutputInvalid: "执行结果不符合本步骤的输出要求。",
+  stepWorkspaceChanged: "无法核实原工作区。请重新打开项目并核对执行范围。",
+  stepVerificationFailed: "写入后的内容与预期不符。请核对目标文件。",
+  stepPolicy: "无法确认执行者符合当前权限要求。",
+  stepInterrupted: "执行者已中断。",
+  stepStartFailed: "未能启动执行者。",
+  stepEmpty: "执行者未返回可用内容。",
+  stepExecutorFailed: "执行者报告此步骤失败。",
+  stepCodexLimit: "Codex 已达到用量上限。",
+  stepCodexAuth: "Codex 未获授权。请检查当前账户的登录状态和权限。",
+  stepCodexConnection: "Codex 无法连接到服务。",
+  stepCodexStreamOpen: "Codex 未能建立响应流。",
+  stepCodexStreamLost: "Codex 的响应流已断开，未收到完整结果。",
+  stepCodexOverloaded: "Codex 报告服务当前负载过高。",
+  stepCodexRequest: "Codex 报告执行请求无效。",
+  stepCodexInternal: "Codex 报告服务内部错误。",
+  stepTool: "执行者请求了此步骤不允许的工具操作。",
+  stepApproval: "无法确认原批准仍然有效。请重新审阅分工和执行范围。",
+  stepTimeout: "此步骤已超时。",
+};
+
+export const enAttempt: Record<keyof typeof zhAttempt, string> = {
+  planCreateBoundary:
+    "The executor supplies the contents. Once approved and started, Corax creates only the listed files and never overwrites existing files.",
+  flowFileReceipts: "File activity",
+  flowNoFileReceipts: "No file writes or checks were recorded for this run.",
+  flowCreatedByCorax: "Created by Corax",
+  flowChecksum: "SHA-256 verified",
+  flowContentProvider: "Content supplied by",
+  flowExpectedDigest: "Expected SHA-256",
+  assessmentMissing:
+    "No verified model assessment is on record yet. Review the run evidence.",
+  instanceToolReceipts: "Tool activity for this turn",
+  instanceToolScope:
+    "Only recorded commands and file operations are shown. Model receipt or retention of results is unconfirmed.",
+  stepQueued: "Awaiting dispatch",
+  stepAwaitingBinding: "Dispatched, awaiting binding",
+  stepNoDispatch: "No dispatch was recorded.",
+  inputNoDispatch: "No dispatch was recorded. File reads cannot be confirmed.",
+  inputNotListed: "This dispatch has no recorded list of input files.",
+  usageNotReported: "No usage was reported for this attempt.",
+  stepInputInvalid:
+    "Unable to verify the input files. Check their contents and the approved scope.",
+  stepInputLimit:
+    "The inputs were too large. Reduce their size before creating a new workflow.",
+  stepOutputInvalid: "The result did not meet this step’s output requirements.",
+  stepWorkspaceChanged:
+    "The original workspace could not be verified. Reopen the project and check the scope.",
+  stepVerificationFailed:
+    "The written contents did not match. Check the target file.",
+  stepPolicy: "The executor’s permissions could not be verified.",
+  stepInterrupted: "The executor was interrupted.",
+  stepStartFailed: "The executor could not start.",
+  stepEmpty: "The executor returned no usable content.",
+  stepExecutorFailed: "The executor reported a failure for this step.",
+  stepCodexLimit: "Codex reached its usage limit.",
+  stepCodexAuth:
+    "Codex was not authorized. Check your sign-in and account permissions.",
+  stepCodexConnection: "Codex could not connect to the service.",
+  stepCodexStreamOpen: "Codex could not open the response stream.",
+  stepCodexStreamLost:
+    "The Codex response stream disconnected before the result was complete.",
+  stepCodexOverloaded: "Codex reported that the service is overloaded.",
+  stepCodexRequest: "Codex reported an invalid execution request.",
+  stepCodexInternal: "Codex reported an internal service error.",
+  stepTool: "The executor requested a tool that this step does not allow.",
+  stepApproval:
+    "The original approval could not be verified. Review the assignments and scope again.",
+  stepTimeout: "This step timed out.",
+};

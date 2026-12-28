@@ -1,0 +1,28 @@
+2026-12-26 · 08-A～D · macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / a505f55 + 未冻结工作树，0.9.0 开发包
+
+范围与补验：0060 冷启动和同名选模、0061 相邻实现图、0062 定向干预，以及 0058 分页后的项目返回。npm run desktop:smoke -- --history 首次 exit 1，preferences 后 timeout_project_initial。保留 dev-window-probe-657731fa-7abb-4c51-8538-8777546936b8，gone/portsClosed/removed=true。项目夹具按 latest、older 返回同一时间的两条记录，与 SQLite 同时刻按 ID 倒序的合同相反，HistoryPages 在打开前拒绝该页。仅修正夹具时间使 latest 更新，复验同编号项目之间往返、草稿和打开次数。保留生产排序、同时间反例、原等待时间及全部断言。不使用原生外部历史作为普通续聊来源。
+
+复验 --history exit 0，经 monitor、first、second、restart、handoff、panels、sources、preferences 至 passed。保留 dev-window-probe-26eaee56-f1cd-4c11-a438-ae1caf7d6f32，gone/portsClosed/removed=true。此项为开发包构建后单独修正的测试数据，ESLint、Prettier、npm run typecheck:desktop-ui 通过。--local-history、--intervention 及 --diagram、--payment 的验证边界见 ../CP10-5/intervention-window.txt、../CP10-7/comparison-coverage.txt。
+
+独立 npm run typecheck:runner 首次在 intervention-history.ts 报 TS7022，给当前节点补明确类型。npm run quality:check 首次通过 1023/1023 后在 AgentMonitor.tsx 报 TS18048；在读取实例键和事实前显式排除空实例。完整复验 exit 0，1023 通过，零失败、跳过、取消、待定。ESLint、Prettier、cargo fmt、两端 TypeScript、Vite、敏感信息扫描 1175 文件、npm audit 零漏洞。主块 910.10 kB，gzip 296.77 kB，有大于 500 kB 提醒。npm run rust:check 离线通过。
+
+npm run codex:smoke -- --workspace . exit 0，真实 Codex 只读临时双轮、增量 6/6，正文校验通过，stderr empty。此项在桌面空实例保护前执行，独立于调试窗口和包内零轮启动。
+
+npm run tauri:build exit 0，129.97 MiB。对 src-tauri/target/release/bundle/macos/Corax.app 执行 codesign --verify --deep --strict --verbose=2、codesign -dv --verbose=4、du -sk，均通过；ai.corax.desktop、Signature=adhoc、TeamIdentifier=not set、133044 KiB。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime -- --lifecycle exit 0，launches=4、projects=2、policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。只测包内运行时生命周期。
+
+非发行证据：真实原生已有文件写入与审批、第二真实工具运行时、受审新建九格、最终前台计时、活动任务崩溃恢复、完整 F1/F2/F3、人工核图和辅助技术、Windows、正式签名公证及安装升级卸载回退仍未验齐。
+
+SHA-256：
+7cc344263c9caefa0f8480a317d97ebaadf04cab9dbaaf3d3a8ebf67a9827075  /tmp/corax-0067-types.log
+6560d884807797e8874aef957a1b526522741468a3970320779db57535f5c167  /tmp/corax-0067-quality.log
+c656274c806e863ac69e935c94744207000c9350049cda65753ba6cb2e7447ec  /tmp/corax-0067-quality-final.log
+193f156e5179579e7439a366dd8b2c7ee5c3b849e93d4588545f2f4f270dfa7a  /tmp/corax-0067-rust.log
+07dce499cac2fdfc7cead75a555a086e9189342639c843c83fcf1e2d86ddd0d2  /tmp/corax-0066-codex.log
+356f147a0213a7c611904dcf5428abafe46368b9a08fa1110716f39a505d73b2  /tmp/corax-0067-history.log
+a1394762ad597b92b4c3e8e1c314481b1c96b2c3fab4bb054a74309f853c14ba  /tmp/corax-0067-history-final.log
+f88e4ccaff991ce083c2099dcec258bdef53348aa9f48276ee6f4b4b40ccdcea  /tmp/corax-0067-tauri.log
+2aff366812de61f9789d8fad895d6e3a2c9642be477c302c204d59ed8d8f57c1  /tmp/corax-0067-lifecycle.log
+67c01dd74038924d81602ee63d8c762017ae824c6fc6229115fc89363a52c664  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+b939b0399169ee13e77509c750f22040f7f1624709e3be9b8645c95fd2b78019  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+49659f6f87618b7689a6406222977a85219f3d756cb1737d3a8feb0ae3508efc  apps/desktop-ui/dist/assets/index-C_tCPuql.js

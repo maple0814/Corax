@@ -1,0 +1,21 @@
+2026-12-26 · 0054 · 07-A/B/E · macOS arm64，Node 24.14.1，a505f55 + 0.9.0 工作树。
+node --import tsx --test apps/runner/test/{diagram-cleanup,diagram-async,implementation-diagram}.test.ts apps/desktop-ui/test/{diagram-versions,diagram-export-receipt}.test.ts 首轮 17/17，补上顶层空 try、等待已有 Promise、清理分支皆退出、块内函数与跨区 catch 反例后 18/18。随后增加跳过 catch、返回误指 catch 反例及独立落盘检查，见本次全仓记录。
+隔离目录第一文件 start，第二文件主调用与回退均提前返回，逐行校验 10 个节点位置；主调用失败去 catch，两个返回及回退失败同至清理，随后无到达不可达后文的边。SVG 实际端点与 Mermaid 逐边核对；清理前两个返回均为自身消息。覆盖清理覆盖原出口、正常分支、档案错号、缺项、同文件摘要和中英文脱敏文字、版本差异。不执行用户源码；跨层清理、相关 break/continue 不构造路径，标记 source_partial 并保留其他文件。已有报告按原结构读取，不回填旧边，重解析不一致拒绝定位。
+独立四份导出：固定 10 节点、6 泳道、11 条流程边。先将 npm registry 的 mermaid-11.12.2.tgz 读入内存、验证固定 SHA-512、大小 14387599，随后输入下列命令，未安装包。浏览器脚本 SHA-256 d0830a6c05546e9edb8fe20a8f545f3e0dc7c4c3134d584bad9c13a99d7a71e0。静态文件使用真实 writeReport，核验创建回执和内容摘要，在临时夹具内完成；仅固定样本交给禁外部请求的非持久 WebKit、xmllint --nonet 与 librsvg。
+CORAX_VERIFY_MERMAID=cleanup CORAX_VERIFY_SVG=1 node --import tsx --test --test-isolation=none apps/runner/test/diagram-cleanup-export.test.ts < mermaid-11.12.2.tgz
+首轮时序两份通过，流程 SVG 宽度 568 与旧夹具固定 555 不符，未进入流程 Mermaid。三条同时绕行的线占三列，新增样本单独预期 568，旧样本仍校验 555。复验 exit 0，SVG 时序 1190×732、流程 568×732；Mermaid 11.12.2 时序 1250×715、流程 431×1158。检查时序箭头和参与者、流程端点编号和标签，未出现主动资源。原六份 Mermaid 验证开关 1 与本次 cleanup 分开。本批不是独立人工核图或完整支付场景。
+SHA-256（本机临时日志与源码）
+deda84a19653d15b55188556f58e2e967dcc7fda8b96ff04357ba4a540482b22  /tmp/corax-0054-graph.log
+60c08f62cfe493cbcf746c30f2ffa1c2e3552037729cf75ee1b962ecbc5ec33f  /tmp/corax-0054-graph2.log
+9d55fa5a6b16ba282c353810b364d7aca640ee319c2bfd7529ea79aad9695a2a  /tmp/corax-0054-offline.log
+c0b20ad8301e8abc64aa22091aa478de8d3898fc6406c0774bbd5a878394621d  /tmp/corax-0054-offline2.log
+dfdfebaa7db5f9ee01f2d861b5f7c1f6e3148bcee930ff77a1e8b3e2449d20ed  apps/runner/src/orchestration/source-analysis.ts
+0eac9f8436b9801dc5a737d9c4b16045fd8aa2fa0064cf60e4224144696c5d7c  packages/protocol/src/implementation.ts
+416c48f9130531bea648989163565c3037ec8a5fe2632414e8ff2caa98b4962a  packages/protocol/src/diagram-layout.ts
+1313899107037a9042b3a39f71844382d0b526b5fd05527a526d96963b684b71  apps/desktop-ui/src/features/workbench/diagram-changes.ts
+6879086a43bfbc61266fabac3f30f6efb4ca3be393d9f295f4cd48836db98d1c  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+197b8789dac89ecde2799c30b77c3fc145a7c6238974265e4ec2b26d6c2e3e54  apps/desktop-ui/test/diagram-versions.test.ts
+0eb0ff20dfa4eac006e37f45354f145d8641393a03a110289a409929101d8f4e  apps/runner/test/diagram-cleanup.test.ts
+2e4edf897d406adc42a29540eaa60507fc44d2ddf6d26c23a84e303a4525927f  apps/runner/test/diagram-cleanup-export.test.ts
+dd4dcdf9da644ee0f6490ced832d94dc55a90c03b7a0fcbb139be5250c37f04c  apps/runner/test/fixtures/diagram-reopen.ts
+f193c78636317fc6e3d0277f945210c1d575d21ab20c471738bd9757c2b84f63  apps/runner/test/fixtures/mermaid-reopen.ts

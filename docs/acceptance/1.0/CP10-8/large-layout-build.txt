@@ -1,0 +1,25 @@
+2026-12-24 · 08-B、08-A/C/D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+npm run desktop:smoke -- --continuity  macOS 调试窗口、内存偏好、模拟原生端。三轮后在原组保留 40 行草稿；通过设置控件切换浅色中文、深色英文，界面和输入字号均 20px。各组依次调整到逻辑宽度 320、768、1440，高度请求 760。校验实际宽度、根滚动宽度、控件边界、中心点命中与左上 88 × 32 窗控保留区。DOM 检查不代表系统实际点击、物理键盘、读屏或前台时延。
+首轮 320 超时 timeout_layout_panel_back；按抽屉实际宽度给标题留出窗控位置后，第二轮 timeout_layout_search。展开的窄屏搜索避开窗控，取消时焦点返回入口。第三轮 timeout_layout_nav_return，拆开隐藏、焦点与输入框命中检查后第四轮 timeout_layout_nav_focus。四次均外层退出 1，窗口退出 0，gone/portsClosed/removed 均为 true。
+导航关闭后的焦点恢复改在布局提交时执行。第五轮退出 0，ready、first、second、restart 及两组 width320/width768/width1440 全部通过，passed，三项清理通过。逐档检查输入框、模型、发送、权限、原生 Plan、编排、运行面板返回和关闭、设置及草稿；窄屏导航 Esc 和 320 搜索的 Esc、关闭按钮均能返回。走查期间零额外业务命令，仍为一组、三条用户消息、三次启动。长草稿未发送，不代表长对话。
+npm run quality:check  退出 0，450/450，失败、跳过、取消均 0。两组各 32 个运行，尝试 256、194，峰值 3/2/1，归零并复用，33 组恢复两次。lint、格式、双端类型及构建通过，新增窗口模块另由调试窗口加载，不计入 450。140 模块，主脚本 508.25 kB，gzip 159.19 kB，有拆分提示。敏感扫描 529 文件，依赖审计 0 漏洞。npm run rust:check 与 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过。
+npm run codex:smoke -- --workspace .  退出 0，真实临时线程两轮，各 6 段，流式通过，stderr 空。未测持久化和原生审批。
+npm run tauri:build  退出 0，macOS arm64 129.66 MiB，codesign --verify --deep --strict 通过。codesign -dv 为 adhoc，无团队标识。逐一检查 12 个常规文件，无读取错误、未发现 60 个调试标记：沿用 keyboard-build.txt 的 50 项，另加 /test/large-layout-window.ts、verifyLargeLayout、layout_extra_command、layout_draft_or_width、layout_panel_closed、layout_search_return、layout_nav_hidden、layout_nav_focus、layout_nav_composer、layout_scope。
+npm run desktop:runtime -- --lifecycle  退出 0，2 个项目 4 次启动，策略恢复、受管崩溃回收、两次保留未知项和退出均通过，零对话。未重测包内五轮。
+非冻结候选。缺专用原生账户与冷恢复、官方客户端观察、原生写入与权限、第二工具运行时、真实工具委派与嵌套计时、完整 F2 和独立复核、Windows、双端安装升级回退卸载和 S0–S4，不能作为正式发行结论。
+SHA-256：
+67fa6218d08d61c546025c1db8262c9b1acf02b83851dd262c2c3769dd6a4c1f  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+280590ed3992818cec87e87027ed94af0332ac7572ba42224ec895c715d1cd4e  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+f729265789bc576a058be4303c0197025fd1ae0a5b80b0635f0c13dec5831f45  apps/desktop-ui/src/app/App.tsx
+4db6f9705561cd948712e05f123bdf32e9c6d182658313de72f45b23cc492209  apps/desktop-ui/src/app/use-sidebar-navigation.ts
+133e3d46c91546da4fa6dab61ddb0c7bcd050e043dd4f0c9c1c9f33ae76d76b9  apps/desktop-ui/src/components/SettingsNavigation.tsx
+1bbfdfb59348bc4bcc09928ec04624fa6610605d9910ffdac29af1622a9b1ef2  apps/desktop-ui/src/styles/activity.css
+e4b24f7ca7ff1c89cf1d19eaceaafaef5c2475085251bc6bd51f202197cc7ad2  apps/desktop-ui/src/styles/settings.css
+d8232a9af40bf9d3eead6e8bd406f663dc5c1a35f37831a16f22aef338e66542  apps/desktop-ui/src/features/preferences/storage.ts
+734947f73288fd053a2f5736dfd1c77342be842eab9cff1c9ed595793cb24ba1  apps/desktop-ui/test/large-layout-window.ts
+2d46f79f7b092627893e05cec8306cdf14c61f80bd728991f855d197b08ad509  scripts/continuity-window.js
+ffea9ebb9ac891ed3433ddbca8b248498cd19d44af2d8f0d5cd66177d7244c7d  scripts/desktop-smoke.ts
+a0d871497c3521363d2975b5958661acb0445020ac3b4bb22ca013df8c6b1d75  src-tauri/src/desktop_smoke.rs
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+0a3d256e654f4a8dfcf342138455d3a1df39269a288dde92c7fe7d9369159d89  scripts/codex-smoke.ts

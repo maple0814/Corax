@@ -1,0 +1,42 @@
+# CP10-6 同场多修订恢复回归
+
+日期 2026-12-27
+
+## 目的
+
+这个分项把多个 Plan Revision、步骤依赖、失败、跳过、`workflow.unavailable`、Runner 重开、桌面投影和备份还原放进同一个受控场景。它用于补强 CP10-6 的本机恢复合同，不能替代真实 F2 走查或人工核图。
+
+## 执行
+
+```text
+node --import tsx --test apps/desktop-ui/test/workflow-projection-recovery.test.ts
+node --import tsx --test apps/runner/test/workflow-overlap.test.ts apps/runner/test/workflow-context-integrity.test.ts
+npm run quality:check
+npm run rust:check
+```
+
+结果如下。
+
+- Desktop workflow recovery 定向测试通过 4/4。
+- Runner overlap 与 context integrity 定向测试通过 5/5。
+- `npm run quality:check` 通过 1,257/1,257，失败、取消、跳过和 todo 均为 0。
+- ESLint、Prettier、Runner 和 Desktop UI TypeScript、Vite 构建通过。
+- Vite 主 chunk 为 958.43 kB，保留既有的大 chunk 提醒。
+- 敏感扫描检查 1,550 个版本控制或非忽略文件，无发现。
+- `npm audit` 报告 0 vulnerabilities。
+- `npm run rust:check` 通过。
+
+## 核对内容
+
+- 同一 Corax 对话内的 revision A、B、C 保持独立的 revision、run 和 fact 作用域。
+- revision A 保留成功节点和失败依赖节点。
+- revision B 保留依赖变化、失败节点和由失败依赖产生的 skipped 节点。
+- revision C 的错误事实只能产生 `workflow.unavailable`，不能生成可核验的终图。
+- Desktop reducer、`revisionEvidence`、`projectFlow` 和工作流 HTML 投影保持同一状态。
+- Runner 重开后，事件序列和 `WorkflowGraph` 与重开前一致。
+- 同一备份恢复两次不会重复生成节点、边或 unavailable 事件。
+- 旧 revision 的事实不会污染新 revision 的工作流投影。
+
+## 边界
+
+本分项使用隔离 SQLite、固定事件和本地测试适配器，没有读取 Provider `.env`，没有调用 `api1`、`gpt-6.3-astra`、`model1` 或 `model2`，也没有运行真实 F2 窗口。它证明本机持久化和投影合同，不能证明真实原生 Agent、真实第二运行时、Windows、人工核图、双端离线导出或 CP10-6 整阶段通过。工作树仍未冻结，CP10-0 至 CP10-8 完整验收仍为 0/9，Corax 1.0 尚未正式发行。

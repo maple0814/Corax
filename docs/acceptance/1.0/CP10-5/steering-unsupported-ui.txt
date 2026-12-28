@@ -1,0 +1,39 @@
+# CP10-5 · 不支持追加指令的界面回归
+
+2026-12-25 · 开发验证；窗口项未取得有效运行结果。
+
+CP10-5 允许适配器按能力明确拒绝追加指令。当前执行适配器没有 steer 能力：双语详情应说明原因，活动尝试仍只显示已支持的停止和重试入口。该提示不表示原生 Agent 已收到追加内容。
+
+`apps/desktop-ui/test/monitor-window.ts` 的 `verifyInterventions` 现在先分别以 `zh-CN` 和 `en-US` 检查运行实例：停止与重试是仅有的两个操作按钮，实例详情包含对应语言的 `instanceLimits` 文案。既有 Runner 回归 `apps/runner/test/session-continuity.test.ts` 保持断言：运行中及停止等待期的后续发送返回 `turn_active`，不入队、不写入 `message.created`，终态后显式发送才开始下一轮。
+
+验证结果：
+
+- `npm run typecheck:desktop-ui`：通过。
+- `node --import tsx --test apps/runner/test/session-continuity.test.ts apps/desktop-ui/test/agent-monitor.test.ts`：11/11 通过，包含上述 Runner 拒绝路径。该命令不执行 DOM 窗口 helper。
+- `npm run quality:check`：959/959；lint、格式、两端类型检查、构建、敏感信息扫描（1072 文件）和依赖审计均通过，0 vulnerabilities。窗口 helper 仍未被该命令直接执行。
+- `npm run desktop:smoke -- --history`：未通过，窗口阶段 `profile_history` 超时，尚未运行 `verifyInterventions`。
+- 两次 `npm run desktop:smoke -- --observation`：均未通过，前台前置条件超时，诊断为窗口隐藏、`focus=0`、`input=1`；没有有效计时样本，且未到达 `verifyInterventions`。Runner 退出、端口关闭、受管 instance directory 移除均成功；测试工作区历史由 smoke harness 按既有规则保留。
+
+因此双语 UI 断言已写入窗口测试并通过类型检查，但本轮没有实测该断言。CP10-5 05-B 的真实多实例干预仍为 `not_run`，本记录不提升验收状态。
+
+## 2026-12-25 · 第二次窗口尝试
+
+`npm run desktop:smoke -- --history` 再次输出 `history ready`，随后在 `timeout_held` 失败，且仍未到达原 `verifyInterventions` 调用点。窗口在探针结束前已关闭，无法在 CUA 中聚焦；Runner 退出、端口关闭和受管 instance directory 清理均通过。这次复现确认需要把纯合成 UI 断言安排在耗时历史交互之前，不能据此认定 UI 断言失败或通过。
+
+本次调整范围限定在 debug smoke 阶段顺序：`ready` 后先运行 `verifyInterventions` 中只检查双语不支持提示的部分并报告独立 `monitor` 阶段，然后才进入历史场景。全量实例干预 helper 仍留在原先的历史窗口位置。通过条件是两种语言都确实检查到停止/重试为仅有操作、详情说明限制，且 Runner 命令数不变。该窗口仍是合成 fixture，不覆盖真实多实例干预；后续历史阶段若失败也单独记录，不影响已完成的 monitor 子项。
+
+第一次将整个 `verifyInterventions` 提前后，在 `monitor_interventions` 25 秒界限超时，没有报告双语检查结果。为避免把容量和实例详情等完整矩阵混入此子项，再把前置阶段缩窄到双语提示断言；完整 helper 继续保留原位置。此超时不等于双语断言本身失败。
+
+缩窄后的复验：`npm run desktop:smoke -- --history` 输出 `history ready`、`history monitor`，随后在后续历史轮次 `timeout_held` 退出 1。双语“不支持追加指令”提示子项通过。当时记录请求的钩子装在 `monitor` 后，计数比较无效，不能作为零派发证据。完整历史 smoke 和原位置的全量 helper 未到达，真实多实例干预仍为 `not_run`。本次 Runner 正常退出，端口关闭，受管 instance directory 移除。
+
+## 历史弹窗与观测起点复验
+
+范围：仅修正调试窗口对 Portal 弹窗的定位和命令观测起点，不改产品、权限、超时、历史接口或断言。验收：在载入监控夹具前开始观测，验证零额外命令；随后同一观测器必须记录首次 history.native 请求，暂扣匹配回执，验证加载、关闭、刷新、迟到结果隔离。此处为显式外部历史导入，普通 Corax 本地续聊另验。
+
+复验：`npm run desktop:smoke -- --history` 依次输出 `history ready`、`history monitor`、`history first`、`history reason import_storage`，退出 1。命令观测已前移，双语限制提示、零新增命令及首次主动预览、扫描上限、关闭与迟到隔离通过；后续旧断言仍要求 Codex 持久线程，与 0027 冲突。Runner 已退出、端口关闭、受管实例目录移除，测试工作区历史保留。完整实例和历史矩阵未通过。
+
+后续复验：见 ../CP10-1/local-import-window.txt。--history 通过 monitor 和后段完整 verifyInterventions、sources、preferences 至 passed；双语提示与全量合成实例操作均核对额外 Runner 命令为零。实机多实例及前台计时独立验收。
+
+## 2026-12-25 · 当前工作树直接复验
+
+`npm run desktop:smoke -- --history` → exit 0：`history ready`、`history monitor`、`history first`、`history second`、`history restart`、`history handoff`、`history panels`、`history sources`、`history preferences`、`history passed`。Runner 退出、端口关闭和受管 instance directory 清理均通过。该次仍是 debug WebView 的合成实例；它确认不支持追加指令的双语提示、停止/重试操作和零额外命令，不提升真实多实例干预、原生 Agent 追加能力或正式发行状态。

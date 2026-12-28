@@ -1,0 +1,14 @@
+2026-12-24 · 01-A、02-C、03-B/C、06-C、08-A～D · macOS 27.0.1 arm64，Node 24.14.1，Codex 0.177.4，0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+草稿保护与临时工具追问专项之后、历史窗口追加追问夹具之前的开发快照。归档前已跟踪 101 文件、8608 增、4158 删，另有 401 个未跟踪文件。没有冻结或更改版本。
+npm run quality:check 退出 0，541/541，失败、取消、跳过均 0。两组各 32 个运行、尝试 256/194、峰值 3/2/1、剩余 0、复用 1、两次恢复 33。lint、格式、双端类型、Vite 构建通过，扫描 634 文件无发现，依赖审计 0 漏洞。Vite 157 模块，主脚本 535.95 kB，gzip 168.13 kB；仍有超过 500 kB 的拆分提示。
+npm run rust:check、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过。npm run codex:smoke -- --workspace . 普通真实临时 Codex 两轮，各 6 段，stderr 空。隔离工具三轮专项未通过，见 CP10-3/analysis-followup.txt。
+npm run tauri:build 退出 0，macOS arm64 129.70 MiB。codesign -dv --verbose=4 为 adhoc，TeamIdentifier 未设置；codesign --verify --deep --strict --verbose=2 为 valid on disk、satisfies its Designated Requirement。包内 12 个常规文件逐一检查原始字节，未命中 127 个标记（analysis-tool-build.txt 及前序 111 项，另加 16 项，含后续窗口夹具）：
+draft_sent_old;quick_prompt_occupied;filter_snapshot;followup receipt failed:;workflow-followup-probe.ts;analysis-followup.ts;followup_wrong_send;followup_wrong_facts;followup_messages;CORAX_FOLLOWUP;PRIVATE_EXECUTION_SAMPLE;native-history-followup.mjs;followup_first_note;record-answer;followup_wrong_review;followup_early_send
+npm run desktop:runtime -- --lifecycle 退出 0，包内双项目四次启动，策略恢复、崩溃回收、未知项保留 2、关停通过。零业务轮次。Runner 指纹与前包相同，桌面可执行文件已变化；前包真实五轮不能算作本包结果。尚缺原生账户互通、真实工具与写入、前台时延、完整 F2 及人工核图、第三方渲染、系统辅助技术、Windows 与双平台签名安装升级回退卸载。不能据此宣布正式发行。
+SHA-256：
+69dbe2e9a84732abed6fc2df1128ddbc07b156489933f5260a0caeefb8c47320  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+1c563093b78f4e2ec782d89de2ffba857b1c9e6711476f5e04e6a839d8a861bb  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+88a66faab3e4c4ceeb7aa4ec9e7ab3f24895c594ae9e028914d4c623d96037ab  docs/acceptance/1.0/CP10-2/draft-guard.txt
+383b4d6211d8b3f7c833e98bd01de1782324ecf5e01cb694ece93813101302a9  docs/acceptance/1.0/CP10-3/analysis-followup.txt
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts

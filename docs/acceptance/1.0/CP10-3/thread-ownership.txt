@@ -1,0 +1,43 @@
+2026-12-23 · 03-A/B/C, 04-A, 05-A, 06-B/C, 08-A/B — development subsets only
+macOS 27.0.1 (26A434), arm64, Node 24.14.1, CLI 0.177.4, protocol v1, SQLite schema v3, 0.9.0 development.
+HEAD a505f55b9eb64ecc4c50b447eab878bd9af22c4d plus existing changes. Pre-archive snapshot: 79 tracked changes / 183 untracked files (git status --short -uall); hashes below identify selected final inputs, not a frozen candidate.
+
+1. node --import tsx --test apps/runner/test/{thread-ownership,app-server,candidate-isolation,native-history,executor-identity,executor-choice}.test.ts
+pass: 55/55 initial, then 59/59, skipped 0. Controlled stdio child and in-process simulations. Reject wrong cwd/ephemeral state, prior turns, parent, policy, model, duplicate thread, retired or unknown thread, reused native turn, conflicting identities and terminal-only tools. No duplicate detach, stale binding or accepted tool output. Restored historical IDs remain reserved per thread. Sets overlap with full suite.
+2. npm run codex:smoke -- --workspace .
+pass before last four regressions: two ephemeral real turns with six deltas each, stderr empty. Ordinary smoke alone does not prove delegation or durable resume.
+3. node --import tsx scripts/codex-delegation-smoke.ts
+pass after turn checks. Real local Runner, ephemeral Codex 0.177.4 in one managed process, same model on both profiles, WebSocket + SQLite. No persistent native history, no extra service. manual / adaptive / parallel 2 / manual report. Exact fixed proposal before review; no files, retries, dependencies or early dispatch. Both dispatch records have empty input receipts. Revision + hash bound at review and start. Distinct fixed answers matched their respective steps. Observed run states:
+started dispatch dispatch bound bound succeeded succeeded completed
+Planner used original thread; main reused it for a new turn; worker used a distinct ephemeral thread. One usage event each for planner, main, worker. Both step observations match run, step, attempt, thread and turn. No candidate delta in chat; no approval request or observed non-text tool; two nodes, no artifacts. One group, two threads, three turns, 44 committed events, full replay equals live events. Workspace empty, socket, process and temporary instance cleanup verified. Corax local history retained under its own data manifest. Development result, not proof of a dedicated-account test or tool-enabled native delegation.
+4. npm run desktop:smoke -- --continuity | --history | --observation (separate sequential invocations)
+macOS debug window + synthetic adapters. Continuity passed. First history run failed at window_history after restart stage, cause not isolated. Added readiness checks for editable controls and submit, verified handoff controls and retained stage diagnostics; two consecutive repeats passed. All exit, process, port and directory checks passed, including failed scenario. Observation passed 400/400. Milliseconds from Runner to foreground (100 samples each, p50 / p95 / max):
+main 35.741792 / 42.098875 / 46.491875
+alpha 34.408709 / 42.549750 / 47.860250
+beta 36.051916 / 42.255166 / 44.551458
+status 34.742209 / 41.607542 / 43.701041
+These latencies are synthetic, not timings for the real model in (3).
+5. npm run quality:check, npm run rust:check, git diff --check
+pass: lint, format, 333/333 tests, skipped 0, Runner/UI types, Vite 115 modules, 416 files scanned, 0 audit vulnerabilities, offline cargo check. A prior targeted lint caught no-unsafe-finally in the test harness; fixed before full suite. The later packaged-test-only guard in (7) was additionally checked with ESLint and Runner tsc. No runtime source changed after build.
+6. npm run tauri:build; codesign --verify --deep --strict on Corax.app
+pass: macOS arm64 129.61 MiB, ad hoc only. All 12 regular files checked against 11 embedded smoke markers; no hits. Markers: CORAX_RECOVER_F1 CORAX_STOP_F1 CORAX_HISTORY_F1 CORAX_RETURN_F1 CORAX_TRANSFER_F1 CORAX_SUGGEST CORAX_OBSERVE_F3 window_history_ synthetic-history Two-independent-read-only-markers(spaces) dev-delegation-runner-
+7. npm run desktop:runtime
+First invocation interrupted by external 55s command timeout: started, dispatch, bound, cancelled, interrupted. Empty A/B, no listener on 4310 or active test runner observed afterward. The interrupted invocation left a temporary runtime copy and isolated local test data; no recursive removal of unverified data. Not a clean S0-S4 finding.
+Retest: same app, no outer deadline; tightened the probe to require exactly one codex creation in A and a dependent local checksum of greeting.txt, checked selected model/version, scopes and zero retries before approving. Passed: five turns, sunhub/gpt-6.3-astra planner and executor, local sha256, extensions, memory reuse, review, execution, checksum, report, backup and isolated restore, replay matches graph and assessment, project isolation, crash recovery, unknown retained, shutdown. One Codex runtime; this does not prove cross-runtime behavior, independent Reporter or native write approvals.
+
+Still required: dedicated isolated account and persistent history, CLI/official client interoperability observation, native writes, tool delegation, cross-runtime and real foreground F3, complete F2 single window, Windows, signed install/upgrade/rollback/uninstall S0–S4 on both platforms. No release verdict.
+SHA-256 (selected files, including harness and built runtime):
+0a737f743d9c39efab07845373ed4debb6d9d80248ddd56320e7cf37c15512b1  apps/runner/src/codex/app-server.ts
+883e1ffc50835b256ab7fe82e2cfa515336b69de341b71e1b9677b385f5e1ebc  apps/runner/src/codex/thread-ownership.ts
+224710b82d9f1ffb952af3a02f0e118e7aea7e58cf788a0ee0fb58c4352b675b  apps/runner/src/codex/native-history.ts
+0c3986bc574cc3b2e34c8249f3da3f2121a646c9f5818d5bec07ee7e9a308c53  apps/runner/src/codex/candidate.ts
+d367f2daa36100bb3bc919d3064149a19aa0c03ef2c271e4642642ef76bdf3b6  apps/runner/test/thread-ownership.test.ts
+c848cf36e06e5d3059094f889ed440aa097c1115c186ce819171a61a991eeae5  apps/runner/test/fixtures/codex-stdio.mjs
+915638de4fe52610b51bb422f10015a86c54ec10f5745075110e346bcbc41650  scripts/fixtures/observation-adapter.mjs
+081dd616018b967c6e21101471e9dd8ac010972a939055fad524635a4e4029a2  scripts/fixtures/delegation-runner.ts
+7c73626821262ace85148b9be7e404c03f2422853f26d105462a0f4f425b0ede  scripts/codex-delegation-smoke.ts
+0fe1953fd79bd5d3da7f0beaa91eb134c620bab4e1e46ca5e52a8d8da2f02a5f  scripts/native-history-window.js
+56161fb75369ede5645c66c54b297c30db48cb9a01494aef0016950b11389a4e  scripts/desktop-runtime.ts
+a6d634dcb5524750eccbf03da16082ee1f695a8afcf9e46bbfe345b47eb2707e  docs/decisions/0025-workbench-boundaries.md
+60b77ff97fd62f605b2e939edffc3fb5fcd399ebf05e3c56234cb4eff1bdd702  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+b7f9d264ec06f0edd19dc2e14498a2c877dc90fe59687917e5264ee46e02d190  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

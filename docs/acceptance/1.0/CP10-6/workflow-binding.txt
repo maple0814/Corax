@@ -1,0 +1,10 @@
+2026-12-26 · 0059 / 06-C、07-B · macOS 27.0.1 arm64 / Node 24.14.1 / 0.9.0 / a505f55 + 工作树
+
+node --import tsx --test apps/runner/test/workflow-binding.test.ts：修前 3/5、exit 1。已批准的单步只读运行，第一次绑定后重试，第二次绑定后成功。相同 API callId 及相同 Codex 线程、轮次两项均在恢复时错误产生 workflow.graph。不同调用、同线程新轮次、不同线程相同轮号三项正常。
+
+将绑定唯一性从桌面独有的判断移入共享 consistentAttempts。node --import tsx --test --test-isolation=none apps/runner/test/{workflow-binding,workflow-history,workflow-overlap,workflow-context-integrity,report-recovery}.test.ts apps/desktop-ui/test/workflow-retry.test.ts：40/40，exit 0。两次实际关库、重开和恢复，旧事实不变，仅一个恢复结果。重复项为 workflow.unavailable / graph_inconsistent，直接投影 graph_receipt，导出 invalid_report；合法项保留重试证据 4。兄弟步骤和重试在直播前缀与终态均拒绝复用原生身份，隐藏错误终图与定位入口。含并行重试、独立备份、同组公开上下文完整性与旧日志兼容回归。
+
+在隔离 SQLite 写入受控的只读任务日志并恢复，事件及运行端为夹具；不是实机调用、完整 F2 或人工图核验。
+SHA-256：
+25a1dd8dd0b000a8b337d50f7c33e77440fa5da28e7d5519d355a4568ed3a972  /tmp/corax-0062-binding-before.log
+1c30bf71769518cde2037685713b95c21d03158f0a7f50eb03fdb572a38256d2  /tmp/corax-0062-binding.log

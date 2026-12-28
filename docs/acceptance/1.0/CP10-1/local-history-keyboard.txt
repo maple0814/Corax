@@ -1,0 +1,16 @@
+2026-12-26 · 0101 · 01-F、01-C、02-C、08-B 子项 / macOS arm64 / Node v24.14.1 / a505f55 + 未冻结工作树 / 0.9.0 / v1 / SQLite v3
+
+见 [0101](../../../decisions/0101-local-history-keyboard.md)。显示编号由当前窗口分配，筛选不作为身份。普通文本只比较已加载的本地可见元数据，不检索聊天正文或原生历史。
+
+npm run desktop:smoke -- --local-history，受控会话客户端，调试窗口合成键盘及点击。修前 dev-window-probe-005dbf9b-6776-41e0-805a-d1f31227f224 在 320 宽度 history_empty_to_more 失败：无结果时不能从输入框按 ↓ 到达展开更多。初改 dev-window-probe-4465c732-f16b-4024-a05e-35716e6dfd47 在 history_oldest_focus 失败：上一组用例已选中同一 local-000，旧断言点击禁用行后仍可能读到之前的选中状态。清除测试选中状态、核对新的本地打开命令后 dev-window-probe-84db7e9b-e662-4411-820d-406d8c62b37f 通过。最终改为直接打开筛选命中行，再清空并验证在原顺序中的位置。
+
+最终 dev-window-probe-d85d6f8e-2c59-4ba2-9d91-bce1de107490，桌面 32428，exit 0。中英文各 320 / 768 / 1440。0、5、6、145 条，同时间稳定排序。第六条不在首屏，不自动加载，方向键进入展开按钮再返回；筛选状态手动翻页后定位第六条，输入法组合和 Shift 不接管。预组合及分解形式的 Café 双向匹配，#6、＃６ 不误选标题内带 #6 的另一行。展开、收起、刷新补空档与分页在途，失败后停在重试入口，成功后焦点落到第 26 条。查 #145 加载中改搜 #7，迟到结果不抢焦点；继续按页加载到末页直接打开唯一结果，新增且仅新增一次 session.open(local-000, historySource=corax)。清空后 145 条无重复，仍选中最末行；跨工作区迟到和页外组返回通过。
+
+npm run desktop:smoke -- --projects，真实 macOS 调试窗口 31952、三代 Runner 31979 → 32003 → 32022、两个隔离 SQLite 库，原生服务为固定替身。A 的首次对话及五个旁组由发送创建。A → B → A，首页五条，退出当前选择不发送，展开补入最早一条；按本地显示编号找回第六条，按 ↓ 锁定唯一结果，打开后清除筛选并收起，保留原组、回放和草稿。发送旁选择 fixture-next、原组追问，离开后返回并继续。业务 RPC 15/2/4，创建、打开和发送均核对 historySource=corax；A 6 组 10 轮、8 个临时载体、75 事件，B 1 组 1 轮、1 个载体、7 事件。exit 0，两个工作区及库保留：dev-window-probe-74c30167-3c95-4ca8-8f40-7e7ce34f8f4c、dev-window-probe-8b5d8411-d756-4781-9e80-3e2807e85949。
+
+上述窗口均 gone、portsClosed、removed 为 true。非真实模型、真实系统输入法和读屏器、Windows 或发行验证。$TMPDIR/corax-0101-OMMSVf/ 当次日志 SHA-256（stdout 后接 stderr）：
+746a7c8a9f1eae1311d625b1e52dc50f9c95f7b442180051b3a4695c42ee8629  before.log
+b9fa2c49ec174a7dbd866f5bc7248062ee6596e60ad1c2f283d7ef29d4d3cf4c  after.log
+e2b512f0a91e2e1671a8c4e28e36f96c3cccd27b6d9d5a2d9389bcd3c7eadb8b  fresh.log
+1ef49a21cae41fa54fa5fbb9b31348175a63963cac66b3b27201af5dad0aaaa8  local.log
+32621638fccc053a81fd790fe35a4da3ebc4809947ce650390e7d5ac55141744  project.log

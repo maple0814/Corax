@@ -1,0 +1,19 @@
+2026-12-26 · CP10-3 / 0044 与 03-A · macOS 27.0.1 arm64 · Node v24.14.1 · Codex 0.177.4 · Corax 0.9.0
+
+两次真实路径尝试独立记录。本文件不与受审新建九格合并，也不把失败格补算为通过。
+
+单格受控文件尝试调用 `runMatrix(true)`，只选择 `manual/coordinate`。Harness 使用其固定 `task.txt` 标记计划，项目根位于 `.corax/dev-delegation-1957ac38-8242-441f-a7ba-56d2a5d75beb-project`。载体原生轮次以 `httpConnectionFailed` 失败：发送 1、启动 1、完成 0、文本增量 0、计划修订 0、审阅 0、运行事实 0。没有执行者派发或文件创建。Runner 已关闭并通过 shutdown 检查；按资产清单保留隔离项目。`task.txt` 与项目回执均不存在，项目只有 Corax 数据目录。manifest 中结果资产仍为 `planned`，没有推断为成功或已创建。
+
+独立只读真实 Codex 委派 smoke `node --import tsx scripts/codex-delegation-smoke.ts` 在 `create` 阶段失败，输出为 `probe stopped: unclassified` 和 `delegation probe failed: create`。脚本未进入普通消息或提案发送。临时实例目录按 smoke 失败处理保留在 `.corax/dev/dev-delegation-715eca0d-a161-4836-8264-d225d1fe36c0`，manifest 将 client 记为 removed，workspace 保留以供核查。退出后没有检测到该 Runner 进程或其监听端口。
+
+这两次都没有产生产物或可用于 0044 的真实执行结果。`httpConnectionFailed` 与 `unclassified` 的成因尚未证实，未重发同一工作流或拼接其他批次。0044 真实派发及文件结果门禁仍未通过，03-A/03-B 也不因本记录提升状态。
+
+2026-12-26 · 当前工作树本地边界复验：
+`node --import tsx --test apps/runner/test/matrix-diagnostics.test.ts apps/runner/test/matrix-project.test.ts apps/runner/test/executor-identity.test.ts apps/runner/test/local-planner-model.test.ts`
+退出 0，28/28 通过。该命令只验证安全失败分类、失败项目留存、委派模型身份边界及不重试行为；没有发起真实模型轮次，不改变前述连接失败或 0044 状态。
+
+2026-12-26 · 基础原生连接对照：`npm run codex:smoke -- --workspace .` 退出 0。受管临时 app-server 线程完成两轮精确只读请求，两轮均收到 6 条文本增量，关闭与资产清理成功。此对照不选择 `sunhub/gpt-6.2-sol`，不产生文件，也不确定 `httpConnectionFailed` 的成因，不计作 03-A 或 0044 文件结果。
+
+2026-12-26 · 目标模型只读隔离探针：在新的临时 Codex 线程上显式选择 `sunhub/gpt-6.2-sol` / `low`，只发送固定短文本并要求精确回文。模型轮次以 `turn_failed:httpConnectionFailed` 结束，无文本结果、无文件变化；临时线程、Runner 与登记资产正常关闭。默认模型两轮 smoke 已通过而此选择失败，但成因仍未证实，不能推断为认证、网络或服务问题。此独立只读失败不重试、不并入矩阵，也不计文件结果。
+
+2026-12-26 · 失败项目现场只读复核：保留 workspace 的设备号与 inode 和 manifest 记录一致；`task.txt` 与项目回执均不存在。workspace SQLite 共有 31 条事件，其中原生 `error` 通知的 payload 只保存 `{"method":"error"}`，没有错误码、`codexErrorInfo` 或 HTTP 诊断字段。现场确认了零产物和失败载荷缺少诊断细节，未找到可证实连接失败根因的新证据。没有启动 Runner、读取凭据、重发轮次或改动保留资产。

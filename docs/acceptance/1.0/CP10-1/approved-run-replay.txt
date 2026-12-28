@@ -1,0 +1,17 @@
+# CP10-1 已批准 Runner 写入请求重放
+
+## 范围
+
+本机合同检查使用真实 Runner、WebSocket 请求账本、SQLite 存储、审批路径和隔离的临时工作区。固定 Codex adapter 提供计划与实现输出。测试批准精确持久化的计划修订，并通过正常的 `plan.review` 和 `run.start` 命令启动运行。
+
+## 结果
+
+2026-12-27，执行 `node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/execution.test.ts`，**9/9** 项通过。
+
+成功场景使用相同 request ID 两次提交同一 `run.start` 命令，两次回执一致。运行结束时只有一条 `created` 事实和一张持久化工作流图，`greeting.txt` 内容符合预期。请求处理和执行期间都保留批准计划、工作区范围、输入检查与文件代理约束。
+
+实现候选配置了一次重试，因此夹具观察到两次候选生成。断言针对请求重放与 Runner 管理的文件创建，两者仍只启动一个运行并创建一个产物。
+
+## 边界
+
+本证据验证已批准文件创建的受控 Runner 与 SQLite 合同。Codex adapter 和候选输出均为固定替身。它没有验证真实原生 Agent 或外部工具运行时不会重复操作系统副作用，也没有关闭 CP10-1 01-B、完整 F1 走查、Windows 行为或发行门禁。本批没有调用 Provider 或模型。

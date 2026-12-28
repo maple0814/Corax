@@ -1,0 +1,41 @@
+# CP10-7 diagram export receipt status
+
+2026-12-26 · local and macOS desktop regression · Corax 0.9.0 development worktree
+
+## Contract
+
+The desktop keeps three distinct export outcomes:
+
+- `saved`: Runner returned a matching report filename for the selected format;
+- `failed`: the same session and report returned the stable `report_failed`
+  error, so the redacted text fallback is available;
+- `unknown`: the reply was lost, malformed, or scoped to another session/report.
+
+An unknown result is rendered with a status announcement and never as a failed
+alert. It does not claim whether a file reached disk. Only the verified
+`report_failed` result uses the failure alert and the redacted text fallback.
+
+## Verification
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test \
+  apps/desktop-ui/test/diagram-export-receipt.test.ts
+2/2 passed, 0 failed
+
+npm run typecheck:desktop-ui
+exit 0
+
+npm run desktop:smoke -- --diagram
+exit 0
+diagram passed; desktop/Runner/Codex processes gone; ports closed; \
+manifest-owned instance removed; workspace history retained.
+```
+
+The desktop window regression exercises a `report_failed` export, a successful
+retry, and a separate lost-reply export. It checks that the lost reply is
+`role="status"` with the localized unknown message and that no `role="alert"`
+or failure message is shown for that receipt.
+
+This is a local and macOS development-package contract. It does not prove
+Windows, formal signing/notarization, an installer lifecycle, or the complete
+CP10-7 human diagram review gate. Formal release remains **0/9**.

@@ -1,0 +1,23 @@
+2026-12-25 · CP10-0～8 关联开发验证 · a505f55 + 工作树 · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / 协议 v1 / SQLite v3
+版本范围：同组恢复、重连选择及发送回执归属。两个窗口历史失败与 UI 回归见 ../CP10-1/resume-window.txt，旧版升级回退及合成设置见 ../CP10-0/resume-upgrade.txt。后续增加发送回执校验，分组验证 103 + 78 + 49 + 58 = 288 项，见 ../CP10-0/send-binding.txt；以下为加校验后的开发包与窗口。
+npm run quality:check → exit 0，751/751，fail/cancelled/skipped/todo 均 0。lint、格式、两端类型、Vite、敏感扫描 876 文件及依赖审计通过，0 漏洞。主 JS 581.98 kB，仍有超过 500 kB 的提示。输出 SHA-256 827fe39832aead5c4b59e04cb90d09d4bd17bc96a3ad54bd31ba904aafa30bae
+npm run rust:check → exit 0，输出 SHA-256 e6367a81d98a060bc4e918a3d6bcf440e513c40bde962f5d43fdd3ac8e0d4b2f
+npm run tauri:build → exit 0，arm64，129.74 MiB。输出 SHA-256 825ee3cb63d89d60cc7bbfe8dd7f05b717be1cfcd4aaa5d078a34f780c1de9d0
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Corax.app → exit 0，输出 SHA-256 f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca
+codesign -dv --verbose=4 src-tauri/target/release/bundle/macos/Corax.app → exit 0，Signature=adhoc，TeamIdentifier=not set，输出 SHA-256 304cbfc3341b4fb302ef31b104bbeff0a5fd9bcc9329e1b5fb3d66b7514a7c7f
+npm run desktop:runtime -- --lifecycle → exit 0，launches=4 projects=2 policyRestored=true crashReclaimed=true unknownRetained=2 turns=0 shutdown=true，输出 SHA-256 d12b4bd007a1caec7431b3b7a8db65dce17ad36f0031bb4f4b0c0f2a0a4cb532
+以下为 macOS 调试窗口，使用原生替身；非上述包内模型实测。
+npm run desktop:smoke -- --history → exit 0，ready first second restart handoff panels sources preferences passed，输出 SHA-256 9b930e0f7825d9e436e5fcaa364842f365250194ab0b40b303b5c02c144e018f
+npm run desktop:smoke -- --continuity → exit 0，ready first second restart，320/768/1440 两轮，passed，输出 SHA-256 fee1a6510a677ccc2c860da2f8e8ede6b2320711001f23153ebfda03b464486f
+npm run desktop:smoke -- --projects → exit 0，三代 Runner，first 5 / second 2 / return 0，databases_retained 2，workspaces_removed 2，输出 SHA-256 d99b84aa7471197f1c4671378c9c20f61dfee57004d2fa5346aa356e63944d5b
+三个窗口均 exit:0 gone:true portsClosed:true removed:true。上一阶段前台 0 样本和支付回放见 ../CP10-4/resume-panels.txt。本次未重发上次失败的真实临时双轮（discovery-pages-smoke.txt，第一轮 httpConnectionFailed），未实测本包业务轮。08-A 未通过。持久化与专用账户冷续、原生写入与第二种工具运行时、03-A 受审新建九格、前台指标、F2 贯穿和人工核图、双平台正式签名与安装升级回退清理仍未齐，不是发行候选。
+产物与记录 SHA-256：
+15f8ff8d3e3858f297175f29c0b65d0864bf6934ca2c77f2f39232f28d3a9713  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+8a212c80715bce39735f96c778395590d01a3dd6a075b818cf06637de0199d19  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+34270582cbdfaaed95c2a3f8a54bdbb7481d9bf552221e6d87c7501e7bb49f9c  apps/desktop-ui/dist/assets/index-CjM2IR1L.js
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css
+844186cc5fb27670afa138072fa9af7541c603fe21fe6a1413781b2e64b1ca8e  docs/acceptance/1.0/CP10-0/resume-upgrade.txt
+2c8117b553a49f0f62ce3c358819c4834e39a1d001ddce2a34bebc775b4566b3  docs/acceptance/1.0/CP10-1/resume-window.txt
+b2e114478092b8dc2f03adb6fac77848d659468c97ac98c2c714905f945f7c0d  docs/acceptance/1.0/CP10-0/send-binding.txt
+94757d44c8ae4931fbecd2182032ae850c0785828114c43247294721c4042336  docs/acceptance/1.0/CP10-4/resume-panels.txt
+6fabed18e7129d415f3b55ecacfc18c28e985467022cf06d0de9115a8796bcad  docs/acceptance/1.0/CP10-8/discovery-pages-smoke.txt

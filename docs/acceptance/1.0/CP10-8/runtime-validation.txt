@@ -1,0 +1,10 @@
+2026-12-27 · CP10-8 / 0129 · macOS arm64 · Corax 0.9.0 / v1 · a505f55 + 未冻结工作树
+cargo test --locked --offline --manifest-path src-tauri/Cargo.toml --bin corax-desktop：7 passed, 0 failed, 0 ignored, 0 filtered out；含 runtime_validation::tests 4 项。npm run rust:check 退出 0。
+清单逐字节核对先于协议元数据；普通文件与不同摘要、目录、无效摘要有对照；就绪帧核对模式、PID、实例、版本、端口、计数安全范围和 CLI 版本格式。单测只使用构建输入和内存，不证明真实签名、主进程握手或 Windows 行为。
+
+npm run tauri:build：exit 0，macOS 27.0.1 arm64，Corax.app 开发包，Signature=adhoc。构建内 codesign --verify --deep --strict、签后普通资产复核通过。Contents/Resources/asset-manifest.json 共 11 项，包内复读 SHA-256 83d897d576cb132b37b19d8bca37e776f97529b19393941ce454ffabf82c4d74，递归检查 .env* 为 0。打包输出 SHA-256 d25b2a8b262265f3c9142a692f5a5f7467fde670a9db88db540d89889dc8d53d。
+npm run desktop:runtime -- --lifecycle：exit 0，包内 Node/Runner，launches=4，projects=2，policyRestored=true，crashReclaimed=true，unknownRetained=2，turns=0，shutdown=true。输出 SHA-256 886a05a995cb728992a86614f589221ba0c0b203183d60e56df5ffb5cb6a3a26。此项由脚本驱动包内运行时，不代表启动已签名应用的人机走查；Rust 回执校验另由上述单测和 release 编译覆盖。
+未冻结候选，未运行 Windows、Developer ID 正式签名、公证、原版安装包升级或 S0–S4 卸载。
+5832fa3579d80e49023b9a6c075f330e5a90763a6f84c50c3f536f9afa79a95c  src-tauri/src/runtime_validation.rs
+d8d1cda2a253f37a47552c6b61fe73672001add3a058241f340f1a98fa6a1eb6  src-tauri/src/runtime.rs
+cc4d518387f8e0cc6d001228f20709da9b83666583a7000aed8372b203f85b8f  src-tauri/src/main.rs

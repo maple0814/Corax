@@ -1,0 +1,25 @@
+2026-12-26 · 0072 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+06-C、07-B/C/E、08-B · npm run desktop:smoke -- --payment 退出 0。三次启动分别检查原组修订、原库重开和隔离备份恢复。固定原生替身，本地 Node 测试、SQLite、窗口和文件核验实跑。此走查早于运行详情定位修改，未覆盖该入口。
+
+1. 桌面 55304 / Runner 55330。单组两轮，V1 签名、首次通过，预置的重复记账错误导致 duplicate 失败（退出 1，2/1）；定位 #7 指出遗漏，回到原组追加约束；V2 三项通过（退出 0，3/0），定位 #8 认可。V1 测试/图/意见事件 6/9/10，20 节点、15 边、13 参与者；V2 为 15/18/19，23 节点、18 边、14 参与者。两版各导出时序、流程的 Mermaid 及 SVG 四份；按窗口收到的回执顺序核对八份。原库由桌面创建备份。
+2. 桌面 55727 / Runner 55745。原工作区正常打开，不指定备份路径。校验原库设备与文件号、登记清单和备份摘要，重开前后逐条比较 19 个事件、8 份导出和 8 份回执摘要，新增事件 0，仍为 1 组 2 轮。
+3. 桌面 56134 / Runner 56162。仅由已登记备份在独立目录新建恢复库，重开后同为 1 组 2 轮、19 个事件，新增 0，恢复目录无新报告，原库摘要不变。两次重开均检查输入可用、两版图与各自意见和测试结果；受管源码在首窗退出后已释放，查看旧节点提示源码已变化或缺失。
+4. 在 Runner 请求出口检查 initialize，排除初始化与目录请求后，三次业务方法分别为 thread/start + 两次 turn/start、空、空（CORAX_PAYMENT_RPC 3/0/0）。无 thread/list、thread/read、thread/resume。三次退出均 gone、portsClosed、removed 为 true，保留历史 dev-window-probe-29382098-4b61-4e42-a8b7-da68cf5014b0。
+
+另以独立 Git 夹具保留 V2 源码，在备份两次打开后逐节点查行。已变的 V1 service.mjs 均拒绝并返回 evidence_stale，不提供正文；其他文件及 V2 均返回对应源码行。前后事件相同，跟踪文件与 V2 树无差异。定向 61 项见 ../CP10-8/payment-restart-build.txt；其中离线打开六份 SVG，含本场景两版四份。通知失败另用独立测试，不计为图的运行覆盖。未验证真实 Agent 改码、完整贯穿 F2、人工核图或 Windows。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+0ca05e32f83498786ea5244404c2210f1d97e185936cb8c52d98f6ad6e2b6fad  scripts/desktop-smoke.ts
+2c0e4e87fe30742880714c193883a7306e8bc9ec455bdf0a9b375a4a8aacf95f  scripts/observation-runner.ts
+8a625373d208d537b82ee85684be61db6db35920c7d8b5f5068b635d60b94be6  scripts/fixtures/observation-adapter.mjs
+102dc0de1c35ae6ef77a9fb9121cd2d50194a39c8d74e0fc467c639c0becf9e1  scripts/fixtures/payment-adapter.mjs
+60e8b88b2cf3184b489ecb343f15323dde2b53e12c16e0596cb067f6a63ee015  scripts/fixtures/payment-project.ts
+23472a952ba2d3c070364f07956c1041101161c8492160f04339badc52f4ba65  scripts/fixtures/payment-recovery.ts
+2f7606425b616c6cc09a0cd5021e4daebbfefc9e0c437e8b60503fcbdecab27d  scripts/fixtures/payment-results.ts
+5fbbe2c930df88d255cf858d9dcc90e4d4fcb625496118da7a810e9e4622fa37  scripts/payment-window.js
+d347964e72332df532788325a3dce903055587613d9f9a672ebe9c8109697426  scripts/payment-replay-window.js
+10b33e180de81101180ab4eb7f9e21d8879f7ad08e1ea53a4d5a3c64b3ca1b39  apps/runner/test/f2-payment.test.ts
+e35f452771bacf576cb8a4b0cce61a6f57c5b27226b860b9e358d8de08460f12  apps/runner/test/fixtures/restore-copy.ts
+5141d85f91ab949ba903e1137ce1e6ce7c66e4232fdf3c02c52b084df32ac101  apps/runner/test/fixtures/payment-expectations.ts
+a59e9a11bb225e98077cfd20d5fb14962543aed5127f6a43ed57a1da94e654e6  /tmp/corax-0072-payment.log
+70ea64f94a619477cabfc89bc1ff0eb173b4ae8f616feba9ace1413c839f6825  /tmp/corax-0072-targeted.log

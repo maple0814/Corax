@@ -1,49 +1,93 @@
-import type { ApprovalDecision } from "@corax/protocol";
-import type { ConversationApproval } from "../app/conversation-state.js";
+import { Button } from "@base-ui/react/button";
+import { useTimestamp } from "../features/preferences/runtime.js";
+import type { AgentProfile, ApprovalDecision } from "@corax/protocol";
+import type {
+  ConversationApproval,
+  ConversationUiState,
+} from "../app/conversation-state.js";
+import {
+  approvalAvailable,
+  approvalLabel,
+  offersDecision,
+  visibleApprovals,
+} from "../features/workbench/approval-projection.js";
 import type { LocalizedView } from "../app/workbench.js";
 import { Icon } from "./Icon.js";
 
 type Props = LocalizedView & {
   approval: ConversationApproval;
+  available: boolean;
   onDecision: (decision: ApprovalDecision) => Promise<void>;
 };
 
-export function ApprovalCard({ t, language, approval, onDecision }: Props) {
+export function ApprovalStack({
+  conversation,
+  runnerReady,
+  profile,
+  onDecision,
+  t,
+  language,
+}: LocalizedView & {
+  conversation: ConversationUiState;
+  runnerReady: boolean;
+  profile?: AgentProfile;
+  onDecision: (id: string, decision: ApprovalDecision) => Promise<void>;
+}) {
+  const approvals = visibleApprovals(conversation);
+  if (!approvals.length) return null;
+  return (
+    <div className="approval-stack" aria-label={t("approvalRequested")}>
+      {approvals.map((approval) => (
+        <ApprovalCard
+          key={approval.approvalId}
+          t={t}
+          language={language}
+          approval={approval}
+          available={approvalAvailable(
+            conversation,
+            approval,
+            runnerReady,
+            profile,
+          )}
+          onDecision={(decision) => onDecision(approval.approvalId, decision)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ApprovalCard({ t, approval, available, onDecision }: Props) {
+  const timestamp = useTimestamp();
   const isPending = approval.status === "requested";
-  const isSending = approval.responseState === "sending";
-  const isUnknown = approval.responseState === "unknown";
-  const canRespond = isPending && !isSending && !isUnknown;
   const title =
     approval.kind === "command"
       ? t("approvalCommand")
       : t("approvalFileChange");
+  const hint = approval.canAccept
+    ? !offersDecision(approval, "cancel")
+      ? "approvalAllowDecline"
+      : !offersDecision(approval, "decline")
+        ? "approvalAllowCancel"
+        : "approvalChoiceHint"
+    : !offersDecision(approval, "cancel")
+      ? "approvalDeclineOnly"
+      : !offersDecision(approval, "decline")
+        ? "approvalCancelOnly"
+        : "approvalNoAllow";
+  const status = approvalLabel(approval);
   const responseMessage =
-    approval.responseState === "sending"
-      ? t("approvalSending")
-      : approval.responseState === "unknown"
-        ? t("approvalResponseUnknown")
-        : approval.responseState === "failed"
-          ? t("approvalResponseFailed")
-          : undefined;
-  const statusMessage = !isPending
-    ? approval.status === "unknown"
-      ? t("approvalResponseUnknown")
-      : approval.status === "failed"
-        ? t("approvalResponseFailed")
-        : approval.status === "expired"
-          ? t("approvalExpired")
-          : approval.decision === "accept"
-            ? t("approvalAccepted")
-            : approval.decision === "decline"
-              ? t("approvalDeclined")
-              : approval.decision === "cancel"
-                ? t("approvalCancelled")
-                : t("approvalFinalized")
-    : undefined;
+    isPending &&
+    (status === "approvalSending" || status === "approvalResponseUnknown"
+      ? t(status)
+      : !available
+        ? t("approvalUnavailable")
+        : status === "approvalResponseFailed" && t(status));
 
   return (
     <article
       className={`approval-card ${isPending ? "is-pending" : "is-resolved"}`}
+      data-approval-id={approval.approvalId}
+      data-turn-id={approval.turnId ?? ""}
     >
       <header className="approval-card-header">
         <div className="approval-card-title">
@@ -52,16 +96,11 @@ export function ApprovalCard({ t, language, approval, onDecision }: Props) {
           </span>
           <div>
             <strong>{title}</strong>
-            <small>{isPending ? t("approvalRequested") : statusMessage}</small>
+            <small>{t(isPending ? "approvalRequested" : status)}</small>
           </div>
         </div>
         <time dateTime={approval.expiresAt}>
-          {isPending
-            ? new Intl.DateTimeFormat(language, {
-                hour: "2-digit",
-                minute: "2-digit",
-              }).format(new Date(approval.expiresAt))
-            : ""}
+          {isPending ? timestamp(approval.expiresAt) : ""}
         </time>
       </header>
 
@@ -72,10 +111,15 @@ export function ApprovalCard({ t, language, approval, onDecision }: Props) {
             <code>{approval.command}</code>
           </div>
         )}
-        {approval.target && (
+        {approval.kind === "file_change" && (
           <div className="approval-detail-row">
             <span>{t("approvalTarget")}</span>
-            <code>{approval.target}</code>
+            {approval.target &&
+            approval.target !== "Selected workspace files" ? (
+              <code>{approval.target}</code>
+            ) : (
+              <span>{t("approvalTargetMissing")}</span>
+            )}
           </div>
         )}
         {approval.cwd && (
@@ -92,6 +136,9 @@ export function ApprovalCard({ t, language, approval, onDecision }: Props) {
         )}
       </div>
 
+      {isPending && available && (
+        <p className="approval-card-message">{t(hint)}</p>
+      )}
       {responseMessage && (
         <p className="approval-card-message" role="status">
           {responseMessage}
@@ -100,30 +147,27 @@ export function ApprovalCard({ t, language, approval, onDecision }: Props) {
 
       {isPending && (
         <footer className="approval-card-actions">
-          <button
-            type="button"
-            className="approval-action approval-action-allow"
-            disabled={!canRespond || !approval.canAccept}
-            onClick={() => void onDecision("accept")}
-          >
-            {t("approvalAllow")}
-          </button>
-          <button
-            type="button"
-            className="approval-action approval-action-decline"
-            disabled={!canRespond}
-            onClick={() => void onDecision("decline")}
-          >
-            {t("approvalDecline")}
-          </button>
-          <button
-            type="button"
-            className="approval-action approval-action-cancel"
-            disabled={!canRespond}
-            onClick={() => void onDecision("cancel")}
-          >
-            {t("approvalCancel")}
-          </button>
+          {(["accept", "decline", "cancel"] as const).map((decision) => {
+            const offered = offersDecision(approval, decision);
+            if (approval.availableDecisions && !offered) return null;
+            return (
+              <Button
+                key={decision}
+                type="button"
+                className={`approval-action approval-action-${decision === "accept" ? "allow" : decision}`}
+                disabled={!available || !offered}
+                onClick={() => void onDecision(decision)}
+              >
+                {t(
+                  decision === "accept"
+                    ? "approvalAllow"
+                    : decision === "decline"
+                      ? "approvalDecline"
+                      : "approvalCancel",
+                )}
+              </Button>
+            );
+          })}
         </footer>
       )}
     </article>

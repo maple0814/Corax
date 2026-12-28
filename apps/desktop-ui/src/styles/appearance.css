@@ -1,0 +1,242 @@
+[data-palette="indigo"] {
+  --swatch-light: #eef0fc;
+  --swatch-dark: #202340;
+  --swatch-accent: #4d5ed3;
+  --swatch-bright: #a9b5ff;
+}
+[data-palette="ocean"] {
+  --swatch-light: #e3f2fa;
+  --swatch-dark: #112735;
+  --swatch-accent: #03689e;
+  --swatch-bright: #78cafb;
+}
+[data-palette="forest"] {
+  --swatch-light: #e4f3e9;
+  --swatch-dark: #102a22;
+  --swatch-accent: #13764e;
+  --swatch-bright: #79dba6;
+}
+[data-palette="sunset"] {
+  --swatch-light: #fff0df;
+  --swatch-dark: #322019;
+  --swatch-accent: #b34d19;
+  --swatch-bright: #ffb179;
+}
+[data-palette="rose"] {
+  --swatch-light: #fce8ef;
+  --swatch-dark: #341d2a;
+  --swatch-accent: #b13669;
+  --swatch-bright: #ff99c1;
+}
+[data-palette="iris"] {
+  --swatch-light: #eee6fa;
+  --swatch-dark: #261e39;
+  --swatch-accent: #7841ba;
+  --swatch-bright: #c3a2ff;
+}
+:root[data-palette] {
+  --color-accent: var(--swatch-bright);
+  --color-accent-strong: color-mix(
+    in srgb,
+    var(--color-accent),
+    var(--color-ink) 18%
+  );
+  --color-focus: var(--color-accent);
+  --color-surface-active: color-mix(
+    in srgb,
+    var(--color-accent) 13%,
+    var(--color-surface)
+  );
+  --color-text: var(--color-ink);
+  --color-text-muted: var(--color-muted);
+  --system-font:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", system-ui,
+    sans-serif;
+  --system-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --font-ui: var(--system-font);
+  --font-input: var(--font-ui);
+  --font-mono: var(--system-mono);
+  --glass-surface: color-mix(
+    in srgb,
+    var(--color-surface-raised) var(--glass-opacity),
+    transparent
+  );
+  --chat-max-width: 880px;
+  --chat-size: 1rem;
+}
+:root[data-palette][data-theme="light"] {
+  --color-accent: var(--swatch-accent);
+}
+:root[data-palette]:not([data-palette="indigo"]) {
+  --color-canvas: color-mix(in srgb, var(--swatch-dark) 50%, #08090c);
+  --color-surface: color-mix(in srgb, var(--swatch-dark) 76%, #111214);
+  --color-surface-raised: color-mix(in srgb, var(--swatch-dark) 65%, #29292d);
+  --color-ink-soft: color-mix(in srgb, var(--swatch-light) 92%, #777);
+  --color-muted: color-mix(
+    in srgb,
+    var(--swatch-light) 67%,
+    var(--swatch-dark)
+  );
+  --bubble: color-mix(in srgb, var(--color-accent) 13%, var(--color-canvas));
+}
+:root[data-theme="light"][data-palette]:not([data-palette="indigo"]) {
+  --color-canvas: color-mix(in srgb, var(--swatch-light) 26%, white);
+  --color-surface: color-mix(in srgb, var(--swatch-light) 79%, white);
+  --color-surface-raised: #fff;
+  --color-ink: var(--swatch-dark);
+  --color-ink-soft: color-mix(in srgb, var(--swatch-dark) 84%, #69696b);
+  --color-muted: color-mix(
+    in srgb,
+    var(--swatch-dark) 67%,
+    var(--swatch-light)
+  );
+}
+:root[data-theme][data-palette][data-contrast="high"] {
+  --color-ink-soft: var(--color-ink);
+  --color-muted: color-mix(in srgb, var(--color-ink) 85%, var(--color-canvas));
+  --color-faint: var(--color-muted);
+  --color-border: color-mix(in srgb, var(--color-ink) 27%, transparent);
+  --color-border-strong: color-mix(in srgb, var(--color-ink) 44%, transparent);
+}
+:root[data-chat-width="compact"] {
+  --chat-max-width: 680px;
+}
+:root[data-chat-width="wide"] {
+  --chat-max-width: 100%;
+}
+:root[data-chat-text-size="small"] {
+  --chat-size: 0.9rem;
+}
+:root[data-chat-text-size="large"] {
+  --chat-size: 1.18rem;
+}
+:root[data-palette] .message-content {
+  font-size: var(--chat-size);
+}
+:root[data-palette] .activity-entry strong {
+  font-size: calc(var(--chat-size) * 0.86);
+}
+:root[data-palette] .composer-surface textarea {
+  font-family: var(--font-input);
+  font-size: var(--input-size);
+}
+:root[data-palette]
+  :is(
+    .execution-preview,
+    .approval-detail-row,
+    .message-content,
+    .type-preview,
+    .workflow,
+    .plan-sheet
+  )
+  :is(pre, code) {
+  font-family: var(--font-mono);
+  font-size: var(--code-size);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  overflow-x: auto;
+}
+:root[data-code-wrap="off"]
+  :is(
+    .execution-preview,
+    .approval-detail-row,
+    .message-content,
+    .type-preview,
+    .workflow,
+    .plan-sheet
+  )
+  :is(pre, code) {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+:root[data-code-wrap="off"] :is(.workflow, .plan-sheet) code {
+  display: inline-block;
+  vertical-align: middle;
+}
+:root[data-glass]
+  :is(.composer-surface, .floating-menu, .prompt-popover, .settings-page) {
+  background: var(--glass-surface);
+}
+:root[data-glass="blur"]
+  :is(.composer-surface, .floating-menu, .prompt-popover, .settings-page) {
+  -webkit-backdrop-filter: blur(24px) saturate(135%);
+  backdrop-filter: blur(24px) saturate(135%);
+}
+/* Dense controls remain opaque so transcript text cannot bleed through them. */
+:root[data-glass] :is(.composer-surface, .model-picker-menu) {
+  background: var(--color-surface-raised);
+}
+:root[data-glass="blur"] .settings-workspace {
+  background: color-mix(in srgb, var(--color-canvas) 68%, transparent);
+}
+:root[data-glass="solid"] .settings-workspace {
+  background: var(--color-canvas);
+}
+:root[data-palette] .composer-footer .composer-send:not(.is-stop) {
+  color: var(--color-accent-ink);
+}
+:root[data-palette] .navigation-slot {
+  transition-duration: var(--panel-duration);
+}
+.activity-drawer.is-open .activity-drawer-body {
+  animation: panel-in var(--panel-duration) ease-out;
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    /* Keep the last toolbar control inside its 9px gutter throughout entry. */
+    transform: translateX(8px);
+  }
+}
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  scroll-behavior: auto !important;
+  transition: none !important;
+  animation: none !important;
+}
+.effort-bars {
+  display: inline-flex;
+  align-items: end;
+  gap: 2px;
+  height: 13px;
+  flex: none;
+}
+.effort-bars b {
+  background: var(--color-border-strong);
+  width: 3px;
+  border-radius: 1px;
+}
+.effort-bars b.is-lit {
+  background: var(--color-accent);
+}
+.effort-label {
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  flex: none;
+}
+@container dock (max-width:580px) {
+  .model-picker-button .effort-label,
+  .model-picker-button .effort-bars {
+    display: none;
+  }
+}
+
+:root[data-palette]
+  :is(
+    .thread-item strong,
+    .sidebar-topbar strong,
+    .workspace-titlebar,
+    .done-heading,
+    .floating-menu button,
+    .composer-mode,
+    .model-picker-button,
+    .plan-trigger
+  ) {
+  font-size: 0.95rem;
+}
+:root[data-palette]
+  :is(.thread-item time, .connection-state, .composer-context-bar) {
+  font-size: 0.86rem;
+}

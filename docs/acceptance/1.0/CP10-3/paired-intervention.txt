@@ -1,0 +1,28 @@
+2026-12-26 · 0110 · macOS arm64，a505f55 + 未冻结 0.9.0，协议 v1、SQLite v3。03-A/B、04-B、05-A/B、06-B/C、08-B 的受控 API 分项。
+
+命令：npm run desktop:smoke -- --paired-intervention。项目 dev-window-probe-639fa65f-a901-461b-a2b2-ca32fe19dcdb，exit 0；日志 SHA-256 6187bf6fece719031918d984bf9fed9047021877243222cc56624a9e1623d954。真实 Tauri 调试窗口、Runner、SQLite 和 WebSocket，API 端为固定离线适配器；不读取 .env、真实服务、个人项目或原生历史，不执行工具、不写工作区。窗口和 Runner 结束后端口关闭，受管项目和 history.sqlite 保留。
+
+同一 Corax 组、同一主轮、同一已批准修订：发送旁选择 api1 · gpt-6.3-astra，显式选择 api1 和 api2 的同名 worker 执行者。两个步骤均为 read-only、无输入、无产物、无工具；guard 的 retryPolicy.maxRetries=1，notify=0。规划、审批、run.start 均由桌面真实按钮产生；没有第二个 session、turn.send、计划或原生线程。
+
+运行事实共 12 条：
+
+- guard：`dispatch#1 → bound#1(callId=976c001f-5b6a-473d-9f8c-6469b45a0801) → stopping(retry_requested) → retry#1 → dispatch#2 → bound#2(callId=7a28d56c-10ff-4851-a9e7-f9faae1900e3) → succeeded(ALPHA)`。
+- notify：`dispatch#1 → bound#1(callId=2205da3c-c9ec-419b-b64f-cff8211a1752) → succeeded(BETA)`。
+- 三个 callId 均独立；notify 没有第二次 dispatch、bound 或响应。guard 第一次在本地尚未产生 intent/created，测试工作区只有 `.corax`，没有文件产物。
+
+走查中关闭当前 WebSocket 两次。第一次重连只回放断线缺失事件，不产生 attempt.retry；第二次在实际点击 guard 的「停止后重试」后回放剩余 run.fact、workflow.graph。请求绑定同一 session、run、revision、hash、step 和 attempt，只有一次 `attempt.retry`，零 `attempt.stop`、`run.cancel` 和 `turn.interrupt`。侧栏从 guard/1 切换到 guard/2 后，notify/1 保持唯一实例。WorkflowGraph 最终 completed，保留两个节点和第二次 guard 成功证据；报告策略为 manual，本夹具不生成 workflow.assessed，不把缺少总结推断成执行结果。
+
+退出后只读复查 history.sqlite：一组、一条逻辑线程、21 条事件，所有 run.fact 的 session、run、revision 和 hash 一致，事件终态为 completed。没有工作区文件改动。该批次证明的是 Corax API 执行者的定向重试、兄弟隔离和断线回放；离线适配器不证明远端是否已接收首次请求，也不能替代真实 API 服务、真实工具运行时、完整 F3、Windows 或正式发行验收。
+
+## 失败批次保留
+
+以下是修正验收器观察条件前的独立失败探针，均保留原现场，不与最终通过批次合并：
+
+| workspace | 结果 | 诊断 | 日志 SHA-256 |
+|---|---|---|---|
+| `dev-window-probe-f3202933-4ada-442a-8a6b-1f567be3f410` | `timeout_selected` | API 实例详情文本未 trim；运行事实已到 13 条。 | `b4e31e2967a1a0ea5f0106f27cfc4ee84c9b90817c555867b46918dda1552940` |
+| `dev-window-probe-68c01c79-e5d4-4bf7-ba0f-b7a4672d3565` | `timeout_replacement` | 脚本错误期待 `workflow.assessed`；事实已完成到 WorkflowGraph。 | `ac2fbe4ac2b100a4bc82db4027fa16ecdc5dc7fba533dd58a73eb69e9bfbc060` |
+| `dev-window-probe-ba7a3ed2-e203-4fe8-89b8-7ad79dd2c61b` | `timeout_assessment` | `manual` report 策略不会生成 assessment。 | `8985a9bb0b6321a74991b8e4560108708fa2582721aac69c2090e434a889566d` |
+| `dev-window-probe-fd9e1eb9-68c7-478f-8c8b-514cbab4be23` | `timeout_graph` | 脚本错误依赖 Workflow 文案中出现自动总结文本。 | `fb943d7efa25f18c01978dafada3697569b00a6f234e1420adcdf1ab7ee799f6` |
+
+上述失败来自探针断言与受控 report 策略的错配；没有据此声称执行失败，也没有覆盖对应日志。最终通过批次仍以本文开头的 workspace 和 hash 为准。

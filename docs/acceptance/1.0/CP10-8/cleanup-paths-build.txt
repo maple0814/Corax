@@ -1,0 +1,5 @@
+2026-12-26 · 0053/0054 · 06-B/C、07-A/B/E、08-C/D · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0 开发包
+npm run quality:check exit 0，993/993，失败、取消、跳过和 todo 均 0；包括 18 项清理图回归、桌面草稿/尝试详情测试、Vite、TypeScript、敏感扫描 1125 文件和 npm audit 0 vulnerabilities。npm run rust:check exit 0，git diff --check exit 0。
+离线落盘导出验证：4/4 通过；固定 Mermaid 11.12.2 包大小 14387599、SHA-512 校验和浏览器 SHA-256 固定，SVG 使用 xmllint --nonet 与 librsvg，Mermaid 使用非持久 WebKit、CSP 和无外部资源检查。
+macOS 临时签名、Windows、真实原生写入、第二真实 Harness、完整 F2、人工核图、系统输入法/读屏以及正式签名、公证、安装升级回退仍未满足，未发行。
+SHA-256 93bbc9c28d99bdd200e4f58b49bfc6edcefa99f24578544923170e1b0a7fc767  /tmp/corax-0054-quality2.log

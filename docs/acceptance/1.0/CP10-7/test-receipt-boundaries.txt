@@ -1,0 +1,33 @@
+2026-12-26 · 0086、0087 · macOS 27.0.1 arm64 / Node v24.14.1 / Codex CLI 0.177.4 / a505f55 + 未冻结工作树 / 0.9.0 / v1 / SQLite v3
+check_id: CP10-7-RECEIPTS-AUTO
+requirement: 07-B、07-D 在原生实现图中区分已核实的测试回执、缺失证据与实际轮次结果。
+command: node --import tsx --test apps/runner/test/report-recovery.test.ts apps/runner/test/report-activity-limit.test.ts apps/desktop-ui/test/workflow-projection-recovery.test.ts
+expected_result: 只收录可验证的单条根目录测试命令。该轮有不完整回执时提示缺口，同时保留可信的相邻回执和原生终态。跨页、重开、下一轮和手动重算保持归属与幂等。
+observed_result: 修复前 report-recovery.test.ts 通过 11/16。成功或失败时缺少退出码、负退出码、截断命令和未收到终态五例均未标识缺口。修复后联合 22/22，含 16 项恢复、3 项活动和 3 项工作流投影。无取消、跳过或待定。
+
+32 条有效回执无缺口，第 33 条被排除并提示缺口。两种矛盾终态各在未达上限时独立验证，消除了旧测试中溢出对矛盾的遮蔽。每种异常同轮保留退出码 2 的可信测试，原生轮仍 completed。冷开按该轮重算没有新增事件，新轮不继承缺口。跨页命令只记结束事件，明确拒绝和无关命令不生成测试回执。
+
+回环 Runner、真实 SQLite 和原生替身连续四轮分别模拟空退出码、只有开始、长命令截断和正常完成。前三轮 tests=unknown 且标 evidence_incomplete，第四轮仅一条可信回执。每轮有已确认的文件活动，按变更自动生成后手动重算仍只有同一份报告，未调用总结模型。报告中没有截断命令正文。
+
+evidence_path_or_hash: apps/runner/test/report-recovery.test.ts / apps/runner/test/report-activity-limit.test.ts / apps/desktop-ui/test/workflow-projection-recovery.test.ts
+SHA-256 1b8d0e02ccd38216cdaf2502d8d58e3e1c0776efe6c525ce5eabb2b7d547dff6  $TMPDIR/corax-0087-final-7XnGUu/focused.log
+status: pass
+boundary: 仓内子项。真实 Reporter 策略矩阵、完整 F2、独立人工核图、第二工具运行时、Windows 和正式发行仍待单独验收。
+
+
+2026-12-26 · 0091/0092 · CP10-7-RECEIPTS-SHELL
+真实 macOS F2 首样本的测试和 Diff 均退出 0，但原生 shell 在脱敏后只余 [PATH]，窗口 f2_command_0 未通过。现在仅在脱敏前提取 0091 规定的精确单条测试包装，命令身份仍比较原始摘要。控制字符或终端转义删除后才匹配的预览按不完整处理；不能猜测已存 [PATH] 的程序。新真实窗口检查见 ../CP10-2/native-payment-window.txt。
+command: node --import tsx --test apps/runner/test/{activity,f2-payment,report-recovery,report-activity-limit}.test.ts
+observed_result: 26/26，零跳过。验证真实本地 Git 与 Node 测试、模拟原生活动、报告按轮次提取和重开。命令成功仅证明该次命令结果，不将通知失败路径标成已跑。
+
+真实窗口追加范围：`npm run desktop:smoke -- --native-report` 在全新的临时项目中只执行一轮 F2 修复。沿用 02-B 的绑定、动作、Git 和独立文件核验。随后只在桌面手动选择入口、服务、存储和通知四个固定源码文件，生成该轮实现图。要求 diagram.created 唯一，来源 native、basis 与轮号一致，service.mjs 对应文件完成事件，测试引用对应退出 0 的测试命令而非 Diff。核对两种图的节点与连线、重复保护、异常通知证据、静态分析限制和从幂等条件回到源码。禁止新模型轮、额外写入和自动重试，不扩大审批范围，不写图意见，不当作人工签字、双版本比对或完整发布验收。
+
+实测 fail：dev-window-probe-7541d7e5-f337-40d4-a5bd-8777dfa3f969，exit 1，wait_timeout_f2_terminal_ws1_start1_done0_fail0_stop0_ask1_ans1_ui0。SQLite SHA-256 d23c0ec205fec6579de3e3556ab52b871af859635a3d8b2fdb92bcdc127ce0ff，69 条事件，12 启动，54 请求文件活动，56→57 审批允许，60 文件完成，63→64 测试退出 0。50 秒内未见第二个 Diff 命令或正常终态。67 请求停止、69 中断，没有 diagram.created，未进入图界面。进程和端口已回收，项目保留，未重发，原因未定。
+
+只读复核 pass：上述库和 ../CP10-2/native-payment-window.txt 的 f1e68052 同组四轮库（196 条）均核对 SHA-256、空 WAL。Python SQLite mode=ro&immutable=1，SELECT * FROM event ORDER BY seq 经内存交给 decodeEventRow；每页 17 条，按每个 turn.started 和 latest 分别调用 diagram-evidence.evidence、implementation.snapshot、locate。校验 workspaceDigest 与 ApprovedFiles 目录身份；五个文件均与 paymentFiles(true) 仅规范化末尾换行后的字节一致。四个源码输入按 entry、service、store、notify 排列。未打开写连接，未落地临时聊天记录、报告或意见。
+
+四轮 completed / completed / interrupted / completed；仅第一轮 changes=1、service 证据 #46、payment.test.mjs 测试 #50 退出 0，后三轮无变更、tests=unknown，latest 对应第四轮。超时库重算为 interrupted，保留 service #60 和测试 #64 的退出 0，不能据此判定完成。每次按 paymentExpectations(true) 比对当前 V2 的 23 个节点和全部源码行、18 条流程边、14 名参与者与 23 条时序消息，均吻合。静态结果只代表采样时的当前源码；没有借此补记历史中不存在的图或通知失败分支覆盖。
+
+离线窗口范围：让 --payment-resume 和 --native-report 共享图内回执、静态限制及 SVG 核验。真实窗口的测试和 Diff 必须按同组、同线程、同轮、活动类型及顺序识别，不能取任意完成活动。替身不伪造实机文件审批或 Diff；仅验证其自身两版回执、图、源码与恢复，不能替代上述失败场景。
+
+`npm run desktop:smoke -- --payment-resume` pass，dev-window-probe-9d7a7a18-5368-4d54-8176-bf53d6c333ca。四次 macOS 调试窗口启动、真实 Node 测试、原生适配器替身。V1 2 过 1 败，测试 / 图 / 意见 #6 / #9 / #10，20 节点、15 边、13 参与者；关窗重开原组，在发送旁从 fixture 改选 fixture-next，第二次请求附截至 #8 的 90 字节，意见后新消息 #11、启动 #13。V2 3/3，#15 / #18 / #19，23 节点、18 边、14 参与者。两版各四次导出；核对共享回执与限制文字、实际 SVG 箭头、幂等源码行和通知异常边，跨进程仅比较静态节点，不提供旧源码差异。原库重开、备份恢复均一组两轮 19 事件，零新增、零业务请求，原库不变。四次窗口退出码均 0，进程、端口与受管运行实例均回收，历史保留。

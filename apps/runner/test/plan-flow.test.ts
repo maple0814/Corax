@@ -43,7 +43,7 @@ test("review binds the latest immutable proposal; retries and malformed planner 
     const { turnId } = await sendCommand(f, "plan-" + index, {
       type: "turn.send",
       sessionId: id!,
-      text: "/plan greet",
+      text: "/corax orchestrate greet",
     });
     assert(turnId);
     const terminal = waitForMessage(
@@ -76,7 +76,11 @@ test("review binds the latest immutable proposal; retries and malformed planner 
   assert(first);
   assert(!isCoraxCommand({ ...review(first), draft }));
   assert(
-    !isCoraxCommand({ type: "turn.send", sessionId: id, text: " /plan " }),
+    !isCoraxCommand({
+      type: "turn.send",
+      sessionId: id,
+      text: " /corax orchestrate ",
+    }),
   );
   assert.equal(
     (await sendCommand(f, "wrong", { ...review(first), hash: "0".repeat(64) }))
@@ -127,5 +131,5 @@ test("review binds the latest immutable proposal; retries and malformed planner 
   );
   assert(!events.some((e) => e.type === "message.delta"));
   assert.equal(f.codex.turnStarts, 4);
-  assert.deepEqual(readdirSync(f.workspace), []);
+  assert.deepEqual(readdirSync(f.workspace), [".corax"]);
 });

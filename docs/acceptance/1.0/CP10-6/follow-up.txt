@@ -1,0 +1,4 @@
+2026-12-23 macOS arm64 / Node 24.14.1 / 0.9.0 dev / a505f55 + worktree / protocol v1 / SQLite v3
+node --import tsx --test apps/runner/test/{workflow-history,execution,dispatch-recovery}.test.ts
+27 pass, 0 fail, 0 skipped before the additional unknown-stop case. Reject cross-attempt, wrong digest, duplicate, late, premature success, intent retry and out-of-order dependency receipts. Preserve unconfirmed intent after crash.
+Additional dispatch-load run: 33 matching graphs on both restores; first fixture failure and correction recorded at CP10-3.

@@ -1,0 +1,22 @@
+2026-12-24 · macOS arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+02-A/D、08-A～D · macOS 主对话失败分类开发验证，未冻结正式候选。构建前 git diff --shortstat：109 files changed, 9729 insertions(+), 4506 deletions(-)，另有 589 个未跟踪文件。
+
+npm run quality:check → exit 0。705/705，失败 0、跳过 0、取消 0、待办 0，38.743384 秒。ESLint、Prettier、Rust 格式、两套 TypeScript、桌面构建、敏感扫描与依赖审计通过，0 漏洞。npm run rust:check → exit 0。历史窗口与定向 107/107 见 ../CP10-2/native-turn-failure.txt。
+dist/assets/index-B3plWy-g.css   62.65 kB │ gzip:  13.09 kB
+dist/assets/index-BhTZ4Ptc.js   568.53 kB │ gzip: 178.84 kB
+桌面 JS 大于 500 KiB，保留构建体积提示。08-A 当前 macOS 开发检查未通过。
+npm run codex:smoke -- --workspace . → exit 1。源码临时实测未通过：Corax Codex smoke failed during turn.1: turn_failed:httpConnectionFailed。未重发。
+npm run tauri:build → exit 0。Corax.app 132800 KiB。codesign --verify --deep --strict --verbose=2 通过；Signature=adhoc、TeamIdentifier=not set。临时签名，非发行签名与公证。
+npm run desktop:runtime -- --lifecycle → exit 0。{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+未重跑实机九格和已停止的包内五轮，未追认上一包 command-menu-runtime.txt 第一轮失败原因。跨会话记忆、备份恢复及完整包内实机任务仍待验；临时源码与生命周期不替代专用数据域、客户端互通、真实原生修改和审批、第二工具运行时、实机多实例干预、F2 人工走查、Windows 和双平台发行验证。
+
+SHA-256：
+683deb6f087ad5438641eb9d4be39296ad5b488a704bdb8ee5d9a317f49034c8  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+4184d57d5118dcbb819db9409dd8d72a9693d8e1beeaf80e8d22f02c9975f651  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+178ae5bc029aded2b353840bc144a5c138b9a83f027f462f88323407897efac5  apps/desktop-ui/dist/assets/index-B3plWy-g.css
+ac1731be49bd45711d858b6498626a104be94e87e9fc213b4301a892e7bc4e35  apps/desktop-ui/dist/assets/index-BhTZ4Ptc.js
+ef4103ee28cac2dda99e0662211de679d022078327c48006609eb9effb0edda5  scripts/desktop-runtime.ts
+61684ee2a40eee3ce3e2fcee7d5aea1db68edb5429fb6b2b5fff022f3fcbe3b8  scripts/fixtures/runtime-turn.ts
+1c9727f687b4345d759277bf65d6ed69ff228a3e1f4184aec5dd2988cbaf7945  scripts/codex-smoke.ts
+1c1a8a0d23ffe5d1c87e3920c3c281ed079ad63001abf58fe59b6761aa40306b  docs/acceptance/1.0/CP10-8/command-menu-runtime.txt
+4dd7abceb6e575b941c5d90550bdb2fd075d962beb5a7faf070c7724d235b21b  docs/acceptance/1.0/CP10-2/native-turn-failure.txt

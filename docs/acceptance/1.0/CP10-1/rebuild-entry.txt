@@ -1,0 +1,7 @@
+2026-12-23 | 01-D, 02-C, 08-A | macOS arm64 | Node 24.14.1 | Corax 0.9.0 development | protocol v1 | SQLite v3
+Baseline a505f55b9eb64ecc4c50b447eab878bd9af22c4d + working tree, after rebuild-import.txt. Simulated native adapter, temporary SQLite and reducer replay; no user history.
+node_modules/.bin/tsx --test apps/runner/test/import-recovery.test.ts apps/desktop-ui/test/rebuild-replay.test.ts apps/runner/test/rebuild-recovery.test.ts
+15 passed, 0 skipped. Confirmed invalidation returned for the active conversation enables a read-only rebuild preview. Busy, unknown, scope mismatch, missing or different session IDs do not enable it. Premature handoff after rebuild yields rebuild_native_first, no new thread or turn; original native follow-up receives confirmed excerpts once.
+npm run quality:check: 264/264 passed, no skipped, lint, format, Runner and UI typechecks, 111 modules built, sensitive scan 381 files clean, npm audit 0 vulnerabilities. npm run rust:check and git diff --check passed.
+npm run tauri:build: Corax.app (129.60 MiB); codesign --verify --deep --strict --verbose=2 passed. Ad hoc signature only. Main executable SHA-256 70f223a4bf2d415cca56ff48371ef082b13aac930a2284efa0165644eb6dcabe.
+No new native CLI, desktop interaction, second runtime or Windows run. Not release evidence.

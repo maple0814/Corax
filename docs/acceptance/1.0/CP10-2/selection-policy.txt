@@ -1,0 +1,11 @@
+2026-12-26 · 0064 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树，0.9.0
+
+02-C、03-B · node --import tsx --test apps/runner/test/local-selection-admission.test.ts packages/protocol/test/agent-routing.test.ts
+修前 exit 1，6/8。重启后目录和报告者同时失效，报 reporter_unavailable；引用行内“示例，不要委派”使策略未加载时预览误为 native。
+
+node --import tsx --test apps/runner/test/{local-selection-admission,local-delegation-opt-out,local-planner-model,local-selected-matrix,independent-reporter}.test.ts packages/protocol/test/agent-routing.test.ts apps/desktop-ui/test/*composer*.test.ts
+修后 39/39。隔离 Runner 同组重复请求在空目录、已撤下模型及无效推理档位时先拒绝 model_not_available。所选有效或未指定时，缺少独立报告者仍拒绝 reporter_unavailable。无载体、轮次或新增事件。引用与缩进代码、未闭合围栏中的标点不取消策略，正文独立尾句仍可取消，含中英文、CRLF 及不同围栏长度；已有 0063 验收见 ../CP10-3/local-opt-out.txt。模拟端不计入真实受审九格。
+
+SHA-256：
+402f74cd235685c52f3a4a4442ba2e69ea823e0bb8928e6bce3144484e2b5c27  /tmp/corax-0069-before.log
+98a67db38408508137d29c3370e9aa3f3b13a786b45cd8e6880ad4dfa30c29bc  /tmp/corax-0069-focused.log

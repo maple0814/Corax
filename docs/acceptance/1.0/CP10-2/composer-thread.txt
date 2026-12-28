@@ -1,0 +1,32 @@
+2026-12-24 · 00-A、01-B、02-C/D、04-C · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+node --import tsx --test apps/runner/test/{source-diff,implementation-diagram,report-recovery,report-activity-limit,f2-payment,thread-model,memory-target,thread-ownership}.test.ts apps/desktop-ui/test/{diagram-versions,workflow-evidence,composer-agent,conversation-reducer}.test.ts packages/protocol/test/protocol-compat.test.ts  71/71，增补未确认启动时状态和记忆联合拒绝后 72/72。失败、取消、跳过均 0。与 source-close.txt 同一批。补例首次 typecheck:runner 的 status 未收窄，添加真实字段存在断言后 npm run typecheck  退出 0。
+临时 SQLite 和模拟 0.177.4：导入未激活时无读数、不恢复；活动会话按原生 ID 取登记值，支持目录外模型。实例变化、非法模型、启动结果未知时不提供模型，记忆与状态同源；不显示对应执行记忆且拒绝确认。v1 验证缺省、成功、缺少归属、错误模型、未知档位和多余字段。读不生成事件。
+npm run desktop:smoke -- --history  调试窗口复验及增加独立表单后均退出 0，gone/portsClosed/removed 均 true。模拟原生适配器和文本服务，真实本地连接。A 预览导入后未发送时跟随线程，恢复后显示目录外 fixture-resumed / medium；文本交接、切回英文、编排角色及草稿一致。A 选择 high 未发，显式导入 B，B 不带选择发送并显示 low，再手选 high 发送；延后一份 B 状态到切回 A 后再交还，A 未串，回 B 显示 high。两组共 8 次 turn.send，仅第 8 次带 selection，0 次 session.create。
+同窗口独立表单：本地状态替身，分五组选择 high 后离线。恢复时只移除该档位的一组禁发，撤销后显示 low、草稿保留并可发送。分别只换 Runner、项目、重建时间、关闭标记的四组均回到登记模型；没有额外 WebSocket 命令。未实际改写用户设置或切换真实原生账户。
+npm run desktop:smoke -- --continuity  退出 0，ready、first、second、restart，320/768/1440 两组、passed；gone/portsClosed/removed 均 true。模拟原生端，真实窗口三轮、停止后续聊、重连、三页回放、快捷键和布局回归。
+当前模型指适配器登记的创建、恢复或已接收的选模请求，不证明供应方实际路由。未覆盖真实账户冷恢复、原生写入、第二真实工具运行时或 Windows。
+SHA-256：
+497f76f75f8d464011d618243028e0a4af97fa518075845c0f4dddbb158b9dd0  packages/protocol/src/composer.ts
+a87201840e4083695b8bef3ab9ed92fe5c8b0ad23b6777b32df9208e7c5a93e5  packages/protocol/src/index.ts
+50bd62a5abb6d0cf679a464e778fab7ebc96ce4488caac114a162383e06022a4  packages/protocol/test/protocol-compat.test.ts
+e3782816b95eca04dd2f18cdf95669c1ae150e0596fd701481401c7fa5a12217  apps/runner/src/codex/models.ts
+802c9fa5dc92c47fcbc0019e5f4770a36be84370570e7f8d1e401b064446fb9d  apps/runner/src/codex/app-server.ts
+6b72bda7b391ab05e40a315f29e3e29c50ae60099354ef733bc3f58d98f3f8b5  apps/runner/src/server/resume-binding.ts
+749ddac69998dfd3cff1bd19782e1ef70d5348d769e7332cd567222a813cbb64  apps/runner/src/server/session-service.ts
+594f9b0e5151d3d57c87023b577ac5d1be8c8fde56dd6af66ec1c56c07a1f046  apps/runner/src/server/turn-admission.ts
+7aee7bb29f0236c6208d6b57303ce9dfcd31a5339438132885bf14909c426103  apps/runner/src/server/bridge.ts
+0ed6eda1b0b47d6e092bc8bc61ecb99b7027fd565126b47e0ae3d90625e246b7  apps/runner/test/thread-model.test.ts
+485ea09ea154aea7d10d63921c6ed45a513a8dab764c16ed8f3b9bad293157a9  apps/runner/test/memory-target.test.ts
+95636cfdebe76a00bdb3a0d3b25f60be3a683b7d52ef3cd7e7dc335ebca60bc6  apps/desktop-ui/src/app/use-conversation.ts
+da90faa18d414c46fe1987002dc9a8276911106538519b992223fe06b4943845  apps/desktop-ui/src/app/App.tsx
+75c79488b5850f64b3d514131e08405c2517f53cbb29bb0523d63996ebb76768  apps/desktop-ui/src/app/conversation-state.ts
+a766af82d868a684c9202341f22a2f5ea90bed95c3b3dd7a48f1ab560db66cd0  apps/desktop-ui/src/app/conversation-reducer.ts
+c661e33328f04d98db311d36817443f43ec4920746282e83edc9891aa0442daf  apps/desktop-ui/src/components/ConversationView.tsx
+67289119d44fefcb737f4f669fc76858f946df3dc637ef005848d59bb3775e25  apps/desktop-ui/src/components/ComposerModel.tsx
+3fa5f30f30bbc4aad30ea4ad53a57a9465e7ba2a756de318767b095f3d3b85b6  apps/desktop-ui/src/features/workbench/use-thread-model.ts
+24d7ea0f16bb0fd75486a925d78eba2b1ea7a160d00616879d5251a375e0a447  apps/desktop-ui/src/features/workbench/strings.ts
+9dd7bbd8ec43e6608d023b925479524b2ec811a98bea2fbd37ac3ce073371c58  apps/desktop-ui/test/thread-model-window.ts
+8402a5971aa520d655467c289e46066b14b34da5205d8a067e7d185514e882ca  apps/desktop-ui/test/model-reconnect-window.ts
+1aa39cc853ec3cbafdcbe5c527a27f6999a1a1fc12135bb28300bff7a3297f0e  scripts/fixtures/native-history-adapter.mjs
+79d4b58199998ab9904f69d988e658ea3cc8026c444286e440acfd34b467eb53  scripts/native-history-window.js
+236f6a2400fb6e229c813cb8a6698dd22a4658e4f345361c47a478ddc758df0c  scripts/continuity-window.js

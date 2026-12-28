@@ -1,0 +1,32 @@
+2026-12-24 · 00-B / macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 / 协议 v1 / SQLite v2 → v3
+旧版：a505f55 的 git archive，取协议、存储、Runner 及原构建入口；本机 ws、tsx、esbuild 与对应平台包版本核对旧锁文件。当前：同基线 + 工作树。两个自建空工作区、不同随机标记，各阶段使用独立的数据根。外部模型、原生工具轮、实际凭据、个人历史均 0。临时替身只接受 initialize、initialized。
+
+复现：node --import tsx scripts/verify-upgrade.mjs --recovery → exit 0（含默认旧存储层及补充设置检查）。
+- 两份由原版 Old.backup() 生成的独立快照，每份 1 项目、3 会话、3 线程、3 轮、1 待处理审批、3 快照、12 事件、0 进程记录。含获批计划与旧终图。复制前后核对 SHA-256、清单归属及保留策略，比较旧八表全行。项目标记互不串用。
+- 每份各注入 3 个启动故障：写入 v3 版本前触发 SQLite ABORT；刚写好的备份换成不可读内容；截成空文件。新版真实 startRunnerServer 拒绝 6/6、替身启动 0、实例均移除。原数据库文件摘要、DELETE 日志模式、八表与版本链均保持，未残留 v3 两表。前者保留成功备份，后两者保留不可读或空的副本，回执为 failed、无成功摘要。移除注入后通过当前 SqliteStore 对独立副本显式重开 6/6，三条旧绑定保持 legacy/invalid，消息回执 0。
+- 每份另用当前 SqliteStore 升级并核对两次打开，表与旧图一致。固定源码重新打包的 0.9 Runner 独立进程拒开 v3 共 2 次，启动输出为空、退出 1、无原生初始化。拒开后及回退后两次核对 v3 目录文件名和摘要相同。只读 WAL 连接本身可能生成辅助文件，第二次目录比对完成后才重新读表。
+- 在另一已登记的空库内恢复原版备份，八表一致后用旧 Runner 分别启动两次，累计 4 次。每次真实本地桥 session.list 为 idle 1、interrupted 2，正常退出，登记进程为 exited，实例、替身进程组和监听已回收。首次恢复仅增加 session.status、approval.resolved，12 → 14，待处理审批过期且 decision 为空。二次业务数据相同、旧图一致，未新增任务、未重放批准。原始目录及两个空工作区不变。探针成功后核对本次根目录身份并清理。
+- 默认夹具另为 11 事件，使用旧存储层读回两轮并拒绝新库，补充设置重复打开 2 次，凭据与网络自动访问 0。此夹具没有待处理审批事件，不能单独证明旧进程能恢复。
+
+定向：node_modules/.bin/tsx --test apps/runner/test/{history-migration,backup-readback,persistence-faults,persistence,workflow-overlap}.test.ts 初次联合 23/23；后增提交前后两项，单跑 backup-readback.test.ts 5/5，所有用例纳入本轮 645/645。脚本另跑 Prettier 和 ESLint。
+修复前：较新、断链库先切 WAL 会改变摘要；三种不完整快照（空、少前一事件、低版本）即使 integrity_check=ok 也能通过；从原版备份故障升级时同样先改了日志模式。修复后：有业务表但无版本表或版本表为空也拒绝，拒绝前后目录摘要不变。第二连接在备份期间提交时停止迁移；首次备份含此前已提交的 WAL，重试的独立备份含后续提交。事务前后另测：写版本失败保留 v2；提交成功后第二连接持读锁导致启用 WAL 失败，拒绝启动、保留 v3 和原备份，释放锁后重开不重复迁移。产品读回校验仅验证文件身份、非空、完整性、版本与事件数量和末序号，八表逐行比较是探针断言。
+
+本次原版 Runner SHA-256 762b329c9c98e33e716356bb2d487ca2b083bd0bca9c064b75cd7a4b3fe47e9f
+两份临时原版备份 SHA-256（每次生成均不同）：
+d4e7778dd873123d58b11015b017c60489913b3ba592d52a6c14e5d6093a7bb9
+95729de10ac6ddb685c4dc3cacdb7915baec71a21703ee948f0c9f1764fe6b3b
+未做断电耐久性试验。不代表原签名 GUI / 安装器、原生专用账户、Windows 或正式升级回退通过。见 ../CP10-8/upgrade-recovery-build.txt。
+
+SHA-256：
+3bc76b88a5cda0999f4e23a0b1e6ba65e31feebe15ce9f96c2c2c5b70ec1390b  apps/runner/src/persistence/backup.ts
+86f8ceeda8ded163eace5aa7cd5d6b91b876b31926721d8e20f72dde6cc6591e  apps/runner/src/persistence/migrations.ts
+93ae07664731c540d53c61f227f104e052e24d34617d7e3960150c280a096d75  apps/runner/src/persistence/sqlite-store.ts
+9e049bdcc9c8ad95619b759604096047907107bcae3a87ac1b35b657d27d90b8  apps/runner/test/history-migration.test.ts
+3376e79a1e4e4290c57104d4e21421c53c1574664a9e80ee25e63c39735de6eb  apps/runner/test/backup-readback.test.ts
+8927d8249355c26dcb6f410e8d6dee6f7ad2a58b2513a9821918bc2b45d62556  scripts/verify-upgrade.mjs
+78c56f30f250576c7aca1a509c7de9d8e5fc2c5b2e6944e22f1201d733c22f28  scripts/fixtures/upgrade-checks.mjs
+7641951a16f5acc8d166886b6951b9aa759c37b4d313dabcdc9a7264ea458929  scripts/fixtures/upgrade-failures.mjs
+7431552c64719f4fb19f1082c217040a9ceba72c060bdf52fb5706b74bd405e0  scripts/fixtures/upgrade-native.mjs
+63d655f16d9914087ceb40a91e25b107ca5ecf5a8bebfa32977ffb4c9d9a5aef  scripts/fixtures/upgrade-recovery.mjs
+079956c6d8777d3b43d0e79f602038eafaece97022f5c94a1637d32393c404db  scripts/fixtures/upgrade-runtime.mjs
+b86970dcc52b67ceddebff087ff37cb0e22c6d0d2197c632744de96c510ef3ad  scripts/fixtures/upgrade-seed.mjs

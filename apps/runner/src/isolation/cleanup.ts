@@ -12,7 +12,11 @@ import {
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import type { DevInstance, InstanceManifest } from "./manifest.js";
+import {
+  managedCoraxDir,
+  type DevInstance,
+  type InstanceManifest,
+} from "./manifest.js";
 
 type ManifestCheck =
   { ok: true; manifest: InstanceManifest } | { ok: false; reason: string };
@@ -91,9 +95,12 @@ export function cleanupDevInstance(instance: DevInstance): {
   removed: boolean;
   retained: string[];
 } {
-  const expectedDir = join(
+  const coraxDir = managedCoraxDir(
     instance.projectRoot,
-    ".corax",
+    instance.manifest.mode,
+  );
+  const expectedDir = join(
+    coraxDir,
     instance.manifest.mode === "desktop" ? "instances" : "dev",
     instance.manifest.instanceId,
   );
@@ -114,7 +121,6 @@ export function cleanupDevInstance(instance: DevInstance): {
   }
 
   try {
-    const coraxDir = join(instance.projectRoot, ".corax");
     const devDir = join(
       coraxDir,
       instance.manifest.mode === "desktop" ? "instances" : "dev",

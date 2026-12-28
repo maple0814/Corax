@@ -1,0 +1,17 @@
+2026-12-27 · CP10-7 07-A/E · Mermaid 导出窗口回执回归 · macOS arm64 / Node 24.14.1
+
+命令：`npm run desktop:smoke -- --diagram`，退出 0。隔离桌面窗口以固定报告和模拟 Diagram API 验证：
+
+- Mermaid 流程图成功后，回执匹配导出文件名和选中的视图。
+- UML 时序图导出明确失败时，窗口显示该次失败并保留已核实报告内容。
+- 导出回包丢失时，结果显示为 `unknown`，不升格为失败 alert，也不展示未经确认的文件内容。
+- SVG 失败回退再次导出后，既有 Mermaid 视图及回执不被覆盖。
+
+该窗口只验证桌面投影与回执状态，底层报告/API 使用固定输入和模拟器；没有调用模型、真实工作区文件或第三方 Mermaid 渲染器。此项不替代独立人工核图、真实原生改码、完整 F2 或双平台发行验收。
+
+本轮复跑：`npm run desktop:smoke -- --diagram` 退出 0。阶段为 `created → ready → first → second → passed`，受管 Runner、Codex 进程和端口均已清理，隔离 workspace history 保留。当前源码摘要为：
+
+```text
+06170c1f8af4fbf47d232ad42ccfe202f1a926b948501d094d68885073dc106a  apps/desktop-ui/test/diagram-fallback-window.ts
+0aa849594b44bc9b3b2e25b623948eb3ac7466d56f8a27552c67b2d0eecc955f  scripts/diagram-window.js
+```

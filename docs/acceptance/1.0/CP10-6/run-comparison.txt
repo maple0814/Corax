@@ -1,0 +1,24 @@
+2026-12-24 · 06-C、07-D、08-B · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+复现：对 evidenceFixture 的合法当前终图，分别将 previousRunId 设为自身及未出现的运行，steps=[]；原协议均可解码，projectFlow 返回 final，界面条件 noDifferences 两次均为 true。协议保持可读；现在单独核验比较，不修改终态或产生替代差异。
+桌面测试初次 0/3：新夹具直接投递了独立总结，却缺少 agent.observed 的 bound；原身份门禁拒绝，意见为 undefined。补入对应独立实例的绑定事件后 3/3，未放宽校验。时钟相同，按启动事件之前的图固定基准，不用终态的相邻位置。晚到、取错较早记录、被裁剪、跨组、错项目、重复、缺事实、旧图内部冲突、差异被增加、删减、换步或重复均不能显示错误的比较；当次终图及独立意见仍可核对。旧图无比较则不补。
+node --import tsx --test apps/runner/test/{workflow-history,workflow-assessment}.test.ts apps/desktop-ui/test/{workflow-comparison,workflow-evidence,workflow-retry,workflow-assignments,run-ownership,agent-projection}.test.ts ：55/55，无跳过。独立 SQLite 合成校验凭据，三次运行同一时间值。第一版无比较，第二版对应第一版、改变描述和产物摘要，第三版对应第二版、无差异；关闭数据库再打开两次，所有事件逐条一致，三图各自匹配。没有实际文件执行或模型调用。
+npm run desktop:smoke -- --diagram：macOS 调试窗口通过，exit 0，gone、portsClosed、removed 为 true。真实面板另挂载合成事件，工作流面板和总结中的工作流分别以中文和英文核对有基准时显示无变化、基准晚到时显示无法核实，保留本次意见，无新增请求。计划卡使用同一验证入口和组件，未在该卡上独立点击。三版代码图来自外层测试夹具，不代替真实 Agent 改码、独立人工核图或 F2 整项。
+SHA-256：
+a5b1dc12fa0721b0391da9e862116856432c9ce5dd565df4fd3e9f52a16406d6  packages/protocol/src/workflow.ts
+b889cc0b91bf8fe14234ab1c1486606019f9068e2e3778946c0ecf0ab91ac482  apps/runner/src/persistence/workflow-diff.ts
+48a07671f119683ed2bdd5ab4add50203e16616ff12c5ddd73a775e8d77b0882  apps/runner/src/persistence/workflows.ts
+82d19f1e99d7a6e2ea7642f712d613af027a16fdd352a54bfe90be0cc38c7b9e  apps/runner/test/workflow-history.test.ts
+37491746d58bf6f05f6ef22736cdc7187a0d25ca2d444d6498ca0f14ed9d3e2e  apps/runner/test/workflow-assessment.test.ts
+244b5ef1fa3eeb0fbcaaf945a652aba3d972a5ecdb252e146d44e480896efa52  apps/desktop-ui/src/app/conversation-state.ts
+7e6538161a81d0760b5d768c3bfb879df9066bae51c4a39f37a4e57f6e0b5594  apps/desktop-ui/src/features/workbench/run-projection.ts
+5be6ef33cc605eb0e7dda610c841ddebbc6d5ea210f26c426efcabdd2828540d  apps/desktop-ui/src/features/workbench/workflow-evidence.ts
+dc2d924abc59eea850229ee72f5c18d8c6dbee464874fd79bd6392b3e798cff4  apps/desktop-ui/src/features/workbench/workflow-projection.ts
+71560f2c4f6d2a0a4f8aa9d48e9ca2adf8992547c86b9c257600ede70c75fdbf  apps/desktop-ui/src/features/workbench/WorkflowPanel.tsx
+b648818809fb971c513073dbc6d161a2cb84fe99975f16ab37733b0f0ef06862  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+cf03cdcb4d48cf7934798c83953d82a3fa537d81593f5432a50810f95dc98080  apps/desktop-ui/src/features/workbench/strings.ts
+50be1ce3fd077787e79612d60cb93a0f736d6c8095b8863ba0e971821b2ba695  apps/desktop-ui/src/features/plan/Workflow.tsx
+3a2edf7e63fb411a9c6c64242d3bea54617cc285bfde35c89032f99a51c5287b  apps/desktop-ui/src/features/plan/PlanReview.tsx
+3616d9e1b96714f21a9352fb42e0077767831b5503670f22e0075e01495e6806  apps/desktop-ui/test/workflow-comparison-fixture.ts
+9903848d036d1fa1a11f732b2485255242364d6e310c25c650d5b3f9687e4771  apps/desktop-ui/test/workflow-comparison.test.ts
+51bb9bb175b0a32919ce90d52104f66cdf35ce67473eb81dce3296d467eb9893  apps/desktop-ui/test/workflow-retry-window.ts
+f36cf384704ecd75da1cb789fc3d40bcd4a600691da42fa93905628f05a760e1  scripts/diagram-window.js

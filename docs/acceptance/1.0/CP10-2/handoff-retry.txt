@@ -1,0 +1,15 @@
+2026-12-24 · 02-C、01-B/C/D · macOS arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+受管临时工作区、真实 Runner / 回环 WebSocket / SQLite，模拟 Codex、文本 HTTP 接口和内存凭据库。另以会话服务直接核对换代和其他组的活动。未接入真实第二工具运行时。
+node --import tsx --test apps/runner/test/handoff-retry.test.ts：修复前 0/4。先由 Codex 向 B 交接并成功，切回 Codex 失败后再预览（已有缺口），再分别模拟失败、中断、启动被明确拒绝。第二次之后成功历史游标、摘要和缺口都不变，旧确认仍可发送新问题。确认重建后相同公开摘要未使旧确认失效。
+首次修复将同组已登记发送尝试、逻辑线程、实例与原生绑定代次加入交接核对；53 项通过。新增冷重开后零原生调用断言时仅 1/4 通过：过期确认会先发 list/read/resume。改为先查原消息回执、再做本地预检，恢复后派发前仍按当前绑定复核。相同消息取回原回执或明确拒绝，过期确认提交新消息为 binding_changed，均无原生调用。用户重新确认后仅一次 list/read/resume/start，仍是原主线程，只有成功的 B 增量，没有此前失败的问题，文本端每组只生成一次。另一组的发送不消耗本组确认；新绑定拒绝原确认。
+首轮全量发现两项 native-compact 回归：内部尝试序号进入 publicHistory 返回值。将其移到交接专用读取结果，恢复公开投影契约，未修改旧测试。没有新协议字段、历史副本或工作区写权限。
+node --import tsx --test apps/runner/test/{handoff-retry,provider-handoff,session-continuity,rebuild-recovery,import-recovery,send-receipts,context-isolation,native-public,resume-isolation,providers,native-command-routing,native-compact,compact-failures}.test.ts  66/66，失败、跳过、取消均 0。
+npm run quality:check 退出 0。584/584，失败、取消、跳过均 0。lint、格式、类型、构建、敏感信息扫描通过，审计 0 漏洞。164 模块，主包 549.75 kB，仍有 500 kB 警告。
+npm run desktop:smoke -- --history 退出 0。macOS 调试窗口含 handoff、panels、sources、preferences，gone / portsClosed / removed 均 true。连续失败反例在 Runner 测试中复现，窗口仅回归原交接操作。不以此认定 02-C 完整通过。
+SHA-256：
+8a489d0f2a120f05ca027210e67168d2f294ebbcdfa0e55b8f59aba8e5ca9d9b  apps/runner/src/context/public-history.ts
+bd9d7fed05a8c709877e148b215d467416d29bd673cb3199a2a328c5ee704e74  apps/runner/src/server/handoff.ts
+63a854c79f3e635223bc2b61e8b5e17d5e575cec0eeefccfcfa534d677195652  apps/runner/src/server/continuity.ts
+f1098422dec0e5c4729eeb0be4cefd0c6b69a83189f446a57283e0bc94dfe33a  apps/runner/src/server/turn-admission.ts
+d8c0f94a4f07679a7eba523cd4a28dbd242f985345de926e80d3a923c974e18b  apps/runner/test/handoff-retry.test.ts
+8ba49ac38a030d8655efaad2c6114cee0598b74326613bb9b1ca57af1753385a  apps/runner/test/fixtures/same-name-projects.ts

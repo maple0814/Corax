@@ -1,0 +1,84 @@
+.pref-font {
+  min-width: 0;
+  max-width: 100%;
+  display: grid;
+  gap: 6px;
+}
+.font-missing {
+  max-width: 190px;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.ui-popup.font-popup {
+  width: 330px;
+  max-width: min(var(--available-width), calc(100vw - 16px));
+  max-height: min(440px, var(--available-height));
+}
+.font-find,
+.font-tools,
+.font-tools label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.font-find {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-muted);
+}
+.font-find input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  color: var(--color-ink);
+  outline: 0;
+  background: transparent;
+  padding: 0;
+}
+.font-tools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 6px 12px 2px;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+.font-tools button {
+  margin-inline-start: auto;
+}
+.font-group {
+  font-size: 0.84rem;
+  font-weight: 500;
+  padding: 8px 7px 4px;
+  color: var(--color-muted);
+}
+.font-entry {
+  justify-content: space-between;
+  padding: 6px 7px;
+}
+.font-entry small,
+.font-sample {
+  display: block;
+  font: inherit;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+  flex: none;
+}
+.font-more,
+.font-reset {
+  padding: 7px 12px;
+  text-align: start;
+  font-size: 0.9rem;
+  border-top: 1px solid var(--color-border);
+}
+.font-tools button:hover,
+.font-more:hover,
+.font-reset:hover {
+  color: var(--color-accent);
+}
+
+.font-find input:focus-visible {
+  outline: none;
+}
+.font-find:focus-within {
+  border-color: var(--color-border-strong);
+}

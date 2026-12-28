@@ -1,0 +1,15 @@
+2026-12-26 · 03-A/B、02-C、08-B · 0063 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树
+
+node --import tsx --test packages/protocol/test/agent-routing.test.ts apps/runner/test/local-delegation-opt-out.test.ts
+修前 exit 1，3/5。策略未加载时，“分别检查 A，这次自己做，不要委派”被标为 unknown；自动模式实际收到合法的计划形状回复后已在 SQLite 留下提案。此处只证明出现提案，不从失败断言推定后续已派发。
+
+node --import tsx --test packages/protocol/test/agent-routing.test.ts apps/runner/test/{local-delegation-opt-out,orchestration-policy,local-selected-matrix,executor-choice,command-preflight,native-command-routing}.test.ts apps/desktop-ui/test/composer-agent.test.ts
+修后 exit 0，59/59。三种策略及未知策略下核对中英文独立末句、引号、代码、引用、相似词、点名与原生 Plan，普通轮不能夹带候选。本地 WebSocket、Runner、SQLite 和模拟原生适配器中同组两轮都选择非默认 chosen，同一临时载体。两轮返回同样的合法只读步骤；第一轮正文含限制，未出现 plan、run、workflow 事件，未调用候选。第二轮去掉限制，原策略的 policy_auto 审阅生效，出现一个提案和一次候选调用，收到终图。没有新增工作区写入能力。未运行真实受审新建矩阵。
+
+npm run desktop:smoke -- --history exit 0。调试窗口经 preferences 内的 participation 表单：中英文 × 三种主 Agent 参与设置，普通提示先出现编排说明，追加独立末句后关闭编排、移除候选、保留可发送状态。未取得策略时也可提交；检查阶段未自动发送。合成客户端，不代表真实原生内部行为。gone/portsClosed/removed 均 true，保留 dev-window-probe-46f54981-e67f-4e53-b74b-a379080a8793。npm run typecheck、定向 ESLint、Prettier 通过。
+
+SHA-256：
+fc751ac1b70b69ad3e6c7c00fb6ce40817427d7cb32fbdf99eb3c6bd72dc41f5  /tmp/corax-0068-before.log
+4ec998298bf577b3791fa9d994d8c870bde652e333b7f9ebf9c831d98e45e9f8  /tmp/corax-0068-routing.log
+d435a8c8965b0382963b88d2509043d6217e22217915a16dc82dc49bb3e4254e  /tmp/corax-0068-types.log
+fa360e29abd003a06d2d2f779153a8e344fe65609e8a2190027a3f79bf1d72d5  /tmp/corax-0068-history.log

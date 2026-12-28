@@ -1,0 +1,14 @@
+2026-12-24 · 02-A/D、04-B、08-A～D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+未冻结开发快照。记录前 git diff --shortstat 为已跟踪 99 文件、7769 增、4028 删，不含未跟踪。原生临时压缩、同组追问 53 条事件及模拟端故障核对见 CP10-2/native-compact.txt。
+npm run quality:check 首轮 516/516 后新增测试 TS2339；核对状态字段后双端类型通过，完整复验退出 0，516/516，失败、取消、跳过均 0。确认乱序、空回执无启动、迟到、归属拒绝、审批、重复提交、冷恢复及内建 Plan 回归执行。两组各 32 个运行，尝试 256 和 194，峰值 3/2/1，槽位归零可复用。lint、格式、类型、构建通过；Vite 151 模块，主脚本 526.41 kB、gzip 165.09 kB，仍有超过 500 kB 的拆分提示。扫描 595 文件无发现，依赖审计 0 漏洞。
+npm run rust:check、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 均退出 0。npm run desktop:smoke 分别带 --continuity、--history，真实 macOS 调试窗口与固定替身，退出 0，进程、端口与清理通过。npm run codex:smoke -- --workspace . 退出 0；真实临时 app-server stdio 两轮各 6 段，正文验证通过，stderr 空。
+npm run tauri:build 退出 0，macOS arm64 129.69 MiB。codesign --verify --deep --strict --verbose=2 显示 valid on disk 及 satisfies its Designated Requirement。codesign -dv 为 adhoc，TeamIdentifier 未设置。包内 Runner 含 thread/compact/start、compact_unconfirmed、currentAccountOnly、includedThreadIds。12 个常规文件原始字节未检出 diagram-directions-build.txt 对应 59 个标记与以下 7 个标记：
+compact_args;compact_binding;compact_enabled;compact_repeat;compact-one;native compact probe failed;codex-native-compact-smoke.ts
+npm run desktop:runtime -- --lifecycle 退出 0。包内 2 项目、4 次启动、策略恢复、受管崩溃回收、2 次未知项保留、关停通过；零轮对话。未在此包复跑五轮或三版图窗口。
+未验齐：专用原生账户持久历史与 CLI 和客户端，原生批准写入、第二真实工具运行时、工具式委派及写入者矩阵，真实嵌套实例和前台时延，完整 F2 单窗口及人工独立核验，第三方 Mermaid 渲染、系统输入法和读屏、Windows、双平台正式签名及安装升级回退卸载 S0–S4。非正式发行结论。
+SHA-256：
+de62c5519e10bea429da7a7a7dc50cc85a65adbda3f90eb52f1d80d4ba73eefa  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+e89bceba32b24ed0d3628656b6292d4645d60fbd07cf8b399f3e28c283ff5633  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+ad323b4a068f3e79eb8cab3cd555ab91d9a0280e616d594a98607d597cf535da  docs/acceptance/1.0/CP10-2/native-compact.txt
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts

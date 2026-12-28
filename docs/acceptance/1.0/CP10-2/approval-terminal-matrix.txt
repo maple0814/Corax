@@ -1,0 +1,26 @@
+# CP10-2 Runner 原生审批终态组合复验
+
+日期为 2026-12-27。
+
+## 范围
+
+在真实 Runner 与临时 SQLite 上，通过固定 Codex app-server 替身提交审批请求。覆盖取消后的重复答复、同 item 新请求、错误 session、错误 turn 终态、turn 完成时自动过期、过期后答复，以及事件回放和数据库冷重开。
+
+该测试不执行真实 Codex 文件写入，也不验证原生权限界面、定时 TTL 到期、专用账户或 Windows。这里的 `expired` 来自匹配 turn 的完成通知，不能作为五分钟定时过期的实测证据。
+
+## 验证
+
+```sh
+node --import tsx --test \
+  apps/runner/test/approval.test.ts \
+  apps/runner/test/approval-recovery.test.ts \
+  apps/runner/test/approval-terminal-matrix.test.ts \
+  apps/runner/test/approval-wire.test.ts \
+  apps/runner/test/starting-approval-requests.test.ts
+```
+
+专项结果为 30/30 通过。`npm run typecheck:runner` 通过，新增测试文件 Prettier 检查通过。
+
+矩阵核对了五条审批记录的 session、thread、turn、item、终态和决定，并确认实时事件、首次回放与 Runner 重开后的回放一致。取消请求只答复一次；不同 session 无法答复；错误 turn 通知不会过期当前请求；同 item 的新审批不受旧审批终态影响。
+
+本证据补强 Runner 和持久化边界，不关闭 02-B 的真实 F2 修改、Agent 同轮测试、完整原生响应矩阵、桌面人工操作、专用账户及双平台发行门禁。

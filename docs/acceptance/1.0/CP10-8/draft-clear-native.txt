@@ -1,0 +1,14 @@
+2026-12-25 · 01-A、04-A、05-A、08-A · a505f55 + 工作树 · macOS arm64 / Node v24.14.1 / Corax 0.9.0
+当前包：桌面程序 2e8e80774e29928da90749afa3a1290ccf59b99f7f4d9750226b7c316009c719，Runner 00523f687c43fd268c5e13cce15ca6d46be5bbb7c94207661e05ca68eb0f1163。五项磁盘摘要符合 draft-clear-build.txt；codesign --verify --deep --strict --verbose=2 exit 0，仅 ad hoc。
+前台条件：只核对系统控制台锁定标志，结果 locked。未知不能推断已锁屏或已解锁。现有宿主收到 foreground 后仅请求一次 set_focus，WebView 另验 document.hidden、hasFocus 和绘制；旧失败详见 CP10-4/window-recheck.txt。
+npm run codex:smoke -- --workspace . → exit 1，未通过；未取得可核实的返回。
+本修订只执行一次；只读临时源码探针，不是持久原生恢复、正式客户端、原生写入、第二运行时或包内模型验收。
+当前会话未核实可用前台，本次不重复申请焦点。保留原窗口失败，不能推算 P95。
+仅补充本轮条件和真实源码结果；开发与发行门禁分列。
+1c9727f687b4345d759277bf65d6ed69ff228a3e1f4184aec5dd2988cbaf7945  scripts/codex-smoke.ts
+03b137cf5a7ace1b351e2e6e2eaca4805976acf5c1b6c6a51c64d7562f56d396  scripts/fixtures/smoke-turn.ts
+0fb47f62ecdb32f69cf0344459514bfe096a224d86202563098f41a46cfc5322  scripts/observation-window.js
+7410de47e65a8baa1545b1df61c55a5fd3e87e9aed6f0f0611649622483962f4  src-tauri/src/desktop_smoke.rs
+d363e6a5ffcdde7f46096a888e99617a5d7e5deffeedb58ec9cdc586df20702e  docs/acceptance/1.0/CP10-8/draft-clear-build.txt
+990e2580d3d0a6f26c376e6d13596c2158fe235d551399ff9072cec843cd673c  docs/acceptance/1.0/CP10-4/window-recheck.txt
+f581cd6c2e842fd1f089237096fb3f22b879f54a2f3bed46c4018207fabf7267  docs/acceptance/1.0/CP10-2/draft-clear.txt

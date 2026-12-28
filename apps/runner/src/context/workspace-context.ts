@@ -6,6 +6,7 @@ import type { PersistenceStore } from "../persistence/store-port.js";
 import {
   assembleContext,
   type AssembledContext,
+  type ContextInput,
   type SourceText,
 } from "./assembler.js";
 
@@ -68,20 +69,38 @@ async function readRule(
 }
 
 export async function loadTurnContext(
-  session: { id: string; threadId: string; workspace: string },
+  session: {
+    id: string;
+    threadId: string;
+    workspace: string;
+    nativeId?: string;
+    persistent?: boolean;
+    rebuildSummary?: { summary: string; throughSeq: number };
+    localContext?: { summary: string; throughSeq: number; truncated: boolean };
+  },
   request: string,
   store?: PersistenceStore,
-  memory?: SourceText,
+  readMemory?: () => ContextInput["memory"],
   skill?: SourceText,
+  planning = false,
 ): Promise<AssembledContext> {
   const root = await realpath(session.workspace);
   const [agents, standards] = await Promise.all([
     readRule(root, "agents"),
     readRule(root, "standards"),
   ]);
-  const history = store?.recentHistory(session.id, session.threadId);
+  // A live native thread retains its own turns even if it cannot survive a restart.
+  const history =
+    session.localContext ??
+    (session.nativeId || session.persistent
+      ? session.rebuildSummary !== undefined
+        ? { ...session.rebuildSummary, truncated: true }
+        : { rounds: [], throughSeq: 0, truncated: false }
+      : store?.recentHistory(session.id, session.threadId));
   return assembleContext({
-    memory,
+    planning,
+    // A confirmation, revocation or deletion can finish during rule I/O.
+    memory: readMemory?.(),
     skill,
     request: { text: request },
     agents,

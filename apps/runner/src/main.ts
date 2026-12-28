@@ -11,6 +11,7 @@ import {
   safeEnvironment,
 } from "./codex/app-server.js";
 import { startRunnerServer } from "./server/index.js";
+import { startProviderServer } from "./server/provider-server.js";
 
 declare const CORAX_PACKAGED: boolean;
 const packaged = typeof CORAX_PACKAGED !== "undefined" && CORAX_PACKAGED;
@@ -28,8 +29,72 @@ async function main(): Promise<void> {
   });
 
   if (serve) {
+    if (process.argv.includes("--provider-only")) {
+      let providerServer:
+        Awaited<ReturnType<typeof startProviderServer>> | undefined;
+      let shutdownRequested = false;
+      let resolveShutdown!: () => void;
+      const shutdownSignal = new Promise<void>((resolve) => {
+        resolveShutdown = resolve;
+      });
+      const requestShutdown = (): void => {
+        if (shutdownRequested) return;
+        shutdownRequested = true;
+        resolveShutdown();
+      };
+      const watchInput = packaged || process.argv.includes("--supervised");
+      if (watchInput) {
+        process.stdin.once("end", requestShutdown);
+        process.stdin.resume();
+      }
+      process.on("SIGINT", requestShutdown);
+      process.on("SIGTERM", requestShutdown);
+      try {
+        providerServer = await startProviderServer({
+          projectRoot: config.projectRoot,
+          instanceId: instance.manifest.instanceId,
+          desktop: config.mode === "desktop",
+          token: config.mode === "desktop" ? config.token : undefined,
+          requestedPort: packaged
+            ? 4310
+            : Number(process.env.CORAX_RUNNER_PORT ?? 4310),
+        });
+        process.stdout.write(
+          `${JSON.stringify({
+            coraxVersion: CORAX_VERSION,
+            mode: config.mode,
+            instanceId: instance.manifest.instanceId,
+            port: providerServer.port,
+            protocolVersion: CORAX_PROTOCOL_VERSION,
+            pid: process.pid,
+            retained,
+            codexVersion: "unknown",
+            status: "runner_ready",
+          })}\n`,
+        );
+        await shutdownSignal;
+      } finally {
+        try {
+          if (providerServer) await providerServer.close();
+        } finally {
+          const result = cleanupDevInstance(instance);
+          if (!result.removed) {
+            process.stderr.write("Corax isolated cleanup retained\n");
+            process.exitCode = 2;
+          }
+          process.off("SIGINT", requestShutdown);
+          process.off("SIGTERM", requestShutdown);
+          if (watchInput) {
+            process.stdin.off("end", requestShutdown);
+            process.stdin.pause();
+          }
+        }
+      }
+      return;
+    }
     const codex = new CodexAppServer({
       cwd: config.workspace,
+      nativeHistory: process.argv.includes("--native-history"),
       env: safeEnvironment(config.mode),
     });
     let server: Awaited<ReturnType<typeof startRunnerServer>> | undefined;

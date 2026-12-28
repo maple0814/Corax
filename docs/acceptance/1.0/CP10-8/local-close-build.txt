@@ -1,0 +1,27 @@
+2026-12-25 · 01-C/F、02-C、08-A/B/D · 本地退出、侧栏上限与旧组定位开发验证
+
+macOS 27.0.1 arm64，Node 24.14.1，a505f55 加未提交工作树。版本仍为 0.9.0，协议 v1，SQLite v3。开发验证，未冻结候选，08-A 未通过。范围见 0036、0037。定向、窗口、失败重验和 SQLite 只读汇总见 CP10-1/local-close.txt。
+
+npm run quality:check 退出 0。913/913，失败、取消、跳过、todo 均为零，已核对新增的关闭、错项目、超页与回执断言进入发现列表。lint、格式、类型、前端打包通过。扫描 1019 文件无发现，依赖审计 0 漏洞。Vite 主 JS 超过 500 kB，保留非阻断警告。该次质量检查的前端产物为 index-CtK0377H.js。随后桌面控件和样式存在并行变更，另增仅限调试窗口的启动诊断并执行定向 lint、Rust 格式检查和实际窗口验证。质量检查时的产物与后续 macOS 构建不是同一冻结快照。
+
+npm run rust:check 和 cargo test --offline --manifest-path src-tauri/Cargo.toml 均通过，Rust 3/3。npm run tauri:build 退出 0，macOS arm64 开发包 Corax.app 129.94 MiB；前端产物为 index-6Sa87AaQ.js。codesign --verify --deep --strict --verbose=2 返回 valid on disk 和 satisfies its Designated Requirement。adhoc、TeamIdentifier 未设置，不能代表正式签名或公证。
+
+npm run desktop:runtime -- --lifecycle 的包内无模型验证记录如下：
+{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+两项未知残留按清单保留，不能据此标 clean。只验证启动、项目隔离、配置恢复、崩溃回收与退出，未发送模型请求。
+
+构建完成时 SHA-256：
+f69bdfa34e2bf49cf2fa7e9216e9cef92dd19fbab482869da652f68347b0b7db  Contents/MacOS/corax-desktop
+cec8bc719b80d675a831a867314456f2a1b6d8a48b05e4dd36fc9fee6d991c65  Contents/Resources/runtime/runner.mjs
+ee5548e8ac9f97d42f8f89e0fa3c00c8e1eebb53c88f10ac9740e9a88ef8a0fa  apps/desktop-ui/dist/assets/index-6Sa87AaQ.js
+
+日志 SHA-256：
+46934ddcc04bba4994191bae6f83ce5f9222ae2836bb35ef54091568c5b9a48f /tmp/corax-0037-quality.log
+79b65ceff3c4866f21bc0d6f9eeac2bc5bcc1895826a99c18065a3c355972ab4 /tmp/corax-0037-rust.log
+b770283759f0e07150f8cf183635488f6b6a87994b122953f59ca34587e8b6a7 /tmp/corax-0037-cargo-test.log
+f6e4077345780a44a3ed1c04834abadd5b0ade481bed574a5c18149211830a80 /tmp/corax-0037-build.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca /tmp/corax-0037-signature.log
+2ba1ab4bfe7b86e983c2be9283e8ad4958602924a194e41e23b075756311fbf9 /tmp/corax-0037-signature-info.log
+dc589f94420d1378b25349119c4468b4bf1b6d07dc72313c984597784c1ea655 /tmp/corax-0037-lifecycle.log
+
+本轮未重发真实模型请求。独立标准 Codex 冒烟上次首轮 turn_failed:httpConnectionFailed，第二轮未发，见 local-cold-model-build.txt。真实模型在途异常退出、编排结果的真实跨进程召回、完整 F1/F2/F3、原生写入和逐次审批、专用账户、第二工具运行时、多真实运行时前台延迟、独立人工核图、Windows 原生、正式签名公证、双平台安装升级回退卸载及 S0–S4 仍待验。不能宣称 1.0 正式发行。

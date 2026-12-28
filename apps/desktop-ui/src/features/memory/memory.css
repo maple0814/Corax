@@ -16,8 +16,7 @@
   margin: 10px 0;
 }
 .memory-panel input,
-.memory-panel select,
-.memory-panel button {
+.memory-panel button:not(.ui-select) {
   border: 1px solid var(--color-border-strong);
   border-radius: 7px;
   padding: 7px 10px;

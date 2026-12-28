@@ -1,0 +1,31 @@
+2026-12-27 · 0116 · 00-A、01-A/C/F、08-B 的 macOS arm64 开发分项。a505f55 + 未冻结工作树，0.9.0 / v1 / SQLite v3。Node 24.14.1。决策 ../../../decisions/0116-local-message-lookup.md。
+
+范围：侧栏原有五条、展开更多、键入按摘要筛选保持独立。主动点击搜索我的消息或回车才查本地库，最多 128 个 UTF-16 单元；每批解码最多 256 条当前项目的 message.created、合计最多 1 MiB，返回最多五组每组最近一次匹配的可显示片段，最多 160 单元。按事件倒序，独立 before 游标继续往前。命中只表明本地已记录提问。未搜助手、工具、草稿、原生导入片段；不将片段作为标题、对话 ID 或模型输入。普通 session.list 与历史分页覆盖范围不因查找发生变化。
+
+独立协议审查：node --import tsx --test packages/protocol/test/message-search.test.ts packages/protocol/test/local-history.test.ts，6/6。仅接受当前项目内无路径参数的查询；非法游标、超长、控制字符、错类型、乱序、重复组、混入其他命令结果均拒绝。旧 list/open/replay 和本地 close 契约通过，无迁移。新命令需要配套桌面与 Runner。
+
+隔离 SQLite 和真实回环桥：apps/runner/test/message-search.test.ts 4/4、apps/desktop-ui/test/message-search.test.ts 1/1。145 组同时间重启，普通无分页列表不含目标，仍能按规范等价字、大小写、空白和字面标点找到原提问。验证同组只留最新、同库异项目排除、已脱敏值不匹配、助手增量不匹配、片段不截断代理对、查找和打开不增加事件。256 条无匹配后继续，新增消息不混入旧游标，5+1 分页。相同请求号重新查询得到最新结果，更换查询或游标则 request_id_conflict。桌面拒绝错项目、线程漂移和不前进的游标。旧 Runner 未单独实测。
+
+首次桌面类型检查发现 Sidebar 中 expanded 声明顺序错误，已修正。首次 npm run desktop:smoke -- --local-history，dev-window-probe-511200de-bcb1-40dc-bc5f-4013ece16f0a，exit 1，width320 后 timeout_before_width768；进程及端口回收，历史保留。未证明具体超时原因。测试中由等待动画帧改为检查受控迟到响应已返回后核对视图，不延长超时。
+重跑 dev-window-probe-a7ee62d2-d779-45e6-90a5-daed178e66c2，exit 0。真实 Tauri 调试窗口，合成客户端。中英文各 320、768、1440，键入、输入法确认、修饰和重复按键不误发；有后续页时不误报无结果。续查失败后重试沿用游标、返回列表保留关键词、切换搜索后旧回包不覆盖、键盘定位并打开未加载的最早组。原列表仍为首页五条，额外只取得一个打开摘要，原翻页及重开回归通过。
+
+npm run desktop:smoke -- --projects，exit 0。受管项目 dev-window-probe-562a7686-4f39-4b07-9e3c-dbb3ab7d656f 和 dev-window-probe-811e5609-8975-48ef-ac8a-ee6c1ecf33f8。同一桌面窗口三个真实 Runner，原生 stdio 替身。A 提问、停止、补充约束、建立五个旁组，切 B 后检索 A 约束中的短语无命中；返回 A，核对首页五条和第六条、草稿及编号筛选后用相同短语找到唯一原组，从搜索结果点击打开。各项目分别单次查询，搜索阶段不触发其他命令，不改正文和草稿，之后换模续聊置顶、切回模型。A 六组十轮八载体 75 事件，B 一组一轮一载体 7 事件。未请求原生历史；进程、端口回收，样例历史保留。与 145 组的隔离库及合成窗口分别取证。
+
+全仓、标准真实 Codex 双轮和包见 ../CP10-8/quality-current.txt 的 0116。本次未使用 .env 的三模型。不是完整实机 F1、第二工具账户、Windows 或正式发行验收。
+
+关键文件 SHA-256（相对仓库根）：
+bd5541204ac0dea0aa83d59fdcc2f7e650393ba4b9b67ce47ad7a4fe48b5ac13  packages/protocol/src/message-search.ts
+533ccc8a15f9bb54d8e1242dee77bc0141d29d0885290d0d621e1952a5ab6f2f  packages/protocol/src/result-target.ts
+7988eaad2ad3312e9e2a2dbd3b188aee37b40538d3de28989eb84f7fd4c16be1  packages/protocol/test/message-search.test.ts
+13ded2f4c093d493e7ec2fa66a91aed8c768dbe1726c7e17b06bb3ea88e8e57f  apps/runner/src/persistence/message-search.ts
+6c0a70d65cbc69a27f7f18ff484345b7c24a3333cf59accb6a2dcfc5efbe1922  apps/runner/src/server/history-service.ts
+e414b7d35ff4348e4361afa3517a9059a37dc17474dee30ec7e161e36fe6ed47  apps/runner/src/server/bridge.ts
+6c778273027a0f6f34833eb77cb83ac67d30de06e724f7d05d866697780b23be  apps/runner/test/message-search.test.ts
+ee82e7bc0141ee09a9c6f7005f0149b336377b6857acdb3296ef5940c499e3f1  apps/desktop-ui/src/app/message-search.ts
+2f70cb7e56851b7c1a4d5cf660cb17146e4f865df3f3013ab47948fc069221cf  apps/desktop-ui/src/components/MessageLookup.tsx
+bcb5d4583f41a6a5cadc1d35976097bf4c020aded48dd8bd739f13464a0e32b6  apps/desktop-ui/test/message-search.test.ts
+6de55a7e8bba1833b213e60f0e9079c29f6871fdbc9c034e803274226d9b82df  apps/desktop-ui/test/message-search-window.ts
+494c67960f35711da7e3dc0d4c4defe29b92705f0100aaa082044228ea932e04  apps/desktop-ui/test/local-history-window.ts
+179ae4751a9a8b04ddca991306d3ccc9ada0257ea1afc7f9b9e64f45aef72ae6  apps/desktop-ui/test/local-history-client.ts
+0ad9a4e44c2ed65ff1f35f2cca98392ade7cae3054ca41fc08e50c4a45ca1d2c  apps/desktop-ui/test/project-history-window.ts
+d6298c8885fc90b14ba96eac20082492ed42b1c110fdfdadd0000dabff17bdda  scripts/projects-window.js

@@ -1,0 +1,29 @@
+2026-12-25 · CP10-6、CP10-7 · 0027 本地续聊下的支付回调窗口和备份回放
+范围：当前调试窗口使用独立受管 V1/V2 夹具，对照测试结果、实现图、用户意见、版本、导出、冷重开与备份恢复。临时源码由夹具按登记身份管理，原生通知为替身，不使用真实支付、网络、原生写入或额外审批。
+条件：V1 重复调用应失败，V2 修复后通过，两图按各版真实源码对照；每版两种图各导出两种格式，恢复后保持同一组和事件历史，无新增业务轮。失败保留本阶段原因，不能提升为完整 F2 或人工核图。
+
+npm run desktop:smoke -- --payment · exit 1
+payment ready
+payment reason timeout_completed
+payment failed
+payment { exit: 0, gone: true, portsClosed: true, removed: true }
+workspace history_retained dev-window-probe-47e91b3f-9301-4ed5-8064-e8b353d53047
+payment fixture mismatch
+Corax desktop smoke incomplete
+
+2026-12-25 修复后复验：`npm run desktop:smoke -- --payment` exit 0。
+第一段 `ready → first → second → passed`；V1 `payment-1` 为 2 过 1 败、测试 #6、图 #9、20 节点、13 泳道、15 条流程边，V2 `payment-2` 为 3 过 0 败、测试 #15、图 #18、23 节点、14 泳道、18 条流程边。两版各导出 Mermaid/SVG 两种视图，共 8 份；同组 1 个、2 个业务轮，窗口和受管进程 `exit=0/gone=true/portsClosed=true/removed=true`。
+备份回放第二段 `payment-replay ready → restart → passed`，`events=19 conversations=1 turns=2 added=0 originalUnchanged=true`，同组历史、两条提问、两条回复、两版图和意见可回看。按 0027，恢复是 Corax 本地可继续对话：输入框保持可用；回放适配器只允许初始化及目录查询，没有新原生线程或轮次。原库、备份摘要未变，隔离副本仅产生受管 WAL/SHM/清理资产。
+本次修正仅涉及调试夹具的 `.corax` 历史目录登记、恢复副本路径注入、回放工作区边界、模态图定位和 Rust smoke 对回放资产的许可。该证据仍是固定原生替身和受管支付夹具，不等于真实原生改码、完整 F2、人工核图或发行门禁。
+
+复验文件摘要：
+`dc96b6284363f1cb48744027acd6f784b9a7bda6661be69cb5d201a544fa347a` `scripts/desktop-smoke.ts`
+`410f402e940a4bca61a3267cc223f6abb51e7eebb0d2181b30cdd978ae288473` `scripts/observation-runner.ts`
+`d347964e72332df532788325a3dce903055587613d9f9a672ebe9c8109697426` `scripts/payment-replay-window.js`
+`d80ce659508a40428a798a324df29ff96317a0a4a89b03dadec8ab17a47ac15f` `scripts/fixtures/payment-project.ts`
+`3b5edd8ab71311d2176fe9bfa6757c3d3a6932b2843191eda9f5034edd4e127b` `scripts/fixtures/payment-recovery.ts`
+`ccfcbb2092ffbc343f5bdf487ac8315bd336bacc1d72cdd9f54739346af662d6` `src-tauri/src/desktop_smoke.rs`
+
+回归门禁：定向 38/38；`npm run quality:check` 通过，全仓 960/960，lint、格式、Runner/Desktop UI 类型检查、构建、敏感信息扫描（1078 文件）和依赖审计（0 高危）均通过。`cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke` 通过。正式签名、Windows、真实原生写入、完整 F2/F3 和人工核图仍未关闭。
+
+2026-12-25 13:24 UTC · 导出回执 helper 变更后的再次复验：`npm run desktop:smoke -- --payment` exit 0。V1/V2 仍分别为 2/1 与 3/0，测试 #6/#15，图 #9/#18，8 份导出；恢复段仍为 19 条事件、1 组、2 轮、`added=0`、`originalUnchanged=true`。两次桌面进程均 `gone=true`、`portsClosed=true`、`removed=true`。该次继续使用固定原生替身，不提升真实原生写入或正式发行状态。

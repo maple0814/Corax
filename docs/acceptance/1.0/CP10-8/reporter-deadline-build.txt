@@ -1,0 +1,21 @@
+2026-12-25 · 08-A/D · 总结超时与部分运行，macOS arm64 开发包，未发行
+macOS 27.0.1 arm64 / Node 24.14.1 / npm 10.9.3 / a505f55 + 工作树 / 协议 v1 / SQLite v3。命令摘要为 stdout 后接 stderr 的 SHA-256。不保存原始控制台日志。
+1. npm run quality:check → 首次退出 1。822/822，类型、构建和扫描通过，最后一步 npm 审计 quick 端点 HTTP 400 Invalid package tree。未重装依赖或重建工作树中的锁文件，未认定根因。输出 ef53754682380210efd141780a7c4ff04db86a11f9d8d3400ff7471d10a94ca4
+2. npm run security:audit → 单独复查退出 0，0 漏洞。输出 ec56263ba3478523953c65f414b8f6df865566f9f7a13d4095d58d947e162c4f
+3. npm run quality:check → 完整重跑退出 0。822/822，fail/cancelled/skipped/todo 均 0。核对新增 17 项确实执行：reporter-changes 12 项，reporter-close 新增忽略取消的两项，workflow-assessment 新增 3 项。定向 88 项与全仓重叠。lint、格式、类型、构建、敏感信息扫描 900 文件、依赖审计 0 漏洞。主 JS 585.20 kB，保留超过 500 kB 提示。输出 80ebe6a0b8a5af6c79714d4f786f1554d91386ed6306b670eb04aa694dc72f7f
+npm run rust:check → 离线退出 0。输出 ac9600890673800547c6b8baf647888c36d02ca073faa348a1a81fa631d66a42
+git diff --check → 退出 0，无输出。
+npm run tauri:build → 退出 0，arm64，du -sk 132816 KiB。输出 918baa618b836a00ef5c1550704e9eddfbb1777e295192e21edbafeb51d46b29
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Corax.app → 退出 0。输出 f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca
+codesign -dv --verbose=4 src-tauri/target/release/bundle/macos/Corax.app → 退出 0，Signature=adhoc，TeamIdentifier=not set。输出 03e48b93887e47b5bb822316bff6f8ee488bfb36aab53497775ba08c5d26a4b8
+npm run desktop:runtime -- --lifecycle → 退出 0，launches=4 projects=2 policyRestored=true crashReclaimed=true unknownRetained=2 turns=0 shutdown=true。输出 4d09f1f2f620a91dba081d2b4e3ff95e3e8ee7498bd09c58ce6bae5c8e13dae8
+08-D：plutil 核对 CFBundleShortVersionString=0.9.0、CFBundleIdentifier=ai.corax.desktop。根、Runner、桌面、协议 package.json，src-tauri/tauri.conf.json、Cargo.toml 均为 0.9.0。操作说明列出总结 45 秒等待、工作流中断后不发送、模型未响应及费用边界。
+限制：总结受控时钟及真实等待使用模拟服务，工作区写入来自获批的 Runner 文件代理，包内只有无模型生命周期。未重发此前源码真实双轮首轮 httpConnectionFailed；未做包内真实模型、专用账户持久续接、官方客户端互通、真实原生写入及审批、第二工具服务、完整 F2/F3、独立人工核图、Windows、正式签名公证及双端安装/升级/回退/卸载和 S0–S4。08-A 未通过，未发行。
+关联证据、说明、锁文件及产物 SHA-256：
+f3a45efc55eaec006541343fa69d8424c2e0b79e0027761a75bbbbfb1207f305  docs/acceptance/1.0/CP10-7/reporter-deadline.txt
+4fa5d8dc2bc50c7f8f8471a4d86b6afb23cc49ba144b88cdc688381fc9290253  docs/README.md
+0d6192ef9e94bb3d1df320460661f5f3ff1d9eabe0e88e57955d4ca14638cc1b  package-lock.json
+d11373846fef5ba4d1d0a2954895edccb2b655609df23794de55885fd5e0b286  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+d9fd711e95e3a7fa43d7e34f39927981dfaa20d4110858db8c6caf2031fc84f5  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+dac10198535a04621403d53aabadd683158a005736a2e5d73c909887917f423a  apps/desktop-ui/dist/assets/index-BSMYIM--.js
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css

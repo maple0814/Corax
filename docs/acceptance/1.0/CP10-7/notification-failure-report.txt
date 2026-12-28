@@ -1,0 +1,14 @@
+2026-12-27 · CP10-7 / 07-B · macOS arm64 · Node 24.14.1 · Corax 0.9.0 · 未冻结工作树
+
+范围：固定 F2 V2 业务夹具，真实本机 Node 子进程、Corax Runner、WebSocket 和 SQLite。通知实现抛出固定异常，queue 将同一事件入队。测试确认 signature、first、duplicate、notify failure queues once 四项均通过，重复回调未重复记账或排队。
+
+执行命令：
+
+```sh
+node --import tsx --test apps/runner/test/f2-payment.test.ts
+node --import tsx --test apps/runner/test/implementation-diagram.test.ts apps/runner/test/f2-payment.test.ts
+```
+
+专项分别为 3/3 与 7/7。失败场景的 Node 测试命令回执按相同 turn、item 和 exit code 关联到实现报告。报告中的通知抛错、catch 与 queue 调用进入流程图，点击抛错及入队节点可定位固定源码。流程图 Mermaid 文本导出后核对 `.receipt`、SHA-256、异常边及两个分支节点。备份隔离重开两次，报告和来源定位保持一致，恢复期间没有新事件。
+
+证据边界：此场景使用固定支付夹具，不代表当前用户项目中的源码测试覆盖。该分项没有测试真实原生改码、双执行者工作流、完整 F2 桌面场景、Mermaid/SVG 离线渲染、Windows、真实 Provider 或正式发行。

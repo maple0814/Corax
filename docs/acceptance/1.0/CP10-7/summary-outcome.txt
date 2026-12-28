@@ -1,0 +1,11 @@
+2026-12-24 · macOS 27.0.1 (26A434) arm64，Node 24.14.1，Codex CLI 0.177.4，Corax 0.9.0，协议 v1，SQLite v3。a505f55 + 未提交工作树，归档前跟踪差异 101 文件、8668 增、4161 删，未跟踪 433 文件。开发验证，未冻结版本。
+07-D · 实现报告首屏显示未确认的执行结果
+npm run desktop:smoke -- --diagram：先在 summary_unknown_missing 失败（命令退出 1，桌面进程退出 0，清理通过）。原先需要展开运行记录才能区分编排失败与执行者结果未知。修后同命令退出 0，gone=true portsClosed=true removed=true。
+macOS Tauri 调试窗口，使用合成计划、日志、终图和模型意见。在两种语言、折叠运行记录的情况下，检查首屏可见步骤 a、标题、未知结果 #7、原生核对提示与运行级失败；提示在模型意见之前，成功兄弟 #8 不在未知列表。没有第 7 条事实时仅显示证据不完整；正常报告或同号原生报告不借用该标志。窗口未向独立总结模型增加输入或调用，未修改导出，不对实机模型输出作结论。
+SHA-256：
+1460610afe93036a054c1b28b174edd79c97d44ad48ab3a8051d381a298a05f9  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+5be6ef33cc605eb0e7dda610c841ddebbc6d5ea210f26c426efcabdd2828540d  apps/desktop-ui/src/features/workbench/workflow-evidence.ts
+972ec844ddfb36a06a8076fad3619c75d92ad8992346cc8a4dd562a43133b3d4  apps/desktop-ui/src/features/workbench/workflow-attempts.ts
+c30ec6e728f7d29359dd3d827616bb70ee40efc2c4a740493a84dc742d142cfb  apps/desktop-ui/test/workflow-evidence-fixture.ts
+f38532df6cc2711403766dcb7cd00c9c49604581cdf86c0a80dd7ec5b993e550  apps/desktop-ui/test/workflow-retry-window.ts
+762df910cb663b3d8dc775adbd80aa15d53c2ae1c40370afb1b5de2c7fba9c8f  docs/acceptance/1.0/CP10-6/unconfirmed-executor.txt

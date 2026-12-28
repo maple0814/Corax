@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -178,6 +179,29 @@ test("a modified on-disk ownership receipt blocks writes and automatic cleanup",
       JSON.parse(readFileSync(instance.manifestPath, "utf8")).assets[0].owner,
       "external",
     );
+  } finally {
+    project.remove();
+  }
+});
+
+test("desktop instances use a projectRoot that is already .corax", () => {
+  const project = makeProject();
+  const coraxRoot = join(project.root, ".corax");
+  mkdirSync(coraxRoot);
+  try {
+    const instance = createDevInstance({
+      mode: "desktop",
+      projectRoot: coraxRoot,
+      workspace: project.workspace,
+      coraxVersion: "0.1.0",
+      instanceId: "app-0123456789abcdef0123456789abcdef",
+    });
+    assert.equal(
+      instance.manifest.instanceDir,
+      join(realpathSync(coraxRoot), "instances", instance.manifest.instanceId),
+    );
+    assert.equal(existsSync(join(coraxRoot, ".corax")), false);
+    assert.equal(cleanupDevInstance(instance).removed, true);
   } finally {
     project.remove();
   }

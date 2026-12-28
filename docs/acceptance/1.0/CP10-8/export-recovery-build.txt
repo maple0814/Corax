@@ -1,0 +1,19 @@
+2026-12-25 · CP10-8 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 工作树 / Corax 0.9.0
+范围：05-C 观测和恢复、07-C/E 图表交互与导出异常修复后的开发验证。工作树未冻结。以下窗口、源码双轮、开发包分别取证。
+
+首次 Runner 类型检查 TS7022、首次质量检查 lint 未使用参数；补明 DiagramCommand 类型并移除未用绑定后复验。
+npm run quality:check 退出 0。全仓 967/967，失败、取消、跳过、待定均为 0；lint、Prettier、Cargo fmt、Runner 和 Desktop UI 类型检查、生产构建通过。Vite 主块 900.74 kB（gzip 293.67 kB），仍有超过 500 kB 的提示。敏感信息扫描 1087 文件无发现，npm audit 0 vulnerabilities。npm run rust:check 与 git diff --check 通过。
+npm run codex:smoke -- --workspace . 退出 0。真实 Codex app-server stdio，同一临时线程两轮，deltaCounts=[6,6]，streamedTextValidated=true，stderr=empty。未验证第二工具运行时。
+npm run desktop:smoke -- --local-history 退出 0，ready → first → 两组 width320 / width768 / width1440 → passed。合成客户端与原生替身，发送旁统一选模、最近五条和展开分页；gone / portsClosed / removed 均 true。workspace history_retained dev-window-probe-99901b03-2b02-42c0-bf46-ce619b3b5432。另见下列前台 400/400、历史及续聊、两种图与两版支付窗口记录。定向样本与全仓用例不累加。
+npm run tauri:build 退出 0。macOS arm64 Corax.app 129.95 MiB，ai.corax.desktop。codesign --verify --deep --strict --verbose=2 通过，codesign -dv 显示 Signature=adhoc，TeamIdentifier=not set。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime -- --lifecycle 退出 0：packaged-lifecycle 0.9.0，launches=4，projects=2，policyRestored=true，crashReclaimed=true，unknownRetained=2，turns=0，shutdown=true。其他包的业务五轮不归入本包。
+
+SHA-256：
+2a0c89b41a36fd093678596054d229947c651e92b775694587c10d3087b57f9f  Corax.app/Contents/MacOS/corax-desktop
+6bc0c05dbf573287b0c936f35155b4a5f2f192d6dbf60e8e0b52a67ea4bc9838  Corax.app/Contents/Resources/runtime/runner.mjs
+02923fe30a6d7086e0db2b6b4d6087618e3294bef296fba77bf8f2db7ee04068  apps/desktop-ui/dist/assets/index-DC2XtL-4.js
+980e60a2c57ae0a892f611a2fc8fc0630796b58b168985abfdc6bbcb00ea2147  ../CP10-4/monitor-foreground.txt
+ae0363a49c746f8fd7528500fdf6dfe4571c351c95db95c0c43d3ae17e5e211e  ../CP10-5/monitor-reload.txt
+f487f6afe4dd8f8c018d3e26e8d4bc0a09cb8658083f01ae8f14d7d2a16504ea  ../CP10-7/export-recovery.txt
+
+08-A 未整体通过。真实原生修改与审批、第二真实工具运行时、完整 F2/F3、独立人工核图、系统输入法和读屏、Windows、正式签名公证和安装升级回退卸载仍待验。未发行。

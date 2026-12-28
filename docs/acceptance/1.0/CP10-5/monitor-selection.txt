@@ -1,0 +1,13 @@
+2026-12-24 · 04-B、05-A/C、06-B · macOS 27.0.1 arm64，Node 24.14.1，0.9.0 a505f55 + 工作树 / v1 / SQLite v3
+修复前新增断言失败：npm run desktop:smoke -- --history 在 preferences 后 monitor_return_choice；npm run desktop:smoke -- --diagram 在 second 后 attempt_wrong_target。两个探针退出 1，桌面进程均退出 0，gone/portsClosed/removed=true。原实现只有一个跨组共用选择，离开 Agent 面板进入菜单即清除工作流临时定位。
+node --import tsx --test apps/desktop-ui/test/{monitor-selection,agent-monitor,agent-projection,workflow-retry,run-context,instance-label,window-selection}.test.ts 首次 32/33：纯编排夹具未建立逻辑线程，scope 为空。为夹具补入既有事件使用的 root 后 33/33，零跳过。核对 Windows 路径折叠、同名不同根、同号异组和线程、32 个明确选择的淘汰、回放替换、同键异首次事件、重复、缺项及兄弟任务活动时不转移干预目标。
+修复后上述两个窗口均退出 0、passed，进程与端口和清单核对通过。history 在调试窗口独立挂载的真实抽屉内分别选择两个组的子轮和主轮，切回后仍选原子轮；改逻辑线程、换项目同样隔离。工作流定位已结束原生子轮，经过面板菜单、上下文再回 Agent 时仍临时显示；关闭后不再绕过筛选，移除后显示缺失。diagram 从工作流定位首次尝试，查看上下文并返回仍指向首次而非重试，终图回放、裁剪和中英文同名重试检查通过。组件检查期间零新增应用业务命令。仅合成数据和本机选择，未验证真实原生嵌套、前台时延、跨运行时控制或 Windows 桌面。
+SHA-256：
+dd3b5bc53d7e43c68a9a6dc76e7a01e0fb17849cf0412f4e63da694b0544484d  apps/desktop-ui/src/app/window-selection.ts
+6b45c7132c5f45d04e779e000dd7a2d39eaaf80fab2b9d0684bfe9ae424b74b8  apps/desktop-ui/src/app/App.tsx
+e77f62063ea198537ba484995b5350ed4d7468100d794f2cde61aa0c2e5f7af2  apps/desktop-ui/src/components/ActivityDrawer.tsx
+a214e4fb26d9665209d6b1bb2b73c89dd9424530abda79f89d7a53bdef4308b5  apps/desktop-ui/src/features/workbench/monitor-selection.ts
+ebfab662d35aff08fd799b81adcad2d75956eb01c1767665a62855920ecdc009  apps/desktop-ui/test/monitor-selection.test.ts
+3ff33c45264ab160dbeda533af91d29219ffcd39e4b60b78a42b00cfb70347ee  apps/desktop-ui/test/monitor-preferences-window.ts
+a5516427385061dca46010d847055ccd081d850d60743bd9d3a36c4ca72a75cd  apps/desktop-ui/test/workflow-retry-window.ts
+6844d31f6063e27faff0697aac8cc350c066418e83da0b47083ee1d1051bcab6  apps/desktop-ui/test/workflow-retry-fixture.ts

@@ -12,6 +12,7 @@ import test from "node:test";
 import {
   contextBudget,
   isContextAudit,
+  isCoraxEvent,
   MAX_COMMAND_TEXT_BYTES,
 } from "@corax/protocol";
 import {
@@ -34,6 +35,80 @@ function sources(): ContextInput {
     },
   };
 }
+
+test("memory scope receipts require a complete matching source, ordered enums and a turn start", () => {
+  const input = sources();
+  const original = assembleContext(input);
+  const entry = {
+    id: "one",
+    key: "tone",
+    scope: "global",
+    source: "user",
+    value: "short",
+  } as const;
+  input.memory = {
+    records: [entry, { ...entry, id: "two", key: "style", scope: "workspace" }],
+  };
+  const { audit, memoryScopes } = assembleContext(input);
+  assert.deepEqual(memoryScopes, ["global", "workspace"]);
+  const event = {
+    version: 1,
+    seq: 2,
+    type: "turn.starting",
+    threadId: "thread",
+    sessionId: "s",
+    eventId: "start",
+    occurredAt: new Date().toISOString(),
+    payload: { status: "starting", context: audit, memoryScopes },
+  };
+  assert(isCoraxEvent(event));
+  assert(
+    isCoraxEvent({ ...event, payload: { status: "starting", context: audit } }),
+  );
+  assert(!isContextAudit({ ...audit, memoryScopes }));
+  for (const invalid of [
+    null,
+    [],
+    ["owner"],
+    ["global", "global"],
+    ["workspace", "global"],
+    [{ scope: "global", key: "not-allowed" }],
+  ])
+    assert(
+      !isCoraxEvent({
+        ...event,
+        payload: { ...event.payload, memoryScopes: invalid },
+      }),
+    );
+  for (const patch of [
+    { type: "turn.started" },
+    { turnId: "other" },
+    { threadId: undefined },
+    { itemId: "tool" },
+  ])
+    assert(!isCoraxEvent({ ...event, ...patch }));
+  assert(
+    !isCoraxEvent({
+      ...event,
+      payload: { ...event.payload, context: original.audit },
+    }),
+  );
+  for (const text of [
+    "",
+    "x".repeat(13000),
+    "Authorization: Bearer hidden-value",
+  ]) {
+    input.memory = { records: text ? [{ ...entry, value: text }] : [] };
+    const result = assembleContext(input);
+    assert.equal(result.memoryScopes, undefined);
+    assert(
+      !isCoraxEvent({
+        ...event,
+        payload: { ...event.payload, context: result.audit },
+      }),
+    );
+  }
+});
 
 test("request priority and UTF-8 reference budgets survive escaping and truncation", () => {
   const input = sources();

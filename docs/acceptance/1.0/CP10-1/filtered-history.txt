@@ -1,0 +1,12 @@
+2026-12-26 · 0067 · 01-F、08-B · macOS arm64，0.9.0 未冻结工作树
+
+npm run desktop:smoke -- --local-history
+修复前 exit 1，中文 320 宽度在 history_filter_incomplete_scope_history_filter_pending 失败。修复后 exit 0，中英文各 320、768、1440。受控列表首页五条空闲，第六条失败。输入本地化的失败状态不读下一页，明确提示筛选只及已加载的记录；点击一次展开后仅新增一次请求，显示第六条。全部读完后不存在的筛选词显示无匹配且不再给翻页入口。清除后仍有六条，原组 local-000 以 historySource=corax 打开。另验 0、5、145 条、选中例外、翻页失败重试及跨项目迟到。两次均 gone=true、portsClosed=true、removed=true，工作区历史保留。
+
+npm run typecheck:desktop-ui 通过；node --import tsx --test apps/desktop-ui/test/{history-pages,history-refresh,session-labels,window-selection,restore-selection,i18n}.test.ts 20/20 通过，零跳过。窗口列表使用替身，不证明全库全文检索、实际模型或 Windows。
+
+SHA-256：
+95f05187fdc5b38557a33b794744fa32cec8e46ffc8df1350aabe27c5db9a405  /tmp/corax-0072-history-before.log
+282dd55db295694bf21d1dc67b5aff07afad70fc9c55ccd4dede2ef2afc4dccd  /tmp/corax-0072-history.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0072-history-types.log
+b6ad65c8c88ec394993b3e37c82e79755cc74340a49df696814f4af2f642969b  /tmp/corax-0072-history-tests.log

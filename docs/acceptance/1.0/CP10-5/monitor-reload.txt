@@ -1,0 +1,19 @@
+2026-12-25 · 05-C / 01-A、01-C、08-B 子集 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 工作树 / 0.9.0
+
+node --import tsx --test apps/runner/test/observation-retention.test.ts apps/runner/test/context-inspector.test.ts apps/desktop-ui/test/agent-monitor.test.ts apps/desktop-ui/test/agent-projection.test.ts apps/desktop-ui/test/monitor-selection.test.ts → 30/30，失败、跳过、取消均为 0。
+隔离 WebSocket Runner 在临时 SQLite 写入主轮、子轮和用量。模拟原生端未确认停止；第一代 Runner 关闭后，另两代依次打开相同的库。前缀和两条子轮观测完整保留；只补一条 session.status / interrupted / runner_restart。两次重开均注入迟到开始、用量与完成，session.replay 完整，事件无变化，新 thread.start 和 turn.start 均为零。这里重建服务实例和数据库连接，未杀死系统进程。
+
+npm run desktop:smoke -- --history → exit 0。monitor、first、second、restart、handoff、panels、sources、preferences、passed；进程和端口退出。dev-window-probe-9bdc4e95-620e-492e-90d6-458fdeb58d4d 按规则保留项目历史。
+新增的双语 WebView 夹具经 v1 解码和正式 reducer，挂载 ActivityDrawer：A 主轮及同模型子轮 → 选中子轮 → 断联 → B 同号主轮且无子任务记录 → A 中断及迟到子轮 → 隐藏已结束 → 卸载重挂。每次核对行数、选中项、详情名称、线程与轮次、状态、无执行按钮及观测范围提示。切回 A 仍在原子轮；过滤后没有详情；重挂后两行均为未知。未新增 Runner 命令。该段用合成事件，不是适配器现场或应用进程重启。
+
+npm run desktop:smoke -- --continuity → exit 0。先后失败于 timeout_ime_model_back、timeout_capability_open、failed_menu_plain、stop_menu_early、failed_stop_sending、native_command_detail、timeout_layout_slider、timeout_layout_compact_traffic。启动动画先接收 Esc；旧夹具使用旧角色、同步读取弹层、命中后台或已卸载命令菜单及误测隐藏滑块。改为跳过动画、等待实际控件、锁定可见菜单、重新打开后断言停止锁及键盘 End 调节。320px 复现设置页遮挡：Portal 在工作台根之外，已按实际 macOS 容器恢复 32px 留白。
+最终 ready → first → second → restart → 两次 width320 / width768 / width1440 → passed。单组原生 Plan、停止后追问、断线补缺、拒绝后本地重开、520 条用量三页核对、双语大字号与明暗主题、面板切换、调宽复位及回焦、128 对长消息、主动压缩通过。创建、重连、重开均显示 Corax 本地对话，页面无 history.* 请求。合成原生端；不把桌面命令统计当作底层 RPC 取证。dev-window-probe-f9b6c438-4427-4688-846d-c879ecfe1db3 历史保留，gone / portsClosed / removed 均 true。
+
+开发子集通过。完整 05-C 仍缺真实不报告子任务的运行时与实机重启贯穿；OS 输入法、读屏、真实多实例和 Windows 另验。
+SHA-256：
+91481015173ba9f6aeb90aba4d3f9c6bf6bda44e80f4ea60c8a6cbb1fa59cb62  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+2b04339d579a15a3327f4bbd55440572199d8255d81946980d00e2c7039112c2  apps/desktop-ui/test/monitor-reload-window.ts
+f0c32cfe6eea8efff6c2734918141422bacf83a7c6d29088167166a6396b68c6  apps/runner/test/observation-retention.test.ts
+0e6acb117e13d470532d9074226c3ff13b64dca94e626cf0a9c36737b017bbd1  apps/desktop-ui/src/styles/settings.css
+180debc1bfa219e50a3301c3cf074b96c326ffc0a13cdbfd3302b77a370508d6  apps/desktop-ui/test/large-layout-window.ts
+8a22ef1cd842223f27eb507ad7e9ae6e7541ecffa350b37ee2a22845a11c74d7  scripts/continuity-window.js

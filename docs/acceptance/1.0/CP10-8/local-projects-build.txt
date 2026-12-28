@@ -1,0 +1,23 @@
+2026-12-25 · 0038 · 08-A/B/C/D · 三代 Runner 切项目与本地续聊开发验证
+
+macOS 27.0.1 arm64，Node 24.14.1，a505f55 加未提交工作树，版本 0.9.0 / 协议 v1 / SQLite v3。未冻结发行候选。真实窗口及失败复验见 CP10-1/local-projects-window.txt。
+
+npm run quality:check 退出 0，919/919，失败、取消、跳过、todo 均 0。已核对 6 个新拒绝测试被发现。lint、格式、类型、构建、扫描 1030 个文件无发现，依赖审计 0 漏洞。Vite 主 JS 超过 500 kB，保留非阻断警告。npm run rust:check 通过，cargo test --offline --manifest-path src-tauri/Cargo.toml 默认与 --features desktop-smoke 均通过，各 3/3。
+
+npm run tauri:build 退出 0。两次前端构建均产出 index-CIceXSqC.js，macOS arm64 包 Corax.app 129.94 MiB。codesign --verify --deep --strict --verbose=2 通过。adhoc，TeamIdentifier 未设置，非正式签名或公证。
+
+npm run desktop:runtime -- --lifecycle 首次退出 1，runner_start_failed，子进程退出码 1，未取得 ready。检查时仅匹配该次时间和同包 Runner 内容的一处隔离临时目录，甲有库、乙未建库，无实例目录，4310 无监听；失败目录保留。不能据此确认首次失败原因或完整清理。同包独立复验退出 0：
+{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+未知项按验收约定保留，未据此判 clean。本次只验证包内启动、隔离、配置恢复、崩溃回收和退出。标准 Codex 冒烟此前首轮 turn_failed:httpConnectionFailed，未重发；08-A 未通过。真实模型在途退出、编排结果真实跨进程召回、原生权限、专用账户、第二工具运行时、多真实运行时前台延迟、人工核图、完整 F1/F2/F3、Windows、正式签名公证和双平台 S0–S4 等仍待验，不能声明正式发行。
+
+SHA-256：
+7d8225c8898727f512fd2f05836b9a2e71789f211b1478350e9b8b04144f4449  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+cec8bc719b80d675a831a867314456f2a1b6d8a48b05e4dd36fc9fee6d991c65  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+af6c860257cc92c4941183757af2b00a8c9222c7e4c9f71079ca70eb68d3c82b  apps/desktop-ui/dist/assets/index-CIceXSqC.js
+aa867aea3726ee2710b771105d4000f080bfffbc9999a70d990b9fe455f23dc1  /tmp/corax-0038-quality.log
+7fb3a3e1079363284d3eab4582d37e8a02fa30de182a1dd0f1785d91ce022934  /tmp/corax-0038-build.log
+f62a6d91420e3058d9d4d40d72e708357d953ea9e82e62cfaf17aa3a42eb5012  /tmp/corax-0038-rust.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0038-signature.log
+238740fdcf79187b8e1708e4b8d58ba2c77f09f4ed79f4ec155361eaed62d59e  /tmp/corax-0038-signature-info.log
+1592dc2a5723aba76ba6ef2025cf1c7f09e31b76c129c85235223df9173325e9  /tmp/corax-0038-lifecycle.log
+24921eae8c13e3fa46ad7a9f3d7ff292fc4d41f2f71ee85004997280d676a8c2  /tmp/corax-0038-lifecycle-recheck.log

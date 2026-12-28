@@ -1,0 +1,18 @@
+2026-12-24 · 01-C/E、04-B、06-B/C、08-A～D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+历史前缀、上下文、文件回执分组复验分别见末尾三份记录。历史窗口为模拟原生端，在其余两组变更前执行。其余两组用合成输入及真实 SQLite，不计实机恢复或前台时延。
+npm run quality:check  首轮 464/465，退出 1。thread-model.test.ts 的正常恢复样本未提供已完成轮次的 items，触发 native_unknown。补齐空数组并保留缺项反例，断言拒绝后模型不变；未放宽生产解码。node --import tsx --test apps/runner/test/thread-model.test.ts  3/3。
+npm run quality:check  复验退出 0，465/465，失败、取消、跳过均 0。发现并执行历史前缀 10 项、压缩重放 2 项、核验归属 3 项和原模型恢复项。两组各 32 个运行，尝试 256、194，峰值 3/2/1，归零并复用，33 组恢复两次。lint、格式、双端类型和构建通过，140 模块，主脚本 508.39 kB，gzip 159.24 kB，Vite 有拆分提示。敏感扫描 534 文件，审计 0 漏洞。
+npm run rust:check 与 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke  均退出 0。npm run codex:smoke -- --workspace .  退出 0，真实 Codex 临时线程两轮，各 6 段，流式通过，stderr 空。以上在补全模型测试样本前，产品未再调整。
+npm run tauri:build  退出 0，macOS arm64 129.66 MiB，codesign --verify --deep --strict 通过。codesign -dv 为 adhoc，无团队标识。逐一检查 12 个常规文件，无读取错误、未发现 68 个测试标记：沿用 large-layout-build.txt 的 60 项，另加 /test/native-prefix.test.ts、a retained native head cannot hide an edited import、CHANGED_PRIVATE、late compaction items do not invalidate、private-first、workflow recovery: input-mismatch、verification belongs to the dispatch、/test/run-ownership.test.ts。
+npm run desktop:runtime -- --lifecycle  退出 0，双项目四次启动、恢复设置、受管崩溃回收、两次保留未知项、正常退出，零轮。未复跑包内五轮。
+非冻结候选；缺专用原生域同 ID 恢复、官方客户端换端、原生审批放行及写入、第二真实工具运行时、工具委派、真实嵌套实例时延、完整 F2 及独立复核、系统输入法与读屏、Windows、正式签名及双平台 S0–S4。不能作正式发行结论。
+SHA-256：
+09d4b5951834b497317c12af8c6c5dbcc472090d97a61980f3fafccd1b2a065f  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+6e2919c0009f5c80b713216f2c82a8d09fb79a1ada0e1078f5b426a372283790  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+0a3d256e654f4a8dfcf342138455d3a1df39269a288dde92c7fe7d9369159d89  scripts/codex-smoke.ts
+2e94d0ace4196584f80e19243fe5a416097e638f01239501a55a6e0ecd940279  apps/runner/test/thread-model.test.ts
+a076a2fcd870a8f56eec14c7116a184b3f807adaef9e4cc1c6dbda4e229621fd  docs/acceptance/1.0/CP10-1/native-prefix.txt
+bd4b4e66ff2d6888be691a65155944598c99bc84883e8b1f9f120b0252cd7d0c  docs/acceptance/1.0/CP10-4/compaction-replay.txt
+b82d1472defa066eb2d4f7d0e97fab3d7e2f7357f8cbc982a6593941dc985294  docs/acceptance/1.0/CP10-6/input-receipts.txt

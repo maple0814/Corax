@@ -1,0 +1,13 @@
+2026-12-25 · 01-B/C、02-C · 真实模型 A → B → A 跨进程往返
+
+本项按 [0049](../../../decisions/0049-local-model-roundtrip.md) 执行，macOS 27.0.1 arm64、Node 24.14.1、Codex CLI 0.177.4，源码工作树为 a505f55 加既有未提交改动。应用版本仍为 0.9.0，未发行。执行命令为 `npm run codex:local-cold -- --roundtrip`，退出码 0；日志 `/tmp/corax-0049-real.log`，SHA-256 `4b3dbe36816f55755243d5b509d60485ebce9d60129a15e4bb09449d3f1019f0`。没有重试、自动改选其他模型或补发请求。
+
+一个登记的空 workspace、同一 Corax session/thread 和四个顺序独立 Runner 进程完成 `seed → resume → return → reopen`。前三阶段显式选择 `sunhub/gpt-6.2-astra → sunhub/gpt-6.3-astra → sunhub/gpt-6.2-astra`，每阶段使用新的只读临时原生载体并只发送一次。首轮随机公开甲，助手只答 `RECORDED`；第二轮给出独立随机乙，助手只答甲且没有把乙写进助手回答；第三轮不提供标记，切回 A 后准确答出“乙 甲”。探针在 `startTurn` 出口前比较完整公开输入摘要、workspace、当前问题、历史中用户与助手正文及顺序；模型错选、历史缺轮、重复、乱序、额外来源和改变正文均在发送前拒绝。
+
+第四阶段只执行 Corax `session.list/open/replay` 和三条旧回执查询，三条回执各自返回对应原轮次的 `turnId`，三者互异；修改旧消息正文返回 `request_id_conflict`，回放和原生计数不变。四阶段均无 `thread/list`、`thread/read`、`thread/resume` 尝试，重开阶段 `thread/start` 和 `turn/start` 均为零。三次发送各有一个 `thread/start`、`turn/start`、user echo 和 completed 终态；三载体摘要互异。公开事件落盘为 1 conversation、1 thread、3 completed turns、3 `agent_binding` generations、6 turn receipts；4 个 Runner 均 `exited`，approval 为 0。workspace、SQLite 历史和 manifest 按 user_data 保留，Runner、WebSocket、端口、原生进程组均在下一阶段前清理。
+
+离线同场景命令 `node --import tsx scripts/codex-local-cold-smoke.ts --roundtrip --synthetic` 退出 0，日志 `/tmp/corax-0049-synthetic.log` SHA-256 `1d0b057b80a0bd93c00c74e86dbc616b97eeb47d93b2af8454f056381f703b05`；定向 16/16，日志 SHA-256 `fe6350a0ed506bd2a40127a42cec56a1fae6dba2f618c222164b95743362f1e0`。错误回答、错误模型、错序/重复/缺失/篡改历史、额外来源、原生历史 RPC、提前退出和收尾期间收到工具事件均有停止或拒绝覆盖。未知或混合 CLI 参数均退出 1 并打印 `local cold invalid arguments`。
+
+随后执行 `npm run quality:check` 退出 0：全仓 983/983，Runner/Desktop UI 类型检查、Vite 构建、敏感扫描（1108 个文件）和 npm audit 均通过；质量日志 `/tmp/corax-0049-quality.log` SHA-256 `a02881dd998200c9b8277d5404a69c5c6c691db2571f5da302a3d92c1fa82a5b`。`git diff --check` 通过。
+
+本项证明的是当前 Codex 运行时的真实请求模型跨进程往返和 Corax 本地历史携带。两个模型属于同一 Codex Harness，不能计为第二真实工具运行时；不替代桌面完整 F1/F2/F3、实际写权限审批、Windows、正式签名公证或发行门禁。当前目标仍为 active，1.0 仍未发行。

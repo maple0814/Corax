@@ -1,0 +1,21 @@
+2026-12-25 · 0039 · 08-A/B/C/D · 在线编排结果与本地续聊开发包
+
+macOS 27.0.1 arm64，Node 24.14.1，a505f55 加未提交工作树，Corax 0.9.0、协议 v1、SQLite v3。含并行工作树改动，不是冻结候选。源码验收见 CP10-1/live-workflow-continuation.txt。以下验证在 0040 探针代码前完成。
+
+首批 28/28，追加反例后全仓独立 npm test 928/928。补入九次运行裁剪和精确的 API 预览断言后，定向 57/57。npm run quality:check 首次在 format:check 停止，当时两个 storage.test.ts 仍在并行变更；两者随后格式检查通过，原命令复验成功：933/933，fail/cancelled/skipped/todo 全为 0。已核对新增十项，包括三进程、五个回执错误、拒绝、压缩、交接和九次运行。lint、格式、类型、构建通过，敏感扫描 1045 个文件无发现，依赖审计 0 漏洞。Vite 主包大于 500 kB 的提示仍在。npm run rust:check 离线通过。
+
+npm run tauri:build 退出 0。两次构建 main JS 均为 index-5DlW83mV.js，macOS arm64 开发包 129.95 MiB。codesign --verify --deep --strict --verbose=2 通过，Signature=adhoc，TeamIdentifier 未设，非正式签名/公证。npm run desktop:runtime -- --lifecycle 退出 0，前后包内 Runner 哈希一致：
+{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+
+未知项按既有约定保留，不能据此判 clean。没有重发已失败的标准 Codex 冒烟或已停止的矩阵。真实模型在途退出、原生写入及权限、第二工具运行时、多运行时前台采样、完整 F1/F2/F3、人工核图、Windows、双平台 S0–S4、签名公证及正式发行仍待验，08-A 未通过。
+
+SHA-256：
+e9107d309dbb4335c3a1ad5d285f5f1ea584e4e43e2b055127b4efe2c516bf35  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+097a76431b58882d01bf8a88f5af8456ca952e0e9960203b5b02a668bf19679c  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+cbaa60b3dce7920a4a4e247cd2f83a4ac95a74f8a8b8d2fa37a5a55283ca48c6  /tmp/corax-0039-quality.log
+c854d1e1bd9108104f2fbed36acab317f8243c81e31f36ae8723a0599161abe0  /tmp/corax-0039-quality-recheck.log
+eca6c52f95a45e90bf5993761b694c8621f05ca1964af238b493616166de8f97  /tmp/corax-0039-rust.log
+c2b5f035af2754a460bfb41161b59da992e5999128f7ca686260020500d72742  /tmp/corax-0039-build.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0039-signature.log
+2ba1ab4bfe7b86e983c2be9283e8ad4958602924a194e41e23b075756311fbf9  /tmp/corax-0039-signature-info.log
+f0b2d2b7cbe54df1b19a8ab6592e4e88c427e235dc04cd8af631c0b9a4501db0  /tmp/corax-0039-lifecycle.log

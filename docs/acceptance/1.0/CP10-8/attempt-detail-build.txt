@@ -1,0 +1,26 @@
+2026-12-24 · 01-A、04-A/B/C、05-A/B/C、06-B/C、07-B/D、08-A～D · macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+开发包。归档前跟踪差异 104 文件，9014 增、4294 删；未跟踪 500 文件。与正式发行候选分开记录。
+
+08-B 窗口：npm run desktop:smoke -- --continuity 前两次在 width320 的活动按钮处失败，分别为 timeout_layout_activity、timeout_layout_activity_entry_offset。第二次诊断仅计算移除水平变换后的边界；未将假设位置计为通过。入场位移 12px 超过入口水平留白 9px，调整至 8px 后通过（30.798 秒）。合并诊断与实际命中判断后再次通过（29.514 秒）；之后只按 lint 要求给错误包装保留 cause。四次均 exit=0（桌面进程）、gone/portsClosed/removed=true。两次复验均走过同组多轮与重开、320 → 768 → 1440 两组、调试替身、双语、明暗、20px、长草稿、六视图及系统按钮避让。没有改变 2.4 秒命中时限。原生输入法、系统读屏与真实 F2 待验。
+前台合成流：原有一次起测失败，最终前台 400/400，最高 P95 47.591709 ms。窗口历史、三版图、同一尝试的输入与回执详见 CP10-5/attempt-detail.txt；模型意见关闭与两次重开见 CP10-7/assessment-close.txt。
+
+质量：本轮中间版本 598/598。最终 npm run quality:check 首次因诊断错误包装未保留 cause 停在 ESLint；修复后退出 0，603/603，失败、取消、跳过均 0。ESLint、格式、两套 TypeScript、构建、敏感扫描（733 文件）和依赖审计（0 漏洞）通过。165 模块，主包 556.87 kB / gzip 175.42 kB，仍有超过 500 kB 提示。git diff --check、npm run rust:check、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过；Rust 源码此后未改。
+源码专项 npm run codex:smoke -- --workspace .：此前两轮 deltaCounts=[8,8]；修改总结收尾后再次退出 0，status=ok，transport=stdio，turns=2，deltaCounts=[6,6]，streamedTextValidated=true。两次均用真实临时线程，不是持久化冷恢复。
+构建 npm run tauri:build 退出 0，du -sk Corax.app 132784 KiB。codesign --verify --deep --strict --verbose=2 通过，Signature=adhoc，TeamIdentifier=not set。
+包内 npm run desktop:runtime -- --lifecycle 退出 0：{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}。
+
+同包 npm run desktop:runtime 真实临时五轮：运行前回环端口空闲，未另设执行模型。约 72.469 秒，退出 0。包内 Node、Runner，临时隔离双项目，本机 Codex。用固定夹具直接驱动 Runner，不含 WebView 人工走查。五轮是用户输入次数，不是模型调用总数。
+{"planner":"sunhub/gpt-6.2-sol","executor":["sunhub/gpt-6.2-sol","sha256"],"report":true}
+{"check":"desktop-runtime","version":"0.9.0","turns":5,"extensions":true,"memoryReuse":true,"planReview":true,"execution":true,"checksum":true,"backup":true,"isolatedRestore":true,"replayMatchesSnapshot":true,"plannerAssessment":true,"workspaceIsolation":true,"crashRecovery":true,"unknownRetained":true,"shutdown":true}
+核对原组两轮、临时扩展、受审修订和唯一产物，启动前目录为空。实际独占新建 greeting.txt，依赖步骤比对摘要；同一修订重启拒绝。意见按原作者和修订核对，导出不含意见、路径和文件名。确认项目记忆后显式新建组复用并撤销。独立备份、项目 B 隔离和崩溃回收后，重开 A 的工作流图与意见各一次，回放匹配。未验证原生直接写已有文件、持久原生线程及外部客户端互通、第二种工具运行时、真实多实例全流程、人工核图、Windows 或双平台正式签名安装升级回退卸载。不升版，不作发行结论。
+
+SHA-256：
+cca7a9c811284fa7feb9337ff642e337c4429750c2f91fb21de9e5d23792ec65  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+24dfb1d0eadd5ffacf22468c299d043286a83fe3937ec427cbc0bd854f9ace60  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+1c9727f687b4345d759277bf65d6ed69ff228a3e1f4184aec5dd2988cbaf7945  scripts/codex-smoke.ts
+712f7ccb962498b1e31d8387ae5e5b724694457fc780442ce8223c2e59a4050b  scripts/continuity-window.js
+d63f8c2a5cd65422ac4e562a48ab73325b7925bf785f6d1754359a21a2742d59  apps/desktop-ui/src/styles/appearance.css
+a9c93f5365ba25ecba64077f7f3b26b844e08d6689f816e60c8e47134ced861e  apps/desktop-ui/test/large-layout-window.ts
+bccf437f4c0517d9f91aaaed55f727475a2fc0231a8f99fdf42514b2be21d4ba  docs/acceptance/1.0/CP10-5/attempt-detail.txt
+e8a0d7c1f2cc972df9b90c938317230e937887e43b3b458269b3419a3fc2e8cc  docs/acceptance/1.0/CP10-7/assessment-close.txt

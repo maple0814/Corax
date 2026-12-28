@@ -1,0 +1,20 @@
+2026-12-24 · macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+01-B、02-B/D · 同号冲突、受限动作、全局停止
+
+范围：本机真实 Runner、SQLite、WebSocket、stdio 和调试桌面。原生请求由隔离 Node 子进程模拟，不执行命令、不改已有文件、不放行请求；不计真实原生写入和命令审批通过。
+
+修前 node --import tsx --test apps/runner/test/approval-wire.test.ts 0/2：同一在途 RPC 号收到 -32600 之后仍写了 decline；只提供 decline 的命令请求收到了 cancel。修复后同号不同载荷只发一个 -32600、零决定，原卡 requested → failed；迟到点击返回 approval_already_resolved。单一 decline 在协议和卡片可见，主动 cancel 被 approval_scope_not_supported 拒绝，停止只发一个 turn/interrupt，核对原线程和轮次、实际 interrupted 终态，卡片 expired、无决定。两种场景各自用后续原生查询确认先前写入已被消费；再核对 SQLite 重放与直播审批完全一致，终态后底层不再接受答复。
+
+命令未列选项、无非授权选项、类型异常或超过 32 项不生成卡片。不同待办的取消能力不一致时整轮不部分答复。受控时钟到期：仅可取消的请求收到错误、无决定；仅可拒绝的请求按原规则拒绝一次。协议拒绝非法限制及相互矛盾的决定；旧事件缺省兼容。v1 新字段 onlyDecision 需配套 UI 和 Runner。没有重新验证其他 Codex 版本是否提供该字段对应的原生选项。
+
+Runner 首轮回归 65/65（approval-wire、approval、approval-recovery、server.lifecycle、app-server）。增加过期、混合请求、回放和协议后，approval-wire、approval、协议 envelope、桌面 approval-projection 合计 26/26。最后增加终态后底层回调撤销断言，纳入 620 项全量。npm run desktop:smoke -- --history 通过；中英文各 12 种卡片，逐一点击，受限动作与可答复状态一致，失败卡无操作，文件目标缺失使用对应语言，零额外 Runner 命令。未实测专用账户、原生修改已有文件、第二种工具运行时或 Windows。
+SHA-256（本次源码和夹具）：
+d5830c41d5533108623b74234f791e72f650cd1d326b3db97778bb242cbbc38f  apps/runner/src/server/approval-service.ts
+e2e5418a7bfefb9d4a1ae091cfaf98d9173f7e2ab4a987ed1f0bf6d315af53fa  apps/runner/src/domain/approval/approval.ts
+63739101e450264eb3a5ccce4c553bbdbab19140cff0344ee1041846f7de5ce9  apps/runner/src/codex/app-server.ts
+4d5dcddbe481e1a7c1ab5b7a6492fdb9f2b8c3fffae56dad1805616833b13bf8  apps/runner/test/approval-wire.test.ts
+0375d7e6129eb44ee354d4525666357ae2f58e7a287b7af4da72d19e5a084ab4  apps/runner/test/approval.test.ts
+3c4c325647739136547de33e8e164af252e09db83d2b20d89bee285dfe7cd131  apps/runner/test/fixtures/codex-stdio.mjs
+718eacf52d3cf847e1da8cbd39a764985f66e647cee4803b6b4fa1bddd09e062  apps/desktop-ui/src/components/ApprovalCard.tsx
+8780fd2a014d13013c0fe45bdad5d46547fc9dc1b76b0a00a93a974013876763  apps/desktop-ui/test/approval-window.ts
+e63174d786c9b7fe3a874fb6cb659a4a2d8bdec4a7296fa590563faeb91af817  packages/protocol/src/index.ts

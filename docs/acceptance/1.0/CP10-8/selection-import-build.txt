@@ -1,0 +1,26 @@
+2026-12-26 · 0084、0085 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+08-A/B/D · 交接预览作废、页外已有组导入与前台观测。专项和全仓用例重叠，不相加。
+
+0084 解除尚未派发的旧交接预览对发送入口的占用。编辑正文或切换模型后可主动重新提交，迟到的旧成功或失败不能代替新确认、关闭新确认或触发补发。未改动选择时重复点击仍只有一份预览。见 ../CP10-2/retire-handoff-preview.txt。
+0085 修复主动重复导入没有新事件的页外已有组。首页仍最多五条，按经过核验的本地 session.open 结果定位原组，回放成功后更新标题，保留游标、稳定编号和草稿。普通 resume 继续只读 Corax 历史。见 ../CP10-1/off-page-import.txt。两个修复均先复现失败，再修正并复验。
+
+npm run desktop:smoke -- --local-history、--history、--observation 分别退出 0。前两项覆盖生产 hooks 与输入组件、隔离客户端和原生替身，列表核对中英文及 320/768/1440 宽度。前台观测本次实际取得 400 decoded / 400 visible，主实例、alpha、beta 与状态各 100 次，P95 分别 41.142375、40.326、40.691042、41.378167 ms，均低于 1000 ms。见 ../CP10-4/selection-observation.txt。这是合成事件从 Runner 解码到界面可见的计时，含探针开销，不代表模型响应时间。三个窗口均 gone/portsClosed/removed=true，history_retained。
+
+npm run quality:check 退出 0，1068/1068，失败、取消、跳过、待定均为 0。新增交接与页外恢复测试被发现并执行。lint、格式、两端类型、生产构建、敏感扫描（当时 1280 个文件）和 npm audit（0 漏洞）通过。主块 925.28 kB / gzip 301.78 kB，仍有超过 500 kB 的提示。npm run rust:check 离线退出 0。
+npm run tauri:build 退出 0，Corax.app 129.98 MiB。codesign --verify --deep --strict --verbose=2、codesign -dv --verbose=4、du -sk 均退出 0，ai.corax.desktop，arm64，Signature=adhoc，TeamIdentifier=not set，133052 KiB。开发包可被后续构建覆盖。
+npm run desktop:runtime -- --lifecycle 退出 0，version=0.9.0，两项目四次启动，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。未计活动业务轮崩溃。
+
+本批未向真实模型或 API 发请求，未运行 npm run codex:smoke -- --workspace .，此前 0075 真实临时双轮不作本包证据。未重试已停的真实受审新建矩阵和一次性握手。专用账户、原生修改已有文件、拒绝/取消/过期/重复答复、第二真实工具运行时、完整 F1/F2/F3、真实活动业务轮崩溃、独立人工核图与系统辅助技术、Windows WebView2 和 Job Object、同一冻结候选及正式签名公证、安装升级卸载回退 S0–S4 等门禁未齐。本次前台合成观测通过不替代这些门禁。未正式发行。
+
+SHA-256（合并工作树当次快照；/tmp 为本机日志，包内主程序指纹不代表整包）
+7055bfba9a47c62ff1dff507f2b0ff64a1d3a1bb96388f765ceba590baa92f8e  /tmp/corax-0085-quality.log
+aa15e84a72fca7bab16c8f2d3461ccfaa271a7f205fcd02e5a74617ce8d97069  /tmp/corax-0085-rust.log
+3a64b303cd45faecfa94a0718aea12aab583c502179ecb656a319dd69d9e6480  /tmp/corax-0085-build.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0085-verify.log
+5d51cfd6fae078701c177c4e14229c458b8b67ae5134c5063650b29bc86e07fd  /tmp/corax-0085-sign.log
+89296d33ab1570c54a6254abb67a62cb97b5443e6dd11bb1dfb63aaf420b97c5  /tmp/corax-0085-size.log
+984946251f90f99f9ae115e3354531c2b90ee40439714afd16d819e0b8aac233  /tmp/corax-0085-runtime.log
+4db30c975e7d16370bae2c35581fc6ba0342e874ede044d39cf0e119fd0509be  docs/acceptance/1.0/CP10-2/retire-handoff-preview.txt
+7c8fd9079f7db09c89ff24650cc0538d06dea0e5331dec21a8491d3ee004519f  docs/acceptance/1.0/CP10-1/off-page-import.txt
+d4eaa2170be04b415326fa333ce9370744a63747f370cc9f0155728219a1b2ca  docs/acceptance/1.0/CP10-4/selection-observation.txt
+6f2f5480727ab7d67796a68765246205c9dbbfbc04b26918c51c7971573ea7f0  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop

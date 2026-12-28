@@ -1,0 +1,24 @@
+0042 / 0043 · 2026-12-25 · 08-A/D · 选模与本地交接开发包
+
+macOS 27.0.1 arm64，Node v24.14.1，a505f55 加既有及并行未提交改动，Corax 0.9.0、协议 v1、SQLite v3。工作树未冻结。范围见 ../CP10-2/local-model-recovery.txt、../CP10-2/local-handoff-source.txt。
+
+npm run quality:check 退出 0，全仓 943/943，失败、取消、跳过、todo 均为零。已核对新增两项桌面、一项跨进程用例和加强后的同组往返测试均被发现。lint、格式、类型、前端构建通过；敏感扫描 1060 个文件无发现，依赖审计零漏洞，Vite 主包超过 500 kB 提示仍在。npm run rust:check 离线通过，git diff --check 通过。
+
+npm run tauri:build 通过，129.95 MiB。质量检查前端 index-C2DygIGz.js，开发包前端 index-C2DygIGz.js。codesign --verify --deep --strict --verbose=2 通过，Signature=adhoc，TeamIdentifier 未设。生成与包内 Runner 哈希相同；运行前后包内 Runner、可执行文件哈希不变。
+
+npm run desktop:runtime -- --lifecycle 退出 0：
+{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+
+两项未知记录保留。未重试此前真实首轮连接失败及 0040 写出前拦截；无模型启动不能覆盖真实模型、原生权限和写入、在途异常退出、第二工具运行时、真实多运行时前台采样。完整 F1/F2/F3、专用账户、人工核图、Windows、双平台 S0–S4、正式签名公证仍待验。08-A 未通过，未正式发行。
+
+SHA-256：
+debccc92171c3fe223841bb8d5633b77954f46d633efb584dce78be12740eceb  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+4e2fa3e163a8df1e8af265577d506102a91a63bb375a8cfab9c5140633a18989  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+2370036468c9fbe5607339f34c438de64f15f498af162a63472846d14af5b885  /tmp/corax-0043-quality.log
+e6367a81d98a060bc4e918a3d6bcf440e513c40bde962f5d43fdd3ac8e0d4b2f  /tmp/corax-0043-rust.log
+a28f53cd113c38bfaf64663b47e76233bbbcfb50443fae41bbefeb73074a2209  /tmp/corax-0043-build.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0043-signature.log
+2ba1ab4bfe7b86e983c2be9283e8ad4958602924a194e41e23b075756311fbf9  /tmp/corax-0043-signature-info.log
+0a4fdf7b6044e94bf0a08ee29ebacaf70b69236f880ef5361aaa9f5fc7742f64  /tmp/corax-0043-lifecycle.log
+f25881f8ac9aa12ebbba4cd6a42ac02f89c37efd93397077815674bb82526ba9  /tmp/corax-0043-discovery.log
+547844c80875f4da16d8d92a573931ed0a828833bbd93ba9dfb5f001b98f755e  /tmp/corax-0042-unit.log

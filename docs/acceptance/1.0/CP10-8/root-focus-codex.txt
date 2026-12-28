@@ -1,0 +1,8 @@
+2026-12-26 · 08-A / 0047 · macOS arm64，a505f55 + 工作树，源码真实 Codex app-server stdio。
+npm run codex:smoke -- --workspace .：退出 0，同一临时线程连续两轮，deltaCounts=[6,6]，streamedTextValidated=true，stderr=empty。
+覆盖源码适配器 turn/start 与标记回传，通知由 smoke-turn 直接消费；不经过桌面、SessionService 或审批路径。非包内业务轮，不能替代跨项目本地换模、真实原生嵌套或第二 Harness。
+SHA-256（仓库相对路径）：
+1c9727f687b4345d759277bf65d6ed69ff228a3e1f4184aec5dd2988cbaf7945  scripts/codex-smoke.ts
+03b137cf5a7ace1b351e2e6e2eaca4805976acf5c1b6c6a51c64d7562f56d396  scripts/fixtures/smoke-turn.ts
+a17e4d66be0e701422ec809ad7e2ae539ddcef4fca6ee252d1423c2224544abd  apps/runner/src/codex/app-server.ts
+3823677f65a0409476f8f0ecdd89248ed914d15e963557236062554f1964f30f  docs/acceptance/1.0/CP10-8/root-focus-build.txt

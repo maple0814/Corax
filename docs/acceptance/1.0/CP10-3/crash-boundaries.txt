@@ -1,0 +1,16 @@
+2026-12-23 | macOS arm64 / Node 24.14.1 / main a505f55 + dirty working tree / package 0.9.0 / protocol v1 / SQLite v3
+node --import tsx --test apps/runner/test/dispatch-crash.test.ts
+First: 0/9. Recovered graphs available but new workflow.inspect returned command_failed; Runner typecheck TS2454, bridge missing request fingerprint. Corrected fingerprint. Second: 9/9 pass, fail/skip 0. Both typechecks passed.
+Real isolated Runner server child (registered before spawn; verifies parent and own manifest before self SIGKILL); real SQLite WAL, WebSocket, reviewed plan and exclusive root file. Fake Codex 0.177.4; no external model. Fault injection only in child. Each case restarted the server twice with the same DB, verified stored graph, exactly one interrupted terminal, no retry or successful step, no accepted run.start, late notification inert, no changes to file bytes, identity or modification time.
+point | calls before death | last committed step/run state | observed file | workflow artifact
+pre-dispatch | 0 | started | absent | none
+committed | 0 | dispatch | absent | none
+sent | 1 | dispatch | absent | none
+pre-intent | 1 | bound | absent | none
+intent | 1 | intent | missing | unconfirmed
+partial | 1 | intent | differs | unconfirmed
+written | 1 | intent | matches | unconfirmed
+receipt | 1 | created | matches on disk | created
+stopping | 1 | stopping | absent | none
+npm run quality:check exit 0: 244 passed, 0 failed, 0 skipped. Includes additional assertions: same thread late completion before/after retry binding; mismatched workspace, session, hash and receipt index; invalid path field, index limit and result state; hardlink unavailable; identical requestId replays prior observation while a new ID rechecks, conflicting request rejected. No content or new event from observation. Vite 111 modules; lint, format, Rust fmt, typechecks and UI build OK. Sensitive scan 366 files, audit 0.
+Limits: macOS development check only. The simulated process crash is real; model responses and terminal notifications are fixtures. The partial-write test substitutes a short write to the real exclusive descriptor. No Windows, release package or physical power loss evidence.

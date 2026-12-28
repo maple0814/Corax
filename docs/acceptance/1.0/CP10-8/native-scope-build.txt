@@ -1,0 +1,15 @@
+2026-12-24 · 00-A、01-C/D/E、04-C、08-A～D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+未冻结开发快照。git diff --shortstat 已跟踪 99 文件、7605 增、4021 删，不含未跟踪。保留之前的快照和失败，阶段详情见 native-scope.txt。
+定向 101 项通过；npm run quality:check 首次 498/499，同名项目上下文隔离旧断言未计入 thread/list，补齐后单独 2/2。复验全量退出 0，499/499，取消、跳过、失败均 0。执行了目录改向、缓存端口、主线程与候选身份、单 ID 可见性、跨进程冷恢复、同名项目、启动与退出测试。两组调度各 32 个运行、256/194 次尝试，峰值 3/2/1，槽位占用归零且可复用。lint、格式、双端类型、构建通过。Vite 150 模块，主脚本 522.96 kB、gzip 163.97 kB，超过 500 kB 的提示仍在。扫描 582 文件无发现，依赖审计 0 漏洞。
+npm run rust:check 和 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 均退出 0。npm run desktop:smoke 分别带 --history、--continuity，真实 macOS 调试窗口与固定协议替身通过，退出码 0，进程、端口与实例清理均通过。
+npm run codex:smoke -- --workspace . 退出 0；真实临时 Codex app-server stdio 两轮，正文各 6 段，streamedTextValidated=true，stderr 空。未操作个人原生历史。
+npm run tauri:build 退出 0，macOS arm64 129.68 MiB。codesign --verify --deep --strict --verbose=2 确认 valid on disk、satisfies its Designated Requirement；codesign -dv 为 adhoc，无 TeamIdentifier。12 常规文件按原始字节核查，Runner 含 currentAccountOnly 与 includedThreadIds，未发现 thread-lifecycle-build.txt 的 28 个、cold-process-build.txt 的 17 个和以下 7 个调试标记：
+nested_source;malformed_origin;missing_source;corax-app-server-test-;product-area;native-scope.test.ts;a running server cannot adopt
+npm run desktop:runtime -- --lifecycle 退出 0：2 个项目 4 次启动，策略恢复、受管崩溃回收、两次未知项保留、关停通过，零轮对话。未在此包复测五轮。
+未验齐：专用原生账户持久化与 CLI、客户端互通，原生批准读写、第二真实工具运行时、工具式委派及实机写入者矩阵，真实嵌套实例与前台计时、F2 单窗口贯穿与独立复核、输入法与读屏、Windows、双平台正式签名及安装升级回退卸载 S0–S4。不是正式发行结论。
+SHA-256：
+56fc01d990e9bb35c35cdb4ec18fdce4c37f1a2ff10762cff86c5113bc6ba214  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+aa4de2443d9d4d90cb0ffbd346daf4383bb992943150b35efe0a088dd0ae28e0  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+5916364c52e57b72cbf77f7009f392c727b71843b4d5c3536573b43a970c9d79  docs/acceptance/1.0/CP10-1/native-scope.txt
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts

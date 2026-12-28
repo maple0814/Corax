@@ -1,0 +1,10 @@
+2026-12-24 · 01-C/D/E、03-B、08-A～D · macOS arm64 / Node 24.14.1 / 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+本地续聊顺序和重建预览修复后构建。npm run quality:check 退出 0，580/580，无失败、取消或跳过，lint、格式、类型检查、构建及敏感信息扫描通过，审计 0 漏洞。164 模块，主包 549.75 kB，仍有 500 kB 警告。历史窗口首次报错及修复后通过的范围详见 CP10-1/recovery-matrix.txt。
+npm run rust:check、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke、git diff --check、npm run tauri:build 通过。Corax.app 132784 KiB（du -sk）。codesign --verify --deep --strict --verbose=2 退出 0；Signature=adhoc，TeamIdentifier=not set。
+npm run desktop:runtime -- --lifecycle 退出 0：{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+本轮未使用个人原生历史，未重复调用真实 Codex。上次临时线程 httpConnectionFailed 仍无新的通过证据。未以开发包代替专用原生账户、第二工具运行时、Windows、正式签名和双平台安装升级回退卸载。
+SHA-256：
+47de4b0a41a315351b9e80b5451128c595daa3e79a8a56bfb30d60c9d8d0aff1  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+98d6f74adbccd5ac8bd377d7e9365a43d8444b11910c5f9e59f4c3b2ea378f46  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+e506d1547403ddbb4c97765ff2af0e60185bbcee082ef8d0aae346541aa7d1d2  docs/acceptance/1.0/CP10-1/native-continuation.txt
+5d6816fdd9b85183c106d80d8ff392512ff54f2b48f492cf73bda8d3cb177967  docs/acceptance/1.0/CP10-1/recovery-matrix.txt

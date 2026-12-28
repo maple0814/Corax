@@ -1,0 +1,7 @@
+2026-12-26 · 0055 · 01-F、08-D · macOS arm64，Node 24.14.1，a505f55 + 未冻结 0.9.0 工作树。
+
+`message.created` 在 Runner 持久化层现在同时更新 conversation/thread 的 `updated_at`，不改变 idle 状态；桌面 live 事件加入 session.list 刷新边界。新增回归：`node --import tsx --test apps/runner/test/persistence.test.ts apps/desktop-ui/test/session-labels.test.ts apps/desktop-ui/test/history-refresh.test.ts`，11/11 通过，含用户消息先于 turn/start 时的时间和状态断言、历史事件不刷新、失败连接不显示错误以及 live `message.created` 刷新边界。
+
+`npm run desktop:smoke -- --local-history` 通过（macOS 调试窗口，320/768/1440 宽度）。窗口夹具通过生产同源的事件刷新辅助函数注入一条 live `message.created`；目标组从第二位置顶，稳定编号和导入标题保持，未产生或等待 `turn.started`。进程、端口和隔离工作区清理/保留检查通过。
+
+现有侧栏排序使用 `updatedAt DESC`，分页仍合并并去重，页外当前项仍由 0037 规则保留。此次未调用真实模型，未执行完整前台发送窗口；真实 macOS/Windows 贯穿场景和正式发行继续按总门禁记录。

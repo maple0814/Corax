@@ -1,0 +1,14 @@
+2026-12-24 · 01-A/B、08-B/C · macOS 27.0.1 arm64，Node 24.14.1，0.9.0 a505f55 + 工作树 / v1 / SQLite v3
+npm run desktop:smoke -- --projects（debug + desktop-smoke）两次退出 0。单个真实桌面窗口真实侧栏、choose_workspace、Runner 启停、WebSocket 和 SQLite；在系统目录选择位置固定返回两个不同受管空目录中的 B、A；原生端为声明 0.177.4 的无工具替身，无模型、真实 CLI、凭据或外部历史。下列 PID 为单次观测，不可复用作进程操作依据。
+首轮 desktop 87512，Runner / 替身 87561/87563、87582/87583、87601/87605。加强退出不明时保留外层清单与核对数据库文件身份后复验：desktop 88559，88606/88612、88663/88664、88691/88694。两次 ready → first → second → restart → passed，前一代的两进程及进程组和清单目录消失，最终 gone/portsClosed/removed=true，两工作区仅在核实并为空时移除。复验核对两个不同 user_data 历史库（登记位置、常规文件、非空、设备和 inode），A 两次打开身份一致，两库关停后保留。未故障注入超时或替换。
+A 一组 3 轮：首发随机标记，第二轮流式停止，等待期间禁换项目与发送，收到中断终态后追加幂等约束，末轮取回标记。1 次建组、3 次发送、1 次停止；B 首开无组无草稿，1 组 1 轮另一个随机标记。返回 A：新 Runner、原组原逻辑线程，readOnly=true / continuation=replay，游标 0 开始的完整页逐事件、六条可见消息与直播一致，未发正文只在禁用的输入区恢复，未进入请求/事件/回执。无跨组标记、隐式重发或重建。
+替身逐条核对建线程、发送、中断等请求顺序与数量 5/2/0。初始化、能力与模型查询和返回 A 的受限 thread/list 归属核对不计入此数。非系统选择器、真实原生线程恢复、跨客户端或 Windows 验收。旧双项目在线探针另列。
+SHA-256：
+51d60f48a434e508ed777c720f14ae34171d32c9f23caaa90718d7cdf657b580  scripts/desktop-smoke.ts
+f675895d85ca8e95685a8fa27dc66081ce55dc732997d220c80c817c8ff49b38  src-tauri/src/main.rs
+1916d39981543ef8dccd83b72e865a26432ebcc8aa3096bb2637cd3bef62b121  src-tauri/src/desktop_smoke.rs
+801df7dee23170cfe581f90a7c4221e9f60c7fa44a029fff1dc82d6128ffa26e  scripts/observation-runner.ts
+124f0fb932506cdb1d1c0b4e8869967da44c4234cc4e5a2df23a60f072feb0f0  scripts/fixtures/observation-adapter.mjs
+07ce174b64fd262d74af95a43c2f3eb26c29212b26d6cbd1b86c0790d1a0932a  scripts/fixtures/project-adapter.mjs
+785980649f70ddc9010f076167f15cab6ff513cb38aecad63ffe25af708abc6f  scripts/fixtures/project-probe.ts
+86680b617b27915eb87ea7a3ad15080d1342039354a08154a6d2881dab6ea974  scripts/projects-window.js

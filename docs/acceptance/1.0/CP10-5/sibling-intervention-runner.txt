@@ -1,0 +1,10 @@
+2026-12-26 · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / a505f55 + 未冻结工作树 / Runner、WebSocket 与 SQLite / 原生执行器替身
+
+05-B · 并发运行中的兄弟实例隔离，仓内自动化子项通过。扩展 `apps/runner/test/dispatch-recovery.test.ts`，在停止、重试和执行器异常三条路径中，先等步骤 b 绑定并保持在未释放的执行 gate 上，再对步骤 a 发出操作。干预返回时断言 b 的 AbortSignal 未取消且候选尚未完成；打开 gate 并等工作流终态后，断言 b 完成且事实为 succeeded。重试路径还验证 a 的第二次执行完成，停止路径保持 cancelled，未知执行器路径保持 failed。
+
+`node --import tsx --test apps/runner/test/dispatch-recovery.test.ts` · 4/4 通过，失败、取消、跳过均为 0。Runner TypeScript 检查和该测试文件的 Prettier 检查通过。
+
+本记录证明 Runner 并发步骤间的停止与重试隔离。候选生成器是测试替身，没有真实模型请求、真实第二运行时或桌面完整场景；因此不关闭 05-B 的真实多实例操作门禁。
+
+SHA-256：
+`2ebe34a8cb759bf3d04148796c789f4049dcf68d028d253aaca4c3264a60089e`  `apps/runner/test/dispatch-recovery.test.ts`

@@ -1,0 +1,18 @@
+check_id: CP10-1-F1-local-third-party-provider-current
+requirement: 使用本机 Codex 第三方 Provider 配置运行真实 F1，不要求 Codex 默认账号登录
+environment_and_version: macOS arm64; Corax 0.9.0; Codex 0.177.4; 工作树未冻结
+preflight: `~/.codex/config.toml` 的有效 Provider 为 `magpie`，模型目录返回 30 个模型，包含 `sunhub/gpt-6.2-astra` 与 `sunhub/gpt-6.3-astra`。使用 F1 相同的 `safeEnvironment()` 启动 `codex app-server --listen stdio://` 并调用 `model/list`；app-server 初始化成功，模型检查结束后 `stop()` 成功且进程不再运行。Provider 在 `127.0.0.1:3425`，本轮未输出凭据值。
+command_or_manual_steps: `npm run desktop:smoke -- --f1-window --real`
+observed_result: 真实配置可用并实际完成 F1 模型调用。首窗口完成 A 三轮（含一轮主动停止）、B 一轮、Runner 重启；`f1-window passed`，外层记录 `exit=0, gone=true, portsClosed=true, removed=true`。A 返回 94 条对话事件，B 返回 29 条。重开 A 后续轮执行只读 `sleep 2`，观察到工具 start/complete，`f1-reopen passed`，且 `exit=0, gone=true, portsClosed=true, removed=true`。外层没有观察到必需的最后回执 `CORAX_F1_RPC reopen 1`，随后以 `Corax desktop smoke incomplete` 和 exit 1 结束，故完整真实 F1 仍为 `blocked`，不能记为通过。
+post_run_history_check: 对本次保留的隔离 workspace 数据做只读完整历史审计通过：A 有 6 个本地对话组、6 个线程、4 个执行轮（completed/interrupted/completed/completed），3 个 Runner 实例记录均已退出；B 有 1 个本地对话组。历史前缀、续聊线程身份、输入轮次、模型切换、工具回执和 A/B 标记隔离符合检查。该审计不能替代缺失的 Runner 内存 observer/RPC 回执。
+cleanup: 复查时本轮 Tauri/Runner/Codex 相关 PID 均已退出；4173 和 4310 无监听进程。F1 将隔离 workspace History 保留为测试项目数据，这是 smoke 的显式验收行为；Runner 实例目录已按每窗口 `removed=true` 清理。
+evidence_path_or_hash: 本轮终端输出及两个隔离 SQLite History 的只读审计，记录在本文件。较早的 `timeout_stream`/`gone=false` 原始失败记录仍保留在 `desktop-f1-real-current.txt` 的历史说明中。
+status: blocked
+notes: `codex login status = Not logged in` 不代表本机第三方 Provider 不可用，也不是本轮阻塞原因；不需要用户登录 Codex。当前唯一未闭合的真实 F1 门禁是 reopen Runner 没有发出最终 RPC 回执，可能是 Runner observer/tool 最终断言或关闭时序失败，现有日志把细节归并成通用错误，尚不能进一步归因。下一步先增加不输出提示词/凭据/Provider 内容的阶段化失败诊断，再决定是否需要一次低频真实复验；不自动重试。
+
+diagnostic_followup: 在加入脱敏阶段诊断后再做一次真实 F1，仍在 reopen 的 `tool_verification` 阶段失败。Runner 诊断计数为 `requests=5, threads=1, turns=1, history=0, inputs=1, echoes=1, completed=1, interrupts=0, interrupted=0`；工具状态为 `failed=true, terminal=true, starts=1, completions=1`。Tauri 另外输出 `runner_unconfirmed_shutdown`，外层记录已到 UI passed、但观察到的安全标记缺少 `CORAX_F1_RPC reopen 1`。这把失败范围确定在工具观察器终态判定；当前缺少子原因码。
+followup_change_and_validation: 已加入有限原因码 `invalid_turn_started`、`invalid_turn_completed`、`invalid_turn_items`、`invalid_command_event`，只输出原因枚举、F1 leg、阶段与有界计数，不输出原始错误、提示词、命令内容、模型、线程标识或 Provider 配置。使用固定 Codex notification fixture 验证三个失败分类。该细分诊断尚未再次由真实 Provider 运行验证；目前真实整场仍 blocked。下一次真实复验应只运行一次固定 F1，根据 `failureCode` 修正精确的协议兼容边界，再用固定 fixture 与 synthetic 全贯穿验证；不要自动重试。
+
+latest_diagnostic_followup: 随后只进行一次低频真实复验。该批未进入前一批的 reopen 工具阶段，而在 `f1-window` 的 ready 等待超时：`timeout_before_ready`，Runner diagnostic `phase=observer_verification`，`requests=3`，其余 thread/turn/history/input/echo/completed 计数均为 0，工具 start/completion 均为 0。外层记录 `runner_unconfirmed_shutdown`、`gone=false`、`portsClosed=true`、`removed=true`，整场 exit 1。命令结束后的只读检查确认本轮 Tauri/Runner/Codex PID 均已退出且两个端口无监听；这不把 harness 的 `gone=false` 回执改成通过。此次没有取得 reopen 工具 `failureCode`，说明除既有的终态诊断外，还需先查清 smoke WebView/Runner readiness 失败。
+next_step: 不再重跑真实 F1。先用代码与本地/合成路径定位 `CORAX_WINDOW ready` 未到达的原因，复验 startup handshake 和 cleanup 回执，再由后续明确计划决定是否需要一次新的真实调用。默认 Codex 登录不需要用户操作；此前 app-server `model/list` 已通过第三方 Provider 配置。
+synthetic_followup: 随后执行的无模型 `npm run desktop:smoke -- --f1-window --synthetic` 退出 0，两个窗口均发出预期 ready、阶段、F1 RPC 及清理回执，包括 `CORAX_F1_RPC reopen 1`。这证明合成通路能启动并完成关闭，不解释真实模式的 ready 超时，也不清除先前真实 reopen 缺回执的失败状态。

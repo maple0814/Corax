@@ -1,0 +1,4 @@
+2026-12-23 · macOS arm64 · Node 24.14.1 · a505f55 + working tree · 0.9.0 / protocol 1 / SQLite v3 · simulated Codex 0.177.4
+node --import tsx --test apps/desktop-ui/test/agent-monitor.test.ts apps/desktop-ui/test/agent-projection.test.ts apps/desktop-ui/test/run-context.test.ts apps/desktop-ui/test/conversation-reducer.test.ts apps/runner/test/context-inspector.test.ts apps/runner/test/dispatch-recovery.test.ts
+Initial: 21 passed, 1 failed: tracked state dropped new instance (0 vs 2). Fixed projection after accepted turn checks.
+Recheck: 22 passed, 0 failed. Shared CP10-4/5 group; counts are not additive. No foreground latency measurement.

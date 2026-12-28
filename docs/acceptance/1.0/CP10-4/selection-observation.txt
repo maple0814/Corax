@@ -1,0 +1,22 @@
+2026-12-26 · 0085 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+04-A、05-A、08-B · 三个实例的上下文与侧栏状态前台计时
+
+0083 时锁屏未执行。0085 时重新检查，系统未再报告锁屏；本次实际前台可见性以窗口内断言为准。
+npm run desktop:smoke -- --observation 退出 0，桌面 3357 / Runner 3392 / 原生替身 3399（模拟 0.177.4）。Tauri 调试窗口核对前台焦点、视口与无遮挡、两帧后匹配内容、回执序号和同一平台单调时钟。400 decoded / 400 visible；从 Runner 解码到探针收到可见回执，包含探针开销，单位 ms：
+observation ms main { n: 100, p50: 33.183625, p95: 41.142375, max: 42.791834 }
+observation ms alpha { n: 100, p50: 33.870125, p95: 40.326, max: 42.1455 }
+observation ms beta { n: 100, p50: 33.88875, p95: 40.691042, max: 49.709709 }
+observation ms status { n: 100, p50: 32.175166, p95: 41.378167, max: 46.458416 }
+
+主实例、alpha、beta 各 100 次用量更新，另 50 个任务分别运行和完成共 100 次状态变化，四组 P95 均低于 1000 ms。核对单组、54 个实例条目、alpha 后续轮及压缩、各实例最终值、隐藏与恢复。gone/portsClosed/removed=true，history_retained。仅本轮有效合成样本，不与既往锁屏、失焦结果合并，不代表真实模型响应时间、完整 F3、Windows 或发行包。
+
+SHA-256（合并工作树当次快照；/tmp 为本机日志）：
+10706aa0c524d21cc4065733f025649b2b2cc8c127012fe02385b2ae9cb50ee9  /tmp/corax-0085-observation.log
+3c83da6a951d9eae53f9779f5711ccd4d18c005ff47a75932083e2fd851900ef  scripts/fixtures/observation-adapter.mjs
+06c43a436d9605c963061ea8fe821db9bb070ac466d2c995db47ce29ad20c662  scripts/observation-runner.ts
+44793f54d2ea01a8ebca437e5f98c90473a3430cd7fbc00d89ca094cbce5326a  scripts/observation-window.js
+b041a659dfd8efef98ad87a6c7db7849f417eeb1075908f94f4e85dd35e41993  scripts/observation-timings.ts
+37106ac9892659a0cdb4562b57c53b4c9d2aa120601c0138a99ad6d9b698c64e  scripts/desktop-smoke.ts
+d247bc8a522594483c1c0835a32d301f18eabf5805b29f72ab93eed57b8debed  src-tauri/src/desktop_smoke.rs
+bd97e512c4afad9be765cb4aed403a42e94585d0db6aa157337a7ad9b1712920  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+911dfa0eebf0f562a3b063fa33b286578d6349dc4d653fb0be34a8605b84bb20  apps/desktop-ui/src/components/ActivityDrawer.tsx

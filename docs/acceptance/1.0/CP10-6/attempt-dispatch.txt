@@ -1,0 +1,12 @@
+2026-12-26 · 0053 · 06-B/C · macOS arm64，Node 24.14.1，a505f55 + 0.9.0 工作树。
+范围：真实桌面调试窗口，模拟 Runner 交互和合成工作流事实；未调用真实执行模型或在用户项目派发。
+node --import tsx --test apps/desktop-ui/test/{workflow-evidence,workflow-followup,workflow-retry,workflow-comparison,diagram-versions,instance-diagram}.test.ts → 28/28，失败、跳过均 0（新增静态清理路径前）。
+npm run desktop:smoke -- --local-history → 首轮 report_edit_ready，尝试详情已完成，后续多行修订编辑失败。单行测试输入丢换行，换成 textarea 后整套通过。详情直接渲染 RecordView，中英文核对：#2 目标冲突，无 dispatch，不出现未绑定；#2 已派发且尚无实例绑定，保留编号；#2 已派发、#3 已请求重试、#4 已绑定但实例已移除时仍保留两项编号并单列实例不可用。传入的是该尝试的完整事实，不以单文件筛选结果判断是否派发。
+同一轮窗口的图节点草稿证据在 ../CP10-7/report-draft.txt。当前只验证受控事件投影，未测完整 F2 端到端、Windows 或正式发行。
+SHA-256（本机临时日志与源码）
+35806cd067b678c1bcc701b1fe109df6df4262ddab85c2a10693f127d4e6091f  /tmp/corax-0053-desk.log
+c3f4957aeef5b61e5f3012c969d94135355af85e7e622f28ce7adc7b37482140  /tmp/corax-0053-window.log
+4059ecd2a18e10f98182180ea5e899e84c8c2586ebe3255eefcef08fd1b62edc  /tmp/corax-0053-window2.log
+692e2ea8939215db873e9747f5a9b8df66031bc5603919cea9b6299dae4a1d3b  apps/desktop-ui/src/features/desk/Records.tsx
+5b6b29479a22f1b04ea927831e217c586121830e81b854d3c1573694f6c477e9  apps/desktop-ui/src/features/workbench/workflow-attempts.ts
+363dc0a8f6e8ab138a5aaffea6a798608d71616b138b3679a5904d3d74e860f6  apps/desktop-ui/test/attempt-detail-fixture.ts

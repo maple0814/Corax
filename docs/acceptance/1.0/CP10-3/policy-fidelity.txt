@@ -1,0 +1,28 @@
+2026-12-24 · 03-A · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 / sunhub/gpt-6.3-astra · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+新样本：将独立核验的对象明确为输出与给定 JSON 是否一致，保留相同路由词、固定对象、模型、角色、空输入、零重试及逐字段核对。此次只改探针输入，没有修改产品行为、期望答案、触发策略或验证条件。旧输入三次失败见 policy-matrix.txt，不能据单次对照认定原因或稳定性。
+node_modules/.bin/prettier --check scripts/codex-policy-matrix.ts  通过
+node_modules/.bin/eslint scripts/codex-policy-matrix.ts  通过
+node --import tsx --test apps/runner/test/orchestration-policy.test.ts packages/protocol/test/agent-routing.test.ts  13/13。含模拟模型、真实文件代理的九格，逐项检查批准前零写入、批准后文件内容与选中创建者一致。与下列无文件实机分开。
+node --import tsx scripts/codex-policy-matrix.ts auto/selfFirst
+node --import tsx scripts/codex-policy-matrix.ts manual/coordinate manual/adaptive manual/selfFirst suggest/coordinate suggest/adaptive suggest/selfFirst auto/coordinate auto/adaptive
+两条命令均退出 0，固定顺序每格一次。各用独立的受管空目录、临时进程、同一组的普通轮与规划轮、一个只读执行轮。主线程均为普通回复者和规划者。下列 main 为复用该线程，codex 为同实例独立线程，local_user 表示隔离客户端检查精确修订后发送 Corax 审阅，不代表人工或原生审批。
+组合                    批准来源        执行者      原生轮次  回放事件  文件
+auto/selfFirst          local_user      main        3         52        0
+manual/coordinate       local_user      codex       3         54        0
+manual/adaptive         local_user      main        3         54        0
+manual/selfFirst        local_user      main        3         52        0
+suggest/coordinate      local_user      codex       3         52        0
+suggest/adaptive        local_user      main        3         50        0
+suggest/selfFirst       local_user      main        3         54        0
+auto/coordinate         policy_auto     codex       3         52        0
+auto/adaptive           policy_auto     codex       3         53        0
+9 组 18 个场景、27 个真实轮次、473 个事件，回放逐条一致，9 次清理确认。普通请求无计划或运行；各组唯一提案、核对角色、版本和调用输入，需审阅时提前启动均被拒。每次 5 个有序运行事实、一次绑定和一个完成图。自动模式下仅 coordinate 和 adaptive 的独立无文件分析由策略自动批准。检查点工作区均为空，未收到工具或原生审批。
+判定：pass（本机固定只读输入与单独的模拟文件代理回归）。真实原生写入者、真实工具式委派、长期历史和第二工具运行时仍未验。脚本变更在 440 项全量检查和打包之后，不进入产品。
+SHA-256：
+2df40c5b18e6221f07f5a810e11e798675818c0f3fe54b46c15fbfc1fadc8ffd  scripts/codex-policy-matrix.ts
+70f3d874918cbeee4ea245984523c0ac42fb90a80ad8916096c36579d89904ef  scripts/fixtures/delegation-runner.ts
+f68b3e92ca58e3cb2755d961d4287c2f6e599efb1495888b43b5c4d013d664c9  apps/runner/src/orchestration/planner.ts
+5257c8ece9ad507e537a71224922ffb7b317290611a71111713b427bbd0f303c  apps/runner/src/orchestration/policy.ts
+97f47a8d18c73efee7ad6cd4423bc170331cf49d5dc9374c8a5e2d962cbe113b  packages/protocol/src/agent-routing.ts
+68162a31aa9214c8835740e03b0c341a52b4079d786ef96596c4f30bd0332667  apps/runner/test/orchestration-policy.test.ts
+4abc99d5224369430952e5c223f71787c5cc24030ccd3b1346f77bab880285c6  docs/acceptance/1.0/CP10-3/policy-matrix.txt

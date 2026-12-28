@@ -1,0 +1,12 @@
+2026-12-24 · 02-C · macOS 27.0.1 arm64 · Node 24.14.1 · Corax 0.9.0 开发工作树 · 协议 v1 · SQLite v3
+node --import tsx --test apps/runner/test/provider-handoff.test.ts apps/runner/test/session-continuity.test.ts
+首次 6/8：两项夹具错误地要求整段部分回答位于一条 delta。流式脱敏先提交完整单词，终态再提交尾段。改为只合并目标轮次及条目下的公开片段后逐字比较，8/8 无跳过。未变更运行逻辑。
+真实 Runner、WebSocket、SQLite，模拟 Codex、HTTP 提供方和内存凭据库。分别验证切回后失败及用户请求停止并收到中断：两组均有实际保存的部分输出；最后成功主 Agent 保持 B，新的切回预览保留 B 已确认增量、游标不变，因标记内容不完整而更换摘要。未确认和旧确认均拒绝且没有启动。重新确认后复用原生线程，该次请求含 B 增量，不含失败问题、半段回答、已知原生历史或项目规则，成功后预览为空且最后成功主 Agent 为 Codex。每组原生线程创建 1 次、三轮原生启动、外部文本生成 1 次，未新建对话或自动重发。
+仅验证当前夹具中截断标记发生变化的交接确认。未实测真实外部提供方、第二工具运行时、桌面输入或实际原生持久化。
+SHA-256：
+669057c3fba618170cfd43c4b5695612b62175a4dfe527174c284535dcdfce3b  apps/runner/test/provider-handoff.test.ts
+b811914d183149e120dbae80d1fdb2987190f2cf76c3708e05cf4a18a8de23f9  apps/runner/src/server/turn-admission.ts
+f590ace50fd36ce53f42ab6c844cf5fe9ed2cd85873841ca1bdc7395c667f2b2  apps/runner/src/server/handoff.ts
+a14316fb347042e19f27ee82d6cfa94f836f488c850a1246b1c85bbb02fe828a  apps/runner/src/persistence/agent-bindings.ts
+b8cd5f0f88d1bb6bc80da542acc2ddae9d8333f190866b519abdedf819169d2b  apps/runner/src/context/public-history.ts
+2693566a70f9af34edbf3ea3a7bddd4e1cd9046e585d93fdd0b3a09032e2b5b4  apps/runner/src/security/stream-redaction.ts

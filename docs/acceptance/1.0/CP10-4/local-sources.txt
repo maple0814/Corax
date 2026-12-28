@@ -1,0 +1,9 @@
+2026-12-26 · 04-C / F1 子项 · macOS 27.0.1 arm64、Node 24.14.1、0.9.0 / a505f55 + 工作树
+
+node --import tsx --test --test-isolation=none apps/runner/test/context-isolation.test.ts apps/runner/test/context-files.test.ts apps/runner/test/memory-assembly.test.ts apps/runner/test/local-conversation.test.ts apps/runner/test/resume-isolation.test.ts
+exit 0，18/18。真实 Runner 服务、WebSocket 和 SQLite，原生端及文本服务为合成夹具。新增三项 F1 corax 路径，普通创建、打开和发送走 historySource=corax，原生历史调用计数为零；保留旧 native 兼容测试，不计入本地续聊结论。
+
+两个同名不同目录的项目，A 装配规则、全局/项目/工作区记忆和已启用的 Skill、MCP。B 不能打开或回放 A、撤销 A 的记忆或调用未开启扩展。返回 A 修改规则、停扩展、撤销范围记忆，关库重开。回看沿用旧快照，不发请求；追问在新临时载体中带同组公开历史、更新规则与全局记忆，不再装配撤销项。逐项核对来源、字节及作用域。双向交接仅带允许公开的摘要，受审文件内容只在对应执行请求中，文件变动后仍能查看旧摘要及工具证据。
+
+服务在同一 OS 进程重开。与 ../CP10-5/project-monitor.txt 的独立进程验证分开，不是完整前台 F1 或真实跨运行时。日志 SHA-256：
+54d7f067d3360e2beed1f5b481597d1dabc942760a12ab7185ca64a78d54367b  /tmp/corax-0061-sources.log

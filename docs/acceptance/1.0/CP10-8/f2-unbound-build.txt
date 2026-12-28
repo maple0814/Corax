@@ -1,0 +1,27 @@
+# CP10-5 / CP10-7 / CP10-8 开发复验
+
+2026-12-25 · macOS 27.0.1 arm64 · Node v24.14.1 · npm 10.9.3 · Rust 1.93.1 · HEAD `a505f55` + 未提交工作树。全程保留原工作树内容。
+
+## 代码与回归
+
+- `node --import tsx --test apps/desktop-ui/test/*.test.ts`：196/196，零跳过。未绑定空闲对话拒绝普通事件和 unsolicited `session.started`；首轮创建中以及创建结果未知时的允许回执仍可绑定。
+- `node --import tsx --test apps/runner/test/f2-payment.test.ts`：2/2。独立子进程实际运行 V1/V2 固定夹具。V1 预期 exit 1（重复回调测试 1 项失败，3 pass/1 fail）；V2 exit 0（4 pass/0 fail）。两版通知异常都被捕获并恰好排队一次；V2 重复回调返回 duplicate，未再次入账或排队。
+- `npm run quality:check`：本次复验 959/959；lint、Prettier/Rust 格式、Runner 与 Desktop 类型检查、前端构建、敏感信息扫描和 npm audit 全通过。扫描 1072 个文件无发现，审计 0 vulnerabilities。Vite 保留了既有的大 chunk 提示（898.75 kB，293.01 kB gzip）。本次新增的双语不支持追加指令窗口断言通过类型检查，但 smoke 前置环境未到达该断言，见 [CP10-5 界面回归记录](../CP10-5/steering-unsupported-ui.txt)。
+- `npm run rust:check`：离线 cargo check 通过。
+
+## 当前 macOS 开发包
+
+- `npm run tauri:build`：exit 0，macOS arm64，`Corax.app` 133020 KiB（`du -sk`）。应用可执行文件 SHA-256：`e6d9aba14c1ee4c536efef84ca7cf2cd6ed34334249238ecf36f2ed9b15295cd`。源码前端 bundle SHA-256：`c3af3ee83ce528b91770943a7fd1cd00017a8c6dffd0c99b4e213169d6b838d1`。
+- `codesign --verify --deep --strict --verbose=2`：通过，valid on disk，satisfies its Designated Requirement。签名为 ad hoc，TeamIdentifier 未设置；不构成分发签名或公证证明。
+- 包内 `runtime/runner.mjs` SHA-256：`19db1f4df20edd299f6cae48335707d9a4aa4626b75ca87ce9debe23f11c2cd2`。`CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime -- --lifecycle` 通过：4 次启动、2 个项目、策略恢复、崩溃回收、保留 2 条未知记录、0 轮、正常关停。运行前后 Runner SHA-256 相同。
+
+包内无模型生命周期和下列真实临时五轮都已通过。五轮命令使用当前打包的 Runner、真实临时 Codex 主 Agent / 执行模型与隔离 checksum 执行器；它验证了扩展安装与卸载、编排提案及审批、受限创建与 checksum、持久化实现图与总结、报告脱敏、项目记忆确认/召回/撤销、备份完整性与隔离恢复、事件回放一致性、崩溃恢复、项目隔离及关停。checksum 是确定性执行器，不计第二真实模型 Harness，也不替代完整 F2 场景矩阵。
+
+## 包内真实临时五轮
+
+- 命令：`CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime`，退出 0。测试使用本次构建的包内 Runner 和临时夹具项目，不读取个人原生历史。
+- 实际模型绑定回执：编排主 Agent `sunhub/gpt-6.3-astra`；执行列表包含 `sunhub/gpt-6.2-astra` 与确定性 `sha256` checksum 执行器；报告生成通过。
+- 最终运行回执：版本 `0.9.0`，`turns: 5`；extensions、memoryReuse、planReview、execution、checksum、backup、isolatedRestore、replayMatchesSnapshot、plannerAssessment、workspaceIsolation、crashRecovery、unknownRetained、shutdown 全部为 `true`。
+- 运行断言同时确认审批之前工作区未产生业务文件；批准后只创建 `greeting.txt`，内容为 `HELLO`，checksum 与文件字节一致；报告未包含总结正文、目标文件名或临时 workspace 路径；重启回放与保存的图及总结快照相同；临时项目外未写入，且退出时清理成功。
+
+完整 F2 单窗口贯穿、更多真实原生改码与审批场景、第二真实 Harness、F3、前台可见性/计时、Windows、正式签名、公证及安装升级回退卸载仍未验；08-A 继续未通过，不能作为正式发行结论。

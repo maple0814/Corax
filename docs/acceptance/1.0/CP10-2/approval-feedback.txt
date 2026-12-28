@@ -1,0 +1,18 @@
+2026-12-26 · 0052 · 02-B/D、05-C、08-B · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树
+node --import tsx --test apps/runner/test/approval-wire.test.ts apps/runner/test/approval.test.ts apps/desktop-ui/test/approval-projection.test.ts：21/21，npm run typecheck 通过。WebSocket 与 stdio 进程路径真实，命令和文件请求为隔离替身，不启动真实原生写入。
+命令明确列出 accept/decline/cancel；文件采用 0010 可单次批准的形状。两项都显示 canAccept=false。尝试允许返回 approval_scope_not_supported，借后续模型目录回执同步读取捕获记录，请求号 42 尚无任何答复且没有终态事件。手动拒绝一次成功，随后尝试取消为 approval_already_resolved；停止后仍仅一条 decline，回放与实时审批事件相符。取消回执令卡片关闭，投影保留运行中轮次，不编造回合已中断。失败终态与仍可操作的请求分开。
+npm run desktop:smoke -- --local-history：扩展后的 local-extended exit 0，verifyApprovalCards 在调试窗口挂载生产组件，分别用中英文核对双选项、仅拒绝、仅取消、离线、旧轮、能力缺失、发送中、未知、过期、终态失败、取消和文件无目标。13 个场景，允许按钮始终禁用，各语言只收到预期 6 个本地回调。不是原生端接收决定的证据。
+02-B 仍 blocked：未开放原生写入或允许审批，未做真实权限、原生改写及拒绝矩阵，不用历史自动作答探针替代。前台窗口与系统输入法另见 CP10-8/covered-window.txt。
+SHA-256（本机临时日志及仓库相对路径）：
+29f7f36c707c74b6ba7f8a74457eabe6cb164d3f76645fce3b28473035e3c4a9  /tmp/corax-0052-focused.log
+d435a8c8965b0382963b88d2509043d6217e22217915a16dc82dc49bb3e4254e  /tmp/corax-0052-types.log
+83d68d4542ba1af3d018f484a58187570030d29acba41189320c73c9dc2390b2  /tmp/corax-0052-local-extended.log
+8299a09ee1f76863a1b192d84473dcc8821dfa1f1937f620dfa4de9bdfd46dec  docs/decisions/0052-native-approval-feedback.md
+ed088d1e7d4f91ddb4a3f634db7d657a625c94e4bc6e01f714a8f6c4c1151c31  apps/runner/test/approval-wire.test.ts
+da87f34cec8706adc23e9b693d6065fc55059e72b6116dfc404be751e0387c30  apps/runner/test/fixtures/codex-stdio.mjs
+7fd57760afe717fee3190b560b17140fa52b2ef01400c6fada0b333f4ec92730  apps/desktop-ui/src/components/ApprovalCard.tsx
+94a1ed4df0321bd99904897786fdf124588422b210f552b6011a225b9b4e3f2d  apps/desktop-ui/src/features/workbench/approval-projection.ts
+4a671c9770ac03b26edaf68d6ec0280270c7fb296050f82e1d93e55aa41ede43  apps/desktop-ui/src/features/desk/Trajectory.tsx
+0695805aef681c9be9dbcc4a96c5c342c20b6367ff4dbe997535d3a42dc6d479  apps/desktop-ui/src/i18n/index.ts
+2dd2a68bb4945bee3b5d7c1e5893aabcc626eb7d3fa8769ebb96bb2575e0e1c1  apps/desktop-ui/test/approval-window.ts
+86000d8995994b964c972265dfe5db169891a2708fc744f451735a07c2edd65a  apps/desktop-ui/test/approval-projection.test.ts

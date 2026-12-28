@@ -1,0 +1,37 @@
+2026-12-24 · Corax 0.9.0 开发工作树 a505f55 + 本地变更，macOS 27.0.1 arm64 / Node 24.14.1。
+08-A/B、05-B、07-B/C · 桌面工作台分栏、导航、输入区及面板切换。仅开发验证，未冻结修订。
+
+npm run quality:check 退出 0（lint、格式、项目测试、类型检查、构建、敏感扫描及依赖审计）。
+All matched files use Prettier code style!
+ℹ tests 556
+ℹ pass 556
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+✓ built in 594ms
+Sensitive scan passed: 689 version-controlled or non-ignored files checked; no findings
+found 0 vulnerabilities
+Vite 警告主包压缩前超过 500 kB，构建成功。npm run rust:check 通过。
+
+macOS Tauri 调试窗口，使用模拟 Codex 端和合成运行记录；不代表真实模型端到端验证。
+npm run desktop:smoke -- --continuity 通过：320 / 768 / 1440px，两轮（中文浅色、英文深色，界面与输入 20px）。40 行草稿、长对话、合成 IME 键、六视图直切、关闭归焦、面板调宽及恢复、窄窗口搜索和返回。
+npm run desktop:smoke -- --history 通过：两轮与重启、交接、运行实例、来源与偏好。
+npm run desktop:smoke -- --projects 通过：A → B → A，回到 A 的原生请求为 0；两库保留，两处临时工作区已清理。
+npm run desktop:smoke -- --diagram 首次失败 ambiguous_instance_labels。原因是从上下文切回 Agent 时保留了临时筛选，第二种语言下重复操作导致已结束项被隐藏。改为检查筛选是否按预期保留，需要时才展开，再核对四个同名实例的独立标签、选择与上下文。复验通过，包含实现图定位与返回。
+四套窗口最终均 exit 0，gone、portsClosed、removed 为 true。
+
+独立组件预览：临时内存会话和虚构项目、分支、实例、模型与能力；阻断网络，使用实际 Desktop React 组件和样式。Chromium 1440 / 1250 / 1100 / 900 / 768 / 320px，长标题、面板工具栏和输入操作行横向溢出均为 0，草稿保留。鼠标拖动左栏 264 → 384、右栏 384 → 594，双击还原；搜索、上下键和清空归焦通过。浅色、深色示例见 docs/assets/corax-workbench-{light,dark}.png。
+
+npm run codex:smoke -- --workspace . 真实临时线程第一轮未通过：turn_failed:httpConnectionFailed。
+npm run tauri:build 通过，macOS arm64 本地开发包，codesign --verify --deep --strict --verbose=2 通过，临时签名。
+npm run desktop:runtime -- --lifecycle 通过：
+{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+开发包生命周期没有模型轮次。未验 Windows、系统读屏、物理输入法、正式签名与安装升级卸载。08-A/B 仍为 not_run，不替代发行验收。
+
+SHA-256：
+d2b47fa15671a3fb398916840f557b4f6a1a954df86e462f5ccd479b40f70b90  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+fd7362e78688ca0a4628973a1880b4736ca67eb59f88ca5e537344af569ab039  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+10059d728d9bd4f28687f6aaf9a8c652c996ea308c935e2eec52f0c508910d46  apps/desktop-ui/test/large-layout-window.ts
+a498b11477c9049f050128c2adfdc686d0de6d1a33bd7dddd18925d755262e57  apps/desktop-ui/test/workflow-retry-window.ts
+96cd76eb9313e612f413d61f12d1cbfeb603205ebe6fc60de860883b4b221e4d  docs/assets/corax-workbench-light.png
+828cd1f98471e593ee0b841d48455347efc1d42a69449e38b143565f308bb61e  docs/assets/corax-workbench-dark.png

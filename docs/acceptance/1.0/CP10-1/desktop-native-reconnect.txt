@@ -1,0 +1,15 @@
+2026-12-27 · 0132 · macOS arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 未冻结工作树
+
+范围：01-B/C/D 的真实桌面分项，另覆盖同一 Corax 组的原生换模续聊。决策见 ../../../decisions/0132-desktop-native-reconnect.md。入口为显式 `npm run desktop:smoke -- --runner-reconnect-real`；默认 `--runner-reconnect` 仍使用离线替身。本场不读取项目 `.env`，不使用 api1、model1、model2 Provider，不重复真实 API 编排请求。
+
+真实 macOS 桌面一次完整通过：
+
+`npm run desktop:smoke -- --runner-reconnect-real` 退出 0。真实 Codex app-server 0.177.4，三代 Runner：第一代选择 `sunhub/gpt-6.2-astra`，第二代选择 `sunhub/gpt-6.3-astra`，第三代只回放。首轮发送固定的 marker + BLUE 流式请求；在已观察公开残片后由调试壳结束第一代 Runner。旧原生进程组自然消失后，用户连续点击两次重连，Corax 只创建第二代并打开同一 session。第二轮发送固定历史追问，Runner 端校验请求中的 Corax reference 只包含已保存的首轮请求、`[unfinished response]` 和完整 BLUE 字母表残片，且没有草稿或外部内容。第二轮返回首轮 marker；随后写入未发送草稿，结束第二代；第三代只回放，未派发 turn。
+
+数据库核对：`events=321`，`conversation=1`，`thread=1`，`turn=2`，状态为一个 `interrupted` 和一个 `completed`；`runner_process=3` 且全部 `exited`；两个 temporary `agent_binding`；两份 `send:*` 回执；`approval=0`；无 `history.*` 事件。首轮持久化残片为 263 个 BLUE token，符合单一 BLUE 字母表；第二轮持久化回答精确等于首轮 marker。两次 turn 的模型分别为 `sunhub/gpt-6.2-astra`（low）和 `sunhub/gpt-6.3-astra`（xhigh），native thread 不同且均属于同一 Corax 组。最终 `exit=0`、所有进程和 4310 端口消失、两份崩溃 manifest 保留、末代临时目录清理、workspace 历史数据库保留。
+
+浏览器命令日志核对：重连只发送 `session.open` / Corax replay，不发送原生 list/read/resume；两次 `turn.send` 各出现一次，均绑定同一 session；第二次发送前模型由发送旁选择器切换；第三代没有发送。断线后 UI 接受已持久化残片相对断线前视图的前缀追加，拒绝缩短、改写、重复或改组。失败首轮曾发现仅比较断线前后 DOM 文本会把合法的持久化追加误报为失败；调整为“断线前内容必须是恢复内容的前缀”后，离线 30 项定向回归和本次真实场景通过。该规则不放宽历史来源、组、模型、上下文或发送次数校验。
+
+同批离线回归：`npm run desktop:smoke -- --runner-reconnect` 退出 0；`node --import tsx --test apps/desktop-ui/test/{runner-wire,window-selection,restore-selection}.test.ts` 30/30；`cargo check --locked --offline --features desktop-smoke --manifest-path src-tauri/Cargo.toml` 通过。真实路径只跑一次完整成功场景；此前一次真实尝试在首轮后因旧 DOM 等价性断言失败，未发送第二轮，隔离失败目录保留供复核，不计为通过。
+
+限制：这是 macOS 调试壳、同一 Codex 运行时和两次固定原生请求的真实证据，不是发行包窗口、Windows、第二工具运行时、真实工具断线去重、外部增量导入或完整 F1 贯穿验收。原生进程退出由受管 Runner 断开和自然退出观察完成，不按旧 PID 终止未知进程。

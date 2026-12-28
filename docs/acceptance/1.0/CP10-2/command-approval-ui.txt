@@ -1,0 +1,40 @@
+# 02-B · 原生命令审批桌面闭环
+
+**状态：** 2026-12-26 真实同组两轮文件及命令允许局部通过。此探针按 [0088](../../../decisions/0088-native-approval-forwarding.md) 验证隔离 command-approval allow 路径，不提升 02-B 整项状态。
+
+`npm run desktop:smoke -- --approval`：macOS arm64，Corax 0.9.0 + 工作树、Codex 0.177.4，`dev-window-probe-42b7ca98-50c1-4dbf-8ed7-9904be63e5ad`。窗口依次到达 ready、approval、command_approval、passed。只读核验 SQLite 101 条事件、1 组、1 线程、2 轮。第一轮 12 开始、38 目标更新、40 请求、41 单次 accept、44 文件完成、65 回合完成；第二轮 68 开始、86 命令启动、88 请求（只提供 accept/cancel）、89 单次 accept、92 命令完成且 exit 0、101 回合完成。两张卡分别匹配各自 turn/item/approval；无计划、工作流或运行事件。外层核验三个文件身份、内容和检查脚本通过，清单中三个文件均 removed。进程退出且两个端口关闭，受管运行实例移除；历史在测试项目中保留。
+
+此前 `dev-window-probe-f14263f8-4e06-4f6a-9c1c-676afcc07e65` 的 97 已是命令请求，98 是退出时取消，104 中断。脚本两次等待同名 approval 回执，而 Rust 按协议忽略重复阶段，第二次未到点击。改用独立阶段后，`dev-window-probe-166a35a0-727e-4c95-b5d1-e188c5f34b8e` 首轮只有启动与输出、无请求，超时中断，PARTIAL 现场保留。成功样本另外使用明确的单行补丁任务，批准前按正在执行的文件活动再次核对唯一目标。各次不拼接。
+
+2026-12-26 · 首次启动在 Runner 注册前退出（exit 101），无 Codex 轮次或审批请求。功能编译检查定位为 smoke-only Rust 回调捕获错误 `E0507`，未触及原生协议或 Runner；修正捕获后 `cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke` 通过。按失败策略保留 fixture 与 manifest：`.corax/dev/dev-window-probe-3bd396a7-0a2b-42c9-aa7e-73fc6e8ef21d`。该次没有模型派发，后续复验将使用全新 workspace。
+
+## 范围
+
+- 在受管临时 workspace 中预置既有 `target.txt`、只读检查脚本 `check.mjs` 和命令结果文件 `command-result.txt`，保存文件身份与原始内容。
+- 真实 Codex 经 Corax Runner 和桌面审批卡在同一对话的两个连续轮次中，先把 `target.txt` 改成精确内容 `approved\n`，再请求执行 `printf CORAX_APPROVAL_COMMAND_PASSED > command-result.txt`。
+- 对文件请求和命令请求分别核对当前 session、thread、turn、item 与 approval ID。两个请求必须属于同一 session/thread 和不同 turn。仅当 Runner 解码的请求为当前 workspace、原生提供单次 `accept` 且 `canAccept=true` 时，smoke 才执行一次明确的 allow 操作。
+- 对命令卡核对原生命令和精确 workspace cwd。核对 `approval.requested → approval.resolved → command result → turn.completed` 事件与文件审批的绑定、顺序和去重。
+- 在进程关闭后复查 `target.txt` 与 `command-result.txt` 的精确内容、检查脚本结果、前后内容 diff、未登记输出、Runner/进程树/端口和受管资产清理。
+
+## 不在本探针范围
+
+- 不访问 workspace 以外的文件，不安装依赖，不修改仓库源码，不改全局 Codex 配置或凭据。
+- 不验证拒绝、取消、过期和重复答复矩阵，不替代 02-B 对真实项目 F2 文件、Agent 同轮测试与完整 diff 走查的验收。
+- 不替代 03-A 受审新建九格、0026 第二真实运行时、Windows 或正式发行门禁。
+
+## 通过条件
+
+1. 文件允许与命令允许都由桌面当前审批卡发出，Runner 接受一次且仅一次，并由真实原生回执闭合。
+2. 命令请求只允许在报告的 cwd 与隔离 workspace 完全相同时通过；命令和 cwd 与原生请求一致。
+3. 同组两轮分别以真实 `turn.completed` 结束，检查脚本成功，目标文件与受管资产回执相符，无越界或未登记文件。
+4. Runner、子进程和 listener 清理完成，workspace 用户数据按 manifest 保留或清理规则处理并记录。
+
+若 Agent 未请求 command approval、请求形态不满足 0088、事件不完整、终态或产物不符，停止本次探针并保留隔离失败现场；不得重发同一轮或把部分结果记为通过。
+
+复验范围：调试窗口按 `ready → approval → command_approval → passed` 核对两个不同的握手；`passed` 为终态，不等待 ACK。分开记录请求、卡片、握手、答复和结束超时。只认当前请求的卡片与同轮活动；启动期间的审批仍仅由 Runner 在绑定后交付，UI 不重新激活未绑定的旧请求。不扩展授权、清理范围或改变原生协议。
+
+2026-12-26 · 首次扩展复验未覆盖命令审批。`npm run desktop:smoke -- --approval` 在新隔离 workspace `dev-window-probe-0ef7182e-0d02-4678-a5fa-921a6a25a47a` 中完成一条真实 `file_change` 允许并收到绑定的 `accept` 回执。Runner 事件只有一个 `approval.requested` 和一个 `approval.resolved`，两者类型均为 `file_change`。Agent 随后执行只读 `node check.mjs`，命令退出码为 0 并输出 `F2_APPROVAL_TEST_PASSED\n`，随后收到 `turn.completed`。事件没有 command approval 请求或回执，因此窗口等待第二个审批时超时，整次 smoke 未通过。保留 workspace 中 `target.txt` 已为 `approved\n`、`check.mjs` 保持初始内容；manifest 将该实例记为 `cleanupFailure.stage=smoke`、`status=PARTIAL`。文件活动事件将既有 `target.txt` 标为 `operation=add`，但实际文件身份未变且内容已更新。
+
+2026-12-26 · 定向写入命令复验同样未获得 command approval。新 workspace `dev-window-probe-46a2c46d-2b7a-46b1-b063-9b2c2fe0325c` 中，文件请求收到并完成一次 `file_change` allow。Agent 随后发起 `printf CORAX_APPROVAL_COMMAND_PASSED > command-result.txt`，事件记录 `activity.updated(command, running)`，但没有第二个 `approval.requested`、命令完成事件或 `turn.completed`；磁盘上的 `command-result.txt` 仍为 `pending\n`。smoke 超时后退出并关闭 Runner 与端口，manifest 以 `cleanupFailure.stage=smoke`、`status=PARTIAL` 保留现场。两次尝试均未证明桌面 command approval 闭环。
+
+为复用已通过的原生直接探针命令形态，当前 smoke 已改成同一对话中的两个连续轮次，第一轮只做文件变更并结束，第二轮只请求精确命令。这样每次审批都由独立原生轮次发起，同时保持同一 session/thread。审批卡仍需核对精确命令与 cwd；命令活动事件包含 shell 包装，因此结果通过同一 `itemId`、退出码和受管结果文件关联，不能要求活动展示字符串与审批请求逐字相同。只有新的独立 workspace 实测收到并由 UI 允许 command approval，才能记为局部通过。

@@ -1,0 +1,14 @@
+2026-12-26 · 0087 · 01-B/C、02-C、04-C · macOS 27.0.1 arm64 / Node v24.14.1 / Codex CLI 0.177.4 / a505f55 加未冻结工作树 / Corax 0.9.0
+
+按 0032、0049 和 0027 在隔离项目用同一 Corax 逻辑对话跨进程换模。只读临时载体，使用 Corax 本地公开历史。预期三次发送按 A → B → A 选择，B 收到 A 的前文，回到 A 能召回 B 新增的用户信息，第四进程只回放并核对回执。禁止调用原生历史或补发旧任务。
+
+node --import tsx --test apps/runner/test/local-cold-probe.test.ts apps/runner/test/local-cold-observer.test.ts 通过 14/14，含回答错配、历史调用、进程退出和迟到活动等反例。
+npm run codex:local-cold -- --roundtrip --synthetic 通过，1 组、4 个进程、3 个载体、3 轮、0 次原生历史请求。
+npm run codex:local-cold -- --roundtrip 仅一次。真实路径通过。前三阶段均核对回答、所选模型、完整公开输入和请求回执，四个进程均确认退出。共 1 组、4 个进程、3 个载体、3 轮。仅回放阶段未启动新轮次，thread/list、thread/read 和 thread/resume 均为零。
+
+status: pass（本机源码受限场景）。同一 Codex 的两个模型，第二真实工具运行时、写入与审批、完整 F1/F2/F3、Windows 和发行门禁另验。调试窗口、开发包和标准双轮见 ../CP10-8/native-test-evidence-build.txt。
+
+SHA-256（当次本机日志）
+ea48ba2aebb591a6a12e407ac872f82918b5bbb3b9597108bba49e863cb2462b  $TMPDIR/corax-0087-roundtrip-a46Sd3/offline.log
+2c104dacb95ebcb52212522ab664b53f7a82e855bd78da3b2b2478898e3c80a2  $TMPDIR/corax-0087-roundtrip-a46Sd3/synthetic.log
+c0bbd4607a8c2ace9083d8e1961fef35422714ebbffdc673f2a7877f4bc54135  $TMPDIR/corax-0087-roundtrip-a46Sd3/real.log

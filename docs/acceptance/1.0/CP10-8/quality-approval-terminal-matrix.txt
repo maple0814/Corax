@@ -1,0 +1,22 @@
+# CP10-8 全仓开发门禁复验
+
+日期为 2026-12-27。
+
+## 执行
+
+```sh
+npm run quality:check
+```
+
+退出码为 0。
+
+- ESLint 和 Prettier 检查通过，包含 Rust 格式检查。
+- TypeScript 检查通过，包含 Runner 与 Desktop UI。
+- 全仓测试通过，1252/1252，失败、取消、跳过和待定均为 0。
+- Vite 生产构建通过。主 JavaScript chunk 为 958.27 kB，保留超过 500 kB 的既有体积提示。
+- 敏感信息扫描检查 1541 个版本控制或非忽略文件，无发现。
+- `npm audit` 检查 0 vulnerabilities。
+
+补齐本批验收证据文档后，单独复跑 `npm run security:secrets`，检查 1542 个版本控制或非忽略文件，无发现。
+
+该门禁运行于未冻结的 macOS 开发工作树。它不证明真实 F2、独立人工核图、第二真实工具运行时、Windows、正式签名/公证或安装器升级回退通过，也不改变阶段总状态 **0/9**。本次没有读取 Provider 配置或调用模型。

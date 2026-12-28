@@ -1,0 +1,12 @@
+2026-12-24 · Corax 0.9.0 / a505f55 + 未提交工作树 · macOS arm64 / Node 24.14.1 / 协议 v1 / SQLite v3
+03-C、05-B、06-B/C · 两组并发、同模型定向重试与备份核对。真实本地 WebSocket、Runner 和隔离 SQLite，模拟原生模型、执行者及命令回执，不执行工作区命令。
+复验：node --import tsx --test apps/runner/test/workflow-overlap.test.ts。首次测试输入把仅编排误写为不存在的策略值，类型检查和策略解码均拒绝。使用既有 coordinate 枚举后 1/1，typecheck:runner 通过。完整套件再验 562/562，见 ../CP10-7/payment-exports.txt。
+同一 Runner 创建两组。A 手动审批只读修订，未批准前委派 0。两个不同线程的同模型实例都使用 worker-turn 轮号；两者绑定后同组额外 turn.send 返回 run_active。B 不能以 A 的运行、修订和尝试停止 A 的实例；B 普通聊天成功。
+SQLite 事件顺序：#13 A 第二个执行者绑定，#16 B 普通轮启动，#17 B 工具开始，#21 A guard 第二次尝试绑定，#22 B 工具完成，#23 B 原生轮完成，#24 A 首个执行成功。B 的工具项刻意和 A 的步骤同名。guard 首次被中止，notify 未被中止或重跑，未调用主轮中断。无新增工作区文件。
+A 20 条事件，12 个连续运行事实，终图 completed，两个成功节点引用各自尝试，未吸收 B 命令或测试。B 7 条事件，工具回执属于 B 的轮次，无计划、编排或终图。独立只读打开新备份，核对文件名、前后摘要以及全局顺序的 27 行序号、会话、线程、轮次、类型与载荷。
+本验证在 Runner 层操作两个会话。未在忙碌的桌面切组，未声称实机并行、真实工具执行、恢复库后继续原生轮次或完整 F2 已通过。
+
+SHA-256：
+99bde265ff9c498c8712571d2edd61e341213ee289a614c11e090dd0977f75f6  apps/runner/test/workflow-overlap.test.ts
+8fcba638674a28ee267554136c3a282f79ea1248d4dabfee00a175e2f9cced0e  apps/runner/test/fixtures/executor-choice.ts
+49c719efcdaf515cc076b1a815aac41139887bf77159270e675235ba1576741a  apps/runner/test/fixtures/runner-server.ts

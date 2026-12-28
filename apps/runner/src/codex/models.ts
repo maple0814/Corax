@@ -1,10 +1,13 @@
 import {
   isModelOption,
+  isNativeModel,
   isReasoningLevel,
   MAX_MODELS,
   type ModelOption,
 } from "@corax/protocol";
 import { isRecord } from "./rpc.js";
+
+export { isNativeModel };
 
 // Only public, selectable fields cross the adapter boundary.
 export function decodeModels(data: unknown): ModelOption[] {
@@ -13,6 +16,7 @@ export function decodeModels(data: unknown): ModelOption[] {
   for (const item of data) {
     if (
       !isRecord(item) ||
+      !isNativeModel(item.model) ||
       item.hidden === true ||
       !Array.isArray(item.supportedReasoningEfforts) ||
       item.supportedReasoningEfforts.length > 16

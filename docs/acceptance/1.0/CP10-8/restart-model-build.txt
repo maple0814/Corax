@@ -1,0 +1,21 @@
+2026-12-26 · 0066 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树，0.9.0
+
+08-A/B/D · npm run quality:check exit 0，1033/1033，失败、跳过、取消、待定均为零，含新增 3 项。ESLint、Prettier、cargo fmt、两端 TypeScript、Vite、敏感扫描 1193 文件与 npm audit 零漏洞。前端主块 911.23 kB，gzip 297.32 kB，保留超过 500 kB 提醒。npm run rust:check 离线通过。回放修复前失败、定向 61 项及两次窗口验证见 ../CP10-2/restart-model.txt。
+
+npm run codex:smoke -- --workspace . exit 0，真实 Codex 0.177.4 临时只读双轮，delta 7/7、正文校验通过、stderr empty，独立于窗口替身。
+npm run tauri:build exit 0，129.98 MiB。codesign --verify --deep --strict --verbose=2、codesign -dv --verbose=4、du -sk 通过，ai.corax.desktop、arm64、Signature=adhoc、TeamIdentifier=not set、133048 KiB。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime -- --lifecycle exit 0，version=0.9.0、launches=4、projects=2、policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。
+
+ioreg 仍为 CGSSessionScreenIsLocked=Yes，未采集前台 P95。未冻结候选。包内零业务轮，真实活动中断、原生审批与已有文件、第二真实工具运行时、受审新建九格、完整 F1/F2/F3、人工核图与辅助技术、Windows、正式签名公证和安装回退未验齐，08-A～D 不整体通过。
+
+SHA-256（构建时快照，后续构建会覆盖同路径产物）：
+81a878a40b53a4bec43d0e4cb0de70f877f9e4c494c136e41de476cb64655322  /tmp/corax-0071-quality.log
+e3cff4ab69a4e780a7a2aeaa0d5bfb5b87ba3fa1a069423e7fc421a989d21c9d  /tmp/corax-0071-rust.log
+4b644b3fc48df2cd2a02a02364f4752da32bccdd21d1e78908657766dda8417e  /tmp/corax-0071-codex.log
+6894af6da9844c0fd84de1d51a95e2b18472b973a049122d8dd45c9847f5940e  /tmp/corax-0071-tauri.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0071-verify.log
+d72aa5c5459491ad8eed0b9b35f432e29efde6e0529e13d438d42e733f5b90b4  /tmp/corax-0071-sign.log
+1066d868d8ee26644e7c9f2067de6d405f6a765bfe2be35bcf780dc3a31f9454  /tmp/corax-0071-lifecycle.log
+c781dcefe13bced27176b714532dac1813667c24929cfabdcadc5af172d9a8e5  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+03b099a8823e2d9a75b3cea8ce7ed05de62a918e57a5d6f02b2cc206dee17179  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+9a491f53762773e664d877369baf1c2f160504f9784ae0edec1daf2cb2a1be12  apps/desktop-ui/dist/assets/index-BirgLTai.js

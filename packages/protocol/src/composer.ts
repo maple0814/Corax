@@ -23,6 +23,29 @@ export function isReasoningLevel(value: unknown): value is ReasoningLevel {
   return levels.some((level) => level === value);
 }
 
+// Native model labels must never select an API adapter or a remote memory owner.
+export function isNativeModel(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^[a-zA-Z0-9_./:[\]-]{1,128}$/.test(value) &&
+    !value.startsWith("remote:") &&
+    value !== "api:deepseek"
+  );
+}
+
+export function selectableModel(
+  models: readonly ModelOption[],
+  selection: ModelSelection,
+) {
+  return models.some(
+    (model) =>
+      model.id === selection.id &&
+      (selection.effort === undefined
+        ? !model.efforts.length
+        : model.efforts.includes(selection.effort)),
+  );
+}
+
 function isLabel(value: unknown): value is string {
   return (
     typeof value === "string" &&

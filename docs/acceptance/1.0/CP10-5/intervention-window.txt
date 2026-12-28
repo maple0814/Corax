@@ -1,0 +1,22 @@
+2026-12-26 · 05-B/C、06-B/C · 0062 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树
+
+一、默认行和显式选择。npm run desktop:smoke -- --local-history，真实调试窗口与应用抽屉、模拟客户端。修前 intervention_drift_7_ready：用户从默认行干预后，原尝试结束，详情会跟随另一个活动实例。已发请求没有改投。修后在停止或重试提交前固定目标。中英文分别检查停止与重试、断线、旧回执迟到、兄弟实例保留和明确切换到第二次尝试后的剩余额度。修后窗口及增加空实例保护后的最终窗口均通过。三次均确认进程、端口与临时目录清理，分别保留 workspace 历史：
+dev-window-probe-8fce694c-ccb4-4da9-adc8-d9729fa7c115（修前失败）
+dev-window-probe-a63ecc2e-871c-4bdc-b313-c368b61a27d5
+dev-window-probe-c8b5ec5c-f5af-41d8-b8b2-f05b8a9cd684
+
+node --import tsx --test apps/runner/test/dispatch-recovery.test.ts apps/runner/test/workflow-overlap.test.ts apps/desktop-ui/test/*monitor*.test.ts apps/desktop-ui/test/*attempt*.test.ts apps/desktop-ui/test/*run-stop*.test.ts
+25/25。另一个并发回放样例 workflow=20 native=7 facts=12，与下述窗口的单组单轮分开。
+
+二、真实 Tauri 调试窗口、Runner、本地 WebSocket 和 SQLite，原生端为隔离 stdio 替身。npm run desktop:smoke -- --intervention exit 0。只观察应用自己的请求，业务命令通过界面发送。发送旁选非默认 fixture-next，提交一次 /corax orchestrate CORAX_TWO_CHECKS。确认作者与两个独立只读步骤，审阅前、批准后均未派发，再点击开始。两个同模型实例都已绑定时选 guard-1，断开后重试不可用，点击重连按同组 Corax 游标补放，未自动重试。点击一次停止后重试，只发一次 attempt.retry，核对 session、run、修订、摘要、步骤和尝试号。详情保留旧尝试，手动选 guard-2 后切到工作流查看两节点终图和总结。
+
+排除初始化和目录后，原生 RPC 恰为 thread/start 5、turn/start 5、turn/interrupt 1、thread/unsubscribe 4，无原生历史调用。退出后只读核对 quick_check、单组单轮共 22 条事件，12 条运行事实连续，三次执行分属三个线程。guard #6 停止、#7 重试、第二次成功；notify 保持首次尝试成功。终图和 evidence_only 总结同运行同摘要，无命令、测试或文件产物。gone/portsClosed/removed 均 true，保留 dev-window-probe-13032844-6b09-4ce8-a1a4-4959adc8d15c。
+
+不含真实第二运行时、真实模型追加指令、人工或前台计时，不代表完整 05-B、06-B 或 F2。类型检查失败和复验见 ../CP10-8/intervention-build.txt。
+
+SHA-256：
+8fef4ea7484e3bd9dbdac279ab6edaacb7defc72994bdf7b71f73fe98f3a08a2  /tmp/corax-0066-before.log
+f0042e71d691cc299d8f7209e3b9c5c63243d21da01c97f69dcacbb9be44c572  /tmp/corax-0066-local-window.log
+07a72bcc5c9a8b36affd5dac833f4200a7bd9ccd912d0c714b8f3dd5596a0cf6  /tmp/corax-0067-local-final.log
+16c060674c0dbe3dfe2a61729dc6fa970aedde87499210d605d6d595f49a4f99  /tmp/corax-0066-guard.log
+254ee45c704a8dea654379f4ad721f94ca3477104dddb5383c8452caf7303687  /tmp/corax-0067-window.log

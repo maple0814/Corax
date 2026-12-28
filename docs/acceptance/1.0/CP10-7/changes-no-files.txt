@@ -1,0 +1,5 @@
+2026-12-27 · CP10-7 `changes` 策略无文件变更回归 · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / 未冻结工作树
+
+新增 `reporter-changes.test.ts` 的无变更场景。已批准的只读步骤返回空 `files`，整个运行没有 created artifact。持久化 `workflow.graph` 保持一个空 artifact 列表，自动 `changesOnly` 路径返回成功但不写入 `diagram.created`，也不生成 `Implementation` 报告，workspace 只保留 `.corax`。定向测试 **13/13** 通过，其中新增场景 1/1。
+
+该分项直接覆盖 `session-service.ts` 到 `diagram-service.ts` 的自动 `changes` 跳过分支。它不证明真实用户项目、真实 F2 执行、人工核图、第三方 Mermaid 渲染、Windows 或 CP10-7 整阶段。没有读取 `.env`，没有调用 Provider 或模型。随后全仓 `npm run quality:check` **1,263/1,263** 通过，敏感扫描 1,556 个版本控制或非忽略文件无发现，`npm audit` 0 vulnerabilities，`npm run rust:check` 通过。完整 CP10-7 与 CP10-0 至 CP10-8 阶段验收仍为 **0/9**，Corax 1.0 尚未发行。

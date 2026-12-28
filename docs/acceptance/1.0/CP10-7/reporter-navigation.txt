@@ -1,0 +1,33 @@
+2026-12-26 · 0082 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+04-B、05-B、06-B、07-D · 从工作流和实现图的意见定位独立总结者。合成事件和双语受控窗口，未调用真实总结模型。
+
+node --import tsx --test apps/desktop-ui/test/workflow-evidence.test.ts
+修正前退出 1，3/4。人为构造同一运行在保留窗口内有冲突意见时，投影仍选取第一条；不代表实际数据库曾产生该状态。修正后无法唯一核对时不选任一意见，保留最终图和缺失提示。
+node --import tsx --test apps/desktop-ui/test/{reporter-target,workflow-evidence,workflow-comparison,agent-projection,monitor-selection,diagram-versions}.test.ts
+退出 0，35/35。新增窗口夹具前 npm run typecheck:desktop-ui 退出 0，合并后类型检查见 ../CP10-8/diagram-feedback-build.txt。核对当前项目、对话、批准修订和哈希、运行、模型与配置实例、原生线程轮次、结算和首次事件号。已绑定后结算不可用可定位；绑定前不可用、仅解绑、错配、重复、旧作者模板不生成链接。缺少实例不抹去可核实的意见。
+
+npm run desktop:smoke -- --diagram 退出 0，桌面 84757 / Runner 84785，ready、first、second、passed。双语分别从工作流与实现图定位已被过滤的独立总结者 independent review。核对详情、上下文、无干预操作、错项目无链接。停留在实例时新增图版本，返回仍为原版本、图种、节点及原意见按钮焦点。exit=0、gone/portsClosed/removed=true、history_retained。无真实双模型运行、前台时延、人工或 Windows 验收结论。
+
+SHA-256（合并工作树当次快照；/tmp 为本机日志，包内主程序指纹不代表整包）：
+20892dba26799fd525a19fc4ac96caf5891c88e7b39ab872e5baa3a604783171  /tmp/corax-0082-before.log
+85bf433d9ed3592fdd8f66736f5427154c970fb1e96883401ac8cd7f02bb1f96  /tmp/corax-0082-focused.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0082-type.log
+40260c9e80572f1463c7b50cc4fe6a27d689d5465a4e0ea9ad2c01336c77625a  /tmp/corax-0082-diagram.log
+2aff9a42b911342fa6131834a01076ca7b9ca4b8bd1ebc4570c86c0902d269f3  docs/decisions/0082-reporter-navigation.md
+28e4080ce2214e04ff8d10779035f2c19ea4a2616928098c70dce9fb560908b5  apps/desktop-ui/src/features/workbench/agent-projection.ts
+6b3b6d409eac94d873e7539ad9e53c9867253d805e64dfe25dcda3644f08e6bd  apps/desktop-ui/src/features/workbench/reporter-projection.ts
+c86ce8df2a2db77281697f54115a55f5a41f0715c362e34e2d56ffce84f511cf  apps/desktop-ui/src/features/workbench/reporter-target.ts
+303fccae40d33ec1e50e34f33b846760056c7b9d1da4768cbb022ad067a9c87b  apps/desktop-ui/src/features/workbench/workflow-evidence.ts
+f13f95e51108bb07a11dca24b00d1d1c7e445f02a97e538a12238c2474a6915e  apps/desktop-ui/src/features/workbench/ReporterLink.tsx
+bafde928d773d05f6c368f57fc64eadc3cbf52fa6219892b2931200c1a92098b  apps/desktop-ui/src/features/workbench/WorkflowPanel.tsx
+405408ad7c500e0524c407cd1524c10ad0fa2759655c233842527d47123d589e  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+2c0a9c96383619b924c7280794905a8b5f57029e8295677e0ed14ec9c22b02f9  apps/desktop-ui/src/features/workbench/use-diagram-return.ts
+d65f01c617b5b6f6f9fd097cef9903905db08f64e3d739ddd6cb129b55153af5  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+911dfa0eebf0f562a3b063fa33b286578d6349dc4d653fb0be34a8605b84bb20  apps/desktop-ui/src/components/ActivityDrawer.tsx
+b20abf507e585941a508779f789c0a94145e813732b6e04583b9c8bc1c1e24d2  apps/desktop-ui/src/features/plan/Workflow.tsx
+23238dda3798e22c64fd4a3a905ace00f1d2c938d07796defa027ca27841fe67  apps/desktop-ui/src/i18n/index.ts
+d6240cb58706b561b3f5eae235886f936617c58d255d90be05bc7f2f4337ce97  apps/desktop-ui/test/workflow-evidence.test.ts
+89994f30165b28a4cc68a6a9024e43957b81f6e7b2b07a2c450ddfaf76b4bc80  apps/desktop-ui/test/workflow-comparison-fixture.ts
+bc6eb0ab619a9ead20351941b9e4eda4521138d530916df2b5b1f92e8e46907d  apps/desktop-ui/test/reporter-target.test.ts
+c3a0fa8d8809c7e19f432b1c252f1ddcf928a2ebd0aa3d4fc3fdf7569b9e7574  apps/desktop-ui/test/reporter-navigation-window.ts
+193ad28ed6758c8b65759b5eacbaa3bcbcae4e94f474aba75819d9673464b12f  apps/desktop-ui/test/workflow-retry-window.ts

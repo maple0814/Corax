@@ -1,94 +1,182 @@
-import type { ReactElement } from "react";
-import type { ConversationUiState } from "../app/conversation-state.js";
-import type { Connection, LocalizedView, Workspace } from "../app/workbench.js";
+import { Popover } from "@base-ui/react/popover";
+import { FloatingPanel } from "./ui/FloatingPanel.js";
+import { Button } from "@base-ui/react/button";
+import { useRef, useState, type ReactElement } from "react";
+import {
+  type Connection,
+  type Localized,
+  type Workspace,
+} from "../app/workbench.js";
+import { DetailDensity } from "../features/desk/DetailDensity.js";
 import { Icon } from "./Icon.js";
 
-type Props = LocalizedView & {
+type Props = Localized & {
   workspace?: Workspace;
+  title: string;
   connection: Connection;
-  conversation: ConversationUiState;
   sidebarOpen: boolean;
+  busy: boolean;
   onReconnect: () => void;
   onMobileMenu: () => void;
   onSearch: () => void;
+  onNew: () => void;
+  onProject: () => void;
+  onChoose: () => void;
+  onPanel: () => void;
+  panelOpen: boolean;
+  onPrompts: () => void;
+  promptDisabled: boolean;
 };
 export function WorkspaceHeader({
   t,
   workspace,
+  title,
   connection,
   sidebarOpen,
+  busy,
   onReconnect,
   onMobileMenu,
   onSearch,
+  onNew,
+  onProject,
+  onChoose,
+  onPanel,
+  panelOpen,
+  onPrompts,
+  promptDisabled,
 }: Props): ReactElement {
+  const [menu, setMenu] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
   return (
-    <header className="workspace-header">
-      <div className="workspace-titlebar">
-        <button
-          className="mobile-nav-button"
+    <header className="workspace-header" data-tauri-drag-region="">
+      <div className="workspace-titlebar" data-tauri-drag-region="">
+        <Button
+          className="mobile-nav-button icon-button"
           type="button"
           onClick={onMobileMenu}
-          aria-label={t(sidebarOpen ? "closeNavigation" : "openNavigation")}
-          aria-controls="thread-navigation"
+          aria-label={t("openNavigation")}
           aria-expanded={sidebarOpen}
+          aria-controls="thread-navigation"
         >
-          <Icon name="panel" size={17} />
-        </button>
-        <div className="workspace-breadcrumb">
-          <span>{t("conversation")}</span>
-          <Icon name="right" size={13} />
-          <strong>{workspace?.name ?? t("chooseWorkspace")}</strong>
-          <span className="breadcrumb-dot" aria-hidden="true" />
-          <span className="breadcrumb-status">Codex</span>
-        </div>
-        <div className="workspace-header-actions">
-          <div
-            className={`connection-indicator connection-state is-${connection.tone}`}
-            role="status"
-            title={t(connection.detail)}
-          >
-            <span />
-            <span>{t(connection.label)}</span>
-          </div>
-          <button
-            className="header-icon-button"
+          <Icon name="panel" />
+        </Button>
+        <div className="workspace-breadcrumb" data-tauri-drag-region="">
+          <Button
+            className="workspace-project"
             type="button"
+            onClick={onProject}
+            title={workspace?.path ?? t("chooseWorkspace")}
+          >
+            <Icon name="folder" size={15} />
+            <span>{workspace?.name ?? t("projects")}</span>
+          </Button>
+          <span className="divider">/</span>
+          <strong title={title}>{title}</strong>
+        </div>
+        <span
+          className={`connection-state is-${connection.tone}`}
+          role="status"
+          title={t(connection.detail)}
+        >
+          {workspace && connection.tone !== "ready"
+            ? t(connection.label)
+            : null}
+        </span>
+        <div className="workspace-header-actions">
+          {connection.tone === "error" && workspace && (
+            <Button
+              type="button"
+              className="header-reconnect icon-button"
+              onClick={onReconnect}
+              title={t("reconnect")}
+              aria-label={t("reconnect")}
+            >
+              <Icon name="reconnect" />
+            </Button>
+          )}
+          <Button
+            type="button"
+            className="icon-button toolbar-search"
             onClick={onSearch}
             aria-label={t("search")}
             title={t("search")}
           >
-            <Icon name="search" size={16} />
-          </button>
-          <button
-            className="header-reconnect"
+            <Icon name="search" />
+          </Button>
+          <DetailDensity t={t} />
+          <div className="toolbar-more" ref={container}>
+            <Popover.Root open={menu} onOpenChange={(next) => setMenu(next)}>
+              <Popover.Trigger
+                type="button"
+                className="icon-button"
+                title={t("moreActions")}
+                aria-label={t("moreActions")}
+              >
+                <Icon name="more" size={19} />
+              </Popover.Trigger>
+              <FloatingPanel
+                container={container}
+                className="toolbar-menu"
+                label={t("moreActions")}
+                onClick={() => setMenu(false)}
+              >
+                <Button
+                  type="button"
+                  className="menu-search"
+                  onClick={onSearch}
+                >
+                  <Icon name="search" />
+                  {t("search")}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={busy || !workspace}
+                  onClick={onNew}
+                >
+                  <Icon name="compose" />
+                  {t("newConversation")}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={promptDisabled}
+                  onClick={onPrompts}
+                >
+                  <Icon name="spark" />
+                  {t("prompts")}
+                </Button>
+                <Button type="button" disabled={busy} onClick={onChoose}>
+                  <Icon name="folder" />
+                  {t(workspace ? "changeProject" : "addProject")}
+                </Button>
+                {workspace && (
+                  <Button type="button" onClick={onProject}>
+                    <Icon name="settings" />
+                    {t("projectSettings")}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  disabled={!workspace || busy}
+                  onClick={onReconnect}
+                >
+                  <Icon name="reconnect" />
+                  {t("reconnect")}
+                </Button>
+              </FloatingPanel>
+            </Popover.Root>
+          </div>
+          <Button
             type="button"
-            onClick={onReconnect}
+            className="icon-button panel-toggle"
+            onClick={onPanel}
+            aria-label={t("openPanel")}
+            title={t("openPanel")}
+            aria-expanded={panelOpen}
+            aria-controls="codex-activity-drawer"
           >
-            <Icon name="reconnect" size={14} />
-            <span>{t("reconnect")}</span>
-          </button>
+            <Icon name="rightPanel" size={18} />
+          </Button>
         </div>
-      </div>
-      <div className="workspace-subbar">
-        {workspace ? (
-          <span className="workspace-path">
-            <Icon name="folder" size={14} /> <code>{workspace.path}</code>
-          </span>
-        ) : (
-          <span className="workspace-path">{t("chooseWorkspace")}</span>
-        )}
-        <span className="subbar-separator" aria-hidden="true">
-          ·
-        </span>
-        <span>{t("codexReadOnly")}</span>
-        {workspace?.version && (
-          <>
-            <span className="subbar-separator" aria-hidden="true">
-              ·
-            </span>
-            <span>{workspace.version}</span>
-          </>
-        )}
       </div>
     </header>
   );

@@ -1,0 +1,25 @@
+2026-12-27 · CP10-2 未登记运行时 fail-closed · macOS arm64 / Node v24.14.1 / 未冻结工作树
+
+范围：验证协议可解码但 Runner 未登记的远程 runtime/model 引用不会绕过 provider
+admission。测试使用一个合法的 `remote:<provider-id>:claude` 引用；没有配置 provider、
+没有读取个人凭据，也没有启动外部模型。
+
+命令：
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/provider-handoff.test.ts
+```
+
+结果：**4/4** 通过。handoff 和普通 `turn.send` 均返回稳定错误码
+`model_not_available`；两条路径都没有增加 Codex thread/turn，也没有写入额外事件。
+
+该回归与 `apps/runner/src/server/session-service.ts:437-442` 的未知 handoff 目标拒绝、
+`apps/runner/src/server/turn-admission.ts:150-160` 的未知 main 拒绝一致。它证明的是
+当前注册表的本地 admission 边界，不是 Claude 进程、工具、审批、历史恢复或专用账户
+互通证据。第二真实 Harness 仍为 `blocked`，正式发行仍为 `0/9`。
+
+涉及文件 SHA-256：
+
+```text
+3ff8ef7e1a6f50cdafdf6f235441659c4d492ac1e853b4e64d3d333ef40a3ec8  apps/runner/test/provider-handoff.test.ts
+```

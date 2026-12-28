@@ -1,0 +1,3 @@
+2026-12-23 macOS arm64 / Node 24.14.1 / 0.9.0 dev / a505f55 + worktree / protocol v1 / SQLite v3
+node --import tsx --test apps/runner/test/{session-continuity,provider-handoff,native-history}.test.ts
+7 pass, 0 fail, 0 skipped. Mock CLI, real SQLite. Import incremental clipped messages with an unbroken head once, no implicit replay; regenerate preview digest. Rebuild after remote last main, cold reopen before first native turn; next restart does not inject the excerpt again.

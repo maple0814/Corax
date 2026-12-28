@@ -1,0 +1,12 @@
+2026-12-24 · macOS 27.0.1 (26A434) arm64，Node 24.14.1，Codex CLI 0.177.4，Corax 0.9.0，协议 v1，SQLite v3。a505f55 + 未提交工作树，归档前 102 files changed, 8728 insertions(+), 4262 deletions(-)；未跟踪 441 文件。开发验证，未冻结版本。
+01-A、08-A · Codex app-server stdio 同线程临时双轮，原生端失败，未通过。
+上次开发包的两次源码冒烟均退出 1，只有 turn.1，无证据追认原因。本次补充本地固定枚举分类：单一已知原生标签、未知和多义拒绝透传。按线程和轮次核对，首次终态为准。未记录原生错误正文、原始通知、消息、环境或原生标识。
+node --import tsx --test apps/runner/test/codex-smoke.test.ts：3/3，通过提前终态、重复终态、错组错轮、无增量、错误标记、原生错误脱敏、拒绝、未知、超时、中断、退出及监听清理。首次测试替身的 EventEmitter 返回类型与完整适配器不符，缩小依赖后 Runner 类型检查和 ESLint 通过。
+npm run codex:smoke -- --workspace . ：增加诊断后只执行一次，退出 1：Corax Codex smoke failed during turn.1: turn_failed:httpConnectionFailed
+初始化与原生临时线程建立后，第一轮收到原生失败标签；未发起第二轮。未收到进程或隔离资产清理失败提示（该路径退出 2）。没有改变外部账户、环境和权限。具体连接失败原因尚不清楚。未验持久会话、冷恢复、官方客户端或包内轮次。
+SHA-256：
+1c9727f687b4345d759277bf65d6ed69ff228a3e1f4184aec5dd2988cbaf7945  scripts/codex-smoke.ts
+03b137cf5a7ace1b351e2e6e2eaca4805976acf5c1b6c6a51c64d7562f56d396  scripts/fixtures/smoke-turn.ts
+1feed8218a051e9e122a615f938f1239dbb0f84301a8d8acd3b6bc628035a837  scripts/fixtures/native-failure.ts
+38533e802fe690c4a7ec57ef8110988e202a48393249aa539cf318c22cfa641c  scripts/fixtures/delegation-observer.ts
+46e0498e809fe2075c8d1b4aa51f03405b576085abab84c0decaf059ac3220ae  apps/runner/test/codex-smoke.test.ts

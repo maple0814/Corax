@@ -1,0 +1,19 @@
+2026-12-26 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0 / v1 / SQLite v3
+07-A/B、08-A · F2 固定支付回调，逐例核对本地 Node 子进程的 TAP 结果。补充 payment-paths.txt。原生活动回执由替身发送，子进程、Git、SQLite 和导出文件为本地实跑。
+
+1. 两版 Git 树仅 service.mjs 不同。在每个版本运行 node --test payment.test.mjs，子进程单独用 NODE_OPTIONS 指定 TAP，命令参数与活动回执一致。逐行校验次序、名称、通过/失败和断言值：V1 signature 与 first 通过，只有 duplicate 失败（expected 'duplicate'，actual 'ok'），退出 1；V2 三项均通过，退出 0。只凭失败总数不能通过。
+2. 单独的 paymentFailureFiles 夹具另跑四项，前三项与上述逐项一致；两版第四项 notify failure queues once 都通过。V1 3 通过 1 失败，V2 4 通过 0 失败。通知抛错后的入队行为仅由这次独立测试验证，未归入上述命令回执、实现图覆盖或行级实测。
+3. 两次模拟原生发送，各版实现图只关联本轮真实退出码和对应命令的活动序号，排除相似命令。比对源码摘要、节点定位、流程边、时序参与者和消息方向。备份两次重开快照一致，停服后检查 V1/V2 的时序和流程各 SVG、Mermaid 共八份导出。此次未启用 CORAX_VERIFY_SVG 外部渲染，未做独立人工审图、真实 Agent 改码或完整单窗口 F2。
+
+node --import tsx --test apps/runner/test/{f2-payment,project-window,local-close}.test.ts：13/13，零跳过。npm run typecheck:desktop-ui 退出 0。
+npm run quality:check 退出 0：lint、格式、1042/1042（零跳过，含两项 F2 与逐请求回执守卫）、两端类型、UI 生产构建和敏感扫描通过，audit 0 漏洞。保留 Vite 大块提示。两份记录引用同一次定向与全仓结果，不累加。仅改测试、调试探针和文档，未重跑 0068 的真实模型或打包验证。
+
+SHA-256（本次快照，/tmp 为当次本机日志）：
+59931649a95ce26dc41d89c153398b985bc3c21d8ca07d4ea7e859cd990b7c92  apps/runner/test/f2-payment.test.ts
+856f4a7df6bdbc6ad2272629e87da1a80ba7964d7c99c8b659cab055338b2c5d  apps/runner/test/fixtures/payment-files.ts
+5141d85f91ab949ba903e1137ce1e6ce7c66e4232fdf3c02c52b084df32ac101  apps/runner/test/fixtures/payment-expectations.ts
+dd4dcdf9da644ee0f6490ced832d94dc55a90c03b7a0fcbb139be5250c37f04c  apps/runner/test/fixtures/diagram-reopen.ts
+e35f452771bacf576cb8a4b0cce61a6f57c5b27226b860b9e358d8de08460f12  apps/runner/test/fixtures/restore-copy.ts
+a574f6e8cf35686a7298d4e8b04cc4d36b6ba92a7d7e49992f40201e6092856c  /tmp/corax-0074-targeted.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0074-types.log
+47a3c207d3cacdb16918eadfb6995f20ae2da6ad0ffe5ff7880efe825b944441  /tmp/corax-0074-quality.log

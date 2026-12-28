@@ -1,0 +1,36 @@
+2026-12-28 · CP10-8 Corax 全局根目录与卸载生命周期实现证据 · macOS arm64 / Corax 0.9.0 / 未冻结工作树
+
+## 范围
+
+本批实现 Corax 的发行运行数据根目录和设置内卸载入口。这里把“系统根目录”解释为当前用户 Home 根目录下的 `~/.corax`，避免直接写入 macOS 或 Windows 的文件系统 `/` 根目录。应用包本身仍由系统安装器或用户移除，Corax 负责停止 Runner、校验所有权、按用户选择清理受管数据并返回保留结果。清理部分失败时应用会解除关闭锁，允许重试或处理保留资产。
+
+## 实现边界
+
+- `src-tauri/src/corax_root.rs` 为 `~/.corax` 创建 `.root-manifest.json`，登记 `instances`、`data` 和受管 `*.launch.json` 文件。
+- 旧版 app-local `.corax` 在首次启动时迁移到全局根目录，迁移会展平旧的嵌套 `.corax`，避免生成 `~/.corax/.corax`。
+- Runner release 启动把 `projectRoot` 指向 `~/.corax`。Runner manifest、reconcile、cleanup 和 Corax 本地 history 使用同一层级路径。
+- 卸载命令先串行化 Runner transition，确认 Runner 已停止，再验证 manifest、普通文件、目录和符号链接。未知资产、篡改的 manifest、无法确认的 launch intent 或非普通文件会 fail closed。
+- 用户选择保留数据时返回 `retained`，选择清理时只删除 manifest 登记的 Corax 数据。workspace、workspace 内 `.corax`、Codex CLI、认证、外部配置和未知资产不在清理范围内。
+- 如果根目录删除因文件占用或竞态失败，会恢复 root manifest，保留可重试的 ownership receipt，不把下一次卸载固定变成 `manifest_missing`。
+- 设置页在 Storage 页面提供双语卸载入口、保留/清理选择、危险操作提示、结果状态和退出动作，所有用户可见文案经过 i18n。
+
+## 本地验证
+
+```text
+npm run quality:check
+npm run rust:check
+cargo test --offline --manifest-path src-tauri/Cargo.toml corax_root
+cargo check --offline --manifest-path src-tauri/Cargo.toml --release
+npx tsx --test apps/runner/test/manifest.test.ts apps/runner/test/storage.test.ts apps/runner/test/runner-native-lifecycle.test.ts
+git diff --check
+```
+
+`npm run quality:check` 退出 0，测试 **1297/1297**，ESLint、Prettier、Runner/Desktop UI TypeScript、Vite 生产构建、敏感扫描和依赖审计通过。敏感扫描检查 **1595** 个版本控制或非忽略文件，`npm audit` 为 **0 vulnerabilities**。Vite 主块为 986.03 kB，保留既有超过 500 kB 的体积提示。
+
+`npm run rust:check` 和 `cargo check --offline --manifest-path src-tauri/Cargo.toml --release` 均退出 0。`cargo test --offline --manifest-path src-tauri/Cargo.toml corax_root` 通过 **7/7**，覆盖完整清理、保留数据、未知资产 partial、manifest 缺失/非法 blocked，以及 manifest 恢复后可重试回归。Runner manifest、storage 和 native lifecycle 定向测试通过 **12/12**。`git diff --check` 通过。Rust 检查仍有仅由 release 路径使用的 `dead_code` warning，不影响退出码。
+
+质量门禁没有读取 workspace `.env`，没有调用 Provider 或模型。
+
+## 发行边界
+
+本批证明代码、路径合同、受管清理和设置入口已经进入开发工作树。没有实测 macOS/Windows 真实安装器安装、跨版本升级、回退、卸载、正式签名、公证、Authenticode 或用户环境中的外部资产保留。因此本批不能把 CP10-8 标为通过，也不能声明 Corax 1.0 正式发行。当前 CP10-0 至 CP10-8 仍按验收矩阵保持 `0/9`。

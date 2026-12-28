@@ -1,0 +1,15 @@
+2026-12-25 · 02-C/D、01-A/C、04-C · 发送旁统一模型菜单
+
+按 0027。普通输入框只有一个 ComposerModel 菜单，合并原生目录和全部已配置 API 模型。原生项显示 Codex 连接，API 项显示提供方名称和模型，身份使用 remoteRef，不能按同名字符串替换接收方。选模型决定本轮主 Agent，不依赖 /model 或独立 Agent 下拉框。设置保留项目默认接收者，默认变化不改投已有草稿或在途请求。
+
+composer-models.test.ts 核对一个原生 same 和两个不同连接的 same，三个稳定身份和显示名称不同，原生推理档位保留，纯文本 API 不显示原生档位。composer-agent.test.ts 保留已移除模型不自动替换、未知指令拒绝和能力边界。local-conversation.test.ts 核对 API 首发不建原生线程及 API→native→API→native 同组携带公开历史。local-cold-processes.test.ts 通过四个实际 Runner 进程核对 local-a→local-b 及本地上下文召回，原生端为替身。
+
+main-default-window.ts 在真实 ConversationView/ComposerModel 菜单点击原生和远端项目，覆盖项目默认、已有草稿、在途创建、模型失效、首发明确拒绝及已受理后异步失败。未使用删除掉的 .main-agent select。该夹具随 --local-history 的 macOS 窗口执行。
+
+useThreadModel 在 continuation=local 且未收到在线读数时回显最后核实的原生选择，普通发送也沿用该选择。新增 local-compact-window.ts 使用真实 useRunnerConversation 和 ConversationView，先证明普通续聊带上原模型，再证明明确手选项阻止 /compact 并保留草稿，撤销手选后仅对当前同组发送 /compact，不附模型、executor 或交接请求。
+
+该回归在修复前实际失败为 local_compact_not_dispatched。原因是普通续聊的最后模型回填被当作压缩请求的显式 selection。修复只让单独 /compact 遵守原有 follow 模式，其他普通本地消息继续沿用最后模型；不借压缩冷启动、创建新组或放宽原生能力。修复后的 --local-history 同时通过模型、压缩和两套三宽历史检查。窗口使用固定合成客户端与 SyntheticServer，未调用真实模型或压缩服务。
+
+跨服务仍展示接收方与授权节选，纯文本 API 不获得本地工具、文件或原生写入能力。Context 裁剪与完整 History 分开，详情见 CP10-1/local-history.txt。第二真实工具运行时、真实模型往返、原生写入与正式发行门禁保持待验。
+
+最新窗口 /tmp/corax-local-window-verified.log 已退出 0，ready、first、双语三宽、passed 与资源回收检查均完成。SHA-256 为 7916dcd4c4cb4d2a5a78752ed666a334d4974f91fe7661e6e172f4215bd20bfa。当前 macOS 开发包及最终质量检查统一索引到 CP10-8/local-history-build.txt。

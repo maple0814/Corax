@@ -1,0 +1,13 @@
+2026-12-26 · 04-A/B · macOS 27.0.1 arm64，Node 24.14.1，a505f55 + 工作树，0048 补充。
+桌面直接调用 projectAgents：子轮 seq3 用量 → seq4 压缩 → seq3 较大累计量被拒 → seq5 新用量恢复 40%。独立总结者已更新后，低序号的压缩不能清除新读数。用例包括在本轮 103 项定向测试内，非新增 103 项。只检验 Corax 事件次序，不推断上游生成时刻；没有原生采样代际时，迟到且累计更高的新序号样本仍无法辨认。
+npm run desktop:smoke -- --observation：退出 0，macOS 前台调试 WebView + 合成原生通知；400 decoded / 400 visible，单位 ms，n / P50 / P95 / max：
+main   100 35.011625 43.965125 53.607000
+alpha  100 34.858167 42.676167 43.771709
+beta   100 34.315083 41.851291 44.639500
+status 100 35.685417 41.891583 44.694709
+实例 dev-window-probe-defdc9ed-07db-440b-82da-ac1fd2cc00ea，退出 0，进程退出、端口释放、实例目录回收，保留历史。本次测量在命令菜单回焦顺序修正前，所测观测路径之后未改。不是实机多运行时 F3、Windows 或正式包延时。
+SHA-256（仓库相对路径）：
+9237ce61c2d63e7bbe234ac57a36ac87f72981249dd280124eb204e5a747eea6  apps/desktop-ui/src/features/workbench/agent-projection.ts
+1003c4e06290bec5794d90ab056de88408cc3be8c6248dc402e1458115c62742  apps/desktop-ui/src/features/workbench/reporter-projection.ts
+62a7855eb0bd0ff20fcad41f429068718b5b24179696d6c14c4f8eb83c30b1e4  apps/desktop-ui/test/agent-projection.test.ts
+44793f54d2ea01a8ebca437e5f98c90473a3430cd7fbc00d89ca094cbce5326a  scripts/observation-window.js

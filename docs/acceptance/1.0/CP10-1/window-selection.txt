@@ -1,0 +1,22 @@
+2026-12-24 · 01-A/B、02-C、08-B · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+目检原路径：普通 session.close 完成后组重置，正文仍是同一份；换组主动清空，换项目后只恢复 session.list 的第一组。修正为窗口内按完整项目、组、逻辑线程隔离正文；已核实的选择与正文分别最多 16 和 32 项。未发选择、授权不存入草稿。新建前不分配会话。选择回执和 Runner 项目不符不能建立 WebSocket。列表混入其他项目、重复组或冷开时同号线程变更不作为有效选择。
+node --import tsx --test apps/desktop-ui/test/{window-selection,restore-selection,session-stream,handoff-decision}.test.ts apps/runner/test/{resume-isolation,send-receipts}.test.ts：29/29，零跳过。覆盖同名目录、列表变化、容量、格式异常、Windows 路径样例、首次和重连握手项目不符时 WebSocket 构造次数 0，含模拟原生端与真实 SQLite 的重开与去重。非 Windows 实测。
+npm run desktop:smoke -- --history：首次与追加列表校验及迟到编辑断言后均通过。真实 macOS 调试窗口、WebSocket 和 SQLite，固定 stdio 历史替身。在第一组留下正文且手选模型，导入另一组初始草稿为空。第二组两轮后留另一正文，切回两组都能恢复对应输入，迟到状态不覆盖；总计 8 次显式发送均不含未发标记，零新建。
+同窗口另挂载 useRunnerConversation，目录选择和 Runner 是内存替身。A、B 不同根同末级名，同组号和线程号。打开与回放各 11 次（含一次注入回放失败），依次为 A 新近、A 较旧、B 新近、B 较旧、A 较旧、B 较旧、B 新近失败、B 较旧、B 较旧、B 新近、B 较旧。取消、无效目录维持原组及选择；切项目丢弃未提交的模型，过期编辑在 B 和重回 A 均无效；启动失败先断开，重新选 B 找回；回放失败不顶替上次有效选择；关闭被拒保留正文、成功新建无旧正文、重开可查；65537 单元正文不跨组保留。未在替身中创建会话、发送消息或批准，外层连接未新增命令。
+npm run desktop:smoke -- --continuity：通过，中英文各 320、768、1440，含断线、停止追问、拒绝和重开、主动压缩。两种窗口均 exit 0，gone、portsClosed、removed 为 true。
+不包含操作系统选目录对话框、同窗口三代实际进程、真实原生账户持久化、跨窗口保存或 Windows。未声明 01-A/B、02-C 或 08-B 整项通过。
+SHA-256：
+0abf923dc2eba009444f45b9772be6f7f89a4a9c8d7fb759621c81263b1afe64  apps/desktop-ui/src/app/window-selection.ts
+809f79ae7bed9ccf228fb30735f03dae24412cffc08401824762a7e10bfad1e9  apps/desktop-ui/src/app/use-window-drafts.ts
+88df62aa1f98e2e782f24b2b7059566ba3394cb26bcef204e18d53fb3bdda87e  apps/desktop-ui/src/app/use-session-history.ts
+ebd85cc19b8e325d2f2357469218836774bbc023a17d581c13e427dc80cc78ad  apps/desktop-ui/src/app/use-conversation.ts
+6da80e54f68614689a888d6dac9499973145c742edbf5b2d0ed3cfcd1f222235  apps/desktop-ui/src/app/restore-selection.ts
+d7590bc6c77d287b5fde17f747b6ee4b4b0e1fe7332911ef00148a6c342a8b39  apps/desktop-ui/src/runner/client.ts
+59d1ab3c6045836ef8b9021a5edff8de52c7a0e7b7ab35576d2c8f60ad0635c0  apps/desktop-ui/src/runner/workspace.ts
+cc452cba5ebee1050d665a7bb8acfba4d746bddee7a57b768a602e2dbcc74b0c  apps/desktop-ui/test/project-return-window.ts
+558b7ed6e1d67e8d20e00cb380ebd5fa19016bd05eceea544188887a5b3c131f  apps/desktop-ui/test/thread-model-window.ts
+48727a53f5ae65cc61a394741827e540703d5396124f42424361cda97bffd8fc  apps/desktop-ui/test/window-selection.test.ts
+b1378280d28084a41e4b3b08f9da568bddc0be533d51fb13c980a61c31904ac1  apps/desktop-ui/test/restore-selection.test.ts
+3cd5a019a434da9d02c294c7043827cc153d69687940fe1942f20b62bf30c8ee  apps/desktop-ui/test/draft-binding-window.ts
+6f48ef2a1dd9b88b4c761f87bec9fb1f96ea3e8014bbac221b8b2ee5054c36be  scripts/native-history-window.js
+712f7ccb962498b1e31d8387ae5e5b724694457fc780442ce8223c2e59a4050b  scripts/continuity-window.js

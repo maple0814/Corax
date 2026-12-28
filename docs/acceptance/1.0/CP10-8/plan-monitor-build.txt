@@ -1,0 +1,25 @@
+2026-12-26 · 0078、0079、0080 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+08-A/B/D · 本轮不委派、计划连接核对与运行实例默认详情。定向和全仓项目重叠，以下结果不相加。
+
+0078 · ../CP10-3/current-turn-delegation.txt：协议与 Runner 修正前 4/6，修正后相关 83/83。npm run desktop:smoke -- --history 退出 0，双语三种参与设置、已加载与未加载策略的受控表单。该窗口早于后两项改动。
+0079 · ../CP10-6/plan-connection-identity.txt：先复现只换连接不展示分工变更，修正后相关 60/60。npm run desktop:smoke -- --diagram 首次到 second 后超时；调试脚本在界面更新时重查条件，保留原时限和断言。与 0080 合并复验退出 0，双语审阅、改派和只读档案核对通过。
+0080 · ../CP10-5/running-instance-default.txt：修正前默认选中待绑定尝试，修正后相关 44/44。上述同一图窗口检查运行行和上下文，npm run desktop:smoke -- --local-history 退出 0，双语干预和后续三宽历史均通过。窗口为调试构建及隔离数据，不计真实前台性能。
+
+npm run quality:check 退出 0，1058/1058，失败、取消、跳过、待定均为 0。已核对新路由和同组五轮、仅连接变更、主档案冲突、版本和执行方式变化、同名回选、等待重试与运行中实例的测试均被发现并通过。lint、格式、两端类型、生产构建、敏感扫描（当时 1254 文件）及 npm audit（0 漏洞）通过。主块 921.36 kB / gzip 300.58 kB，仍有超过 500 kB 的提示。npm run rust:check 离线退出 0。
+npm run tauri:build 退出 0，Corax.app 129.98 MiB。codesign --verify --deep --strict --verbose=2、codesign -dv --verbose=4、du -sk 均退出 0，ai.corax.desktop，arm64，Signature=adhoc，TeamIdentifier=not set，133052 KiB。工作路径下开发包可被后续构建覆盖。
+npm run desktop:runtime -- --lifecycle 退出 0：version=0.9.0，两个项目四次启动，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。未在本包执行模型业务轮。
+
+本批未调用真实模型或外部 API 模型，源码真实 Codex 临时只读两轮仅见 0075 的 recipient-connections-build.txt，不视为同一候选。未重启已停的真实受审新建矩阵或一次性握手。专用账户、原生修改已有文件、拒绝/取消/过期/重复答复、第二真实工具运行时、活动业务轮崩溃、完整 F1/F2/F3、前台计时、独立人工核图和系统辅助技术、Windows WebView2 和 Job Object、同一冻结候选与正式签名公证、安装升级卸载回退等门禁未齐。未正式发行。
+
+SHA-256（当次快照，/tmp 为本机日志，主程序指纹不代表整个包）：
+abd9f109905ef722fa5da7a1a5cc13d3c87d506a64f1f9fa1a1b52e320982b8c  /tmp/corax-0080-quality.log
+e3cff4ab69a4e780a7a2aeaa0d5bfb5b87ba3fa1a069423e7fc421a989d21c9d  /tmp/corax-0080-rust.log
+bfccec56f210485d8df60896d38013a4066a1ef3f5a45345b5fa2b514381040e  /tmp/corax-0080-build.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0080-verify.log
+d7eac312b7707e9ca9521f8e796680b150be0c7a229c7656d965b2f0a21d1b2d  /tmp/corax-0080-sign.log
+89296d33ab1570c54a6254abb67a62cb97b5443e6dd11bb1dfb63aaf420b97c5  /tmp/corax-0080-size.log
+6a2b507b1eb7b8e9522f0f035831947f9dfda7f1938a9fd518424aa00e872abb  /tmp/corax-0080-runtime.log
+b862e8a0b594d7cbd9a16190aca5ddf1db9a5844e9787dee7195be3f90adfcbc  docs/acceptance/1.0/CP10-3/current-turn-delegation.txt
+5d7df5bb13573458aabff894e61802b01095d59a24544882e515cff01e68cbe9  docs/acceptance/1.0/CP10-6/plan-connection-identity.txt
+121567fe81e7c41b0dc5419b01c4f015f51ae1b2bf5890d2b4a8ac750e40f1c7  docs/acceptance/1.0/CP10-5/running-instance-default.txt
+cb0711a941f5a4eb3bd186c6fc494e902a0cfad40faa97276ad6b8d036be93db  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop

@@ -1,0 +1,32 @@
+# CP10-5 session.status 异常状态矩阵
+
+2026-12-28 · macOS arm64 · Node v24.14.1 · Corax 0.9.0 · 未冻结工作树
+
+范围
+
+验证桌面实例投影对 `session.status` 的三个异常终态保持同一待核对合同：
+`interrupted`、`failed` 和 `closed`。
+
+每个状态都使用同一个未结束的原生主实例作为输入，检查投影结果仍保留该实例，设置
+`state=unknown`、记录终态事件时间为 `end`，并设置 `reconciliationRequired=true`。
+
+验证命令
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test apps/desktop-ui/test/agent-projection.test.ts
+npm run typecheck:desktop-ui
+```
+
+结果
+
+- `agent-projection.test.ts`：**18/18** 通过。
+- 异常状态矩阵新增并通过 3/3：`interrupted`、`failed`、`closed`。
+- `npm run quality:check`：**1,291/1,291**，失败、取消、跳过和 todo 均为零。
+- 敏感扫描检查 1,582 个版本控制或非忽略文件，无发现；`npm audit` 为 0 vulnerabilities。
+- `npm run rust:check` 和 `git diff --check` 通过。
+
+边界
+
+本记录只证明 Desktop UI 实例投影的离线状态合同。它不证明真实 Codex 断线时序、异构运行时、
+原生嵌套、系统重启、Windows 或正式发行门禁。CP10-5 整阶段仍需真实运行时验收，完整阶段仍为
+**0/9**。

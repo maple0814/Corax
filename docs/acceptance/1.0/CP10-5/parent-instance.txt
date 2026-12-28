@@ -1,0 +1,18 @@
+2026-12-24 · Corax 0.9.0 / a505f55 + 未提交工作树 · macOS arm64 / Node 24.14.1 / 协议 v1 / SQLite v3
+04-B、05-A/B/C、06-B/C · 父轮定位、裁剪和回放；合成事件与 macOS 调试窗口子集通过。
+node --import tsx --test apps/runner/test/uncertain-import.test.ts apps/desktop-ui/test/parent-instance.test.ts
+初验 1/2：旧父轮被 256 项上限淘汰后，较新的 leaf 被先访问，误报 leaf 与 branch 均缺父。预期只有 branch 缺父，leaf 应保留对 branch 的已观测关联。
+node --import tsx --test apps/runner/test/{uncertain-import,send-receipts,current-history,late-send,native-prefix,context-inspector}.test.ts apps/desktop-ui/test/{parent-instance,monitor-selection,agent-monitor,agent-projection,activity,run-context}.test.ts
+修复后 63/63（含 CP10-1 同组同步），全量复验另见 CP10-8/parent-instance-build.txt。新测试经真实 reducer 按 257 实例、同线程复用、冲突结束通知回放。保留 256 项；仅缺父的 branch 单列，leaf 在其下，原生工作流与侧栏同指向，直播与回放一致。替换首序号、超出父轮起止、跨根、错线程、API、缺轮次、重复键、缺少首序号或移除父实例均不开放跳转。
+npm run desktop:smoke -- --history 通过。history ready / first / second / restart / handoff / panels / sources / preferences / passed。窗口中固定事件树沿工作流打开嵌套子轮，点击父实例，显示已结束且被筛选隐藏的旧轮 c1 而非同线程 c2，再定位根。上下文页沿用同一选择，检查焦点。移除 c1 后保持叶轮、提示缺失且无按钮。新增父轮交互使用英文组件夹具，无模型或控制命令；外围窗口为模拟原生端，退出 0，gone、portsClosed、removed 均 true。未验证真实嵌套调度、跨运行时或 Windows。
+
+SHA-256：
+a78bd553670339a46381b0dc9ed049118ac22a30c35ad3f5516f85ad193cdf86  apps/desktop-ui/test/parent-instance.test.ts
+cf971ea64d3a4c845a20b51f989c60a61a549ad52ca7ea716b004d4d2b8c68d3  apps/desktop-ui/test/monitor-preferences-window.ts
+5d93db3087f5c8cc45392f90b63cc05b5e15def861e01e607e9fafbde8264825  apps/desktop-ui/src/components/ActivityDrawer.tsx
+12ea8992bf7a74a4e86f48882674ea3b911a9cf995268e5f2f1c0f5ac884e067  apps/desktop-ui/src/features/workbench/instance-parents.ts
+22eca6de68ce82c6aab32425258eebc5ab62b776326d509f49805b833534e404  apps/desktop-ui/src/features/workbench/agent-projection.ts
+8176af9b9d850b54fb2b5cb751bc8a49755c09852205b563b4df25eb37d8c953  apps/desktop-ui/src/features/workbench/instance-tree.ts
+9cd3bd0a9f9790a5f7afac447d8ce35751a2566fb2810e46aae0e1337648c46d  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+b9a6361845a34cbe4ca4651835d2dd02130e5c3892a6d034ab7195486711c767  apps/desktop-ui/src/features/workbench/strings.ts
+9806073947ac4c37141c14cf5a2098e1e198862f0855b99d87f3ac58bb671253  apps/desktop-ui/src/features/workbench/native-flow.ts

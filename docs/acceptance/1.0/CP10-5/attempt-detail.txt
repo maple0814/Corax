@@ -1,0 +1,47 @@
+2026-12-24 · 04-A/B/C、05-A/B/C、06-B/C、07-B · macOS 27.0.1 arm64 / Corax 0.9.0 / a505f55 + 工作树 / Node 24.14.1 / 协议 v1 / SQLite v3
+归档前跟踪差异 103 文件，8953 增、4289 删；未跟踪 496 文件。非冻结候选。窗口使用调试 WebView、0.177.4 固定替身与合成回放，侧栏夹具不连接真实提供方；未用个人原生历史、未打开工作区文件或触发新权限。
+
+1. node --import tsx --test apps/desktop-ui/test/attempt-detail.test.ts 修前 0/3。停止请求 retry_requested 和失败原因 target_exists 成为正文；重试未保留派发记录号。修后 3/3。仅成功步骤的 detail 进入正文，含与 target_exists、executor_unknown 完全相同的成功回复。迟到绑定保留停止意图，终态不显示残留请求。未知失败仅显示通用提示，已知错误与工作流共用双语文案。
+2. 原生工具：TSX_TSCONFIG_PATH=apps/desktop-ui/tsconfig.json node --import tsx --input-type=module，renderToStaticMarkup 渲染 AgentMonitor、nativeReportFixture。初版上下文缺命令输出、旧轮裁剪无提示、离线工具仍显示运行、越界后仍展示 32 条。将其中一项 statusSeq 置 999；修后英中均为 31 条。原始输入下上下文可查输出，64 条活动被后续两轮占满后明确原轮保留 0 / 32。断开连接后无终态的工具为待确认。仅用现有活动，不在实例中复制输出。
+3. node --import tsx --test apps/desktop-ui/test/{attempt-detail,agent-projection,activity,agent-monitor,instance-label,workflow-retry,workflow-evidence,run-context,run-ownership,workflow-followup,monitor-selection,parent-instance}.test.ts apps/runner/test/{dispatch-conflict,dispatch-load,execution,context-inspector,live-native-context,report-activity-limit}.test.ts：91/91（含前述 3 项，初次未含活动两组时为 85/85）。桌面类型检查、定向 ESLint 通过。
+4. npm run desktop:smoke -- --history：前两次均到 preferences 后 timeout_before_passed，退出 1，不能区分是偏好本身、后续夹具或累计超时。第二次已在新增两套详情断言结束后进入 sources。随后改用同步提交检查独立偏好和参与表单；草稿与项目离屏根在 layout effect 通知当前等待者重新检查条件。未更改产品提交方式、150 秒总时限、命令计数、重连或迟到回执断言。第三次 ready → first → second → restart → handoff → panels → sources → preferences → passed，约 55.8 秒，退出 0。三次均 exit=0（桌面进程）、gone/portsClosed/removed=true。
+5. 通过的窗口检查：中英文，按同组批准事实选择等待、未派发冲突、跳过、已派发未绑定、清单缺失、明确空清单、停止和重试。两个尝试分别核对派发 #2 / #6、同名文件两个摘要；运行和上下文都可辨别。原生主轮核对命令 #2 至 #4、文件拒绝、断线与重连、源头超限和列表裁剪。其他轮同名工具、超出终态、文本 Agent 不得串入。侧栏命令计数不增加。这些是非计时断言。
+6. npm run desktop:smoke -- --observation：timeout_foreground_hidden1_focus0_input1_0，退出 1，gone/portsClosed/removed=true。起测时不可见且无焦点，零有效样本，04-A/05-A 本次计时 blocked，不沿用上次的 400 样本。真实多实例前台、原生嵌套干预、第二运行时和 Windows 待验。
+7. npm run desktop:smoke -- --diagram：首次到 second 后 timeout_before_passed，退出 1。将末尾独立窗口夹具的非计时提交与绘制时钟分开，真实应用仍按原超时核对三版、源码、导出、焦点与命令计数。复验 57.597 秒通过。补充记录号和总结断言后通过（54.901 秒）；分离运行回执夹具并补审阅卡后再次通过（54.964 秒）。各次均 exit=0（桌面进程）、gone/portsClosed/removed=true。
+8. 05-B、06-B/C：单次失败的追问在同一错误的三种轨迹下不能区分是否派发；定向用例修前 0/1，修后 node --import tsx --test apps/desktop-ui/test/{workflow-followup,workflow-retry,attempt-detail}.test.ts 为 16/16。移除实例列表后仍按本组日志显示无派发记录、派发 #2 且未绑定、派发 #2 与绑定 #3，均无自由文本或线程号；未改变普通成功、跳过、已有干预与重试的格式。双语窗口核对重试请求 #3 与迟到绑定 #4 分列，离线保留凭据、状态未知、没有控制入口。审阅卡中同字面量的成功正文可见，前置失败、重试、未知错误与输入变化均不显示诊断原文。
+9. 04-A、05-A：最终版 npm run desktop:smoke -- --observation 重新取得前台焦点，退出 0，约 72.87 秒，400/400 有效，gone/portsClosed/removed=true。本机调试窗口、合成事件流，运行后段同机另有开发包编译。以下单位 ms，依次为 n / P50 / P95 / max：
+   main    100 / 35.652833 / 42.429792 / 55.036458
+   alpha   100 / 34.672333 / 41.350708 / 63.532250
+   beta    100 / 35.560292 / 47.591709 / 71.786583
+   status  100 / 35.626959 / 42.387708 / 50.423208
+   本组合成流通过前台 P95 ≤ 1 秒。第 6 项仍是先前起测失败，不将两次样本合并。没有验证真实三实例、多运行时或 Windows 时延。
+
+以下 SHA-256 为本次归档时文件；最终工作树归档前跟踪差异 104 文件，9014 增、4294 删；未跟踪 500 文件。中途失败对应的版本及前一版组内交接证据不追改。
+5664342b4b2b452e8f9c233e0c46f3904606357aff1bbb1e47c0066eaef3cc92  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+6145ac7da860ae52367d57fb11e9827aa66eaba347354949d0394506aeddd40a  apps/desktop-ui/src/features/workbench/ContextInspector.tsx
+50de680e3f7202faaf2ee69768bdbc6f3ec861d1149158118945b06e24180c12  apps/desktop-ui/src/features/workbench/NativeReportRecord.tsx
+9dc8710526d636eae5d4bb6935fedeeadc60cbf277477a037e9baa78f63ad577  apps/desktop-ui/src/features/workbench/AttemptEvidence.tsx
+2ce75f0b3484e22efa712208d7b4c3a930627276d6f8e2623befeb7157f08145  apps/desktop-ui/src/features/workbench/WorkflowPanel.tsx
+7f724612e26522c85cff8148844f6cb07266e8df12ed32536d6025b57e3efc2f  apps/desktop-ui/src/features/workbench/agent-projection.ts
+f6604dd15db190a9bcf02597f782cc0007bd089e6e54c90651038f497aa88fda  apps/desktop-ui/src/features/workbench/instance-label.ts
+7ad08ef3a552ad4d632610f8c70c0a1d5249047760bf68545fe75a30412d22a7  apps/desktop-ui/src/features/workbench/workflow-attempts.ts
+a8b183f7ca12067b8375fdffd3af7a6d96c0c454ea57a14beb577a25bc687cc4  apps/desktop-ui/src/features/workbench/workflow-followup.ts
+b95fc88e36ab1a6a01a79981036039c1ee265aee73d077e9e84d421978b140a4  apps/desktop-ui/src/features/workbench/attempt-strings.ts
+c108427b2163d640a329dba767131d8cf6a9c8d00be780df877fefa83666f808  apps/desktop-ui/src/features/workbench/strings.ts
+d4cb4b2018e1ba5daa45214c4b3598701e738b1ff0ea60e14c36a730f6378683  apps/desktop-ui/src/features/plan/PlanReview.tsx
+f2b29df20f556c933e4b0f0ed8fc7d451e951c2910b2a60d2ec25959c5554b95  apps/desktop-ui/test/attempt-detail.test.ts
+363dc0a8f6e8ab138a5aaffea6a798608d71616b138b3679a5904d3d74e860f6  apps/desktop-ui/test/attempt-detail-fixture.ts
+23735ae2e34cb76c82615d6532227f8bed04c9c9fe7968fa9636a12da172ebae  apps/desktop-ui/test/attempt-detail-window.ts
+79d8836a84bdf5d56007bda83590738c8e2b407dc4d80219da33523fab11e710  apps/desktop-ui/test/instance-tools-window.ts
+1acaac4e2736e83d49a993d6492c1a886bc5bffe21e9940abc6e0689e4b7fa1d  apps/desktop-ui/test/monitor-window.ts
+ad0320e08d02ee55117e21c6cf3ad9972d8bff96f38b386b2109c9cb5910a1f5  apps/desktop-ui/test/monitor-preferences-window.ts
+2dc4ff0ae86fa9ad5ea30162774bcc9f2dbdebdedcaecace1252e221464378d8  apps/desktop-ui/test/participation-window.ts
+7b91b593e7213946908b1f2676096c3d0b306303484b96db888484b111349a5f  apps/desktop-ui/test/draft-binding-window.ts
+c0b82085824b7afda8cf70b52799d33538096e185794b71353e53aa2c3cb8a35  apps/desktop-ui/test/project-return-window.ts
+a53051a2fabbff3059f67f0388262d1834d31211ba6e7d95d57a1975cdda276f  apps/desktop-ui/test/workflow-followup.test.ts
+bf5507dd1ca071f468ddf1287badbe9b363051e18be3fdc1aa9641b6b900ae22  apps/desktop-ui/test/workflow-retry-window.ts
+a58acb708ce9e0883fbf48afc29ccac863aa71faef834dc0ee0addb12313c832  apps/desktop-ui/test/diagram-return-window.ts
+107e46754b8e557c812c18eecb29e1661b1f79f894abc4e050c4aff863bbf4e6  apps/desktop-ui/test/workflow-receipts-window.ts
+78f12db2ee37bd25fea24603738a7e4f6a5e2a0137f83136b34604d5a5413043  scripts/native-history-window.js
+d2712cbef940c5630e3dc4f60f76f928774f04b2257f5b74330fc4c9b2e459a9  scripts/diagram-window.js
+0fb47f62ecdb32f69cf0344459514bfe096a224d86202563098f41a46cfc5322  scripts/observation-window.js

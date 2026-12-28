@@ -1,0 +1,3 @@
+2026-12-23 macOS arm64 / Node 24.14.1 / 0.9.0 dev / a505f55 + worktree / protocol v1 / SQLite v3
+node --import tsx --test apps/desktop-ui/test/agent-monitor.test.ts apps/runner/test/context-inspector.test.ts
+4 pass, 0 fail, 0 skipped. Simulated data. 3 x 100 readings; compacted stale totals ignored; no ratio on disconnect, unknown terminal or missing denominator.

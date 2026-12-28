@@ -1,0 +1,17 @@
+2026-12-26 · 0050 · 08-A/D · macOS 27.0.1 arm64 / Node 24.14.1 / Codex CLI 0.177.4 / a505f55 + 未冻结工作树 / 0.9.0 开发包
+npm run quality:check exit 0，984/984，失败、取消、跳过、待定均 0。确认执行 SQLite distinguishes missing observations, a measured zero, absent limits and inconsistent native limits across compaction。lint、Prettier、cargo fmt、两端 TypeScript、Vite、敏感扫描 1111 文件、npm audit 0 vulnerabilities；主块 903.91 kB，gzip 294.58 kB，仍有超过 500 kB 提示。npm run rust:check 离线通过；git diff --check 通过。
+真实源码核验：npm run codex:smoke -- --workspace . exit 0，codex app-server stdio，同一临时线程两轮，deltaCounts=[6,7]，streamedTextValidated=true，stderr=empty。仅验证源码客户端，不经过 SessionService 或桌面。0049 四进程本地换模另见 CP10-1/local-model-roundtrip.txt。
+npm run tauri:build exit 0，Corax.app 129.97 MiB，du -sk 133040 KiB。codesign --verify --deep --strict --verbose=2 通过；codesign -dv --verbose=4：ai.corax.desktop / Signature=adhoc / TeamIdentifier=not set。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime -- --lifecycle exit 0：version=0.9.0，launches=4，projects=2，policyRestored=true，crashReclaimed=true，unknownRetained=2，turns=0，shutdown=true。未在包内执行业务轮。
+窗口验证与失败分列于 CP10-4/context-reading-basis.txt。最终版前台计时因失焦、隐藏阻塞。08-A 未整体通过。第二真实工具运行时按 0026 blocked，原生写及拒绝、受审新建矩阵、真实 F1/F2/F3、人工核图、系统输入法与读屏、Windows、正式签名公证及安装升级回退等仍未满足；不得据此发行。
+SHA-256（本机临时日志、制品和关联证据）：
+2b46532357f47942871e4638c6f8569c6d446e62f23f67e582d282c20a405d82  /tmp/corax-0050-quality.log
+ac9600890673800547c6b8baf647888c36d02ca073faa348a1a81fa631d66a42  /tmp/corax-0050-rust.log
+7129d824acf6d7d7d1864a8991ccd2cf4529a5e45ddb41b2a121cd812bf45c0a  /tmp/corax-0050-codex.log
+c17c024eed053191806835d2c26f05ace1842a5cffbf985afa18140029faaa57  /tmp/corax-0050-build.log
+7491d2fe169f491e7cbb638f60cd0d17a610682398df531f4234b204c64fe7b2  /tmp/corax-0050-lifecycle.log
+d5e096cd5dcc8dd796232a8622ed24d3dd6e84f03dce263c76bcf8b70e630ead  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+6d33815fc806722ded4df2de19bfd3cd906e1566a21590d6e63595dd247bea23  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+29e69dd6697ab0209231bfc132d9849fe07a682454addb792e338d6e0bac064b  apps/desktop-ui/dist/assets/index-BjRrxJG6.js
+808e1db832ff44b0794aa41ec19ba8ce15190a63bb6222da5ded629cc2403bb3  docs/acceptance/1.0/CP10-1/local-model-roundtrip.txt
+b94b25d8cfcf41281f9d1743551627c54b5ba2a649bb6cb11915e50d8c5355d4  docs/acceptance/1.0/CP10-4/context-reading-basis.txt

@@ -23,11 +23,14 @@ export function commandUnavailable(
   switch (command) {
     case "session.close":
     case "session.status":
+    case "session.search":
     case "session.list":
     case "session.open":
     case "session.replay":
+    case "session.rename":
     case "extension.manage":
     case "workspace.status":
+    case "storage.info":
       return;
     default:
       return {

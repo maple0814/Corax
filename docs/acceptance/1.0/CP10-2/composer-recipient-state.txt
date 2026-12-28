@@ -1,0 +1,16 @@
+2026-12-26 · 0093 · 02-C / 01-F · macOS 27.0.1 arm64、Node 24.14.1、Corax 0.9.0、a505f55 + 未冻结工作树、协议 v1、SQLite v3
+
+范围：未确认的新草稿、显式恢复项目默认/对话模型、默认值双向变化和发送目标。没有修改 Corax 历史来源或权限策略。
+
+node --import tsx --test --test-reporter=spec apps/desktop-ui/test/{composer-agent,composer-models}.test.ts：17/17，无跳过。未选草稿不借用旧 ID 和强度；省略主 Agent 的旧记录仍按原语义处理；同名连接、失效档位和原生路由消歧。
+
+npm run desktop:smoke -- --local-history：pass。首次 5391c6b0-e333-424f-8ab1-0e06bdcd1db0。补充无原生模型 ID 的 Codex 锚定判断与双向首发后，5d352539-a60b-4e47-9260-45fa299dd906 复验通过。真实 macOS WebView + 调试客户端，切回未建组的草稿，检查“选择模型”、按钮标题、输入辅助名称、隐藏权限与强度、禁发，直接尝试提交也没有建组或请求。主动选择后恢复正常。已有组手选同名不同连接再明确恢复当前对话模型，按旧连接 ID 发送。新组显式恢复项目默认后，即使默认值在 Codex 和 API 之间再改动，草稿也按锁定的 main 首发；Codex 无显式模型时不冒用 API 默认名，仍能再次主动改投。两种语言分别在 320/768/1440 宽度回归 workspace 最近五条、展开及打开旧组。模型按钮精确文字断言为中文。
+
+npm run desktop:smoke -- --history：pass。首次 a5a9aa5a-af23-45ae-be49-1e4a28d8856a，补充后 aa59d14b-a581-464c-a13a-d0f12823a96d。monitor、first、second、restart、handoff、panels、sources、preferences 全部到达。主动导入场景不是普通本地 resume 的证据。
+
+各次 exit 0，gone、portsClosed、removed 均 true，项目 dev-window-probe-<上列编号> 的历史保留。窗口内合成客户端和替身不能证明第二真实工具运行时；真实 Codex 换模见 ../CP10-1/model-roundtrip-0087.txt，重启支付样本见 ../CP10-7/test-receipt-boundaries.txt。未冻结、未验 Windows、未发行。
+
+SHA-256：
+2726cd02e2990560768280df0aaebddb669a5b0ad141fa37f328773edd5159ab  apps/desktop-ui/src/features/workbench/composer-models.ts
+82bc02f4cc036a46d5c20afab3a111fe40de43db2db082d0515cc5bc1556738f  apps/desktop-ui/src/components/ComposerModel.tsx
+643d081ea001768cf5cfe92b1b4c54dd4d962794fce303ccc8ec19670bba731a  apps/desktop-ui/test/main-default-window.ts

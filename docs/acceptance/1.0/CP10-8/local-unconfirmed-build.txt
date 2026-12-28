@@ -1,0 +1,22 @@
+0041 · 2026-12-25 · 08-A/D · 未确认启动与本地续聊开发包
+
+macOS 27.0.1 arm64，Node 24.14.1，a505f55 加既有及并行未提交工作树，Corax 0.9.0、协议 v1、SQLite v3。非冻结发行候选。源码场景见 ../CP10-1/local-unconfirmed-history.txt，0040 的真实首轮停止记录见 ../CP10-1/workflow-cold-probe.txt。
+
+npm run quality:check 退出 0。全仓 940/940，fail/cancelled/skipped/todo 全为 0。核对发现 0040 四项和 0041 三项新增断言确实执行。lint、格式、类型、前端构建通过，敏感扫描 1053 文件无发现，依赖审计 0 漏洞；Vite 主包大于 500 kB 提示仍在。npm run rust:check 离线通过。
+
+npm run tauri:build 退出 0，macOS arm64 开发包 129.95 MiB。两次前端构建均输出 index-BRsboaOQ.js。codesign --verify --deep --strict --verbose=2 通过，Signature=adhoc，TeamIdentifier 未设。打包前生成的 src-tauri/target/runtime/runner.mjs 与包内 Runner 的 SHA-256 相同，运行前后包内 Runner 和可执行文件哈希不变。
+
+npm run desktop:runtime -- --lifecycle 退出 0：
+{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+
+两个未知项仍保留，未宣称全部清理。启动测试不含模型调用。独立标准冒烟的首轮连接失败、0040 的发送前拦截均未重试，不能用离线或历史标记成功替代。完整 F1/F2/F3、真实模型在途异常退出、原生写入和权限、第二工具运行时、多运行时前台采样、专用账户、人工核图、Windows、双平台 S0–S4、正式签名及公证仍待验。08-A 未通过，未发行。
+
+SHA-256：
+23a732e5f5b7d1eb8c5c1b682be75a8830b98eee708a66c6877885cacde14ce0  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+35aa65c45d63b26ebfd3aa7e830d745813d7d3d4d5355dcb0fd16236366a2187  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+adc9c4f76fe30527321459e32a1eac7a168b65f00d103f67377353fec2245971  /tmp/corax-0041-quality.log
+0c0530e6bb2ae82e75c8c81231e3b8a4585bffeaa0941dcfcb62015a8c61d6b4  /tmp/corax-0041-rust.log
+5d6e0ab8e927c7bfa4e81fd75e5fb2bf6eec31b1fd3ec8d7f27f9a70a2125c3d  /tmp/corax-0041-build.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0041-signature.log
+2ba1ab4bfe7b86e983c2be9283e8ad4958602924a194e41e23b075756311fbf9  /tmp/corax-0041-signature-info.log
+dfbc3b7424760b45b3705afcf8f6be7638c302615f93704ad864ef5819d27411  /tmp/corax-0041-lifecycle.log

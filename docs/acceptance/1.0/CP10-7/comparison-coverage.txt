@@ -1,0 +1,20 @@
+2026-12-26 · 07-B/C · 0061 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树
+
+node --import tsx --test apps/desktop-ui/test/diagram-versions.test.ts
+修前 5/7。手选 A → 仅变更回执 B → 再手选 C 时，把 B 未读取的 credit 错报为先删除后新增；解析失败时误报节点删除。
+
+node --import tsx --test apps/desktop-ui/test/diagram-versions.test.ts apps/runner/test/{reporter,source-diff,compound-guard,diagram-*,implementation-diagram,f2-payment}.test.ts
+修后 43/43。仅比较相邻报告，只有一侧记录的文件指出缺哪一版，解析不全未核实的节点不报增减。可比文件仍给出差异；已知空文件与未知范围分开。没有跨过 B 比较 A 和 C，没有新读文件或重建旧源码。npm run typecheck、npm run rust:check 通过。
+
+npm run desktop:smoke -- --diagram exit 0。中英文无源码报告使用模拟数据，另验 macOS 调试窗口三版交互。保留 dev-window-probe-09b315aa-c085-4ae0-8256-0a768acd4cd0。
+npm run desktop:smoke -- --payment exit 0。固定原生替身，真实 Node 测试 V1 2 过 1 败（预期），V2 3 过。节点/边/泳道 V1 20/15/13、V2 23/18/14，各 4 份导出。独立备份由第二个桌面与 Runner 重开，核对 1 组 2 轮 19 事件，新增 0、原库未变。保留 dev-window-probe-d8fe19ce-438c-4f0f-8c83-55ec81772c67。各窗口退出均确认 gone/portsClosed/removed=true。
+
+不计完整 F2、独立人工核图或真实模型编写支付代码。
+
+SHA-256：
+20854db2401482988a9eecd60c6d1540c44d3de10835a07bea87b1989f0c6e16  /tmp/corax-0065-before.log
+1e28646023dcb869eafaed1b02d72b722faec57a09c4899aad7f2e0e50b2bbe4  /tmp/corax-0065-diagrams.log
+c24f3742b4596653d8a5748df21014f4c790ff0f1103e4544db836bdc4e69543  /tmp/corax-0065-window.log
+c80fa85c3a09d4dabf86ccee1839bd1c2eaf02cfa21610ebed565e5481bcf6b3  /tmp/corax-0065-payment.log
+d435a8c8965b0382963b88d2509043d6217e22217915a16dc82dc49bb3e4254e  /tmp/corax-0065-types.log
+cf7d679fb85d2caed2519a7b19f644c984e9fa3071f64784a2dfc77cbe6dd057  /tmp/corax-0065-rust.log

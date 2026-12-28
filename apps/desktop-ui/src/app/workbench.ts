@@ -2,15 +2,47 @@ import type { Language, TranslationKey } from "../i18n/index.js";
 import type { RunnerState } from "../runner/client.js";
 import type { ConversationUiState } from "./conversation-state.js";
 
-export type Theme = "system" | "light" | "dark";
+export type SettingsSection =
+  | "project"
+  | "general"
+  | "monitor"
+  | "appearance"
+  | "keybindings"
+  | "storage"
+  | "providers"
+  | "roles"
+  | "orchestration"
+  | "memory"
+  | "extensions"
+  | "history"
+  | "about";
+export type WorkPanel =
+  | "plans"
+  | "trajectory"
+  | "implementation"
+  | "agents"
+  | "workflow"
+  | "activity"
+  | "context"
+  | "evidence";
+export type PaneSide = "left" | "right";
+export const paneSizes = {
+  left: { initial: 264, min: 228, max: 460 },
+  right: { initial: 384, min: 268, max: 680 },
+};
+
+// Match the workspace container query. The floating drawer leaves a strip
+// of the conversation visible; a docked inspector keeps room for typing.
+export function paneBounds(side: PaneSide, available: number) {
+  const size = paneSizes[side];
+  const reserved = side === "right" && available <= 850 ? 44 : 460;
+  const max = Math.max(size.min, Math.min(size.max, available - reserved));
+  return { ...size, max };
+}
+
 export type Text = (key: TranslationKey) => string;
 export type Localized = { t: Text };
 export type LocalizedView = Localized & { language: Language };
-export type Preferences = LocalizedView & {
-  theme: Theme;
-  setLanguage: (value: Language) => void;
-  setTheme: (value: Theme) => void;
-};
 export type Workspace = {
   path: string;
   name: string;

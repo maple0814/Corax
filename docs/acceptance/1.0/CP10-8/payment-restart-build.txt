@@ -1,0 +1,43 @@
+2026-12-26 · 0072、0073 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+08-A/B/D · 0072 的原库重开、备份复验和实例定位，0073 的执行计时和原生报告，合并一次 macOS 开发构建。定向、全仓和窗口结果分别记录，不相加。
+
+0072
+CORAX_VERIFY_SVG=1 node --import tsx --test apps/runner/test/{f2-payment,implementation-diagram,project-window,diagram-bindings,diagram-directions,compound-guard}.test.ts apps/desktop-ui/test/{agent-monitor,monitor-selection,agent-projection,parent-instance,window-selection,restore-selection,i18n}.test.ts
+61/61，零跳过，离线重开时序和流程 SVG 共六份。npm run quality:check 退出 0，1044/1044，零跳过，扫描 1229 文件，audit 0 漏洞。主块 914.22 kB，gzip 298.49 kB。npm run rust:check 离线通过，0073 未改 Rust。
+npm run desktop:smoke -- --payment：固定替身、真实本地测试和三次桌面启动；首窗修订，后两窗各保留 1 组、2 轮、19 个事件，无新增业务请求。见 ../CP10-7/payment-original-restart.txt。长列表定位先失败，修正后通过，见 ../CP10-5/instance-focus.txt。
+npm run desktop:smoke -- --projects：因共用启动脚本改动重验，退出 0。桌面 59264 / Runner 59293、59322、59341，三代业务请求 15/2/4，零原生历史请求。A 六组十轮八载体 75 事件；B 一组一轮一载体 7 事件。gone、portsClosed、removed 均 true，保留两个项目与两库。换模与上下文验证用原生替身。
+
+0073
+node --import tsx --test apps/desktop-ui/test/{attempt-clock,agent-monitor,monitor-selection,agent-projection,activity,parent-instance,window-selection,restore-selection,i18n}.test.ts apps/runner/test/{local-planner-model,executor-choice,return-executor}.test.ts
+64/64，零跳过。先复现校验耗时多计 60 秒，修正后直播和回放均为 1 秒，见 ../CP10-5/attempt-clock.txt。npm run desktop:smoke -- --diagram 退出 0，含原有长列表检查和中英文切版、定位、回焦，见 ../CP10-7/native-turn-record.txt。锁屏期间窗口验证不计为前台性能。
+npm run quality:check 退出 0，1045/1045，零失败、取消、跳过、待定。确认发现 a dependent local check measures its own execution after a retry in live and replay。lint、格式、两端类型、生产构建、扫描 1233 文件和 npm audit（0 漏洞）通过。主块 915.22 kB，gzip 298.73 kB；两批构建均有超过 500 kB 提示。
+
+真实只读基线沿用本轮 0071 的 npm run codex:smoke -- --workspace .，Codex 0.177.4 stdio 两轮，delta 6/6、正文核对通过、stderr empty。0072、0073 未重跑真实模型，不作为最终包实机改码或恢复证据。
+npm run tauri:build 退出 0，macOS arm64 129.98 MiB。codesign --verify --deep --strict --verbose=2、codesign -dv --verbose=4、du -sk 均通过；ai.corax.desktop，Signature=adhoc，TeamIdentifier=not set，133052 KiB。后续构建可覆盖同一路径。
+npm run desktop:runtime -- --lifecycle 退出 0，包内 0.9.0 两项目四次启动，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。没有活动业务轮。
+
+开发验证，未正式发行。真实原生修改已有文件及审批拒绝、取消、过期、重复答复未全部通过；受审新建真实九格仍失败停测。第二真实工具运行时、真实活动中断恢复、完整 F1/F2/F3、独立人工核图、系统辅助技术、Windows WebView2 和 Job Object、同一冻结候选、正式签名公证与安装升级卸载回退等仍待验。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+07dce499cac2fdfc7cead75a555a086e9189342639c843c83fcf1e2d86ddd0d2  /tmp/corax-0071-codex.log
+c43ec9035e7863f7e66edfa152d5784e14e893aae09507df8acc0a7dc6b2029c  /tmp/corax-0072-quality.log
+34c41a069d05ed34f9e530b64e2d584d45f1dc1412fe14f6a388df7718929c10  /tmp/corax-0072-rust.log
+f8fe5c4e1df4d2cbc7ee85be00e9f6dcca508ee4892ab8269e1e6f2c7b7892d3  /tmp/corax-0072-projects.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0073-types.log
+c2ac03d3f7bf7367c0a3088b94f403d666a9619fcb0b1808e71bdb2d17c57254  /tmp/corax-0073-targeted.log
+0b441f96f8deb32a9e5be1f02da688c08e300558dce00648b1e58357ac2c39ea  /tmp/corax-0073-quality.log
+d93576899b8da80678ea77fecb0269b883104d23b36e86bf53fbc3b48796b735  /tmp/corax-0073-tauri.log
+08d678d31595f15ddd383f4faa2f230c5479a9d1f9a162c67113580c5c71a7ac  /tmp/corax-0073-sign.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0073-verify.log
+89296d33ab1570c54a6254abb67a62cb97b5443e6dd11bb1dfb63aaf420b97c5  /tmp/corax-0073-size.log
+0fb5ec04ba888fcc8b337b5c31f8189f5b3c55dbd40149779d006e0f4b95f22d  /tmp/corax-0073-lifecycle.log
+645e5f18656e39add367db820442702b286364513b2ea8ee8bae44cc03a9728f  docs/decisions/0072-payment-restart-and-instance-focus.md
+5556dc760c35d189f38c838815ce3bb636c0076f5792eb937cf111982ad9fdc9  docs/decisions/0073-attempt-time-and-native-report.md
+bcb1cb7a9d3784e329bd8dda8e912b6e4c9091db827270684f67dbe0a713b6e8  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+3c843fb44a064b4011c6b2d7864ca6b7fc49f7067134f2847e525673e91ccdd3  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+d4013788eccd6bb2d12ac629a5d7d316ac53cdf098fdd981ae5cddcc5418f0f8  apps/desktop-ui/dist/assets/index-D81HlL6v.js
+e55dc4f704d37f335a209f5acae26ea9be81a368abefdef2741f77d1e8597364  apps/desktop-ui/dist/assets/index-cADre3vt.css
+92abf8ca70225080b515c63bde1557a0a587444144f6ac97e64f57d61a06fab0  docs/acceptance/1.0/CP10-5/instance-focus.txt
+3654fdec16946e6cdc243590c39b6f55cd0629900c6503f6a9012d1c34ddab93  docs/acceptance/1.0/CP10-7/payment-original-restart.txt
+28bd516ed1bf9dab783f93cbf2255ce5b913b59c0e483b6f5705e0645f304f39  docs/acceptance/1.0/CP10-5/attempt-clock.txt
+ab29e42460d01bf439ff98caeb1538d573836e1df4caf0ee4f2f792c4f554c1c  docs/acceptance/1.0/CP10-7/native-turn-record.txt

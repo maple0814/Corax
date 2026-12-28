@@ -1,0 +1,35 @@
+# 2026-12-27 · 当前 macOS 开发包与包内生命周期复验
+
+## 范围
+
+在未冻结的 0.9.0 工作树上重建 macOS arm64 Tauri 开发包。该检查验证构建资产、临时签名完整性和包内 Runner 生命周期，不构成 1.0 阶段验收或正式发行验收。
+
+## 命令
+
+```text
+APPLE_SIGNING_IDENTITY=- npm run tauri:build
+npm run desktop:runtime -- --lifecycle
+codesign --verify --deep --strict src-tauri/target/release/bundle/macos/Corax.app
+```
+
+## 结果
+
+- `tauri:build` 退出 0。Tauri 构建和 package preflight 成功，应用包为 130.02 MiB，包含 11 项受校验资产。
+- `codesign --verify --deep --strict` 退出 0。签名为 ad-hoc，`TeamIdentifier` 未设置。构建器跳过公证，因为本机没有发行公证凭据。
+- 包内 `.env` / `.env.*` 文件数量为 0。
+- `desktop:runtime -- --lifecycle` 退出 0：4 次启动、2 个隔离项目、策略恢复、崩溃实例回收和正常退出通过；保留 2 个未知资产，业务轮数为 0。
+- 本批没有调用 Provider 或 Codex 模型。
+- 证据整理后，`npm run security:secrets` 检查 1,508 个版本控制或非忽略文件，无发现；跟踪文件差异检查与本证据的行尾空白检查通过。
+
+## 摘要
+
+```text
+asset-manifest.json  dae072e058080394b1cba356f948d9cd06b9b33a94501d2c8386c822e1a67c28
+Contents/MacOS/corax-desktop  12941061d6fb5d55ab20057cb7cc29ce8496f4b14a864f702d1addad832aa1dc
+Contents/Resources/runtime/runner.mjs  f6e8e5ef146c303b62a825fe72caec92d532ceb1aaf690b7b465e5ffbde6da69
+Contents/Resources/runtime/runtime.json  5def7c53b7f9046dba498b784ac49fdae79a2ebd2abe644589598982cc878cf8
+```
+
+## 尚未覆盖
+
+此本机 ad-hoc 包不是冻结候选。Windows、第二种真实运行时、真实安装器升级与回退、正式签名、公证、双平台资产保留和卸载尚未通过。本结果不改变 1.0 阶段验收 `0/9`。

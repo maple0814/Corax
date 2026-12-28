@@ -1,0 +1,17 @@
+2026-12-24 · 01-A/B/E、04-B、05-A/C、06-B、07-A/B/E、08-A～D · macOS 27.0.1 arm64，Node 24.14.1，Codex 0.177.4，0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+未冻结开发快照。git diff --shortstat 为已跟踪 101 文件、8420 增、4160 删，另有 389 个未跟踪文件（记录前）。历史、切换项目、续聊窗口在标题修改后、变量解析修改前验证，三版图窗口在解析修改后验证。窗口为调试构建和模拟原生端。F2 两版共 8 份导出及 43 处源码行，另见各阶段记录。
+npm run quality:check 退出 0。531/531，失败、取消、跳过均 0；实例记忆 2、导入题名 2、变量回调 2 及多文件 F2 均已执行。两组 32 个运行、尝试 256/194，峰值 3/2/1，剩余 0，槽位复用。lint、格式、类型和构建通过；Vite 156 模块，主脚本 532.75 kB、gzip 167.12 kB，超过 500 kB 的拆分提示仍在。扫描 622 文件无发现，依赖审计 0 漏洞。
+npm run rust:check 与 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 均退出 0。npm run codex:smoke -- --workspace . 退出 0，真实临时 app-server stdio 同线程两轮，各 7 段，正文校验通过，stderr 空。
+npm run tauri:build 退出 0。macOS arm64 129.69 MiB，codesign -dv --verbose=4 显示 adhoc、无 TeamIdentifier，codesign --verify --deep --strict --verbose=2 为 valid on disk、satisfies its Designated Requirement。Runner 中见 VariableDeclaration、ArrowFunctionExpression、source_partial 及此前的 6 项检查串。包内 12 个常规文件的原始字节均未命中所查 95 项（selection-comparison-build.txt 及其前序 81 项，加下列 14 项）：
+CORAX_PROJECT_LEG;CORAX_PROJECT_B;CORAX_PROJECT_RPC;CORAX_PROJECT_A_;project_rpc_mismatch;monitor_return_choice;monitor_return_reveal;attempt_context_changed;import_title_scope;filter_dispatch;second_import_title;payment-expectations;bound callback guards;diagram-bindings.test.ts
+npm run desktop:runtime -- --lifecycle 退出 0：包内双项目、4 次启动，策略恢复、受管崩溃回收、2 次未知项保留和关停通过。零业务轮次，不替代该包的真实五轮。
+仍缺专用账户、原生持久化及跨客户端冷续、批准修改已有文件、第二真实工具运行时、工具式委派及实机写入九格、真实嵌套和前台计时、完整 F2 单窗口和独立人工审图、第三方 Mermaid 渲染、系统输入法与读屏、Windows 及双端签名安装升级回退卸载 S0–S4。未验齐，不是正式发行。
+SHA-256：
+5db022fd0ab4f80a2132f3f16f62c5a4ad8376227e91d0f4561d083e60192999  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+775dbf6eab2f06922a864bd6a9dd84ae7895f702c66888ceb0d490c635ea7323  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+63c8e593d8d7f6e2cfc38285b5f7efc590650812c401b81b1798ed8959622e21  docs/acceptance/1.0/CP10-1/projects-window.txt
+c05d240762d8b5f5f639d30cdc33c45edb750e61195444935864a4852100fbdb  docs/acceptance/1.0/CP10-5/monitor-selection.txt
+aaa7791e41127d4aba3fdedf8e4238a55cd3ff2bce5684c9f452e24e9893ea74  docs/acceptance/1.0/CP10-1/session-labels.txt
+1fc8cfe7f38b0c75c0e9ad733e6b185c8898ec0e453f15bab6c02c8487fd62eb  docs/acceptance/1.0/CP10-7/payment-paths.txt
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts

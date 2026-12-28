@@ -1,0 +1,16 @@
+# CP10-1 · 本地最近五条窗口复验
+
+2026-12-27 · 当前 macOS 开发工作树，0.9.0。命令 `npm run desktop:smoke -- --local-history` 退出 0。
+
+受管窗口到达 `waiting_for_app → ready → first → width320 → width768 → width1440 → width320 → width768 → width1440 → passed`。隔离 workspace 为 `dev-window-probe-63dea9c2-95d2-4eb8-9ba6-3dcd5b350c70`。Runner、子进程和端口清理回执分别为 `gone=true`、`portsClosed=true`、`removed=true`；workspace history 按 user_data 规则保留。
+
+该窗口使用 `local-history-window.ts` 和模拟历史客户端。它复验最近五条 UI 场景及既有分页、旧组定位合同，不调用 Provider 或模型，也不读取真实对话历史。详细断言范围见 [0114 最近五条记录](recent-five.txt)。本批不代表真实外部客户端增量导入、原生写入副作用去重、完整 F1、CP10-1 整阶段通过或正式发行。
+
+本批关键源码 SHA-256：
+
+```text
+494c67960f35711da7e3dc0d4c4defe29b92705f0100aaa082044228ea932e04  apps/desktop-ui/test/local-history-window.ts
+179ae4751a9a8b04ddca991306d3ccc9ada0257ea1afc7f9b9e64f45aef72ae6  apps/desktop-ui/test/local-history-client.ts
+67083fcb0bf57ca245c0f403528f70e25ced18d3b933219c0a6a29c73a1dd3a4  scripts/desktop-smoke.ts
+1b46b447bf8d833fb1ffafedc2520d834580fbbe6f8040a6415c21a348f9f692  scripts/desktop-window.js
+```

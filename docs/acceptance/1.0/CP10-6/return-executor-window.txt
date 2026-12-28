@@ -1,0 +1,20 @@
+2026-12-26 · 0068 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+06-A、03-B · 工作流切回原执行者
+
+定向 56 项见 ../CP10-3/return-executor.txt。桌面回放保留审阅前后的回选，排除重新规划、父链不一致、旧记录无调整标记、计划失效及窗口裁剪。
+
+npm run desktop:smoke -- --diagram exit 0，ready → first → second → passed。macOS Tauri 调试窗口，原生替身。中文工作流使用生产组件与合成事件，提交由受控回调接收：
+- 只显示实际分工的审批卡不包含 chosen。对应节点菜单列出 codex · fixture / chosen 与 main · fixture / default。选回后只新增一条调整，核对 byMain 的编号和摘要、步骤 a、codex 与来源修订完整摘要。
+- 收到失效状态后旧节点仍可查看，编辑入口已撤下。旧版、只读历史、缺少父版、待审分工与依赖对照断言均通过。窗口未真实审批或派发，和隔离 Runner 的执行测试分列。
+
+gone=true、portsClosed=true、removed=true，history_retained dev-window-probe-24182070-bd88-4d2e-9c68-ab30ccaa7bcf。完整 F2 走查及人工审图未执行。
+
+SHA-256（本次快照）：
+4213b5a1800db27f01a4e215659ada9f10fc5890ab2e5fbb97bace816da539c6  /tmp/corax-0073-window.log
+44cbb2b09f02d99ffe98f6dac61ea70900b426da04ee8f40605867a8d692c301  apps/desktop-ui/src/app/conversation-state.ts
+de871dd3a0d3ad0f9d78fcf0a5cd60daef183bd414d11cc2b7f2610acb8843de  apps/desktop-ui/src/app/conversation-reducer.ts
+9e4a2c00545e176efc561fa36ef400285eb87135e162dd9b7d1fa981033106e6  apps/desktop-ui/src/features/workbench/WorkflowPanel.tsx
+6a30f10194a8d94ae80afc4b9572862455efe92d3d441ec264390cf19ef98c7e  apps/desktop-ui/src/features/workbench/WorkflowRevision.tsx
+2dcf5d0664f66d67ee519422a3dd054e943f4f2323607958a06104e2b8973d81  apps/desktop-ui/test/assignment-fixture.ts
+c86529498fe8ab7819824cce5b41339809880b3378daefd6dd3c9367d2dc4ccf  apps/desktop-ui/test/assignment-window.ts
+473cae444615c162ae554628d59cc64824dcd6299c90669f016699c5e26b7376  apps/desktop-ui/test/workflow-assignments.test.ts

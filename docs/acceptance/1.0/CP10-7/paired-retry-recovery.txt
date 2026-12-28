@@ -1,0 +1,42 @@
+2026-12-27 · 0115 · macOS arm64，a505f55 + 未冻结工作树 0.9.0，协议 v1、SQLite v3，Node 24.14.1。决策：../../../decisions/0115-retry-through-recovery.md
+
+npm run desktop:smoke -- --paired-retry-recovery，exit 0。只在 debug + desktop-smoke 使用；真实桌面控件、WebSocket、Runner、SQLite、文件与备份；API 和原生 stdio 端均为离线替身。未加载 .env 到 Provider，未向用户提供的模型发请求。窗口脚本点击控件，不代发命令。不同批次使用不同受管项目。生产权限、重试规则、协议及存储未改。
+
+首批 dev-window-probe-124c804b-e13e-407f-a448-5ae396d11c57：首两次启动和两次重连通过，外层核对失败。断言错误地要求第一次尝试没有 identity；执行器版本也记录在此字段中。改为与同一步第二次 dispatch 的执行器版本比对，仍逐项检查第一次尝试没有写入意图、文件、内容摘要、服务回执或成功状态。原现场仅只读复查 26 条事件，未续跑或补记通过。
+
+完整批次 dev-window-probe-adc02d76-f7fc-4601-8b59-bddb31e3e85f，七次独立桌面启动，均有唯一对应 RPC 核对、exit=0、gone=true、portsClosed=true、removed=true；原项目和历史保留。下文 # 为对话序号，F 为本次运行事实编号。
+
+1. paired-plan：在发送旁选 api1 的规划模型与两个不同连接的同名 worker，取消后重选，核对表单与实际命令。#1–7 仅保存提案。手动、仅编排、并行 2、手动报告；guard.js 和 notify.js 各自仅可独占新建，只有 guard 允许重试一次。
+2. paired-run：本地重开，核对原修订 0d6d9f89c64725f2b2375042c8afd345d686981ae52282f7852943c39e948df1，#8 在窗口按原摘要明确批准，再点开始。#9–24 共 16 条事实。并发在途时切换两实例，无成功用量；游标 #13 断开，第一次重连无缺页、无自动重试。选 guard/1 点击一次停止后重试。仅在 WebView 拦下 #14–25，第二次重连按会话、前序、游标和逐条指纹补齐 11 条事实及终图。重试命令与原组、修订、hash、run、step、attempt 一致，无全局取消。
+   F1 started；guard/1 F2 dispatch、F3 bound、F6 stopping(retry_requested)、F7 retry；notify/1 F4 dispatch、F5 bound、F10 intent、F11 created、F12 succeeded；guard/2 F8 dispatch、F9 bound、F13 intent、F14 created、F15 succeeded；F16 completed。三个不同调用编号，F12→F5、F15→F9；F3 无文件或成功用量。回执及界面用量分别 102/4/106 与 101/2/103，不显示虚假窗口。#25 终图，两步各一份文件，guard 重试索引 [7]，notify 不重复；#26 编排 V1，两份文件、4 个动作、重试 1 次，切换流程图和 UML 时序图。
+3. paired-replay：冷重开核对仍为 26 条，文件身份、设置摘要与事件一致。checkpoint 8839e82378d25a69497e04a653019b0d2b3811b012dd4cca6eb52cb36cdc4009。
+4–5. paired-followup、paired-return：#27 V1 节点 3 指出遗漏。原组草稿包含 guard 第 2 次尝试、F14 创建回执；选原生 fixture，取消交接再重选，确认一次。公开历史中工作流截止 #25，guard/notify 重试数 1/0，实际收到的请求 SHA-256 c007f29f41193cba607fc73c7d69dd84ba2ff50c230ac0feb37a519ac23bda3d，#28–32 新增一轮；重开核对原 26 行不变，无额外发送。
+6. paired-revise：#33–40 同组原生轮次，仅 guard.js。#37 请求，#38 同审批号、轮次和活动明确接受后，外层固定样例再次核对文件身份与 V1 全文，再原位写入固定 V2。#39 文件完成，#41 原生图 8 个动作、重试 0 次，guard 引用 #39，notify 无本轮回执。#42 V2 节点 3 认可。旧版保留遗漏；静态差异只涉及 guard，旧源码和跨进程全文比较分别返回 evidence_stale、diff_unavailable。窗口触发备份。
+7. paired-restore：从已登记备份隔离恢复，连接 0，原生业务与远端请求 0，新增事件 0。原库、设置、样例文件、备份与登记摘要未改变。保留两版图与意见。
+
+停机后独立 immutable 只读核对：三库均无非空 WAL，integrity_check=ok，1 个逻辑组，42 条 event 和 5 条 turn_receipt 全列逐行相同。runner_process 和 agent_binding 有运行期差异，不声称库文件逐字节相同。只读盘点时还核对了该隔离样例两份设置库和扩展库的结构、完整性及文件摘要，未查询设置值。
+原库 SHA-256 4d78950da546d4fcf06507cd868ef122c451849f9dda826fd735ec9cb8757a14
+backup-a8e0c0ea-6f60-44da-8e50-b0fe8cd2cfe8.sqlite SHA-256 cab6d04ff1b8cee51b9b4a0e119c3c72f3ead86bf165228f96b23e0067e6d616，匹配登记回执
+恢复库 SHA-256 b7bb2b66aa91fd5fdce1797d0e2ec74dd83aa1df3d556a4f9648c184b265c602
+
+对照：--paired-recovery，dev-window-probe-d6b9e868-c885-46cd-8d84-00c1eca8a6ea，exit 0，七次启动 22→28→38 条、12 条事实、guard/1，恢复零新增。--paired-intervention，dev-window-probe-db53df0c-7281-49b7-a4a2-91ef0834176c，exit 0，只读双执行、定向重试、两次回放，12 条事实，未创建业务文件。
+
+范围：仅覆盖 03-C/D、04-B、05-A/B/C、06-B/C、07-B/C、08-B 等行的受控子场景。断开 WebView 不等同杀 Runner。两版图均 tests=unknown，仅运行夹具内置常量的三个布尔输入，不执行模型文本；没有完整支付项目、实际并发认领、通知失败、人工核图或双端导出。不能替代真实服务、真实工具、受审九格、完整 F2/F3 或正式发行。
+
+走查脚本 SHA-256（相对仓库根）：
+e3c061f9579a5f9cdff05e0ad2dfaab0f990e5d920cd28e8602134a64fab89b4  scripts/desktop-smoke.ts
+0d6658042448577c29785b9d0d1762b3b36cf90f32e2e1abd39337f16ff13671  src-tauri/src/desktop_smoke.rs
+33097ac0ec78f1f79b603225c26edff56678021f344b6fe6209b4dc28aa54de6  scripts/observation-runner.ts
+1cc952a79d70e6ba3a140735ae151f6c655d207a07ce88b7400ab4ea2210fdfe  scripts/fixtures/paired-api.ts
+39dd75d5daa1078d7036bcdd2e329ef84242af47becc4f7225f80351f43d670f  scripts/fixtures/paired-intervention.ts
+505f96732284afbeb567375285f8bb2d254f47c30968a808b7e7869522de34c8  scripts/fixtures/paired-desktop.ts
+ed4c582d94df676ef89a8319d5316770b81e5b4b1093096d372f7d5537565da6  scripts/fixtures/paired-facts.ts
+20822fad581c4ab8d15a35235134cbdf10ce3b35a42cd3535f6a7a1e0d25648a  scripts/fixtures/paired-recovery.ts
+913bd2a1d1030ae2f5b585b366ee7b5ab69960096f97085415280ee18aece2b7  scripts/paired-desktop-window.js
+783fbec03d2dead01b4468967269a530170c8b02fc0c7442b52cb9177615da25  apps/desktop-ui/test/delegation-window.ts
+f45e722fe8a652e5cdd2a6465fd9e2757b65248a19623a8753541508351984bc  apps/desktop-ui/test/intervention-replay-window.ts
+56fd2984d6b8b7dbe71561a702d2eadef92c302f2c2414020c149f8d95702b23  apps/desktop-ui/test/paired-retry-window.ts
+51a2ce5779aebc90171d04f5ca1cfd71acb742140a6fb8868eb5ecc9ede11dde  apps/desktop-ui/test/paired-followup-window.ts
+d1e439a8ba66317660b557812a711f740fe8375e3bb5f2f384dd182cc3968167  apps/desktop-ui/test/paired-recovery-window.ts
+81d80084812276cba66c6ef2a3822f48d21f4607d77d04190d78891c90e464c7  scripts/fixtures/observation-adapter.mjs
+9c8985a2c4a717ff6086580a2fd3dcedd288613de322fef0b766a613adde470b  scripts/fixtures/paired-revision-adapter.mjs

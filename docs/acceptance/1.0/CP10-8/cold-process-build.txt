@@ -1,0 +1,16 @@
+2026-12-24 · 01-B/C/D、02-C/D、08-A～D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+未冻结开发快照。记录前 git diff --shortstat 为已跟踪 99 文件，7520 增、4017 删，不含未跟踪。早期开发包及失败记录按当时状态保留。
+定向 77/77 与 31/31；详情及此前失败见 cold-processes.txt、draft-binding.txt。npm run desktop:smoke 分别带 --history 和 --continuity，真实 macOS 调试窗口、模拟原生端；复验通过。未在本包复跑图窗口或完整 F2。
+npm run quality:check  退出 0。488/488，失败、取消、跳过均 0。确认新增跨进程同 ID 续接、UTF-8 分片、超限与断开、退出通知滞后用例执行；受管启动 EOF、重复信号、故障退出、后代 TERM 和强杀留档通过。并发各 32 个运行、尝试 256 和 194，峰值 3/2/1，槽位剩余 0 且可复用、33 组两次重开。lint、格式、双端类型和构建通过，Vite 150 模块，主脚本 522.96 kB，gzip 163.97 kB，超过 500 kB 的拆分提示仍在。扫描 577 个文件无发现，依赖审计 0 漏洞。npm run rust:check 和 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke  退出 0。
+npm run codex:smoke -- --workspace .  退出 0，真实临时 app-server stdio 会话，两轮各 6 段，流式正文校验通过，stderr 空。不写入个人历史，不验证原生冷恢复。
+npm run tauri:build  退出 0，macOS arm64 129.67 MiB；codesign --verify --deep --strict --verbose=2 通过，codesign -dv 显示 adhoc，无 TeamIdentifier。按原始字节查 12 个常规文件，未检出 thread-lifecycle-build.txt 的 28 个标记及以下 17 个（每个分号间为一个）：
+CORAX_COLD_STAGE;synthetic-thread.json;calls.jsonl;cold-native.mjs;codex:cold-test;codex:other-test;recall the sample;/test/draft-binding-window.ts;verifyDraftBinding;draft_binding_scope;draft_binding_dispatch;draft_preview;draft_refused;draft_resolved;draft-fixture;draft-runner;cold-runner.ts
+npm run desktop:runtime -- --lifecycle  退出 0。包内两项目、四次启动、策略恢复、受管崩溃回收、保留未知项两次、零轮对话、关停通过；未以此包重跑五轮。
+未验齐：专用原生账户同 ID 冷恢复、官方客户端观察与换端，原生授权读写和逐次审批、第二真实工具运行时、工具式委派与实际写入者九格、真实嵌套实例及前台时延、F2 单窗口与独立复核、系统输入法与读屏、Windows、双平台正式签名及 S0–S4。开发签名不代表正式发行。
+SHA-256：
+b3e88fe592c6b08134bf7c8f6af782cf71bb28573098bfe40a08ddba7390194a  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+b138c434f9af1ea365125e9caaa8535c1233cc35dc3034f7324ec4d2ea044607  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+f65413097093633234914fb2a39cc8401ff797f9b0e48d28bb6c382527045160  docs/acceptance/1.0/CP10-1/cold-processes.txt
+9bf52afac8564112ff550e7e112ff1a232ef5de64823aea451a00aa5839e0239  docs/acceptance/1.0/CP10-2/draft-binding.txt
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts

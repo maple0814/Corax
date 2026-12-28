@@ -1,0 +1,37 @@
+2026-12-24 | 04-C、01-A/B、02-C、05-B、08-A/B | macOS 27.0.1 arm64 | Node 24.14.1 | Codex 0.177.4 | Corax dev 0.9.0 / a505f55 + worktree / v1 / SQLite v3
+node --import tsx --test apps/runner/test/context-isolation.test.ts apps/runner/test/context-files.test.ts apps/runner/test/resume-isolation.test.ts：真实同名异目录、Runner、WebSocket、SQLite、内建只读 MCP；合成原生端、命令、执行者和文本服务。A → B → A → A，规则与项目/工作区同键记忆不串，明确确认的全局偏好可共享。B 拒绝撤销 A 的记录及调用未启用技能。A 原审计和字节不变，修改规则及撤销后仅新轮使用新规则与全局范围；新旧回看无原生调用。两个方向各项目先预览再确认，接收内容和游标匹配，未见异组标记、规则、记忆、工具输出或文件正文进入交接。同名不同内容的输入先拒绝未批准派发，再显式批准只读。候选仅收到本项目指定内容，工具回执各自归属，文件后改不影响旧摘要与重开事件。未实际执行模拟命令或写入步骤。
+初次类型 TS18048（预览可空），补显式判空；提取夹具初次 1/3，漏引 randomUUID 与 model_not_available，改为注册隔离模拟提供方。隔离复验 3/3，相关定向组 25/25，和全量有重叠。npm run quality:check：393/393、零跳过，lint、格式、双端类型、生产构建 120 模块、扫描 457、审计零漏洞。npm run rust:check 通过。最后仅调试窗口脚本调整，另跑两脚本 ESLint、Prettier、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 和 git diff --check 通过。
+npm run desktop:smoke -- --history：真实调试 WebView，合成原生及内存文本端。244px 中英文挂载真实组件，检查来源、旧记录裁剪与未知范围、两轮不串、无额外请求。passed，exit 0，gone/portsClosed/removed true。非前台计时。
+npm run desktop:smoke：临时真实 Codex。第一次第二组宽度 320 后 timeout_before_width768；采用有界几何稳定检查，工作流逐条比对轮次。第二次第三组断线重连后 history_summary_invalid；拆分失败类别并补充范围和来源隐私检查，第三次未复现，未确认原失败原因。第三次 cold、restart 均 passed，三种宽度、两轮请求字节及未注入本地历史、流式停止、重连后拒绝单个文件申请、只读命令、三个对话和重启只读回看。各次窗口退出 0、gone/portsClosed/removed true。不代表审批允许、原生写入或持久线程恢复。
+npm run codex:smoke -- --workspace .：另一次真实临时两轮 passed，流式片段 7、7，stderr 空。
+npm run tauri:build：129.64 MiB arm64，codesign --verify --deep --strict 通过，ad hoc。首轮裸 source_missing 命中 runner.mjs 的两个正式缺口码位置（diagramGaps、gaps.add），非夹具。改用完整抛错，12 文件未检出 75 个探针标记：CP10-6/native-flow.txt 的 64 个加 /test/context-window.ts、verifySources、source_panel_dispatch、source_fixture、new Error("source_missing")、source_width、source_replay、context_question_count、native_workflow_identity、summary_privacy、summary_user_count。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime：同包真实五轮通过，sunhub/gpt-6.3-astra 主模型、6.2 候选，Runner 经批准在隔离甲目录新建单文件并核对 sha256，乙为空。内建扩展、记忆复用、报告、备份、恢复、回放一致、崩溃恢复、未知资产保留及退出检查通过。未验证个人或外部历史、第二种工具运行时、原生记忆、三实例真实前台计时、Windows 及双平台发行。
+SHA-256：
+2f04f7c9ee0dbc1a9c67140b17c3e03282ffe2ef6c033eeb68f30b983fc5dc78  packages/protocol/src/context.ts
+d207d202f657070e12ba123e312aeecbe6cf03242ecd66d4584169d8ede5ce14  packages/protocol/src/index.ts
+b1d042949cdc33a6bf7b62c3816bef545640d8a9229281b58be76f359e89ac16  apps/runner/src/memory/service.ts
+e8d3475448be7dc0ed45e2d68d8ce8d84b7dd402b35a3ff985a14d54638400cc  apps/runner/src/context/assembler.ts
+bab3dc7182f9586fbf4d9d3e15e188da257a88f16024fa86fa7f7ab83191e3cd  apps/runner/src/context/workspace-context.ts
+490fe8d75d7f2b3fe82584e0a0632c2a888ab2cd8721f4e662e2b48d60d64d2e  apps/runner/src/server/turn-service.ts
+c25ac676a694c9133a39b23aca91ed0697275662b50724103a60799e8040fb85  apps/runner/test/fixtures/context-projects.ts
+7e2020ab7b1adba6b10a0943c61dd9fd81db1e44b8388bd995605d2dac3289bc  apps/runner/test/fixtures/same-name-projects.ts
+6af737bb7e18d089e7d115341dcda6bb8d2270ab3fbbaf322568612348ca57cb  apps/runner/test/context-isolation.test.ts
+118bc2e9c52bbd51962fcc3eb8ae5b7d1fceb4248cd65fb1de157a133238a484  apps/runner/test/context-files.test.ts
+d43f37d374cc8d2170c764e08be6997953ab78268ced290f0a8c62737e3f8d51  apps/runner/test/resume-isolation.test.ts
+3ce805697e22868d52f861ab93196b3f8b8a2938e2e5192b5d818a0c280cb841  apps/runner/test/context.test.ts
+74ece177dd7846110ea848787044fa0e615d279f8b63bd30c332c6051c530bc9  apps/desktop-ui/src/features/workbench/recorded-context.ts
+49243d0fc98e1b512fe718cc518cbce418daeaaca616eb9638a9a0d4bc96eb47  apps/desktop-ui/src/features/workbench/agent-projection.ts
+be3b4744e1b357036425f5de84d582ba4bb765548bbf99418b7f6ac3a89cd579  apps/desktop-ui/src/features/workbench/ContextInspector.tsx
+8e87506aa4352c2a9370366abb2abbd27a539b7392a591ab41593c56c7188599  apps/desktop-ui/src/features/workbench/strings.ts
+405e697a0d1ecf14aafc7e26df2804a9cfeefd8ac4ff2cf3316eb2726406b599  apps/desktop-ui/src/app/conversation-state.ts
+03520207df83ddad3cd3df06b33ac35abfb851d3f89a020183311522254f1288  apps/desktop-ui/src/app/conversation-reducer.ts
+b7681dc461afd8afe4fa2afbbc5db5105a8b36a61fdb949ff08eb63dfd3c86e4  apps/desktop-ui/src/components/ContextSources.tsx
+f7d5b5a1b605a305c514c450ad5e4b121794fa47c6824e01ba2c2e17a4218a18  apps/desktop-ui/src/styles/activity.css
+740d0fb15a04c2ab8cf4758ca6708cffe4d19b9c395e03cb7710161c340de785  apps/desktop-ui/test/run-context.test.ts
+49ae062a7dec2115d04f1e5d21d2237a9c33ab203a5f6e07c6122f775a594afa  apps/desktop-ui/test/context-window.ts
+7058f7a5e34c96d027cae0d2da4b3e972ef418f583e9965a8c748477e31d6b26  scripts/native-history-window.js
+c8178d92a611daed66369c3cd83ebeee0833b3e8cfbeafe65cbed5c9e404ea93  scripts/desktop-window.js
+bfa9960d085b927b720076093c4fd0bb942c7cdcba4f68ab4c37a1b7e5b19ba7  scripts/desktop-history-smoke.js
+56161fb75369ede5645c66c54b297c30db48cb9a01494aef0016950b11389a4e  scripts/desktop-runtime.ts
+cc67d43fa182c461838ddbd056ab8c8166e656540a16095eade2a338cb3931c5  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+9f25679c14cdb154c842db4014983cdc2b363145fa1900cb849adf56deba23f1  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

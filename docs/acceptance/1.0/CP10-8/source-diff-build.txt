@@ -1,0 +1,24 @@
+2026-12-24 · 01-B、03-A/B、04-B/C、05-A、07-B/C/D、08-A～D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+未冻结开发快照。当前工作树保留既有及新增文件，git diff --shortstat 在记录前为 97 个已跟踪文件，7335 增、3972 删；不含未跟踪文件。对应开发子项与二进制指纹见下。先前阶段证据中的源文件指纹为当时快照，后续接线以本次构建为准。
+窗口专项分阶段：--continuity 三页回放，--history 双语提醒、参与偏好与执行记忆，--diagram 原生工具明细和三版文件源码行对照。均为真实 macOS 调试窗口、模拟原生适配器；非同一贯穿窗口。参与偏好窗口首次超时和冷重开夹具失败见各阶段说明，修正后复验通过。
+npm run quality:check  退出 0。480/480，失败、跳过、取消均为 0。观察到 128 页边界、阈值下取整、并行不点名、模型记忆、两种活动超限、逐行对照和请求重验用例执行。并发两组各 32 个运行，尝试 256 和 194，峰值 3/2/1，槽位归零复用，33 组两次恢复。lint、格式、两端类型和构建通过，Vite 148 模块，主脚本 520.03 kB，gzip 162.89 kB，有超过 500 kB 的拆分提示。检查 560 文件，审计 0 漏洞。npm run rust:check、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke  退出 0。
+npm run codex:smoke -- --workspace .  退出 0，真实临时 app-server stdio，两轮各 6 段，流式通过，stderr 空。不是持久化或冷恢复验证。
+npm run tauri:build  退出 0，macOS arm64 129.67 MiB，内置 codesign --verify --deep --strict 通过。codesign -dv 显示 adhoc，无 TeamIdentifier。读取所有 12 个包内常规文件，未发现 103 个测试标记：沿用 transcript-build.txt 的 80 项，另加 /test/replay-pages-window.ts、watchReplayPages、replay_page_mismatch、replay_usage_order、context_alert_other、context_alert_repeat、native_report_fixture、native_record_detail、native_record_evicted、native_record_unknown、first-only、later-only、/test/participation-window.ts、verifyParticipation、participation_form、parallel_participation、/test/memory-target-window.ts、verifyMemoryTargets、memory_target_stale、memory_native_binding、source_diff_direction、source_diff_stale_body、source_diff_without_base。
+npm run desktop:runtime -- --lifecycle  退出 0，包内两项目四次启动，策略恢复、受管崩溃回收、两次保留未知项和退出通过，零轮。非包内实机五轮。
+未验齐：专用原生账户同 ID 冷恢复及官方客户端观察、原生写入与逐次批准、第二工具运行时、工具式委派、实机写入者矩阵、真实嵌套实例与前台时延、完整 F2 和独立复核、系统输入法及读屏、Windows、双端正式签名及 S0–S4。无发行结论。
+SHA-256：
+bce34fcb25484f60749a3854910e7d34dc34006c5d97f7a2486b01bd8c1b051b  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+fa8315f460eb0e037663a0bfc2a9c9d926df3042bb6708a5ded98e23ac13092e  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+de7e9a336377c7925085be8e6f48c5c696666f83f39484f2c1b18a70f0e92ba5  docs/acceptance/1.0/CP10-1/replay-pages.txt
+6eb00d6c1dea43fe6c1bf143fe7bb5775cfc30e15f56a2410fe96e160a1698b3  docs/acceptance/1.0/CP10-3/participation.txt
+9b55af655351d79904c6f03c9983883e0a4c5c1e1e0ae5fcb21482107c198e11  docs/acceptance/1.0/CP10-4/context-alerts.txt
+a32501a38e6e4462ac5c4282b4f0392e7a3a9e8e0b4af09f5e11015bef5cd4d9  docs/acceptance/1.0/CP10-4/memory-target.txt
+433c3d0056e3cd2e583a51bc3efd702e07f08a99334336a475e5d0eef957eb05  docs/acceptance/1.0/CP10-7/activity-limit.txt
+b26d2e3a3349b27e731c0386556b389f0c1b74d0fa722476e7a70101ddb1a132  docs/acceptance/1.0/CP10-7/source-diff.txt
+90da2fc283ff834001f11f78ff112f41a3d1be615ffd4f3557f161a37b5c638c  apps/desktop-ui/src/features/workbench/strings.ts
+5c5dcf6837e8c2953bbdd35474160512fe52bab82cbd53cf0b0372c3faca5b0b  apps/runner/src/server/session-service.ts
+68d09a7cf3227830e60ae201ceca3bfe5cf190d719d813c4df4e15b91f42f57f  scripts/native-history-window.js
+14ae99343a1324ec8f5f7954a2d2641a2108c16155ef07bfcf484accc5b47874  scripts/diagram-window.js
+cfeb7d36c9a9e0d9dca4b24f8ce648f3e0cdc7dbc06a6ab0fc26d56450ba252d  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+5133a21c972225c7aa51fc91a030b76d9585f98449c9544d5e5a1e0fdfbbb6ce  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+cf0d67f8323163ef1f64527500d108928ec4593390dc59f0e2748cc7f03cc84a  apps/runner/src/server/diagram-evidence.ts

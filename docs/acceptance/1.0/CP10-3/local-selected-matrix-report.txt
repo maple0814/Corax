@@ -1,0 +1,39 @@
+# CP10-3 / CP10-7 · 选模、编排和三种报告策略组合回归
+
+2026-12-27 · macOS arm64 / Node v24 / Corax 0.9.0 / 未冻结工作树
+
+## 范围
+
+本回归只验证已有本机合同的联合行为，不改变产品默认策略、协议或真实 provider 配置：
+
+- 在同一 Corax session 中先用 `first-choice` 完成普通轮，再在发送旁选择规划模型；
+- 使用 `suggest / adaptive` 编排策略分别配合 `manual`、`workflow`、`changes` 三种报告策略，核对主实例、作者和执行模型仍来自显式选择；
+- 未审阅的相同 revision 启动返回 `run_refused`，审阅同一 hash 后才允许执行；
+- 执行后核对七条 `run.fact` 的固定顺序、唯一文件回执、workflow graph 和 workflow implementation report；
+- `manual` 保留 workflow graph 但不自动生成实现报告或 `workflow.assessed`；`workflow` 和有创建文件的 `changes` 生成一个绑定本次 run 的实现报告，并核对 `source=workflow`、`status=completed`、`changes=1`；
+- 冷回放不增加事件、不重新调用模型，文件身份、摘要和内容保持不变；
+- 原生 history `list/read/resume` 仍为零次。
+
+## 结果
+
+```text
+node --import tsx --test \
+  apps/runner/test/local-selected-matrix.test.ts \
+  apps/runner/test/local-selected-matrix-report.test.ts \
+  apps/runner/test/reporter-changes.test.ts
+
+24/24 passed, 0 failed, 0 cancelled, 0 skipped
+```
+
+新增 `local-selected-matrix-report.test.ts` 只使用隔离 Runner、真实本机 WebSocket、SQLite、文件代理和合成 Codex；没有读取 `.env`，没有调用 `api1`、`model1` 或 `model2`。它补上了 CP10-3 的显式选模/批准/执行与 CP10-7 三种报告策略之间的联合状态和回放合同，但不计入真实 CP10-3 18 个场景、第二真实 Harness、真实原生写入或人工核图。
+
+同批完整质量门禁：
+
+```text
+npm run quality:check
+exit 0 · 1,193/1,193 tests · ESLint/Prettier/Rust format/typecheck/build passed
+security scan: 1,452 files, no findings
+npm audit: 0 vulnerabilities
+```
+
+Vite 主块超过 500 kB 的提示仍为既有构建提示。正式退出仍为 0/9；Windows、第二真实 Harness、冻结候选、正式签名/公证及安装升级回退卸载仍未完成。

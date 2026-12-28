@@ -1,10 +1,16 @@
+import { Button } from "@base-ui/react/button";
+import { Input } from "@base-ui/react/input";
+import { Form } from "@base-ui/react/form";
+import { Dropdown } from "../../components/ui/Dropdown.js";
 import { useEffect, useRef, useState } from "react";
 import type { Localized } from "../../app/workbench.js";
+import { modelName } from "../providers/RolePicker.js";
 import {
   memoryScopes,
   type MemoryScope,
   type MemoryRecord,
   type MemoryCommand,
+  type ProviderSettings,
 } from "@corax/protocol";
 import "./memory.css";
 export type MemoryApi = (command: MemoryCommand) => Promise<MemoryRecord[]>;
@@ -12,7 +18,66 @@ export function MemoryInspector({
   api,
   t,
   sessionId,
-}: Localized & { api: MemoryApi; sessionId?: string }) {
+  model,
+  providers,
+}: Localized & {
+  api: MemoryApi;
+  sessionId?: string;
+  model?: string;
+  providers?: ProviderSettings;
+}) {
+  const [candidate, setCandidate] = useState(false);
+  const alternative =
+    providers?.exec && providers.exec !== model ? providers.exec : undefined;
+  const executor = candidate && alternative ? alternative : model;
+  return (
+    <section className="settings-section-panel memory-panel" id="memory">
+      <h2>{t("memoryTitle")}</h2>
+      <p>{t("memoryHint")}</p>
+      <label>
+        {t("memoryManageModel")}{" "}
+        <Dropdown
+          label={t("memoryManageModel")}
+          value={candidate && alternative ? "candidate" : "native"}
+          disabled={!alternative}
+          onChange={(next) => setCandidate(next === "candidate")}
+          options={[
+            {
+              value: "native",
+              label: model ? `Codex · ${model}` : t("memoryThread"),
+            },
+            ...(alternative && providers
+              ? [
+                  {
+                    value: "candidate",
+                    label: t("memoryCandidate").replace(
+                      "{model}",
+                      modelName(providers, alternative),
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </label>
+      <p>{t("memoryTargetHint")}</p>
+      <MemoryRecords
+        key={JSON.stringify([sessionId, executor])}
+        api={api}
+        t={t}
+        executor={executor}
+        sessionId={sessionId}
+      />
+    </section>
+  );
+}
+
+function MemoryRecords({
+  api,
+  t,
+  sessionId,
+  executor,
+}: Localized & { api: MemoryApi; sessionId?: string; executor?: string }) {
   const [records, setRecords] = useState<MemoryRecord[]>([]);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -21,12 +86,16 @@ export function MemoryInspector({
   const [value, setValue] = useState("");
   const [days, setDays] = useState(90);
   const version = useRef(0);
-  async function act(cmd: MemoryCommand) {
+  async function act(
+    cmd: MemoryCommand & { native?: never; executor?: never },
+  ) {
     const seq = ++version.current;
     setBusy(true);
     setError(false);
     try {
-      const rows = await api(cmd);
+      const rows = await api(
+        executor ? { ...cmd, executor } : { ...cmd, native: true },
+      );
       if (seq !== version.current) return;
       setRecords(rows);
       if (cmd.type === "memory.propose") {
@@ -46,30 +115,28 @@ export function MemoryInspector({
     };
   }, [sessionId]);
   return (
-    <section className="settings-section-panel memory-panel" id="memory">
-      <h2>{t("memoryTitle")}</h2>
-      <p>{t("memoryHint")}</p>
-      <form
+    <>
+      <Form
+        noValidate={false}
         onSubmit={(e) => {
           e.preventDefault();
           if (busy) return;
           void act({ type: "memory.propose", scope, key, value, days });
         }}
       >
-        <select
-          aria-label={t("memoryScope")}
+        <Dropdown<MemoryScope>
+          label={t("memoryScope")}
           value={scope}
-          onChange={(e) => setScope(e.target.value as MemoryScope)}
-        >
-          {memoryScopes
+          onChange={setScope}
+          options={memoryScopes
             .filter((x) => x !== "run")
-            .map((x) => (
-              <option key={x} value={x}>
-                {t(`memory_${x}`)}
-              </option>
-            ))}
-        </select>
-        <input
+            .map((value) => ({
+              value,
+              label: t(`memory_${value}`),
+              disabled: value === "execution" && !executor && !sessionId,
+            }))}
+        />
+        <Input
           required
           maxLength={64}
           aria-label={t("memoryKey")}
@@ -79,7 +146,7 @@ export function MemoryInspector({
         />
         <label>
           {t("memoryDays")}
-          <input
+          <Input
             type="number"
             min={1}
             max={365}
@@ -87,7 +154,7 @@ export function MemoryInspector({
             onChange={(e) => setDays(Number(e.target.value))}
           />
         </label>
-        <input
+        <Input
           className="memory-value"
           required
           maxLength={512}
@@ -96,17 +163,19 @@ export function MemoryInspector({
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
-        <button disabled={busy}>{t("memoryAdd")}</button>
+        <Button type="submit" disabled={busy}>
+          {t("memoryAdd")}
+        </Button>
         {sessionId && (
-          <button
+          <Button
             type="button"
             disabled={busy}
             onClick={() => void act({ type: "memory.extract", sessionId })}
           >
             {t("memoryExtract")}
-          </button>
+          </Button>
         )}
-      </form>
+      </Form>
       {error && <p role="alert">{t("memoryError")}</p>}
       {records.map((x) => (
         <article key={x.id}>
@@ -123,18 +192,18 @@ export function MemoryInspector({
               (a === "confirm" && x.state !== "candidate") ||
               (a === "revoke" &&
                 !["candidate", "active"].includes(x.state)) ? null : (
-                <button
+                <Button
                   disabled={busy}
                   key={a}
                   onClick={() => void act({ type: `memory.${a}`, id: x.id })}
                 >
                   {t(`memory_${a}`)}
-                </button>
+                </Button>
               ),
             )}
           </div>
         </article>
       ))}
-    </section>
+    </>
   );
 }

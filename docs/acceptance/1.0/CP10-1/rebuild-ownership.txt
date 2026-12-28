@@ -1,0 +1,12 @@
+2026-12-24 · macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+01-C/D · 重建回执归属。局部通过：真实 SessionService、临时 SQLite、模拟原生线程。只在收到明确失效且用户已确认摘要后发起重建。不读取个人历史或真实凭据。
+
+node_modules/.bin/tsx --test apps/runner/test/rebuild-recovery.test.ts：修前 8/12。lost_history、changed_head 误认领创建结果；stale_rejection、stale_auth 错把身份或历史能力变化后的拒绝当成可重新确认。修后对创建和拒绝使用相同的归属检查，核对旧绑定全部字段、工作区、逻辑线程、目标实例、能力、摘要与未完成意图。
+node_modules/.bin/tsx --test apps/runner/test/{rebuild-recovery,native-scope,session-continuity,resume-binding,recovery-matrix,import-recovery,current-history,native-prefix,handoff-retry}.test.ts → exit 0，55/55，含上述 12 项。四个反例均为 rebuild_uncertain；两次冷重开后旧组仍可回看，原始事件未改，待核对意图未释放，创建调用仅一次，原先用户轮之后没有新派发或审批回放。同代末轮被替换时，新末轮未被旧响应覆盖。稳定身份明确拒绝仍可由用户重新确认，成功路径仅生成一个换代事件。
+npm run desktop:smoke -- --history → exit 0。macOS 调试窗口、模拟原生端。ready、first、second、restart、handoff、panels、sources、preferences 全部通过，gone/portsClosed/removed 均为 true。四项竞态由 Runner 测试注入，非真实账户操作。未证明 01-C/F 专用原生域持久化和官方客户端互通。
+
+SHA-256：
+127bb824dd05fe833208f37486129c0ea9875974c4757b06627d3e640ee33a6c  apps/runner/src/server/continuity.ts
+07fc3f36b566a1634676d9783f8a12968aafec1ba394cd5aaa3016a5f0da0035  apps/runner/test/rebuild-recovery.test.ts
+acbf8dc85767a80d7cb85a95463bd39cd26af2d39ac26f57ada07b5235b0bba8  apps/runner/src/server/resume-binding.ts
+86f9ef696d51107a7c25da8bc456d605d4862cb0266a7fa18bd1a18066159fec  apps/runner/src/persistence/agent-bindings.ts

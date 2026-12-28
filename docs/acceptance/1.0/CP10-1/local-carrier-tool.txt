@@ -1,0 +1,17 @@
+2026-12-27 · 0130 · CP10-1 / 01-B、01-D · Corax 0.9.0 · a505f55 + 未冻结工作树 · macOS arm64 / Codex 0.177.4
+
+01-D 受控故障矩阵：通过。真实 Runner + WebSocket + SQLite + Codex 协议适配器，stdio 对端是隔离 Node 替身，不读个人历史。
+
+修前：node --import tsx --test --test-name-pattern=carrier_conflict apps/runner/test/thread-ownership.test.ts 退出 1，Missing expected rejection。创建回执的外层 threadId 和内层 thread.id 冲突仍可登记主线程。现在在 ThreadOwnership.fresh 登记之前同时核对二者，适用于主线程和候选。缺外层编号仍兼容；两者一致可正常创建。矛盾回执也不能给候选派发及退订权。
+
+apps/runner/test/local-carrier-wire.test.ts：每个负例先在原组发送一轮、拒绝一次受控审批，等终态后关停。第二代 Runner 在原组注入 wrong_root、persistent、child、nonempty、wrong_approval、writable、carrier_conflict、domain_change、lost_reply、repeat_id 中的一项；第三代换为正常对端。前六项和冲突编号由 stdio 回执注入，数据域变化和丢失响应在适配器边界注入，重复编号与原组第一代绑定相撞。首个故障请求仅 thread/start 一次，session_create_uncertain；重复及重开均 turn_state_unknown，不再创建或发送。原消息回执相同，同号异文 request_id_conflict；无审批重发、历史 RPC 或额外事件；原绑定保留且 detached。另测确定的 RPC 拒绝 session_rejected，显式再发成功；2 次创建请求、仅 1 次发送，generation=1，冷重开只查回执。
+首版测试错误要求旧绑定仍 active，9 项失败，按正常退出后 detached 修正，同时分开编号冲突与旧 ID 复用、加入丢失响应。最终上述 11 项及审批线测 10 项共 21/21。
+
+01-B 受控重连：通过。apps/runner/test/local-tool-wire.test.ts 使用同一原生适配器及真实 WebSocket，替身在首连接断开后才发送工具完成与回复；不会实际执行命令。显式 historySource=corax，原组 continuation=local。跨连接复用 requestId、另换 requestId 查原 messageId，各返回原 turnId；异文拒绝；无效游标 event_replay_incomplete。SessionStream 在漏掉中间帧并重复收到终态时补放一次，全量重复投递不增加事件。首版未传模型要求的推理档位，发送被拒；补入 medium。试验中缩窄 connect 参数使两个旧客户端类型不符，已恢复原接口。 本轮补强后，重连前在 SQLite 保存原始事件 `(seq,type)` 快照；同一 requestId、无 requestId 以及新的 requestId 复用同一 messageId 三次重放后，快照逐项相同，未增加 `activity.updated`、`message.created`、`turn.completed` 或任意 seq。该断言不把聚合后的 SessionStream 结果当作持久化去重。
+定向：node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/{local-tool-wire,local-carrier-wire,thread-ownership,approval-wire,local-conversation,local-selection-admission}.test.ts apps/desktop-ui/test/session-stream.test.ts，68/68。新增进度消息及缺失、重复、错误复用消息 ID 的反例后，单独复验 local-tool-wire 通过，并纳入全仓门禁。
+
+01-B 真实只读工具：部分证据，原批次退出 1，未重试。node --disable-warning=ExperimentalWarning --import tsx scripts/codex-local-tool-reconnect.ts --live。一次 sunhub/gpt-6.2-astra medium 临时原生轮；原控制台 probe stopped: unclassified，runner shutdown: verified，workspace history_retained dev-delegation-d6a6ef48-56c8-4639-8b37-7c63e09aec80。两份 websocket_client 均 removed；清单保留 smoke PARTIAL，未作为成功项目恢复。没有新增 .env Provider 请求。
+
+仅对该停机批次做只读诊断，校验受管目录、manifest、workspace 设备与 inode、数据库归属、两个连接和失败标记。正常成功项目检查会拒绝 PARTIAL，未改动该规则或清单。SQLite 按 mode=ro&immutable=1 复核，无非空 WAL，PRAGMA integrity_check=ok，前后 SHA-256 均为 f702dfb9ecf9b3e50b2ebbd4bce6a7ce6fcae50c4fa20ad41c97b681a5a90447。
+恢复方法：decodeEventRow 按 seq 解析原 44 条事件；核对同一逻辑组、单个临时绑定和 1 条 send 回执，AgentBindings.receipt 原指纹命中、不同指纹拒绝。真实工具 sleep 2：seq 36 running → 37 completed，exitCode=0；seq 44 turn.completed。把前 36 条作为已收前缀，向 SessionStream 重复投递第 44 条；只从游标 36 读取一次补齐后 8 条，再投递全部事件，结果逐条等于 44 条原记录。verifyToolEvents 复验通过。
+旧断言把工具前 10 段进度与完成后的最终回复混为一条，已对原记录复现不匹配。现按工具边界、轮次及独立消息编号校验最终回复，并要求该消息有唯一完成项；进度仍全量比较。控制台未留原始断言位置，不推断所有线上断言都已通过。只读复算不替代修正后完整在线重跑、真实写入副作用去重、桌面异常退出同场、外部增量导入或双平台验收。

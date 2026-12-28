@@ -1,0 +1,14 @@
+2026-12-25 · CP10-2 02-C/D · macOS arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+
+范围：项目级 main_agent 默认接收方、旧设置兼容、项目隔离、失效模型、凭据缺失、重开读取、首轮创建失败、首轮命令归属、异步失败和切换默认值时的草稿保护。默认值只作用于没有会话绑定且没有显式接收方的新对话；Plan / Exec 不被继承，已有组和在途交接不改投。
+
+命令与结果：
+- node --import tsx --test apps/runner/test/main-default.test.ts apps/runner/test/providers.test.ts apps/runner/test/provider-handoff.test.ts apps/desktop-ui/test/handoff-decision.test.ts apps/desktop-ui/test/runner-wire.test.ts → 24/24，退出 0。
+- npm run desktop:smoke -- --history → 退出 0；ready、first、second、restart、handoff、panels、sources、preferences、passed；进程、端口、临时目录均清理。
+- npm run desktop:smoke -- --continuity → 退出 0；两组 320/768/1440 宽度、重启续聊和 passed。
+- npm run desktop:smoke -- --projects → 退出 0；两项目切换、回原项目、数据库保留和两个 Runner 清理通过。
+- node --import tsx scripts/verify-upgrade.mjs → 退出 0；旧库计数、备份 SHA-256、旧程序拒绝写入、双次回退打开及偏好隔离均通过。
+
+窗口夹具使用私有 Runner 和合成文本提供方，验证 ProviderPanel、MainAgent、ConversationView 的真实 React 组合；未访问个人原生历史，未发真实第二工具请求，未开放原生写入审批。首次历史窗口在重建迟到回执检查处超时；增加有界回执等待后复验通过，失败记录仍保留在会话日志中。该结果证明桌面状态与 Runner 协议边界，不替代 02-B 原生写入、02-C 第二真实运行时和 02-D 原生能力实测。
+
+涉及文件：packages/protocol/src/providers.ts、packages/protocol/src/result-target.ts、apps/runner/src/providers/{store,service}.ts、apps/desktop-ui/src/features/workbench/{MainAgent,use-main-agent,use-default-recipient}.ts、apps/desktop-ui/src/features/providers/{DefaultAgentPicker,ProviderPanel}.tsx、apps/desktop-ui/test/{main-default-window,draft-binding-window}.ts、scripts/native-history-window.js、apps/desktop-ui/test/rebuild-boundary-window.ts。

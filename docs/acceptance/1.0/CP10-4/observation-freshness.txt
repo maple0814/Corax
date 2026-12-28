@@ -1,0 +1,42 @@
+2026-12-25 · 0048 / 01-B、04-A/B、05-A/C、08-B · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 工作树 / 0.9.0
+范围：长任务观测容量、补齐期间活动读数与控制的有效性。原生端与缺口均为测试夹具。旧进程、其他样本及全量计数不相加。
+
+node --import tsx --test apps/runner/test/observation-capacity.test.ts 修复前 0/2。一个等待首轮、一个持续运行时，第 255 个短任务 job254 登记失败；空闲关联占满时 reporter_unavailable，未进入回执提交。
+修复后 node --import tsx --test apps/runner/test/{observation-capacity,child-lineage,context-inspector,observation-retention,dispatch-recovery,independent-reporter}.test.ts 25/25。独立观察器注入 520 个不同短子线程的起止事件，原等待及活动子轮仍可开始或结束。较新的闲置线程能再用；回收的线程无绑定不能自行启动，重登后仍拒绝旧轮号。256 项全在等待时新关联和独立总结均拒绝；有空闲关联时模拟提交失败，该关联仍可复用；提交成功后才释放。另在全仓运行前补核真实 SessionService 入口对顶层与嵌套轮号冲突的结束通知不予采信。
+
+node --import tsx --test apps/desktop-ui/test/{session-stream,runner-wire,agent-monitor,agent-projection}.test.ts 38/38。模拟 WebSocket，直播跳号立即暂停当前观测；连续页及页间再缺口期间不提前恢复，完整补齐后才恢复。错误页不发成功信号，切组后旧页不能影响新流，移除监听后不再收到通知；未把其他组的全局序号跳跃当成本组缺口。
+
+npm run desktop:smoke -- --history 退出 0。真实 Tauri 调试窗口 ready → monitor → first → second → restart → handoff → panels → sources → preferences → passed。sources 阶段用 v1 解码、正式 reducer 和 ActivityDrawer，分别在中英文核对同一活动实例：100 词元估算与来源截断；85 / — / 100 无百分比；85 / 100 / 105 告警，乱序 10 / 100 / 90 不覆盖；运行与上下文两个面板补齐期间保留原数值和时间、提示同步、撤下百分比和告警；压缩后旧用量不能恢复；30 / 100 / 140 恢复为 30%，断开后隐藏，重新核实后可见。该段为直接组件输入，外层命令增量 0。history_retained dev-window-probe-ad6c3fa4-f96d-48c2-9a5e-39e2d86b5fb1。
+
+npm run desktop:smoke -- --continuity 首次 gap_visibility，原断言要求空闲 is-ready，运行中连接呈 is-working。修正后检查 WebSocket.OPEN、is-working、无重连按钮、无百分比或告警、补齐状态和旧文本前缀。第二次退出 0，ready → first → second → restart → 两组 width320 / width768 / width1440 → passed。应用连接丢弃一条流式增量，拦下且只放行一次原始回放请求。窗口先显示正在补齐及读数可能过期；补齐后恢复运行中，重连、错误游标、跟进、520 条用量三页回放与主动压缩通过。未改回放正文或时限，未调用历史导入接口。合成原生端。两次历史分别保留 dev-window-probe-988f32a6-215e-429f-a32d-621e32723b73、dev-window-probe-555dc080-3856-485e-bcec-316df867c0bc。上述窗口 gone / portsClosed / removed 均 true。
+
+npm run desktop:smoke -- --observation 退出 0。macOS 调试 WebView，原生替身 0.177.4。前台聚焦、视口命中、双帧与顺序核对，同轮 400 decoded / 400 visible。单位 ms：
+main   n=100 p50=34.460875 p95=41.793333 max=279.347959
+alpha  n=100 p50=35.795208 p95=43.424584 max=64.234625
+beta   n=100 p50=35.791250 p95=41.973709 max=45.372250
+status n=100 p50=35.393167 p95=42.157000 max=66.665959
+gone / portsClosed / removed 均 true，history_retained dev-window-probe-e83943da-2e9a-47e5-b56c-e26f2998312b。
+
+前台合成流均低于 1,000 ms 门槛。未验证完整实机 F3、跨运行时、真实投递延迟、系统读屏或 Windows。无编号的旧压缩、同一累计值下无法确定先后的通知、未带根轮的迟到首报不推定顺序；继续按已有水位和归属处理。
+SHA-256：
+5b3502ace05163feb2de099e137f6a82d8d7df338fed0c93f7a28f439132cb23  apps/runner/src/server/agent-observer.ts
+26cde80053438fbfdaec7dbf528607e89972eb5c4947ba372c033a4f609c0138  apps/runner/test/observation-capacity.test.ts
+8de9e3988b91a4fe5ac693ccfe2bbbc836991a3239f88c35417aba4299929769  apps/runner/test/child-lineage.test.ts
+6ecc4e7c0a9a790f9f4435871dec955e4fdf30ec0429c93554ee8abbbf4e82c2  apps/desktop-ui/src/runner/session-stream.ts
+9f8d060adddbdda1f655c12e82a348db35f51a950ba9341a23cd7ec79c81a529  apps/desktop-ui/src/runner/client.ts
+b407da6b2944652cb71eb32e9ed833344df6029cd12800ca7ddbf0bafa6f8198  apps/desktop-ui/src/app/use-conversation.ts
+c4743903c9321d9419cd000d30127ab2b28ee025cde9226d2aae30764049e0a8  apps/desktop-ui/src/app/App.tsx
+70de3eb7f989bf473bad3b15e2fe5687b078ac6672dfee7d78783f8d711ee479  apps/desktop-ui/src/components/ActivityDrawer.tsx
+3f984a14fcbeb1865c957e517af94d0cbd61b2d6b3db81ccc6c5f7d7a88a6da5  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+646cefc2a11dcc86b315ff96d27c8e81554a909885b15f452c77df830d7af4af  apps/desktop-ui/src/features/workbench/strings.ts
+3e9f05ed69da9b2bd4a13f6dae1b615d218543a28300da08ea1361d88d9015ff  apps/desktop-ui/src/styles/activity.css
+7d951f75b242eb6508386c8fd4a525a77ffc9dcdc35bc305bc088ea34de1446e  apps/desktop-ui/test/runner-wire.test.ts
+580b57f726681077dd47d940dd879c375a1cf6ca7f2dad36586b34ad5a74a15f  apps/desktop-ui/test/session-stream.test.ts
+8b7f259285bcb968c47037dc3418bf32b4e330daf354b3503d79aa391f309701  apps/desktop-ui/test/context-window.ts
+877f290e97fa9bd5360022745c675d669d79ae43c672a7a2a88af7eefb68eadd  apps/desktop-ui/test/live-readings-window.ts
+240dea3299c4494bce7f3f6075d4219a8569e7d93db5e29cd1716ecd45dec9be  scripts/continuity-window.js
+1113850010d26a3e8272a0056c7ae007fd1d8b97aec7f89a18c2fcd5363d69ff  scripts/fixtures/observation-adapter.mjs
+44793f54d2ea01a8ebca437e5f98c90473a3430cd7fbc00d89ca094cbce5326a  scripts/observation-window.js
+b041a659dfd8efef98ad87a6c7db7849f417eeb1075908f94f4e85dd35e41993  scripts/observation-timings.ts
+dc96b6284363f1cb48744027acd6f784b9a7bda6661be69cb5d201a544fa347a  scripts/desktop-smoke.ts
+ccfcbb2092ffbc343f5bdf487ac8315bd336bacc1d72cdd9f54739346af662d6  src-tauri/src/desktop_smoke.rs

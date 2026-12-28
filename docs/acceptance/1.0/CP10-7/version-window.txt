@@ -1,0 +1,43 @@
+2026-12-23 UTC | 07-A/B/C/D、08-A/B 开发复验 | macOS 27.0.1 arm64，Node v24.14.1
+基线 a505f55b9eb64ecc4c50b447eab878bd9af22c4d 上的 0.9.0 工作树。沿用协议 v1、SQLite v3。此构建晚于 CP10-2/thread-model.txt，改动过图服务、窗口脚本、决策附录与桌面包；旧摘要只对应先前构建。
+
+1. 定向复现与回归
+node --import tsx --test apps/desktop-ui/test/diagram-versions.test.ts apps/runner/test/implementation-diagram.test.ts
+首次 2/4。调换 verify 和 credit 的顺序，原面板返回空差异。相同轮次 V1 → V2 → V1 后请求最新图，旧实现按全部历史去重，实际 2 版，预期 3 版。另两项（语法控制流、意见回放隔离）已通过。
+最新图改为仅与上一个快照去重；固定终态仍按已有快照去重。第三版与 V1 同摘要、独立编号；再次生成不增加版本，不发起模型或计划。V2 旧快照仍能脱敏导出，无法用旧版确认变更后的节点。逐文件比较静态顺序、符号、调用方向与层级，标注各版本相对路径和行号，纯行号移动不制造节点差异；未做动态调用或覆盖率推断。
+node --import tsx --test apps/desktop-ui/test/{diagram-versions,i18n}.test.ts apps/runner/test/{implementation-diagram,f2-payment,reporter}.test.ts
+10/10，零跳过。含真实隔离 Git 两版测试退出码、模拟通知关联与报告失败；此处不属于下方窗口的单文件夹具。Runner 和 UI 类型检查通过。
+
+2. npm run desktop:smoke -- --diagram
+真实 Tauri 调试窗口、真实 WebSocket、Runner、SQLite；模拟原生端仅一次固定文本回复，不启动真实 CLI。外层测试程序在受管、初始为空的工作区登记后独占创建单个 callback.js，按三阶段变更固定源码，逐次核对目录、单链接、设备、inode 和字节，清理前再核验。窗口只通过真实交互发起命令。未从用户工作区读写测试材料。
+前置静态检查发现脚本 this 别名，已修正。初次窗口 timeout_before_ready；外层还把 failed 当成写入阶段并报 fixture mismatch，未进入 ready。补充定时兜底、启动诊断，并过滤失败状态；首轮停滞原因未确认。第二次 stale_approved：原脚本综合条件未通过，不能据此认定写入了认可。改为按请求编号等待对应的返回，分别断言 evidence_stale、无新意见及旧意见仍选中。第三次已通过过期、V2、源码与缩放，在尝试回退前 timeout_generate；合成 Escape 事件不可取消，改为可取消并断言按键被接收且面板保留 V2。
+随后相同脚本连续两次 ready / first / second / passed，退出码 0。前三次失败和两次复验均核对窗口 exit=0、gone=true、portsClosed=true、removed=true，外层目录清理未报错。场景断言：
+- V1 有记账且无幂等判断；默认 UML 时序图，切换业务流程图，搜索并聚焦记账项，记录一条遗漏。
+- 夹具进入 V2 后，V1 源码定位提示变更，认可返回 evidence_stale，不新增意见。生成 V2，展开比较显示 ledger.has 和 callback.js:3，搜索并定位条件原文后认可；放大至 140%，Escape 返回原面板。
+- 同一路径恢复 V1 内容，手动生成第三版，既不借用第一版编号也不继承旧意见。关闭再开面板，三版仍可选；分别核对 V1 遗漏与 V2 认可。由 V2 发起修订仅回填含行号和摘要前缀的草稿。一个对话、一次发送、两个有效意见、无编排或派发。
+本机窗口只验证单文件、模拟键盘和面板重开，不等于完整 F2 Git 流、真实原生修改与 Diff、CLI 恢复、硬件键盘/读屏、跨进程重启或独立人工审阅。
+
+3. npm run quality:check / npm run rust:check / git diff --check / npm run codex:smoke -- --workspace .
+全部通过。357/357，零跳过。双端类型、格式、lint、构建通过；归档前扫描 432 文件，无发现，审计 0 漏洞。Rust 离线检查通过。真实临时 Codex 普通两轮 delta 6/6、流式核对通过、标准错误为空。与模拟图窗口分开。
+
+4. npm run tauri:build / codesign --verify --deep --strict src-tauri/target/release/bundle/macos/Corax.app
+arm64 129.62 MiB，ad hoc 校验通过。12 个常规文件中未检出 28 个探针标记，包括 CP10-2/thread-model.txt 所列 21 个，以及 CORAX_VIEW_F2、diagram_window_、fixture_source、verify_inode_and_fixture_then_unlink、escape_closed_panel、stale_opinion、ledger.has(id)) return false;。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime：新包独立复验通过，5 轮，sunhub/gpt-6.3-astra 规划，sunhub/gpt-6.2-astra 候选，批准后 Runner 仅创建 greeting.txt，随后本地 sha256。总结、扩展、记忆复用、审阅、执行、校验、备份、隔离还原、回放、项目隔离、崩溃恢复、未知资产保留及退出均通过。同一 Codex 运行时，非独立工具运行时或原生写入。未进行正式签名、Windows、双平台安装升级回退卸载及 S0–S4。
+SHA-256:
+80e14ee77f6b4d78cd844e5278586aaf541c5da19a64a1c3c17880657a930338  docs/decisions/0025-workbench-boundaries.md
+fdd13a6eb4a47a71f70e7001331b75bd08c6864eaadf2bf1423b88c4b8ebbd5b  apps/runner/src/server/diagram-service.ts
+051d42ba82a5b8f5988882aaee9ad8fc6e8c16f4384c2ce0f915744ab8401bdd  apps/runner/test/implementation-diagram.test.ts
+327870a36d9ee2a8c09a8fbdcaba255252274a3e95fe2b116a58673464856326  apps/desktop-ui/src/features/workbench/diagram-changes.ts
+4fc198b866bf3ff8b3530db71585846077947f621682842ac37541434393de71  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+b5d508e56396e4b78857163d844224c45c2e560e4244a57e79e632ca0ebae74f  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+3f2362c77de812fbce76e832aea1483612a0eaa7ca8aa3ac798738d79f23a32a  apps/desktop-ui/test/diagram-versions.test.ts
+db16b5a40ed411e93cda7469ccf41f518b407fc198593c18188c69e349bd7384  scripts/diagram-window.js
+0b13c80e54fe6eeb5d9d5f4eca9b06e147b6c3fbacdaebd2bceac09d6718530d  scripts/fixtures/diagram-project.ts
+94d852ff4b86af4723632ed0bc62b8cae693f87d9a3612441189ad474565a860  scripts/fixtures/observation-adapter.mjs
+9ccd4ff1651c827304bb564cc423efaca3cef57d66810eeb23739409f33d8a72  scripts/desktop-smoke.ts
+759ebcfe7de490976f27a3849851c8c38e403f051fb8c287b3d5e971098e8236  scripts/observation-runner.ts
+56161fb75369ede5645c66c54b297c30db48cb9a01494aef0016950b11389a4e  scripts/desktop-runtime.ts
+dff7bf784d97db6fdb5b784fc939a4f76215d30575c88c50dd0e8a46d2f06314  src-tauri/src/desktop_smoke.rs
+d97dcff306c4652c24df61a7bcbcb70e1397512cc45dcbf902b0d1479345360d  src-tauri/src/main.rs
+243f62eb421ed411dc9197bf038d2ad0858b60a8aa9e115db126f9e5a9b7bf77  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+bd06178f7dbcc4631b8c8c123623de404d9ca7e3426263654e8df5c42c376d19  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

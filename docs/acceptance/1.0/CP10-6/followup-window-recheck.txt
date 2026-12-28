@@ -1,0 +1,13 @@
+2026-12-24 · 01-A、03-B/C、05-B、06-C、08-B · macOS 27.0.1 arm64，Node 24.14.1，Corax 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+复验 followup-window.txt 的同一份夹具及断言，保留此前四次失败记录。既有开发窗口释放固定端口后，npm run desktop:smoke -- --history 退出 0。桌面、Runner 与固定原生 stdio 替身 0.177.4 已创建；ready → first → second → restart → handoff → panels → sources → preferences → passed。exit 0，gone、portsClosed、removed 均为 true，受管空目录清理通过。
+同次运行覆盖：两个导入组与独立草稿、原主线程显式编排、批准与启动分离、原线程只读自执行、五条运行记录与终图、预览填入零请求、显式发送一次、切组重开问题和回答及终图一致；双语八种审批卡只允许当前可用卡拒绝或取消，原因逐卡核验。窗口脚本不直接发送命令。此前超时与文案断言的具体根因未经独立确认。计时限制、原生能力与正式包不变。
+审批与投影回归 13/13。桌面类型、改动脚本 ESLint 与 Prettier、npm run format:check、git diff --check 通过。此处仅为非计时调试窗口，通过不代表真实模型、持久原生恢复、授权写入、前台 P95、Windows 或整项发行验收通过。隔离真实三轮仍未通过，见 CP10-3/03-macos.md。
+SHA-256：
+f236b66b1ee04195a3653e0140016edd46bbde6244f1cae90e144e7f5762cece  docs/acceptance/1.0/CP10-6/followup-window.txt
+24b10f2dd244ff88168c06fc87f5bd590337ad78b5fded3168ff4180280e3f54  scripts/native-history-window.js
+c3ae0a5cac26b1512d82afb7ba551a4f1a54fb773aca1954c2313dc1e7bebb37  scripts/fixtures/native-history-adapter.mjs
+3f0edac9640f0055c77ce02061d032a7c5d3096183fe431cebaf066884edbd85  scripts/fixtures/native-history-followup.mjs
+b4b87595947673eda52e7d4e8055ec08e56dca149c27c6a3537658e2e471ae04  apps/desktop-ui/test/followup-window.ts
+bf8faa5b9a24dde024ae57ef10721ac2f15359faee38dcc286164632b706e65f  apps/desktop-ui/test/approval-window.ts
+dca9a2c585c93237e9acac948830e9578d738fca08f766f1489b4a89716cf5b4  apps/desktop-ui/test/thread-model-window.ts
+02b183dbf30d415a56ea0fef7740a6283eb62606519a043d09471ee7cd24a8ab  apps/desktop-ui/src/features/workbench/workflow-followup.ts

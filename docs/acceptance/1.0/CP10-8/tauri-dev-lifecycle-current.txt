@@ -1,0 +1,35 @@
+2026-12-28 · CP10-8 `pnpm run tauri:dev` workspace resolution and stale process lifecycle · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / 未冻结工作树
+
+范围
+
+验证用户实际使用的 `pnpm run tauri:dev` 启动方式。覆盖内部 workspace 包解析、Vite 4173 监听、Tauri/Cargo 开发进程启动、正常 Ctrl-C 退出、包装器被强杀后的孤儿 Tauri 进程组，以及下一次启动前的身份核验清理。
+
+实现
+
+- `pnpm-workspace.yaml` 开启 `linkWorkspacePackages: true`，并关闭 `verifyDepsBeforeRun` 的运行前自动安装，避免私有 `@corax/protocol@0.9.0` 被用户级镜像当成公共包请求。
+- `package.json` 的 `tauri:dev` 通过 `scripts/tauri-dev.mjs` 启动。
+- 包装器只清理同时满足 Vite 工作目录为当前仓库 `apps/desktop-ui`、父链包含当前仓库 Tauri dev 配置、且监听 4173 的进程组。它不按端口或进程名单独清理。
+- 包装器在 POSIX 下为每次 Tauri dev 建立独立进程组，转发 `SIGINT`/`SIGTERM`，并在退出时核验进程组已消失。Windows 路径保留 Tauri 原生生命周期，不用 POSIX 进程组信号。
+
+命令与结果
+
+```text
+node --check scripts/tauri-dev.mjs                       pass
+npm run typecheck:desktop-ui                             pass
+npm run typecheck:runner                                 pass
+npm run format:check                                     pass
+npm run lint                                             pass
+git diff --check                                         pass
+npm test                                                  pass, 1298/1298
+npm run build                                             pass, Vite build with existing >500 kB chunk warning
+npm run security:secrets                                  pass, 1599 files checked
+npm run security:audit                                    pass, 0 vulnerabilities
+npm run rust:check                                        pass
+pnpm run tauri:dev                                       pass, Vite 4173 + corax-desktop 0.9.0
+Ctrl-C 后检查 4173、4310 和 Corax 进程                  pass, 无残留
+包装器强杀后再次 pnpm run tauri:dev                     pass, 旧进程组被核验并清理后重新启动
+```
+
+证据边界
+
+这批验证的是当前 macOS 未冻结开发工作树和开发启动命令。没有实测 Windows Tauri dev 信号转发、正式安装器、签名、公证、升级、回退或卸载，也没有关闭 CP10-0 至 CP10-8 的完整阶段门禁。该证据不构成正式发行声明。

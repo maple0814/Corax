@@ -1,0 +1,37 @@
+2026-12-25 · 08-A/B/D · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / a505f55 + 工作树
+npm run desktop:smoke -- --continuity → exit 0
+continuity ready
+continuity first
+continuity second
+continuity restart
+continuity width320
+continuity width768
+continuity width1440
+continuity width320
+continuity width768
+continuity width1440
+continuity passed
+continuity { exit: 0, gone: true, portsClosed: true, removed: true }
+npm run desktop:smoke -- --projects → exit 1
+projects ready
+projects reason timeout_stopping
+projects failed
+projects { exit: 0, gone: false, portsClosed: true, removed: true }
+Corax desktop smoke incomplete
+npm run quality:check → exit 0
+ℹ tests 727
+ℹ pass 727
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+dist/index.html                   0.45 kB │ gzip:   0.29 kB
+dist/assets/index-HtUvGd-D.css   62.84 kB │ gzip:  13.13 kB
+dist/assets/index-3Kb8oMj4.js   580.91 kB │ gzip: 182.24 kB
+✓ built in 497ms
+found 0 vulnerabilities
+(!) Some chunks are larger than 500 kB after minification. Consider:
+npm run rust:check → exit 0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.45s
+
+未重发真实模型调用，保留 draft-clear-native.txt 中的本机源码失败和 window-recheck.txt 前台失败。无模型生命周期和临时签名都不能代替签名公证、真实权限与双平台正式验收。

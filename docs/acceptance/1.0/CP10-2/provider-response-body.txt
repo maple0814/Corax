@@ -1,0 +1,38 @@
+# CP10-2 Provider 分块响应边界
+
+日期：2026-12-27
+平台：macOS arm64
+运行时：Node v24.14.1，Corax 0.9.0
+状态：pass（本机离线合同分项）
+
+## 范围
+
+本分项验证兼容 Provider 适配器按 UTF-8 字节读取响应，并在合法 JSON 恰好达到 1 MiB 时接受、超过上限时拒绝。响应读取完成或超限后，reader 的资源清理行为保持有界。该分项不请求真实 Provider。
+
+## 操作与结果
+
+命令：
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/provider-response-body.test.ts apps/runner/test/providers.test.ts
+npm run typecheck:runner
+npm run quality:check
+npm run rust:check
+```
+
+结果：
+
+- Provider 定向回归：20/20
+- 新增分块响应用例：3/3
+- 合法 JSON 在 1 MiB 边界分块读取成功
+- 中文和 emoji 在多块 UTF-8 字节边界中恢复为原文
+- 合法 JSON 超过 1 MiB 一字节时返回 `provider_response`，reader 取消回调执行一次
+- `typecheck:runner`：退出 0
+- `quality:check`：1,262/1,262，失败、取消、跳过和 todo 均为零
+- `rust:check`：退出 0
+- 敏感扫描：1,553 个版本控制或非忽略文件，无发现
+- `npm audit`：0 vulnerabilities
+
+## 证据边界
+
+本分项使用固定 `ReadableStream` 和合法 JSON fixture。它证明本地 Provider 响应解码和字节上限合同，不证明真实 HTTPS 服务、真实模型输出、超时网络、第二 Harness、人工审批、Windows 或 CP10-2 完整阶段验收。完整 CP10-0 至 CP10-8 仍为 0/9，Corax 1.0 尚未正式发行。

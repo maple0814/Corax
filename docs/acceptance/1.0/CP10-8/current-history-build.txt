@@ -1,0 +1,14 @@
+2026-12-24 · macOS 27.0.1 (26A434) arm64，Node 24.14.1，Codex CLI 0.177.4，Corax 0.9.0，协议 v1，SQLite v3。a505f55 + 未提交工作树，归档前跟踪差异 101 文件、8668 增、4161 删，未跟踪 433 文件。开发验证，未冻结版本。
+00-A、01-B/C/D/E、07-D、08-A～D · 当前对话原生同步与总结首屏开发包
+npm run quality:check 通过：550/550，0 失败、取消、跳过。两组各 32 个运行，尝试 256/194，峰值 3/2/1，剩余 0、复用 1、两次恢复 33。lint、格式、类型与 Vite 通过，158 模块，540.15 kB / gzip 169.65 kB，仍有超过 500 kB 的提示。敏感扫描 666 文件无发现，审计 0 漏洞。
+npm run rust:check 与 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过。npm run codex:smoke -- --workspace . 临时同线程两轮，流式正文匹配，增量 6/6，stderr 空。--history 和 --diagram 属调试窗口，见另两项记录。
+npm run tauri:build 通过，129.70 MiB。file：Mach-O 64-bit arm64。codesign -dv --verbose=4：adhoc，TeamIdentifier 未设置。codesign --verify --deep --strict --verbose=2：valid on disk、satisfies its Designated Requirement。12 个常规文件共 135916216 字节，按原始字节扫描下列 36 个调试标记，零命中：
+search_entry;space_located;conversion_activate;pan_return;keyboard_dispatch;diagram-keys-window;payment-replay-window;no-such-node;payment.test.mjs;payment-replay;payment node_test;payment-window.js;CORAX_WINDOW_REASON;CORAX_VIEW_F2;CORAX_OBSERVE_F3;payment-replay created;unexpected_payment_module;CORAX_SMOKE_CASE;CORAX_FOLLOWUP;delegation-replay.ts;delegation-restore.ts;--snapshot-followup;followup_preview;attempt_unbound;private_error_fixture;Two independent read-only markers;retry_followup;CORAX_SMOKE_FIRST_OK;attempt_unknown_live;attempt_unknown_final;attempt_unknown_monitor;missing_current_history;current_history_draft;draft_after_refresh;summary_unknown_missing;summary_unknown_unverified
+npm run desktop:runtime -- --lifecycle 通过：launches=4 projects=2 policyRestored=true crashReclaimed=true unknownRetained=2 turns=0 shutdown=true。无业务轮次。未复跑本包内五轮或本构建前台 P95；此前合成流计时和五轮各归原构建。未验证专用账户、持久原生互通、原生改已有文件、真实第二工具运行时、读屏、输入法、Windows 或双端正式发行链。
+SHA-256：
+a0b98d0e38398b01bafab645aa5cb56481388ea2484b148d72020970ecc94c1b  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+fd7362e78688ca0a4628973a1880b4736ca67eb59f88ca5e537344af569ab039  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+4e87d8c3abd3fbe436a01cb72cb5a5e06a274b740f8b331248435c9d2317cc79  docs/acceptance/1.0/CP10-1/current-history.txt
+ff1505ecb890b7edad4a4c168927cc9ce8cab5b2dc1ad45e638fddbd0269a0bb  docs/acceptance/1.0/CP10-7/summary-outcome.txt

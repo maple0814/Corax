@@ -1,0 +1,19 @@
+2026-12-23 | main a505f55b9eb64ecc4c50b447eab878bd9af22c4d + dirty working tree, package 0.9.0, protocol 1, SQLite schema 3
+macOS arm64 Darwin 27.0.0, Node v24.14.1, Rust 1.93.1, Codex CLI 0.177.4; development, temporary native threads only
+quality:check: 218/219 (old handoff confirmation test) -> 219/219 after negative and confirmed cases. Subsequent F2 lint no-regex-spaces, then TS7022/7006, corrected.
+npm run quality:check exit 0: 233/233, skipped 0, cancelled 0, lint, prettier, cargo fmt, both typechecks, Vite 108 modules, sensitive scan 349 files no findings, npm audit 0
+npm run rust:check exit 0; git diff --check exit 0
+npm run codex:smoke -- --workspace . exit 0: two temporary turns, deltaCounts [6,6], stderr empty
+Earlier development build: tauri:build exit 0 129.58 MiB ad hoc. desktop:native macos exit 0 native sha256 0cc4fae8e24dcf412caf0aacdfd3095cb7702a43de36ddb0893d4970e18e45fa
+earlier desktop:runtime exit 0: sunhub/gpt-6.3-astra planner and executor, sha256, five turns, all runtime checks true
+npm run desktop:smoke attempts exit 1: wait_timeout_project_tree; wait_timeout_approval_preferences; wait_timeout_stream_completed_1; wait_timeout_stop_confirm_ws1_start3_done2_fail0_stop1_ask0_ans0_ui1
+npm run desktop:smoke next attempt exit 0: cold passed, restart passed; 320/768/1440, locale, settings, two turns, agent/context/workflow/summary/activity, history, interruption, reconnect/decline, isolation
+npm run desktop:smoke -- --expiry exit 0: real 300 s expiry approval -> expired -> passed
+window runs including failures: desktop exit 0, gone=true portsClosed=true removed=true
+Rebuilt after candidate interruption, test receipt and F2 changes:
+npm run tauri:build exit 0 Corax.app 129.59 MiB development signature
+npm run desktop:native -- macos exit 0 host aarch64-apple-darwin dirty true native sha256 1d503c8ff8d3e5883a649f849260f1d2a9b87ab53e0ebf47b0e691837db6b8eb
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime first exit 1: completed + file and checksum confirmed; assessment.summary null, assessment unavailable at desktop-runtime.ts:410; cause unknown
+same package, same command next exit 0: planner sunhub/gpt-6.3-astra, executor sunhub/gpt-6.2-astra + sha256, report true, turns 5
+extensions memoryReuse planReview execution checksum backup isolatedRestore replayMatchesSnapshot plannerAssessment workspaceIsolation crashRecovery unknownRetained shutdown: all true
+These are sanitized observations, not a reproducible signed release or evidence of native history sharing. Binary hashes are native-build output, not bundle digests.

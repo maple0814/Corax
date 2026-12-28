@@ -1,0 +1,22 @@
+2026-12-23 | 01-A/B、04-C、08-A 开发复验 | macOS 27.0.1 arm64 | Node v24.14.1 | 0.9.0 工作树（协议 v1，SQLite v3，基线 a505f55b9eb64ecc4c50b447eab878bd9af22c4d，未冻结）
+1. node --import tsx scripts/codex-continuity-smoke.ts
+受管空目录、临时 Codex 0.177.4 app-server stdio、sunhub/gpt-6.3-astra、Runner、WebSocket、真实 SQLite。无持久原生历史。启动前修正探针请求类型及可选字段检查。初次运行：1 组、1 线程、3 轮，完成/中断/完成，公开流片段数 1/15/1，72 条事件与回放一致；原生用户输入的随机标记存在性为 true/true/true。本地历史再次进入提示，不能据此证明原生记忆。临时和持久对照首次 1/2，临时失败。
+2. 活跃线程不再次装入本地历史；重建和跨实例交接保留独立路径。node --import tsx --test apps/runner/test/{live-native-context,context,provider-handoff,session-continuity,import-recovery,recent-history,rebuild-replay,after-orchestration,native-public}.test.ts：32/32，零跳过。核对历史装配字节和游标为零，原始消息仍可回放。
+3. 同命令专项复验（新随机标记，新增每轮输入 ID 和标记断言）：1 组、1 原生线程、3 个不同轮次，3 个原生输入及启动编号与回执逐一匹配，标记仅见于第一轮输入 true/false/false。第一轮完成，第二轮收到流片段才停止，中断请求在中断终态之前；第三轮无提示取回原标记，完成。公开流片段 1/8/1。各轮重新提交同一消息只返回原回执，65 条事件与 SQLite 分页回放一致。无工具活动、审批或委派，前后空目录。两次运行均通过受管退出及清理核验；未记录原文、标记和实际 ID。
+4. npm run quality:check / npm run rust:check / git diff --check
+351/351，零跳过；lint、格式、双端类型、Vite 115 模块、敏感扫描 425 文件、依赖审计 0、离线 Rust 检查均通过。
+5. npm run desktop:smoke -- --continuity
+真实 macOS 调试窗口、模拟临时线程。ready / first / second / restart / passed，exit=0，gone、portsClosed、removed 均为 true。此项与真实 CLI 三轮分开，阶段名不代表真实 CLI 冷重启。
+6. npm run codex:smoke -- --workspace .
+普通两轮真实临时冒烟成功，delta 6/6，流式断言通过，标准错误为空。
+7. npm run tauri:build / codesign --verify --deep --strict
+macOS arm64 129.62 MiB，ad hoc 校验通过。12 个包内常规文件未检出下列 18 个探针与测试标记：CORAX_TRANSFER_F1, CORAX_RETURN_F1, CORAX_HISTORY_F1, CORAX_SUGGEST, STALE_TITLE, PRIVATE_WORKSPACE, PRIVATE_REFERENCE_REPLY, PRIVATE_OUTPUT, PRIVATE_INPUT, STALE_ANSWER, synthetic-history, FAILED_ANSWER, UNRELATED_CHILD, fixture-original, unexpected_dispatch_count, markerInNativeInput, continuous output on a separate line, REMEMBER_FIRST。
+范围：未证明两个真实项目来回切换、专用账户的冷启动原生恢复或官方客户端互通。未用此包进行完整贯穿、正式签名或双平台 S0–S4，不将 01-A/B 或发行门禁整体标为通过。
+SHA-256:
+ae479355100a4565abfa63460530066062135355551c4f00ecd38929c18e9479  apps/runner/src/context/workspace-context.ts
+3b1ae218abc1026250b13913225519d97934d82b48026981346de27396638917  apps/runner/test/live-native-context.test.ts
+b5c0bd799c3c5ddf83903229656e64ec768f8a19fd053c6043c3429ba499b325  scripts/codex-continuity-smoke.ts
+081dd616018b967c6e21101471e9dd8ac010972a939055fad524635a4e4029a2  scripts/fixtures/delegation-runner.ts
+12c138a3c016b729b8439957aca8003889c0c0752a09c88f226b11396d956126  docs/decisions/0025-workbench-boundaries.md
+eb26be302c6feb74bf4f41fb2e47bbcb287f82c357a3adc6fe4658b1a754f7fc  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+40be6a4adf9e2f48f943e511d23fcff418febc765dcbe766bcdb3f523627bd48  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

@@ -13,11 +13,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { CodexAppServer, CodexRpcError } from "../src/codex/app-server.js";
+import { codexProfile, dataDomain } from "../src/codex/profile.js";
 import { createDevInstance } from "../src/isolation/manifest.js";
 import { startRunnerServer } from "../src/server/index.js";
 
 function makeFakeCodex(): { root: string; executable: string } {
-  const root = mkdtempSync(join(tmpdir(), "corax-app-server-test-"));
+  const root = realpathSync(
+    mkdtempSync(join(tmpdir(), "corax-app-server-test-")),
+  );
   // The adapter supplies "app-server" as argv[1]. Use Node as the native
   // executable so the same stdio contract runs without /bin/sh on Windows.
   copyFileSync(
@@ -58,7 +61,9 @@ test("reports a missing executable without claiming a live app-server child", as
 });
 
 test("Runner startup with a missing Codex executable removes its registered instance", async () => {
-  const root = mkdtempSync(join(tmpdir(), "corax-runner-spawn-failure-"));
+  const root = realpathSync(
+    mkdtempSync(join(tmpdir(), "corax-runner-spawn-failure-")),
+  );
   const workspace = join(root, "workspace");
   mkdirSync(workspace);
   const instance = createDevInstance({
@@ -199,6 +204,170 @@ test("sends an explicit read-only workspace policy to Codex thread/start", async
   }
 });
 
+test("a Corax Codex carrier is a persistent user thread without enabling native history RPCs", async () => {
+  const fake = makeFakeCodex();
+  const capturePath = join(fake.root, "requests.jsonl");
+  try {
+    const server = new CodexAppServer({
+      cwd: fake.root,
+      executable: fake.executable,
+      nativeHistory: false,
+      env: {
+        PATH: process.env.PATH,
+        CORAX_APP_SERVER_TEST_MODE: "persistent",
+        CORAX_CAPTURE_PATH: capturePath,
+      },
+    });
+    await server.start();
+    const { id } = await server.startThread(fake.root, false, "user");
+    assert.equal(id, "fake-thread");
+    assert.equal(server.history, undefined);
+    assert.equal(await server.stop(), true);
+
+    const requests = readFileSync(capturePath, "utf8")
+      .trim()
+      .split("\n")
+      .map(
+        (line) =>
+          JSON.parse(line) as {
+            method?: string;
+            params?: Record<string, unknown>;
+          },
+      );
+    const startThread = requests.find(
+      (request) => request.method === "thread/start",
+    );
+    assert.deepEqual(startThread?.params, {
+      cwd: realpathSync(fake.root),
+      ephemeral: false,
+      threadSource: "user",
+      approvalPolicy: "on-request",
+      sandbox: "read-only",
+    });
+    assert.deepEqual(
+      requests
+        .filter((request) => request.method?.startsWith("thread/"))
+        .map((request) => request.method),
+      ["thread/start"],
+    );
+  } finally {
+    rmSync(fake.root, { recursive: true, force: true });
+  }
+});
+
+test("explicitly non-temporary legacy threads remain ephemeral without native history", async () => {
+  const fake = makeFakeCodex();
+  const capturePath = join(fake.root, "requests.jsonl");
+  try {
+    const server = new CodexAppServer({
+      cwd: fake.root,
+      executable: fake.executable,
+      nativeHistory: false,
+      env: {
+        PATH: process.env.PATH,
+        CORAX_APP_SERVER_TEST_MODE: "success",
+        CORAX_CAPTURE_PATH: capturePath,
+      },
+    });
+    await server.start();
+    await server.startThread(fake.root, false);
+    assert.equal(await server.stop(), true);
+
+    const requests = readFileSync(capturePath, "utf8")
+      .trim()
+      .split("\n")
+      .map(
+        (line) =>
+          JSON.parse(line) as {
+            method?: string;
+            params?: Record<string, unknown>;
+          },
+      );
+    const startThread = requests.find(
+      (request) => request.method === "thread/start",
+    );
+    assert.equal(startThread?.params?.ephemeral, true);
+    assert.equal(startThread?.params?.threadSource, undefined);
+  } finally {
+    rmSync(fake.root, { recursive: true, force: true });
+  }
+});
+
+test("proposal registration stays on the opted-in temporary thread, never persistent or unverified threads", async () => {
+  for (const mode of ["persistent", "unverified", "temporary"]) {
+    const fake = makeFakeCodex();
+    const capture = join(fake.root, "requests.jsonl");
+    const owner = "codex:" + "a".repeat(32);
+    let domain = owner;
+    class SyntheticDomain extends CodexAppServer {
+      protected override resolveDomain() {
+        return domain;
+      }
+    }
+    const server = new SyntheticDomain({
+      cwd: fake.root,
+      executable: fake.executable,
+      nativeHistory: mode === "persistent",
+      temporaryAnalysisTool: true,
+      env: { CORAX_CAPTURE_PATH: capture, CORAX_APP_SERVER_TEST_MODE: mode },
+    });
+    try {
+      await server.start();
+      if (mode === "unverified") domain = "codex:unknown";
+      const enabled = mode === "temporary" && process.platform === "darwin";
+      assert.equal(server.analysisTool, enabled);
+      const { id } = await server.startThread(fake.root);
+      const messages = readFileSync(capture, "utf8")
+        .trim()
+        .split("\n")
+        .map(
+          (line) =>
+            JSON.parse(line) as {
+              method: string;
+              params: Record<string, unknown>;
+            },
+        );
+      const requests = messages.filter((m) => m.method === "thread/start");
+      assert.equal(requests.length, 1);
+      const params = requests[0].params;
+      const expected = {
+        cwd: fake.root,
+        ephemeral: mode !== "persistent",
+        approvalPolicy: "on-request",
+        sandbox: "read-only",
+      };
+      if (enabled) {
+        const { dynamicTools, config, ...base } = params;
+        assert.deepEqual(base, expected);
+        assert(Array.isArray(dynamicTools) && dynamicTools.length === 1);
+        assert.equal(dynamicTools[0].name, "corax_propose_analysis");
+        assert.deepEqual(config, {
+          features: {
+            shell_tool: false,
+            apps: false,
+            plugins: false,
+            skip_host_skill_discovery: true,
+            skill_mcp_dependency_install: false,
+            multi_agent: false,
+          },
+          mcp_servers: {},
+          web_search: "disabled",
+          project_doc_max_bytes: 0,
+        });
+      } else assert.deepEqual(params, expected);
+      domain = "codex:unknown";
+      assert(!server.hasAnalysisTool(id));
+      domain = owner;
+      assert.equal(server.hasAnalysisTool(id), enabled);
+      assert(!server.hasAnalysisTool("other"));
+    } finally {
+      await server.stop();
+      rmSync(fake.root, { recursive: true, force: true });
+    }
+    assert(!server.analysisTool);
+  }
+});
+
 test("history lookup restricts thread/list to one app-server ID and checks ownership", async () => {
   const fake = makeFakeCodex();
   const server = makeServer(fake, "success");
@@ -208,8 +377,48 @@ test("history lookup restricts thread/list to one app-server ID and checks owner
     assert.equal(await owns("matched"), true);
     assert.equal(await owns("ephemeral"), true);
     assert.equal(await owns("outside"), false);
+    assert.equal(
+      await server.matchesThreadWorkspace("relative", process.cwd()),
+      false,
+    );
     assert.equal(await owns("wrong-id"), false);
     await assert.rejects(owns("more"), /codex_protocol_error/);
+  } finally {
+    await server.stop();
+    rmSync(fake.root, { recursive: true, force: true });
+  }
+});
+
+test("a running server cannot adopt a different data directory or reuse a cached history port", async () => {
+  const fake = makeFakeCodex();
+  const capture = join(fake.root, "captured");
+  let directory = fake.root;
+  class SyntheticDomain extends CodexAppServer {
+    protected override resolveDomain() {
+      return dataDomain({ CODEX_HOME: directory });
+    }
+  }
+  const server = new SyntheticDomain({
+    cwd: fake.root,
+    executable: fake.executable,
+    nativeHistory: true,
+    env: { CORAX_CAPTURE_PATH: capture },
+  });
+  try {
+    await server.start();
+    const history = server.history;
+    assert(history && codexProfile(server).capabilities.includes("resume"));
+    directory = join(fake.root, "redirected");
+    mkdirSync(directory);
+    const profile = codexProfile(server);
+    assert.equal(profile.instanceId, "codex:unknown");
+    for (const key of ["reporter", "history", "resume"] as const)
+      assert(!profile.capabilities.includes(key));
+    assert.equal(server.history, undefined);
+    await assert.rejects(history.list(), /binding_changed/);
+    await assert.rejects(history.read("original"), /binding_changed/);
+    await assert.rejects(history.resume("original"), /binding_changed/);
+    assert.doesNotMatch(readFileSync(capture, "utf8"), /thread\//);
   } finally {
     await server.stop();
     rmSync(fake.root, { recursive: true, force: true });
@@ -236,12 +445,51 @@ test("decodes the bounded Codex model catalog without exposing raw provider fiel
   }
 });
 
+for (const mode of ["mode_error", "duplicate_mode"]) {
+  test(`${mode} does not advertise or dispatch native compact`, async () => {
+    const fake = makeFakeCodex();
+    const capture = join(fake.root, "requests.jsonl");
+    const server = new CodexAppServer({
+      cwd: fake.root,
+      executable: fake.executable,
+      env: {
+        PATH: process.env.PATH,
+        CORAX_APP_SERVER_TEST_MODE: mode,
+        CORAX_CAPTURE_PATH: capture,
+      },
+    });
+    try {
+      await server.start();
+      assert(!codexProfile(server).capabilities.includes("compact"));
+      const { id } = await server.startThread(fake.root);
+      await assert.rejects(
+        server.startCompact(id),
+        (error: unknown) =>
+          error instanceof Error && error.message === "capability_unavailable",
+      );
+      const requests = readFileSync(capture, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as { method?: string });
+      assert(
+        !requests.some((request) => request.method === "thread/compact/start"),
+      );
+    } finally {
+      await server.stop();
+      rmSync(fake.root, { recursive: true, force: true });
+    }
+  });
+}
+
 for (const [mode, code] of [
   ["timeout", "codex_timeout"],
   ["malformed", "codex_protocol_error"],
   ["auth", "codex_auth_required"],
   ["initialize_error", "codex_initialize_failed"],
   ["crash_before_initialize", "codex_process_exited"],
+  ...(process.platform === "darwin"
+    ? [["crash_during_modes", "codex_process_exited"]]
+    : []),
 ]) {
   test(`isolates ${mode} during initialization and removes Runner assets`, async () => {
     const fake = makeFakeCodex();

@@ -1,0 +1,35 @@
+2026-12-25 · 01-B/C/D、04-A/B/C、05-A、06-C、08-A/B/D · 编排续聊与 API 回执开发包
+
+macOS 27.0.1 arm64，Node 24.14.1，npm 10.9.3，a505f55 加未提交工作树。版本仍为 0.9.0，协议 v1，SQLite v3，未发行。范围与非目标见 0030、0031，功能证据见 CP10-1/local-workflow-context.txt 和 CP10-4/api-response.txt。既有未提交内容保留，没有提交、推送或部署。
+
+编排结果进入普通本地续聊。只采用最近窗口内最后一份已核实工作流事实，单份事实原始与 JSON 编码内容各最多 6,000 字节，和问答共用 8,000 字节预算。保留运行终态、步骤证据和产物动作计数，不转发源码、文件名、执行输出或模型意见。缺失最新回执时拒绝，不能借用更早结果。transfer、reuse-native、legacy-rebuild 保持原有窗口集合。
+
+API 回执独立记录请求模型、服务返回模型及每包输入、输出和合计，不据此推断原生累计、上下文窗口和费用。普通缺失元数据允许，非法显式值拒绝。两包工具响应全部通过核对后才发布完整观测，仍保留原合同的模型精确核对。取消、连接、凭据及绑定变化后不提交迟到回答或观测。服务端和窗口数据使用隔离替身，本轮没有真实 API 或模型请求。
+
+最终 npm run quality:check 退出 0，883/883，fail、cancelled、skipped、todo 均为零，相比此前 861 项新增 22 项。lint、格式、类型、前端构建、敏感扫描和依赖审计通过。敏感扫描检查 958 个文件，无发现，依赖审计 0 漏洞。主 JS 为 index-BbvQXdBW.js，594.01 kB，gzip 186.00 kB。主 CSS 为 index-BBFFekQr.css，63.23 kB，gzip 13.21 kB。仍有主 JS 超过 500 kB 的非阻断 Vite 提示。输出 /tmp/corax-workflow-api-quality.log，SHA-256 为 d4fddbf0078c234204d6b9d70875a5218adfae0161348db8a2a5fa553bc49b24。
+
+首次全仓 881/883，新增窗口夹具缺少 throughSeq 和 itemId，被协议解码器拒绝，两项 UI 检查失败。补齐夹具并加强逐包逐字段断言，没有放宽产品协议。输出 /tmp/corax-workflow-api-quality-first.log，SHA-256 为 f5f2ee603a6634e578d018ef5c8324bd34d1674edf17b71e13af0ab4f79912de。
+
+第二次全仓 881/883，main candidate failure 13 stays on the bound attempt without a retry 与 independent reporter: removed, reviewed receiver, minimized input and replay 两项等待 Runner 消息超时。没有调整超时或放宽断言，单独复验 execution-failure.test.ts 和 independent-reporter.test.ts 共 23/23 通过，随后最终全仓 883/883。失败输出 /tmp/corax-workflow-api-quality-second.log，SHA-256 为 716e3f3880eb90463c911f35d48b7a32be2ce1a8971fe79cd9279340222b26ee。复验输出 /tmp/corax-workflow-api-timeout-recheck.log，SHA-256 为 0bea41f3c3edb12dfcce30f936557e40d08aceabe511e9336bbb2d8092610c5c。
+
+联合定向 52/52，通过命令和摘要见 CP10-1/local-workflow-context.txt。定向输出 /tmp/corax-workflow-api-targeted.log，SHA-256 为 5dde78e2c093ad35745045b50f4726ae018b88762bc14656a1be3208c29c4963。该次早于最终窗口夹具增强，最终夹具已被全仓重新验证。新增夹具类型推断问题修正后单独类型检查通过，输出 /tmp/corax-workflow-api-typecheck.log，SHA-256 为 d435a8c8965b0382963b88d2509043d6217e22217915a16dc82dc49bb3e4254e。
+
+npm run desktop:smoke -- --local-history 最终退出 0。macOS 真实 Tauri 调试窗口以合成客户端核对中英文各 320、768、1440 三种宽度，包含最近五条、展开分页、终态模型沿用、统一菜单、单独 /compact 和 API 逐包回执。API 检查在 244px 容器内直接挂载生产 ContextInspector，逐字段比较模型及数值，覆盖长模型名、缺失数据、估算来源和未知窗口。窗口无水平溢出。exit=0、gone=true、portsClosed=true、removed=true。实例 dev-window-probe-766f49bf-e769-477e-95ac-56ba15a8a583 的历史按 user_data 保留。输出 /tmp/corax-workflow-api-desktop.log，SHA-256 为 9487f1c1d642e88fedf91a5cf7cf278913f616a4e5708d23ea6d26ed442b4877。
+
+首次桌面窗口因同一夹具协议不完整而 api_fixture_invalid，修正后复验通过。首次输出 /tmp/corax-workflow-api-desktop-first.log，SHA-256 为 568e575f29edb771feb18f2464a96ec381c7c5dcf71e09f11a612d230af7849c。此 API 窗口本身不提供前台 P95 样本。
+
+构建后相同产品源码另行执行 observation 合成流，首次没有取得阶段和完整样本，附加原始子进程日志的诊断复测取得同轮 400 项。三实例各 100 项及状态 100 项，P95 分别为 41.911、40.948、40.714、41.094 ms，均低于 1,000 ms。未改产品或测试源码、门槛和频率，没有额外聚焦操作。完整命令、首次失败、诊断结果和局限见 CP10-4/workflow-api-foreground.txt。该项属于真实前台调试窗口的合成流验证，不提升真实多运行时门禁。
+
+npm run rust:check 退出 0，离线 cargo check 通过。输出 /tmp/corax-workflow-api-rust.log，SHA-256 为 4822c6dd748d3c6dd5fd8fd1b635ae423f3153e2b5dc6ae2ac8c7e5696555cf2。
+
+npm run tauri:build 退出 0，生成 macOS arm64 Corax.app，129.78 MiB。包路径 src-tauri/target/release/bundle/macos/Corax.app。输出 /tmp/corax-workflow-api-build.log，SHA-256 为 f58ff3ddc98b65aecfbd34547ce2d5e359b91bb009dfc4359739b254722399a0。最终全仓与构建后只更新验收文档，没有再改产品源码。
+
+codesign --verify --deep --strict --verbose=2 退出 0，valid on disk 与 satisfies its Designated Requirement。输出 /tmp/corax-workflow-api-signature.log，SHA-256 为 f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca。codesign 详情为 adhoc，TeamIdentifier 未设置，CFBundleShortVersionString 为 0.9.0。详情输出 /tmp/corax-workflow-api-signature-details.log，SHA-256 为 ed7cac4bafd9712405fcdebea5e0f76ff631bea5ae87c98257a6d234621ac9e0。这是开发签名完整性检查，正式签名和公证另验。
+
+包内 Contents/MacOS/corax-desktop 的 SHA-256 为 bec7de7b704dc873b3d21b7e575a395033f6dab0ab3756a9046874fee998b87b。包内 Contents/Resources/runtime/runner.mjs 为 07ab49dd381ae01932f4ad2ebca4f24c970843e9b5fffbf088473af787a7c3d7。构建前端 apps/desktop-ui/dist/assets/index-BbvQXdBW.js 为 154165a516dcf49af538028d012400995577f0ec2ca9c648858928671fc905a4，前端资源嵌入桌面二进制。
+
+npm run desktop:runtime -- --lifecycle 在本包退出 0。launches=4、projects=2、policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。使用实际包内 Node、Runner 和本机 Codex，只验无模型生命周期，没有会话创建、模型请求或原生写入。两项未知残留按清单保留，没有标记 clean。输出 /tmp/corax-workflow-api-runtime.log，SHA-256 为 f0bb6dc2cbb49b6ecfa47587d2033acb1537cf32bba38c2024f7525296c1c0d2。
+
+本轮未重发此前停止或失败的真实模型矩阵和原生探针。真实模型跨进程召回、原生异常退出与写权限审批、第二真实工具运行时、完整 F1/F2/F3、真实多运行时前台延迟和独立人工核图、Windows 原生实测、正式签名公证、两平台安装升级回退卸载及 S0–S4 尚未满足。普通本地 resume 的合同继续是零原生历史 RPC，不恢复旧原生历史作为必需门禁。08-A 未通过，正式候选未冻结，目标保持 active。
+
+验收文档补齐后，git diff --check 通过。七份 Markdown 索引和决策的 633 个本地链接均存在。再次 npm run security:secrets 检查 970 个文件，无发现。输出 /tmp/corax-workflow-api-docs-scan.log，SHA-256 为 0f167208cb8118a531296a638e21ae63a3b6645167043f8f4e1f6f2366d4f984。上述补充未改产品源码，没有重复执行已通过的 883 项全仓门禁。

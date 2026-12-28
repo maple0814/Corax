@@ -1,0 +1,20 @@
+2026-12-24 · macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+01-B/C/D/E、02-A · 冷恢复公开内容与目录异常
+
+范围：实际 Runner、SQLite、回环 WebSocket、合成原生端和调试 WebView。无真实账户/官方客户端持久历史，不计 01-C/F 整行通过。
+
+1. 直建组完成两轮，修改第一轮的第一条回答，保留原生轮次号、状态、末轮并追加一轮。修前单独运行 native-public-receipt.test.ts 的 created local public item 2，增量导入未返回 native_diverged，失败。修后直建和导入两种来源各改用户、第一条和末条回答，共六种；附加轮次时增量拒绝，移除附加轮次后冷恢复同样拒绝。均无 thread/resume、无新轮、无本地事件变化，原头保留。
+2. 新回执只比对完成项的脱敏公开投影。重生成项目号、改私有推理或已裁剪后缀不拦截。包装只核对单独提取的问题，内部参考与回复变化不拦截。既有实时回复显示不改变。缺消息、重号、未完结、乱序、矛盾终态清单、中断及失败不建基线。记录中的轮次号损坏或摘要格式错误，两条路径均 native_unknown。旧记录无基线不追认。故障注入迫使写回执失败，检查终态事件、快照、轮次表一同回滚。事件不含本次指纹或原生完成项的新增正文。不能证明私有或不可见消息结构未发生变化。
+3. node --import tsx --test apps/runner/test/{native-public-receipt,native-continuation,native-prefix,native-public,native-compact,cold-processes,current-history}.test.ts 53/53。扩展冷启动场景后另跑 cold-processes.test.ts 1/1，后续全量检查包括新版。五个 Runner 和五个独立 stdio 替身依次启动。首轮只新建与发送；异域只读零调用；同域同号改回答仅 thread/list、thread/read，拒绝且原回放不变；同域正常追问列举、读取、恢复、发送各一次，取回首轮标记；再启动查旧消息零调用。逐次检查进程组、端口和开发清单，无原生真实配置输入。
+4. npm run desktop:smoke -- --history 修前到 catalog_delayed_preview 失败；拆分初始化回执后通过，补充跨连接迟到回执和双语审批卡后再次通过。三次退出和进程、端口、临时工作区清理均正常。中文隔离客户端挂起模型目录，原组可预览；只主动预览一次。模拟目录超时，能力保留；再连时能力查询失败，目录可用而旧能力不显示。先保存并行度 2，再收到原偏好 3，不覆盖；第三次连接不采用第二次的迟到分支，无发送或重建。重连当前组无法确认完整性仍断开。
+SHA-256（本次源码和夹具）：
+273df89bdd6c9d58362322f730911ac20ec87a260899e776e20cbb91d45f336f  apps/runner/src/codex/public-receipt.ts
+cab032eb86a0824a3e18b5e3f4fa4dd47a6d4ab764692411688a99a535462e43  apps/runner/src/codex/public-turn.ts
+745bc62509117a06af57a7382b1f60a58d18997538fad9db1f884b8d9ac8c43d  apps/runner/src/codex/native-history.ts
+14005d4ff6a0217e2f7705fda4aafaa9807563e2c9c3ed38608ca12afb8bd606  apps/runner/src/persistence/native-sequence.ts
+1ca2adb400d19fa7e55a1289885f7bf5c29f810f7ef7931614210f034e8ba536  apps/runner/src/server/turn-service.ts
+ef48549a87648166b133d4659cef94b19de156adedb26c4ab4530cdbd7470061  apps/runner/test/native-public-receipt.test.ts
+6f62866493a3b71683ff5b28cfabf7ffc4e6bbc08424a1ee3fef79689477f255  apps/runner/test/cold-processes.test.ts
+4a1bd785893e6d84f65b93f1afcfd28fb94c3e562ac0ff09d1e9484a363668c1  apps/runner/test/fixtures/cold-native.mjs
+68219cd01ccd8f0b11c2a9888aa9f89589144cec7438db285bc9b5aeb27edfe9  apps/desktop-ui/src/app/use-composer-context.ts
+45517003f4576a3b84a74a4e2793abaf9fc353f77f4f42aded4c8aa1c83cbf28  apps/desktop-ui/test/connection-receipts-window.ts

@@ -17,4 +17,28 @@ export default defineConfig([
       },
     },
   },
+  {
+    files: ["apps/desktop-ui/src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "JSXOpeningElement[name.name=/^(select|option|optgroup|button|input|fieldset|form|a)$/]",
+          message:
+            "Use the shared desktop controls or @base-ui/react primitives.",
+        },
+        {
+          selector:
+            'JSXOpeningElement[name.name=/^(dialog|progress|meter|textarea|details|summary)$/]:not(JSXAttribute[name.name="render"] JSXOpeningElement)',
+          message: "Use Base UI render composition for semantic hosts.",
+        },
+        {
+          selector:
+            'CallExpression[callee.name="createElement"][arguments.0.value="select"], CallExpression[callee.property.name="createElement"][arguments.0.value="select"]',
+          message: "Use the Base UI dropdown.",
+        },
+      ],
+    },
+  },
 ]);

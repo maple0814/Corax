@@ -1,0 +1,25 @@
+2026-12-28 · 0133 · CP10-1 的 01-A、01-C、01-F 分项 · macOS arm64 · Node v24.14.1 · Codex 0.177.4 · Corax 0.9.0 未冻结工作树 a505f55
+
+范围沿用 docs/decisions/0133-desktop-f1-history-overflow.md。在现有显式 F1 桌面入口中，把停止、补充中文约束、A/B/A、最近五条、展开第六条原组、完全退出、冷开找回原组和换模召回串到同一场景。不新增生产功能、权限或跨窗口选择记忆。
+
+五个空白组通过同一已认证 WebSocket 的公开 session.create historySource=corax 准备。每组创建回执的 sessionId/threadId 与持久 session.started 一一对应，没有消息、turn、原生绑定或回执，不请求模型。这是列表数据准备，主要对话、停止、展开、选组、收起和换模使用实际桌面控件。先选空组再选原组，避免当前禁用项被当成一次成功点击。冷开遵守生产规则先选最新空组，再由控件展开选择第六条。
+
+修正后的合成命令 npm run desktop:smoke -- --f1-window --synthetic 退出 0。关闭时 A 主组 22 条、全局 27 条，B 8 条；续聊后 A 主组 30 条、全局 35 条，合计五轮、三载体，原生历史调用为 0，realCodex=false。四代观察器轮数分别为 3、1、0、1。两窗口均 passed，进程、端口和临时实例清理通过，两个 workspace 的 History 保留。关闭时输出固定事件数和摘要，最终按固定长度验证旧前缀不变。
+
+本次合成 A 关闭检查点为 eventCount=27、SHA-256 0bc9cc8237a2cc42a869417cc7df4e638e62e0c9c07c5b9db2dbca32202629dd，B 为 eventCount=8、SHA-256 9312b854d77d94c347c79778129f7bc8cf9257cf4dc13e5c0367cbe6f3fbee5c。检查点含数据库文件身份与原始事件行，不能跨 workspace 或重建数据库复用。隔离项目为 dev-window-probe-cbaaadba-0be9-49b3-9fbc-7669b026bde1 与 dev-window-probe-c861eab6-2178-464b-b1e9-777b572c4c18，按各库组数区分 A/B。原日志位于 /tmp/corax-f1-overflow-synthetic-checkpoint.log，仅供本机辅助定位。
+
+真实命令 npm run desktop:smoke -- --f1-window --real 只运行一次，没有自动重试，总计五次原生轮次。两个实际窗口及四代原生观察器都通过，分布仍为 3、1、0、1，原生 list/read/resume、工具和审批调用均为零。第一窗口关闭时 A 主组 132 条、五空组共五条，全局 137 条，B 28 条。完全重开后找回原组，gpt-6.2-astra 切换至 gpt-6.3-astra，第四次 A 发送召回首轮标记与“重复回调不能重复记账”。两窗口的 exit/gone/portsClosed/removed 均成功，两个数据库保留。
+
+真实命令的最终持久化审计退出 1，不能记为端到端通过。失败原因是旧算法把第四条用户消息前的全部事件视为关闭前缀，而真实冷开额外追加七条 mcpServer/startupStatus/updated 与一条 thread/started 的 codex.notification。实际第四条用户消息 seq=146，关闭时全局末尾 seq=137，这八条通知均在两者之间。固定长度检查点保留新通知并验证旧事件，不按新消息位置猜测关闭边界。
+
+修正后仅对保留的真实数据库进行只读诊断，没有新模型调用。A 最终主组 162 条、全局 167 条、六个组、四个 turn、两个原生载体、三代 exited Runner；B 为一组、一轮、28 条、一个载体和一代 exited Runner。五个空组各只有一条启动事件，零执行记录，三原生载体互异。数据断言和固定长度算法复核通过。由于首次真实命令未独立输出关闭摘要，该诊断按保留库重建 137 条前缀，不能作为原始关闭摘要的独立一致性证明，也不能升级为修正版真实端到端通过。原始失败日志保留于 /tmp/corax-f1-overflow-real.log。
+
+真实 A 位于 .corax/dev/dev-window-probe-66b74b8f-b651-4e6a-8b6e-7b9fe9185578/workspace，B 位于 .corax/dev/dev-window-probe-60620369-d250-49ee-b84a-87cbc8d77cc7/workspace。文件归属和 asset-manifest 均经只读校验，没有改写用户数据。
+
+此前三次合成失败依次暴露当前行禁用导致假点击、公开 thread ID 与数据库主键混淆、冷开错误假定仍选页外原组。各次失败保持独立，不覆盖历史证据。修复分别增加实际切组、按 codex_thread_id 对照公开 ID，以及冷开实际展开选择原组。新增全局事件归属、主组 turn/binding/receipt 归属和五空组零执行断言。中间一轮合成已通过，最终检查点修正版再次退出 0。
+
+定向 desktop-f1.test.ts 为 3/3，新增检查点回归验证启动通知可以追加，但修改或删除旧事件、数据库身份变化、事件数越界及不安全边界都被拒绝。最终 npm run quality:check 退出 0，1,282/1,282，失败、取消、跳过、todo 均为零。lint、格式、Rust 格式、Runner/Desktop UI TypeScript、Vite 构建、敏感扫描和依赖审计通过。本批早先 npm run rust:check 退出 0，之后没有 Rust 源码修改。Vite 主块 958.61 kB，保留超过 500 kB 的提示。
+
+补齐文档后敏感复扫检查 1,568 个文件无发现，根 AGENTS.md 与 docs 共 181 份 Markdown 的 3,308 个本地链接目标全部存在，git diff --check 通过。链接检查不含锚点或外部页面。独立只读复核覆盖冷开侧栏、固定检查点合同以及本批日志和文档声明，没有发现把真实整命令误标通过的声明。01-D 的旧宽泛待验措辞已改为区分只读工具已验分项与真实写入、第二工具运行时和发行包的待验范围。
+
+本批没有读取 .env，也没有调用 api1 的规划模型、model1 或 model2，未重建 Tauri 包。真实 Codex 来自现有原生连接。用户提供的 Provider 凭据此前只在显式探针进程内使用，未导入日常桌面设置或系统凭据库。该证据不替代修正版真实整命令重验、真实写入去重、145 组全边界、第二运行时、完整 F1 故障矩阵、Windows 或发行验收。CP10-0 至 CP10-8 完整阶段仍为 0/9，1.0 未正式发行。

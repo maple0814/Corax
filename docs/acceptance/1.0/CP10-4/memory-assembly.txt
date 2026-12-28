@@ -1,0 +1,19 @@
+2026-12-24 · 04-B/C · macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+范围：真实 SessionService、隔离工作区与 SQLite、模拟原生端。检查装配到实际 startTurn 的请求、来源审计和冷重开。不操作个人历史或外部记忆。此项为局部通过，不等于真实模型已读到记忆。
+
+修复前：node_modules/.bin/tsx --test apps/runner/test/memory-assembly.test.ts 的三个预算用例均失败。12 KiB 片段上限和外层转义后剩余空间分别触发半条记录；第一条放不下时仍标 included。新增三项后按 --test-name-pattern 'during project reads' 单独运行，撤销、删除和同键替代三项均发出了变更前的内容，尽管变更已经成功且模拟端当时尚未接收请求。
+修复：在规则读取之后同步选择确认有效的记录；同键先按作用域优先级去重。以完整记录为单位核算数组结构与外层 JSON 实际字节，首条放不下即省略。预算不足标记 truncated，不把范围类别当完整快照；保留先前的审计，撤销不删除已发送的原生上下文。无新权限、模式迁移、外部调用或持久字段。
+
+node_modules/.bin/tsx --test apps/runner/test/{memory-assembly,context,memory,memory-target,context-isolation,import-recovery,runtime-turn}.test.ts → exit 0，28/28（新增 6/6）。每个预算场景在源会话确认 34 条记录（全局与工作区同键，32 条含中文、引号与反斜杠的项目记忆），新会话发送 64 KiB 请求。核对高优先级、完整记录、去重、首条省略、请求可独立取回、原文和整轮字节、范围状态与审计不含记忆正文。撤销后重启服务并重开 SQLite，旧事件相同、只读回看零重发，新会话保留项目内容且不再携带撤销值。另在三种并发变更下核对实际发送内容和来源，替代后仅新值生效。旧恢复摘要夹具更新为结构化输入，最大请求与空摘要仍通过。原有同名项目、模型切换、双向交接与记忆隔离回归通过。
+
+不能据此解释旧包第五轮等待完成超时。当前包与源码实际调用见 ../CP10-8/memory-assembly-build.txt。真实模型读取和完整贯穿走查仍待验。
+
+SHA-256：
+058cf0916099bf105b3a028f19cbf7dcacc16013cc3528695254f7768987e80b  apps/runner/src/context/assembler.ts
+b5b1ba04bd8768fc7b9892e28dffb07ed4b3abf0ebcd1f5d55a33d8154154c46  apps/runner/src/context/reference-budget.ts
+5466c3d4a28aae41505395709f65728c62bdfa304d0f616807eb72e3a150fc65  apps/runner/src/context/workspace-context.ts
+44ae794b36b4ce484169562ad3d09ad920a58a8a33d954b26a03911491a61c3f  apps/runner/src/server/turn-admission.ts
+4150d3ac81073af72a5e27e287f134d7a52a953aee9d5bccf7dec88524a833fb  apps/runner/src/memory/service.ts
+77cd866881f28f02c2cc8840177f2c2f990c8a9e8eb2a3d3333c051d67b9b030  apps/runner/test/memory-assembly.test.ts
+9fc6cc44e3cbfb5de711f88299238d01266039f8f54d3d1fac228b4576c6dbe9  apps/runner/test/context.test.ts
+0883ec22c2a96fe594d187dd6aa79b837282d89cdf59a05ad1fdb87982b1fc9d  apps/runner/test/import-recovery.test.ts

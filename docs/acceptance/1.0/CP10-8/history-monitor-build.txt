@@ -1,0 +1,17 @@
+2026-12-24 · 01-B/D、03-A、04-A/B、05-A/C、08-A～D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+本轮含单条历史拒绝与恢复、实例保留和双语上限、历史调试窗口分段及只读策略探针。非冻结候选。失败及复验分别见末尾三项。
+npm run quality:check  退出 0，432/432，失败/取消/跳过均 0。覆盖新增恢复六项和容量两项。32 个并发运行的正常与混合组分为 256 和 194 次尝试，峰值 3/2/1，释放归零、可复用，33 组恢复两次。lint、格式、类型、前端 134 模块构建通过；Vite 主脚本 504.02 kB，gzip 157.35 kB，有超过 500 kB 的拆分提示。敏感扫描 510 文件、依赖审计 0 漏洞。npm run rust:check 及 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过。
+npm run codex:smoke -- --workspace .  退出 0，真实临时原生线程两轮，流式文本验证通过，各 7 段，stderr 空。
+npm run desktop:smoke -- --continuity  通过。npm run desktop:smoke -- --history  首次 timeout_before_passed，增加固定阶段和共用组件等待后通过，所有退出均核对进程和端口及目录。使用模拟原生端，不计入真实恢复或前台采样。本轮没有重新测 --observation，上一轮隐藏且无焦点的记录保留。
+npm run tauri:build  退出 0，macOS arm64 129.66 MiB。codesign --verify --deep --strict 通过，codesign -dv 为 adhoc，无团队标识。逐一检查包内 12 个常规文件，未发现本轮 20 个标记：capacity_early、capacity_selection、reporter_panel_dispatch、source_panel_dispatch、monitor_panel_dispatch、CORAX_HISTORY_F1、/test/monitor-window.ts、/test/context-window.ts、/test/monitor-preferences-window.ts、CORAX_WINDOW_REASON、VITE_CORAX_WINDOW_TEST、policy matrix failed:、matrix_input_refused、fixed draft mismatch、archived-255、CORAX_TRANSFER_F1、monitor_stole_panel、fixture-summary、stale_or_empty、monitor_draft_changed。
+npm run desktop:runtime -- --lifecycle  通过；双项目 A/B/A/B 启动四次，恢复策略、受管崩溃回收，两次保留未知项，正常退出，零轮次。未在新包重跑五轮；上次包的模型结果仅见 workbench-verification.txt。
+专项 03-A 首轮固定九格通过，增加发送前校验后自动 / 优先自行实现的固定提案复验失败，详情见 policy-matrix.txt。质量命令不包含此实机专项；不据此声明 1.0 完成。缺专用原生数据和外部客户端、实机写入和原生权限、第二工具运行时、真实工具委派与嵌套时延、完整 F2 和独立人工复核、Windows 及双平台签名安装升级回退卸载和 S0–S4。
+SHA-256：
+46243127e066e0daa40ccdc7363e2656f6e12b76e82aa471fa0a60f3c3c47290  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+1e04d4c6aa3354deecd16281802e8eae4f12899552e456ada74eaff02312006a  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+0a3d256e654f4a8dfcf342138455d3a1df39269a288dde92c7fe7d9369159d89  scripts/codex-smoke.ts
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+5a0571124c19ee460b6269a52e83a3d620cf2e919a61de03fe204b1eb785b333  docs/acceptance/1.0/CP10-1/selection-recovery.txt
+4abc99d5224369430952e5c223f71787c5cc24030ccd3b1346f77bab880285c6  docs/acceptance/1.0/CP10-3/policy-matrix.txt
+c56efbb6a92f5a9cad9f17825baad067f6c1267b280032823d869c2cb816604c  docs/acceptance/1.0/CP10-5/instance-capacity.txt

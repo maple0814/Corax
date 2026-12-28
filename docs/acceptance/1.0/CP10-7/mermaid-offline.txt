@@ -1,0 +1,20 @@
+2026-12-24 · 07-A/E、08-A · macOS 27.0.1 arm64，Node 24.14.1，Corax 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+范围：独立固定单文件 V2 与多文件 F2 V1/V2；真实 Runner、WebSocket、SQLite，原生端替身。停服后核对 12 份文件的创建回执、归属、文件名、SHA-256、敏感标记及独立预期。全部 6 份 Mermaid 实际渲染，6 份 SVG 独立解析渲染。未增加运行时或开发依赖，未经由应用打开任意图文本。
+复验：在 macOS 将 https://registry.npmjs.org/mermaid/-/mermaid-11.12.2.tgz 预先备好，以完整原始归档作为以下进程的标准输入（不在渲染时获取）。本次只在内存取包，不安装；不得把用户导出上传给任何服务。
+CORAX_VERIFY_MERMAID=1 CORAX_VERIFY_SVG=1 node --import tsx --test --test-isolation=none apps/runner/test/implementation-diagram.test.ts apps/runner/test/f2-payment.test.ts
+归档 14387599 字节，npm dist.integrity sha512-n34QPDPEKmaeCG4WDMGy0OT6PSyxKCfy2pJgShP+Qow2KLrvWjclwbc3yXfSIf4BanqWEhQEpngWwNp/XhZt6w==。只解出 package/dist/mermaid.min.js，SHA-256 d0830a6c05546e9edb8fe20a8f545f3e0dc7c4c3134d584bad9c13a99d7a71e0。各次独立非持久 WebKit，严格模式、禁外部资源、无自动加载；检查渲染 SVG 的活动元素、属性、资源请求计数、可见文本、有效尺寸、泳道标题与生命线、每条箭头的实际端点与实虚线类别、流程边端点标识及对应分支文字。流程方向按 Mermaid 输出边标识核对，并非逐像素核图。原始 SVG 则独立反解端点后经 xmllint --nonet 与 librsvg 校验。
+初次获取归档 20 秒超时；后续完整包通过摘要验证。初版 WebView 宿主引号错误导致 mermaid_webview_failed；另一个无输入反例因父进程未关 stdin 阻塞，核对进程后停止。按本次目录创建时间、设备/inode、五份固定源码、Git 六个 blob 与两个 tree、八份导出及回执、无链接和受限清单复核后逐项清理唯一遗留测试目录，确认不存在。改为在创建夹具前读取，10 秒限时，最多读取上限加一字节。最终空输入、截断、同长度错误摘要、超长四种反例均非零退出，未启动业务测试。
+修正宿主后曾报 fail structure actors：WebKit 中 Mermaid 以 P13 至 P0 逆序插入 DOM，实际显示从左向右为 P0 至 P13。改用标题与生命线横坐标及消息几何端点后，同次专项 5/5，失败、取消、跳过均为 0。额外结束钩子要求恰好六个不同视图与节点数量组合。下列为 Mermaid SVG viewBox 向上取整尺寸 / Corax SVG 独立渲染 PNG 尺寸：
+多文件 V1：20 节点、13 参与者、15 流程边；时序 2650×1105 / 2450×1372，流程 1458×794 / 555×1372。
+多文件 V2：23 节点、14 参与者、18 流程边；时序 2850×1279 / 2630×1564，流程 1564×1160 / 555×1564。
+单文件 V2：12 节点、7 参与者、12 流程边；时序 1450×751 / 1370×860，流程 537×1402 / 555×860。
+npm run quality:check 退出 0，541/541，零跳过、取消和失败（专项与全量有重叠，不相加）。32 运行两组 256/194 次尝试，峰值 3/2/1、remaining=0、reuse=1、restoredTwice=33。lint、格式、双端类型、构建通过，157 模块，主脚本 535.95 kB，gzip 168.13 kB；扫描 642 文件无发现、依赖审计 0 漏洞。未重打包。仅证明固定样本在该版本可离线重开，未验证双端桌面人工走查、完整 F2 同窗、Windows、真实原生改码或正式发行。
+SHA-256：
+788f6082ffe869fffc0c0ad37af8cd57c4d4cde568025897e58a36af27cfefea  apps/runner/test/fixtures/mermaid-reopen.ts
+3a5f812391c02b74a06e24889be2e70b0fc044857cbe53f00b759dff971152ec  apps/runner/test/fixtures/mermaid-inspect.js
+42cdb9d2221f99bc8586c2fbbe6175af06e64d58a63fd511d9bd15b3207b8b97  apps/runner/test/fixtures/diagram-reopen.ts
+5141d85f91ab949ba903e1137ce1e6ce7c66e4232fdf3c02c52b084df32ac101  apps/runner/test/fixtures/payment-expectations.ts
+d5750998d4e3820940023639a6c4bfc04951bb518326668dac7b9c12885b4905  apps/runner/test/f2-payment.test.ts
+d6396482b7b027b9ef4b89e8c971e6a398a831cd5a72185250ec5574103e83d9  apps/runner/test/implementation-diagram.test.ts
+784882aad3f2c0a83d1ef59ec10e912b49df405f70aa8633f62cacf54a39487b  apps/runner/src/orchestration/diagram-export.ts
+9de72a57075289687a08bfd7f0b9b3bb0ca5dc7c1e34822d5524dbdcac0a3c80  packages/protocol/src/diagram-layout.ts

@@ -1,0 +1,22 @@
+2026-12-24 · 01-B / 08-A、B · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+node --import tsx --test apps/desktop-ui/test/session-stream.test.ts apps/runner/test/persistence.test.ts apps/desktop-ui/test/restore-selection.test.ts  20/20。真实临时 SQLite 对 95 条各含 4000 个汉字的增量分三页，逐页重查一致。按序列化事件数组的 UTF-8 字节数核对：每页 ≤ 512 KiB，非末页再加下一条则超限；顺序、内容、前序与完成信号相符。
+桌面模拟分页逐页各一条：第 128 页同一帧与直播重叠只投递一次，标注直播且不作为直接操作。完整时恢复成功，仍有下页或末页快照后收到缺前序的直播帧均返回 event_replay_incomplete；三项均未取第 129 页。
+npm run desktop:smoke -- --continuity  首次退出 0，ready、first、second、restart、两组 width320/768/1440、passed。真实 macOS 调试窗口、受管 Runner、回环 WebSocket 和 SQLite，固定模拟 stdio。首轮丢帧、断开及越界游标后恢复；第二轮中断；第三轮追加 520 条用量。模拟发送对象丢失、首次打开被拒，明确重开原组从 0 连续回放三页，前两页各 256 条，仅末页完成。应用连接被动核对请求游标和回执，逐项比对独立旁路的实时事件（含标识、前序、时间及载荷），520 条值严格递增且同属末轮。六条可见消息及草稿一致，未多发、未另建组。gone/portsClosed/removed 均 true。
+npm run quality:check  退出 0，469/469，无跳过，含本次四项；lint、格式、类型及前端构建通过，144 模块，主脚本 511.55 kB gzip 160.35 kB，仍有体积提示。敏感扫描 543 个文件无发现，依赖审计 0。cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke  退出 0。
+仅新增测试、调试夹具与验收说明。未改产品上限或权限，未重打包；上次开发包与真实临时两轮见 CP10-8/transcript-build.txt。未验证真实长原生任务、专用账户同 ID 冷恢复、官方客户端、前台时延、Windows 或正式发行。
+SHA-256：
+69fb53e8f3953fa2cd5a01258987101e05dfb9c3c05680d668ec4644b17043b8  apps/runner/src/persistence/sqlite-store.ts
+04692739894bd0f2cf8d77e3b2aaabc7b9f30e0bf781be457cb8f598ebc2a70b  apps/runner/src/server/runner-history.ts
+37a1e5515d40c3079d8fe121a0691199b1d5bbd92127e4f784ebeb4b3857cdfb  apps/runner/src/server/history-service.ts
+839fbd4297d7142cb5e738978e922e34bf064606df6442261523e96fd13e17bd  apps/runner/src/server/agent-observer.ts
+d207d202f657070e12ba123e312aeecbe6cf03242ecd66d4584169d8ede5ce14  packages/protocol/src/index.ts
+ffdb0c57dcb0c8bd139b6f79ec1685e5d375483058a50ec6e15b5956d741b000  apps/desktop-ui/src/runner/session-stream.ts
+b3b9e37444fb64497703ee11b2ead2573ef0dfa5739db10669351906ef236705  apps/desktop-ui/src/app/restore-selection.ts
+ee251914caa1fbea700de08f0518ef73bdd46cae539bb2bc104c5018d6a7e6b9  apps/runner/test/persistence.test.ts
+5c4daab4860115d23db8dfdea803350b2c48796b61953338769313b0c6957726  apps/desktop-ui/test/session-stream.test.ts
+af7cec22558554e3b6b130badd8c42b5ca4ad12420481d02cf77c17f99895311  apps/desktop-ui/test/restore-selection.test.ts
+08856037b1bd53df3dffb894cbfc581848566fa9343c95b140b9768feca41c9e  apps/desktop-ui/test/replay-pages-window.ts
+251235962b720a0894f924e7febc7ee9cca7a24da910c66e9c229fcad65a6456  scripts/fixtures/observation-adapter.mjs
+236f6a2400fb6e229c813cb8a6698dd22a4658e4f345361c47a478ddc758df0c  scripts/continuity-window.js
+ffea9ebb9ac891ed3433ddbca8b248498cd19d44af2d8f0d5cd66177d7244c7d  scripts/desktop-smoke.ts
+a0d871497c3521363d2975b5958661acb0445020ac3b4bb22ca013df8c6b1d75  src-tauri/src/desktop_smoke.rs

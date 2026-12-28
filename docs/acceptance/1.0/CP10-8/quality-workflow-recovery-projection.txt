@@ -1,0 +1,16 @@
+# CP10-8 CP10-6 恢复拒绝投影后的开发质量门禁
+
+2026-12-27，在 CP10-6 恢复拒绝事件桌面投影回归后运行 `npm run quality:check`，退出码为 0。
+
+- ESLint、Prettier 与 Rust 格式检查通过。
+- Runner、Desktop UI 与共享协议测试共 **1,252/1,252** 通过。
+- Runner 和 Desktop UI TypeScript 类型检查通过。
+- Vite 生产构建通过。主 chunk 为 **958.43 kB**，保留超过 500 kB 的构建提示。
+- 敏感扫描检查 **1,546** 个版本控制或非忽略文件，无发现。
+- `npm audit` 发现 **0** 个漏洞。
+- CP10-6 `workflow-projection-recovery.test.ts` 定向测试 **3/3** 通过。五类恢复拒绝均经过桌面 reducer、修订证据投影和实际共享状态组件，显示不一致状态并隐藏流程节点。
+- 隔离固定原生适配器的 `npm run desktop:smoke -- --diagram` 通过，窗口、Runner、端口和受管夹具清理成功，workspace history 保留。
+- 补齐证据后再次运行敏感扫描，检查 **1,547** 个文件，无发现。对四份更新文档检查了 **614** 个相对 Markdown 链接目标，均存在；`git diff --check` 通过。
+- 本轮没有调用 Provider 或模型。
+
+本证据只增加 06-C 的仓内恢复拒绝投影分项，不代表完整 F2、完整 CP10-6、冻结候选、Windows 或 1.0 正式发行通过。完整阶段仍为 **0/9**。

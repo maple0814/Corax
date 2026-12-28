@@ -1,0 +1,27 @@
+2026-12-26 · 0071 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+08-A/B/D · 调试窗口及边界：../CP10-1/return-model-window.txt（五轮往返，原生替身）、../CP10-2/connection-labels.txt（可见名重叠与搜索，合成连接）。
+node --import tsx --test apps/runner/test/{project-window,local-close,local-conversation,context-isolation}.test.ts apps/desktop-ui/test/{composer-models,restore-selection,history-pages,i18n}.test.ts
+39/39，零跳过。npm run quality:check 最终退出 0，1044/1044，零失败、取消、跳过、待定，含 lookalike connections sharing a UUID prefix keep distinct labels across catalogue reordering。定向与全仓不累加。lint、格式、两端类型、生产构建、敏感扫描 1221 文件和 npm audit（0 漏洞）通过。Vite 主块 913.76 kB（gzip 298.31 kB），仍有大于 500 kB 提示。npm run rust:check 离线通过。
+
+npm run codex:smoke -- --workspace . 退出 0：真实 Codex 0.177.4 源码临时只读双轮，delta 6/6，正文核对通过，stderr empty。未验证真实修改、跨连接往返或活动中断恢复。
+npm run tauri:build 退出 0，macOS arm64 129.98 MiB。codesign --verify --deep --strict --verbose=2、codesign -dv --verbose=4、du -sk 通过，ai.corax.desktop，Signature=adhoc，TeamIdentifier=not set，133052 KiB。后续开发构建会覆盖同一路径。
+npm run desktop:runtime -- --lifecycle 退出 0，包内 0.9.0 两个隔离项目四次启动，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。无活动业务轮。
+
+原生修改已有文件与审批四态、受审新建真实九格、第二真实工具运行时、真实活动恢复、完整 F1/F2/F3、独立人工核图和系统辅助技术、Windows、同一冻结候选、正式签名公证与安装升级卸载回退尚未全部通过。开发包未正式发行。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+1dd99b479815f98b119d2fe7ae420b4ba1fa970dc5134ef4ccd5a647009abb5e  /tmp/corax-0071-targeted-final.log
+9e53441bad5375150c9b2fa9c8c772d3cbbe689cf2ce180485d7f09210d9f831  /tmp/corax-0071-quality-final.log
+66371c8f177b1f172e2547adf96628ab87ef696565cb367803fb923b41efc5ec  /tmp/corax-0071-rust.log
+07dce499cac2fdfc7cead75a555a086e9189342639c843c83fcf1e2d86ddd0d2  /tmp/corax-0071-codex.log
+da95a9a0285fa47f2a4fbb2b04e0ed792848a9511bac17100690d95283424f43  /tmp/corax-0071-tauri.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0071-verify.log
+e309cf7133507c7dfd5d6e9912cbf55c801fe0b84883701f6ce7260bd9139935  /tmp/corax-0071-sign.log
+89296d33ab1570c54a6254abb67a62cb97b5443e6dd11bb1dfb63aaf420b97c5  /tmp/corax-0071-size.log
+347cdd77038551bf48836d8456d5e5b54a9b9cf099caa23d5cbc3cc14558b006  /tmp/corax-0071-lifecycle.log
+df92351f9e6d5fb002b86e4b88b00d3e73abc5ead104190d14ffafd55d490bd4  docs/decisions/0071-model-identity-and-return.md
+a2adaff885ca5a5dc386cf05ab7d7167301cfd9417df5bd573025e343cf44c90  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+3c843fb44a064b4011c6b2d7864ca6b7fc49f7067134f2847e525673e91ccdd3  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+359c3f11fe42ef0671f4a2988bdd13cd228b09ece6143b463fc55b7f74a45110  apps/desktop-ui/dist/assets/index-Cof9OQV-.js
+79477a8b491782e04075bc96d1dfcd28fe04437b3ff3041391ce9b39a6c2d951  docs/acceptance/1.0/CP10-1/return-model-window.txt
+9aa79c766ebd88fc5ec3847d57aa249e5388e1d1b798b093366cc28d64fd7232  docs/acceptance/1.0/CP10-2/connection-labels.txt

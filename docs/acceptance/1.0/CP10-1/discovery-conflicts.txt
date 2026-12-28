@@ -1,0 +1,44 @@
+01-E / 00-A · 原生历史列表的冲突记录
+2026-12-25 · Darwin arm64 · Node v24.14.1 · a505f55 + 工作树
+同一次项目扫描中，同一原生编号只有在所有已返回的记录都属于当前项目、可用且可见预览一致时才可选择。完全重复只保留一次；改名、时间变化、忙碌、子任务或归属冲突均排除该编号，保留其他可用对话。逐页处理，检查第 100 条边界，重新导入须重新核对。只约束本次已扫描的页，不声称锁定外部客户端或核实未扫描的记录。不改变原生权限、数据库、单组精确查询或扫描上限。
+首次回归（修复前）：node --import tsx --test apps/runner/test/native-discovery-conflicts.test.ts exit=1
+✖ conflicting renamed records exclude only their ID in either order, including later duplicates (1.121167ms)
+✖ conflicting changed records exclude only their ID in either order, including later duplicates (0.232834ms)
+✖ conflicting malformed records exclude only their ID in either order, including later duplicates (0.159292ms)
+✖ conflicting busy records exclude only their ID in either order, including later duplicates (0.17575ms)
+✖ conflicting archived records exclude only their ID in either order, including later duplicates (0.138ms)
+✖ conflicting ephemeral records exclude only their ID in either order, including later duplicates (0.125166ms)
+✖ conflicting child records exclude only their ID in either order, including later duplicates (0.120208ms)
+✖ conflicting unscoped records exclude only their ID in either order, including later duplicates (0.136166ms)
+✖ a full page is checked for conflicts even after crossing the display cap (1.598833ms)
+✖ a conflicting import rescan reads no body
+node --import tsx --test apps/runner/test/native-discovery-conflicts.test.ts apps/runner/test/native-history.test.ts apps/runner/test/native-preview.test.ts apps/runner/test/native-scope.test.ts apps/runner/test/current-history.test.ts apps/runner/test/native-prefix.test.ts apps/runner/test/resume-isolation.test.ts apps/runner/test/native-continuation.test.ts apps/runner/test/import-recovery.test.ts apps/runner/test/uncertain-import.test.ts apps/runner/test/cold-processes.test.ts exit=0
+ℹ tests 66
+ℹ pass 66
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3253.235417
+output sha256 962114546a415a280c26df6ab77fc3d66b9da25eec48956155c4f07f1fb7dfc5
+npm run quality:check exit=0
+ℹ tests 744
+ℹ pass 744
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 39246.855292
+output sha256 4ae0e2ce35ff0f749d6c8d804f5ce8da4f8b58244b481d6df694549773ddbf2c
+npm run rust:check exit=0
+output sha256 0b7b1cf17a96293c4b81342dabc4d38176c328831fb4bd9fe3441b2f84fe114a
+npm run tauri:build exit=0
+output sha256 9dbe0ca3ff00e6229affb59d2fa2eb0f048aaa14688352429a28bdf4a378106b
+npm run desktop:runtime -- --lifecycle exit=0
+output sha256 ad41d6cd3c9b705958577ed89c9ca411fbe9a15b42a0eda6813f8c35e1d861ff
+npm run codex:smoke -- --workspace . exit=1
+output sha256 8c48ce3e4ade2c8510ad38ab2566996904d94f831c1a389275cadfbf6f804a86
+源码与用例 SHA-256
+apps/runner/src/codex/native-history.ts 1682c270c3056ce2263c1524d037c69f1cb92da769c069f6fe0da318d4364eda
+apps/runner/test/native-discovery-conflicts.test.ts e951c968b6176b04ea1cc51e8a40851c56ae3c8fc1c8bda0b535fdf692bd4fec
+本次历史检查使用模拟原生记录和真实隔离 SQLite。普通双轮探针即便通过也只计临时线程；不证明专用账户的历史落盘、冷恢复或官方客户端互通。未验证原生写权限、第二运行时、完整策略矩阵、前台实机、F2 人工核图、Windows 与正式签名发行。

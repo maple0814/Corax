@@ -1,0 +1,21 @@
+2026-12-24 · 04-B/C、08-A～D · macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+08-A 本次开发验证 fail。构建前 git diff --shortstat：109 文件，9580 增、4461 删；另有 571 个未跟踪文件。未冻结发行候选。
+
+npm run quality:check → exit 0。679/679（40.545442708 秒），失败、取消、跳过、待办均 0。ESLint、Prettier、Rust 格式、Runner 与桌面类型、构建、敏感扫描（804 个文件）、依赖审计通过，0 漏洞。主包 562.19 kB / gzip 177.00 kB，仍有超过 500 kB 的提示。npm run rust:check → exit 0，离线；git diff --check 通过。
+npm run desktop:smoke -- --continuity → exit 0，macOS 调试窗口与模拟适配器。ready、first、second、restart，两组 320 → 768 → 1440；gone、portsClosed、removed 均为 true。
+npm run codex:smoke -- --workspace . → exit 1。真实临时 Codex，第一轮 turn.1: turn_failed:httpConnectionFailed，第二轮未执行，未重发。
+npm run tauri:build → exit 0。Corax.app 132800 KiB。codesign --verify --deep --strict --verbose=2 通过。Signature=adhoc，TeamIdentifier=not set；无发行签名或公证结论。
+npm run desktop:runtime -- --lifecycle → exit 0。两项目 4 次启动，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。
+npm run desktop:runtime → exit 1。包内 Runner 与真实临时 Codex。首轮已确认失败 runtime_first_codex_turn_failed（scripts/desktop-runtime.ts:314），未等到时限再报超时。并无细分的传输错误证据，不认定与源码失败同因。后续普通轮、review、编排、审阅、创建、校验、评估、记忆、备份与回放均未执行。新包的第五轮增加对已确认记录、实际装配审计、回复标记及撤销对象的独立检查，本次未抵达。未重发，未复跑已停止的九格；不以模拟端通过或旧包成功补足。旧包第五轮原始失败保留于 execution-failure-build.txt。
+
+其余缺口：专用原生数据域和官方客户端互通观察、原生修改已有文件与审批、第二实际工具运行时、03-A 实机九格、实机多实例干预、F2 同窗人工核图、Windows 与双平台签名安装升级回退卸载。
+
+SHA-256：
+e04f0c21c5a3d21c9e7815e3a851793db219ca7a7ae03c11f7fabd5a991ad23c  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+6e4938ce1a8b2312f3f3ba9d37d2f92ec7d3e1e7763c354beb771678393af1c3  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+a8748cc373aedb5bd1c891f3f902aa3abba7943b6c3524918de897e462c4b08d  apps/desktop-ui/dist/assets/index-CE33MOba.js
+673bef655186a45d4a242e818e7fd987636b888c8df921ae6b8d47501a1232cb  apps/desktop-ui/dist/assets/index-bZcV0vcI.css
+ef4103ee28cac2dda99e0662211de679d022078327c48006609eb9effb0edda5  scripts/desktop-runtime.ts
+e651a67268383eeb2c269f750edafd9c1baa8cee78de49938429da9c799a4cab  scripts/fixtures/runtime-turn.ts
+1c9727f687b4345d759277bf65d6ed69ff228a3e1f4184aec5dd2988cbaf7945  scripts/codex-smoke.ts
+f25a7b6eb306613a58e9978165c7cb3dc96705ccb5b9b454c3b9b948866a65fd  docs/acceptance/1.0/CP10-4/memory-assembly.txt

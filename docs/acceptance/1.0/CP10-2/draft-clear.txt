@@ -1,0 +1,49 @@
+2026-12-25 · 01-B、02-C/D · darwin arm64 / v24.14.1 / a505f55 + 工作树
+受控 React 窗口与内存客户端：创建被拒、首发被拒、清空后启动未知、已受理后失败、未知回填后清空再失败；另保留未编辑回填、迟到成功与中断对照。每次检查组、接收方、正文与命令数。
+npm run desktop:smoke -- --history（改前）exit 1
+history reason timeout_clear_reset_reject
+history { exit: 0, gone: true, portsClosed: true, removed: true }
+npm run desktop:smoke -- --history（改后）exit 0
+history passed
+history { exit: 0, gone: true, portsClosed: true, removed: true }
+node --import tsx --test apps/runner/test/provider-handoff.test.ts apps/desktop-ui/test/agent-projection.test.ts apps/desktop-ui/test/artifact-attempts.test.ts apps/desktop-ui/test/workflow-evidence.test.ts apps/desktop-ui/test/send-replay.test.ts apps/desktop-ui/test/runner-wire.test.ts apps/desktop-ui/test/conversation-reducer.test.ts apps/desktop-ui/test/attempt-feedback.test.ts apps/desktop-ui/test/workflow-retry.test.ts apps/desktop-ui/test/handoff-decision.test.ts apps/desktop-ui/test/run-context.test.ts apps/desktop-ui/test/window-selection.test.ts apps/desktop-ui/test/run-ownership.test.ts apps/desktop-ui/test/run-stop.test.ts apps/runner/test/main-default.test.ts apps/runner/test/memory-assembly.test.ts apps/runner/test/reporter.test.ts apps/runner/test/execution.test.ts apps/runner/test/providers.test.ts
+ℹ tests 108
+ℹ pass 108
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+定向 exit 0；桌面类型 exit 2；git diff --check exit 0；定向 lint exit 0
+仅验证桌面与本地调试边界，不证明第二真实运行时或原生写入。
+b2f32c7273aa6687e30b70c109b92949e423b06768f2bff9059026e00e276a5d  apps/desktop-ui/src/features/workbench/use-main-agent.ts
+fe4d9be08792bc3c5c1203eead3e3f724f30fb8ed4e708a6a699573aa22e36a9  apps/desktop-ui/src/app/use-conversation.ts
+4fb891024d020317af4c9e5d01a04ab2d47d1eba239e120de75c70644f8a2343  apps/desktop-ui/src/app/use-window-drafts.ts
+9fb5f1be54596f3083ae9d5a5f571e0f7059036e29abe313c007fb256b3c3e3b  apps/desktop-ui/test/main-default-window.ts
+404e16ccdc803df9d54ac70fada6a19bd11bec4760a6b4184bfe52e88ddd3a4b  apps/desktop-ui/test/draft-clear-window.ts
+
+2026-12-25 · 修正测试夹具类型后复验
+首次类型检查 TS2345：夹具把协议的可选 messageId 写为必填。现复用 turn.send，先断言实际发送有编号；清空失败时保留失败标记并清理该夹具的残留输入。修改前首组结束后下一组重置超时，不能断言所有旧场景均失败。
+npm run typecheck:desktop-ui → exit 0
+
+node_modules/.bin/eslint apps/desktop-ui/test/draft-clear-window.ts → exit 0
+
+npm run desktop:smoke -- --history → exit 0
+history created {
+desktop: 14419,
+runner: 14447,
+codex: 14449,
+group: 14449,
+version: '0.177.4'
+}
+history ready
+history first
+history second
+history restart
+history handoff
+history panels
+history sources
+history preferences
+history passed
+history { exit: 0, gone: true, portsClosed: true, removed: true }
+(Use `node --trace-warnings ...` to show where the warning was created)
+c9286ab2c7787ab7e2086d6f7f4c0ef0a49dc96f079c5f3311e7a3f41da6b7a2  apps/desktop-ui/test/draft-clear-window.ts

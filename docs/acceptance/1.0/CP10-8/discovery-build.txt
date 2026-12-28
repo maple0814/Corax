@@ -1,0 +1,11 @@
+2026-12-25 · CP10-1 / 08-A · macOS arm64 · 0.9.0 · a505f55 + 工作树
+定向 66/66，全仓 744/744；Rust通过；macOS 开发包构建通过；包内无模型生命周期通过；源码临时双轮未通过；临时签名完整性通过。本次历史用例使用原生替身和隔离 SQLite；专用账户冷续、第二工具运行时、Windows 与正式发行待验。
+历史与构建命令、结果及源码 SHA-256 见 ../CP10-1/discovery-conflicts.txt  3babb4cc6372aa6d099361a3e5db2f0216b8d50084c917feb12bab3e48ede6e2
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Corax.app exit=0
+codesign -dv --verbose=4 src-tauri/target/release/bundle/macos/Corax.app exit=0
+Signature=adhoc
+TeamIdentifier=not set
+c097e763003f8d3be5bac80fecc3593ccbba22a2709f006ce2bd126547917386  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+ed5efe1b339a63cfec4bbc862b42f9bdd11973d260411f9eb719237b202990ed  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css
+017c67e70da6fec5b8ae702e11c4f6726a59dac73aab4e8478d5c55598227054  apps/desktop-ui/dist/assets/index-C-zqtqCR.js

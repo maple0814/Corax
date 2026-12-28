@@ -1,0 +1,10 @@
+2026-12-25 · 04-A/B、05-A/C · macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3。
+本地合成 F3 与 FakeCodex 0.177.4 分列，输出 SHA-256 按 stdout 后接 stderr 计算。无原生个人历史、实际模型调用或新增资产。
+npm run desktop:smoke -- --observation → exit 1，9901fc896c422a6044d55ecc1f642b7972842ad176a139f5e0a639afb46bb6d1。修复长历史前的本次前台验证：timeout_foreground_hidden1_focus0_input1_0，输入框已选中，窗口隐藏且无焦点。0 个有效样本，无 P95。调试进程退出 0、gone / portsClosed / removed 均 true。计时仍 blocked，未以旧样本替代。
+node --import tsx --test apps/runner/test/observation-retention.test.ts → 修复前 exit 1，0/1，01eb3c03dd7047b997d30149684fd4e90d5b3a0e6c3478eaaf966f2987d00ed2。主轮最新为 200，513 个短子轮后重放旧 20 和首个压缩项，两者均被写入历史。
+node --import tsx --test apps/runner/test/{observation-retention,context-inspector,dispatch-recovery,independent-reporter,context-isolation,context-files,native-compact,compact-failures}.test.ts apps/desktop-ui/test/{run-context,agent-projection,agent-monitor}.test.ts
+修复后 exit 0，57/57，跳过 0，72c8f0d805889fcb2504af7303f82096afc22a295f80ed751e1c8c6d2c36304a。Runner 与临时 SQLite 分页重读：主轮 20、压缩、200、201、压缩、210；子轮 1026 条起止、513 条新用量和 1 条同名独立压缩记录。原始压缩项编号未落入观测。桌面另用合成事件验证长树保留、用量、压缩及直播/回放一致，未将其算作同一窗口计时。Runner 类型、定向 ESLint 通过。
+fff0534155b3321ab1f84048bbe861a0decc26471d239321487a000553998f49  apps/runner/src/server/agent-observer.ts
+3a346f717cef87867e35833d15d2115fedd026ed1404538151c147e97f6b02a1  apps/runner/test/observation-retention.test.ts
+b041a659dfd8efef98ad87a6c7db7849f417eeb1075908f94f4e85dd35e41993  scripts/observation-timings.ts
+0fb47f62ecdb32f69cf0344459514bfe096a224d86202563098f41a46cfc5322  scripts/observation-window.js

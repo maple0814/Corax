@@ -1,0 +1,14 @@
+2026-12-23 | 01-A/B, 08-A | macOS arm64 | Corax 0.9.0 dev | Node v24.14.1 | v1 protocol, SQLite v3
+Base a505f55b9eb64ecc4c50b447eab878bd9af22c4d + uncommitted work. Follow-up to stream-recovery.txt. Same isolation and probe scope; the adapter is a fixed synthetic stdio fixture, not an installed CLI. No account or persistent native data.
+node_modules/.bin/tsx --test apps/runner/test/session-continuity.test.ts apps/desktop-ui/test/{session-stream,conversation-reducer}.test.ts: 24/24. Both turn.send while running and turn.send after interrupt request before terminal returned turn_active; two accepted turns, two persisted user messages and no queued follow-up.
+npm run desktop:smoke -- --continuity: ready, first, second, restart, passed; exit 0, gone true, portsClosed true, removed true. After the initial dropped delta, disconnect, invalid cursor and reconnect from stream-recovery.txt, the same window sent turn two. It showed that queueing was unavailable. During the 900 ms simulated interrupt confirmation delay, Stop was disabled and pending, no ready indicator or enabled input. Only after turn.interrupted was observed was the follow-up sent; third response visible. One session, same thread, three distinct starts and three matching terminals (completed/interrupted/completed), one sidebar item, three user and three assistant messages. This is UI and transport evidence, not a real model comprehension or native resume claim.
+npm run quality:check: 282/282 passed, zero skipped; lint, format, both typechecks, build (113 modules), 392 scanned files clean, npm audit 0 vulnerabilities. npm run rust:check and cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke passed. git diff --check passed before evidence append.
+npm run tauri:build and codesign --verify --deep --strict passed, ad hoc only; bundle scan found no F1/F3 debug entry or marker. Debug smoke is separate from packaged app testing. Two-project F1, independent account, real CLI/official client, other runtime and Windows remain unverified.
+Selected SHA-256:
+97810a2661c290a8d05f990b9b06c0431075e560266cfd4c457301129b0e6b1c  apps/desktop-ui/src/components/ConversationView.tsx
+a4eb28e0bf741dd1fd6255e1ad7373153473288e668fc389998b648962438714  apps/desktop-ui/src/i18n/index.ts
+53e986e2ed777e8c7cfee1709cbe7b75de9513b70862a0ad340edb513cf267c7  scripts/continuity-window.js
+7509debd7a81cac22317532bebb2324df62df8c4aaa7095f7030a2b90682d35a  scripts/fixtures/observation-adapter.mjs
+46c66885e8cb3789c4e5b331cc46b0868f1969e33a62a824b17692dc543d4c75  apps/runner/test/session-continuity.test.ts
+530d3f28a7e1633ec99913467a83a64b994d3a25860585a88e4b95044ee2f947  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+dbd8a68c8b8e252bb159d57e05153ae403c66bdcd407b61133948dfcff0e98a5  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs

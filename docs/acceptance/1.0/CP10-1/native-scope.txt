@@ -1,0 +1,33 @@
+2026-12-24 · 00-A、01-C/D/E、04-C · macOS arm64 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+依据：https://github.com/openai/codex/blob/rust-v0.177.4/codex-rs/app-server/README.md#L108-L114 及同目录 src/request_processors/thread_processor.rs:6264–6275、6330–6408。按 ID 直接访问不受发现过滤保护。currentAccountOnly 依赖本地原生服务，API key 登录不按账户过滤，旧记录或缺创建者 ID 的记录仍可能可见。模型提供方沿用原生默认条件。查询不是原子锁，不承诺排除并发外部修改。
+修复前：node --import tsx --test --test-reporter=spec apps/runner/test/{native-scope,native-history,thread-ownership,app-server}.test.ts，12 项失败。相对 cwd 返回了预览；创建中域或能力改变仍取得会话；子任务来源、角色、昵称和畸形来源未拒绝；列表过滤及恢复前核对不符合新契约。
+修复后：node --import tsx --test --test-reporter=dot apps/runner/test/{native-scope,native-history,thread-ownership,app-server,native-public,native-preview,native-prefix,thread-model,resume-binding,resume-isolation,cold-processes,rebuild-recovery}.test.ts，首次 100 项；增加启动域改向与缓存端口检查后 101 项均通过。改动范围 ESLint 通过。
+数据域：只用合成目录输入，未改变当前或子进程的用户目录配置。相对、空、文件、缺失不登记域；模拟进程仍存活时解析结果从原目录变为新目录，实例回到 unknown，缓存端口的 list、read、resume 均拒绝，原生线程调用为零。创建中换域或失去能力均 session_create_uncertain，无本地会话或事件，不重试。
+范围：主线程与独立候选拒绝子任务、未知或缺失来源；新建反例无 turn/start 和 thread/unsubscribe。预览、读取及恢复回执再次检查。模拟已导入记录分别注入空页、缺游标、重复、多页、已归档、错 ID、错根、子角色、忙碌、无状态、异常共 11 种结果。每次只查单 ID，未读正文、未恢复、未派发。回放事件与头不变，再打开仍可尝试恢复，未触发重建。
+四次独立启动：沿用 cold-processes.txt 的隔离 Runner 服务、真实 WebSocket、SQLite 和模拟原生进程。seed 建组并首发；foreign 只回放；resume 新消息时先 thread/list，要求 cwd、archived:false、currentAccountOnly:true、原 ID、三种已知来源、useStateDbOnly:true、limit:1，再 thread/read → thread/resume → turn/start，取回原标记；reopen 重查回执，全程累计 6 次线程与轮次调用。之前五次调用为旧快照。
+首次全量 498/499：context-isolation.test.ts:106 精确序列仍为旧的三次调用，实际多出恢复前的 thread/list。补上该调用，原组回放零调用、规则、记忆撤销和 MCP 隔离断言不变。node --import tsx --test --test-reporter=spec apps/runner/test/context-isolation.test.ts 2/2。
+桌面：npm run desktop:smoke -- --history 和 --continuity 分别退出 0。历史预览重列与单 ID 复核独立，导入、原组恢复、切换与交接通过；续聊窗口两轮 320/768/1440，退出、进程、端口、实例清理均通过。原生端固定替身。未读取个人原生历史，未核验真实账户登录切换、CLI 持久化或官方客户端；01-C/F 仍 blocked。
+SHA-256：
+137ef1b2ba46f1a0a966fd544d3db3b91569b929594da8e5c0dd719416ae7c08  apps/runner/src/codex/thread-scope.ts
+ac4d204c166649ed8148320a9b852a85a41ef19278118c7e367bc796beeb5323  apps/runner/src/codex/profile.ts
+448a71327607ce5af08874c9d25256aa69900ae6344a94f03e37a8238da2bf18  apps/runner/src/codex/native-history.ts
+c4e73a0841ebbb7c9420db8b9363821bc79963485418219f0a03ad75fd2f1417  apps/runner/src/codex/app-server.ts
+e873eea41ab0180cb2420e5fb01e893b1a759e9263930722648007b6ff2a764d  apps/runner/src/codex/thread-ownership.ts
+08466cf8588644f27e61693d22079f6b65dff4a6303f02fd90faca5d27692912  apps/runner/src/server/session-service.ts
+0f6d69f014854f7bb8a13ae5ca8a2c12d9b36e3dff3b2de0c13777c6e99e1165  apps/runner/test/native-scope.test.ts
+60a8c06ecd48303d045aeaa67a0e068bbcac9834fada66fe6dc7494406dc5a5b  apps/runner/test/app-server.test.ts
+456256c2af428a7ea76dab58ec7aa8142736a8650476d9a19403d9859b72c22a  apps/runner/test/thread-ownership.test.ts
+9eebe5a7313226ccc8e894d099be757abcb9d98ba0277dd5bf472e2ea4154cb3  apps/runner/test/native-history.test.ts
+bd81833b7400959e0bc1c8fa3202fcf4b80223f70897fec8ab8fee294b6b74f5  apps/runner/test/thread-model.test.ts
+4ac724b6b50e5e97c83b4d3592d0816f5ab190da98bf99435467aa4cb0fdd23e  apps/runner/test/native-public.test.ts
+ae97711d9cedd828ea626a7a7c45b35bc05eb05da189e9ae41d7cad97da7ebdb  apps/runner/test/native-prefix.test.ts
+c70aa9bfce45dec9f22ec2f7fea4cf28d370a9bf72e948847ea86b06bcd30e7b  apps/runner/test/resume-isolation.test.ts
+cc67d1c96af2981d57a0d608d6d0a3cff9ef160930474d4b54fede53605c81f5  apps/runner/test/context-isolation.test.ts
+3661f025737d5a4bac525bae6bc35b029254f620eab4636423799f7e3d10a1ef  apps/runner/test/cold-processes.test.ts
+8ba49ac38a030d8655efaad2c6114cee0598b74326613bb9b1ca57af1753385a  apps/runner/test/fixtures/same-name-projects.ts
+ac171c17614d31ab826ea019854ec24b05db8ad3cac670d137a17281fbd0a59d  apps/runner/test/fixtures/codex-stdio.mjs
+d6070b6ec883a024509218bc0b452e83dabec712784f4a8dedcc58b4815bf0eb  apps/runner/test/fixtures/cold-runner.ts
+3259b06c2166d588c4c17daf7feba399204443d890a4bb9e0ce1b515bfd8da08  apps/runner/test/fixtures/cold-native.mjs
+8494be8ae228c9ff1196782b9e6231fd411a2af00882ecaf5d747d3a2c4f60b2  scripts/observation-runner.ts
+5324831efa6675129b82a66560ab2cfe3ab61586e8e57d2ccee3baea6178a8ee  scripts/fixtures/native-history-adapter.mjs
+29a33ea5b7627bce726296990cf80878eb2cee702501a3e04f54f9f577d54dd7  scripts/fixtures/observation-adapter.mjs

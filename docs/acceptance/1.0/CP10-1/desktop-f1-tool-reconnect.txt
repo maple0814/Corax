@@ -1,0 +1,54 @@
+# 0135 · F1 只读工具断线、后台完成与同组重连
+
+2026-12-28 · macOS arm64 · Node v24.14.1 · Codex 0.177.4 · Corax 0.9.0 · 未冻结工作树
+
+本批在既有 F1 五轮场景的最后换模轮加入唯一的只读 `sleep 2` 工具。预算仍为四代
+`3 / 1 / 0 / 1`，总共五次原生轮次。工具观察器只接受同一原生 thread、turn、item 的
+`running → completed`、`exitCode=0`。原始命令和持久化活动预览分开校验，预览只接受
+`sleep 2` 或当前脱敏器产生的 `[PATH] -c/-lc 'sleep 2'` 形式。窗口通过公共协议解码器
+接收请求、事件和回执，格式错误或超出观察上限会失败。
+
+离线命令
+
+```text
+npm run desktop:smoke -- --f1-window --synthetic
+```
+
+退出 0。实际桌面控件完成 A/B/A、最近五条、展开第六条、冷开选回旧组、换模、工具运行时
+关闭 UI WebSocket、后台完成、重连和回放。外层顺序为 `tool start → stopping → tool complete
+→ restart`。重复发送复用完整原始信封并返回相同回执，重连后用旧 requestId 和新 requestId
+查询均返回原 turn/session，越界游标返回 `event_replay_incomplete`，活动面板只显示一条
+完成工具。最终为五轮、三载体、`nativeHistory=0`，A/B 数据库保留，进程和端口清理通过。
+离线适配器不启动真实 shell，不能证明真实 Codex 工具完成。
+
+本批随后修正了一个真实兼容边界。Codex 可能在最终回答前产生只含空格的独立助手消息项，
+窗口检查现在忽略纯空白消息泡，持久 History 仍保留其增量。离线夹具重现该前置项后，
+上述命令再次退出 0。此次修正不删除此前失败记录。
+
+真实命令只运行一次，未自动重试
+
+```text
+npm run desktop:smoke -- --f1-window --real
+```
+
+首轮原生 turn 已在约 10 秒内完成，持久库有一条 `turn.completed`、正确的 `RECORDED` 回答、
+一个 send receipt 和一个 carrier receipt。原生事件还记录了一个独立的单空格助手消息项，
+随后才是 `RECORDED` 消息项。窗口脚本仍按旧的消息数量条件等待并在 60 秒后报告
+`timeout_reply`，因此批次没有进入第二、三、四、五轮，不能算真实 F1 整场通过。
+
+该失败现场的 `gone:false` 保持原样。后续按精确 PID、PGID、端口和实例身份的只读检查未发现
+存活进程或监听，但这不能把原日志改写成当时清理通过。数据库和 manifest 现场按失败规则保留。
+
+验证范围
+
+- `apps/runner/test/f1-tool.test.ts`：工具身份、状态、命令、终态、持久化脱敏预览和缺失/重复/错绑/失败退出路径。
+- `apps/runner/test/desktop-f1.test.ts`：固定关闭检查点及 F1 预算边界。
+- `npm run quality:check`：**1,289/1,289**，lint、格式、类型、构建、敏感扫描和依赖审计通过。
+- `npm run rust:check`：通过。
+- 本批未读取 `.env`，未调用 api1、model1 或 model2，未重建 Tauri 包。
+
+结论
+
+离线工具断线与恢复组合已通过开发验证。真实 Codex F1 仍为失败/待重验，原因是窗口对真实空白
+助手消息项的数量假设。完整 F1 故障矩阵、第二真实工具运行时、F2/F3 同场贯穿、Windows 和
+正式发行门禁均不受本分项关闭。CP10-0 至 CP10-8 仍为 **0/9**，不能声明 1.0 正式发布。

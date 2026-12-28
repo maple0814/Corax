@@ -1,0 +1,17 @@
+2026-12-24 · 03-B/C、05-B、06-C、08-A～D · macOS 27.0.1 arm64，Node 24.14.1，Codex 0.177.4，0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+未冻结的开发快照。归档前 git diff --shortstat 已跟踪 101 文件、8593 增、4157 删，另有 397 个未跟踪文件。保留原工作树，未改版号。
+Runner 工具隔离阶段：npm run quality:check 退出 0，536/536，扫描 627 文件无发现，依赖审计 0 漏洞。npm run rust:check 和 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过。npm run codex:smoke -- --workspace . 真实临时 Codex stdio 同线程两轮，各 6 段，回复核验通过，stderr 空。其后只改桌面前端、夹具及文档，未再改 Rust 或 Runner。真实工具注册仅见隔离探针，参见 03-B/C 单独记录；普通包内启动没有传测试选项。
+工作流追问阶段：npm run desktop:smoke -- --diagram 通过（macOS 调试窗口，模拟原生端和合成工作流；详见 06-C）。npm run quality:check 退出 0，540/540，失败、取消、跳过均 0。两组各 32 个运行、尝试 256/194、峰值 3/2/1、剩余 0、槽位复用及双次恢复。含新增 4 项追问与 5 项工具回归，不重复累加。lint、格式、类型、构建通过，扫描 630 文件无发现，依赖审计 0 漏洞。Vite 157 模块，主脚本 535.80 kB，gzip 168.10 kB；仍有超过 500 kB 的拆分提示。
+npm run tauri:build 退出 0，macOS arm64 129.70 MiB。codesign -dv --verbose=4 为 adhoc，TeamIdentifier 未设置。codesign --verify --deep --strict --verbose=2 通过，valid on disk、satisfies its Designated Requirement。Runner 含通用工具协议与固定回执，原始字节检查 12 个包内常规文件，未命中所查 111 个探针标记（projects-monitor-build.txt 及其前序 95 项，另加本次 16 项）：
+temporary-analysis-tool;analysis tool probe failed:;Count vowels;Return exactly TWO as your summary;codex-analysis-tool.ts;analysis-tool.test.ts;followup_readonly;followup_offline;followup_preview;followup_switched;followup_fill;followup_occupied;followup_cross_group;followup_restore;PRIVATE_FEEDBACK_TEXT;workflow-followup.test.ts
+npm run desktop:runtime -- --lifecycle 退出 0，包内双项目、4 次启动，策略恢复、崩溃回收、2 次未知项保留、关停通过。零业务轮次。
+npm run desktop:runtime 退出 0，同一包内 Node 和 Runner，真实临时 Codex，规划及独立生成同模型 sunhub/gpt-6.2-sol，另有本地 sha256。脚本报告 turns=5（用户输入轮，不代表模型总调用次数）。扩展、记忆复用、审阅后按两步修订在隔离 A 独占新建 greeting.txt，内容去首尾空白后符合固定期望，摘要与文件字节一致，B 空。只读意见可用、导出、备份、隔离恢复、重启本地回放和已存图及意见一致。项目隔离、崩溃恢复、未知项保留和关停通过。并非原生写入已有文件、原生冷续、桌面工具提案或追问草稿的真实发送。
+仍缺专用账户持久历史与客户端互通、可验证的原生授权改码和测试、第二真实工具运行时、完整委派工具链与实机写入者九格、真实嵌套与前台计时、完整 F2 单窗口与独立人工审图、第三方 Mermaid 渲染、系统输入法与读屏、Windows、双端正式签名及安装升级回退卸载 S0–S4。未通过正式发行验收。
+SHA-256：
+40b260f68928aeb0e7a68e41d903a72d81ebc920d022c825ef68654d4602ab1c  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+1c563093b78f4e2ec782d89de2ffba857b1c9e6711476f5e04e6a839d8a861bb  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+8027ad4af8837964585e09825d885f6e627a3123d456b1a947ad83ebda7fe85a  docs/acceptance/1.0/CP10-3/analysis-tool.txt
+cfcb020cce7798c89d5769c0dbcc5c88c69630fdc794fda79234cb39dfec73be  docs/acceptance/1.0/CP10-6/workflow-followup.txt
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+2bc29caa5e6defb2b4b36803f05e4ed8b2c3cb429902766177afa7785f9d6a49  apps/runner/src/main.ts

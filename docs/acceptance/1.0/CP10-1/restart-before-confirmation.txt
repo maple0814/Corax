@@ -1,0 +1,19 @@
+2026-12-26 · 0094 · 01-B/C/D、02-C · macOS 27.0.1 arm64、Node 24.14.1、Corax 0.9.0、a505f55 + 未冻结工作树，协议 v1 / SQLite v3
+
+目标：同组消息已经写入且有 turn.starting，启动确认尚未落库便发生中断。恢复时该条显示发送状态待确认，不能推断成功或失败，不自动改选模型或重发。已确认后中断仍按 0066 原规则处理。
+
+修复前：node --import tsx --test --test-name-pattern='a local restart before' apps/desktop-ui/test/send-replay.test.ts 退出 1。重启时同编号本地与导入消息均无 delivery；应仅本地一条为 unknown。修改后桌面回放 36/36，Runner 与桌面联合 58/58，无失败、取消、跳过、待定。npm run typecheck 通过。
+
+联合命令：node --import tsx --test apps/runner/test/{local-unconfirmed-history,local-conversation,send-receipts,public-history-window}.test.ts apps/desktop-ui/test/{send-replay,terminal-model-selection,recent-run,run-context,resume-continuation,conversation-reducer}.test.ts
+
+真实 SQLite + SessionService 与原生替身：A 完成首轮，在第二轮尝试写入 turn.started 时触发本测试库内的事务回滚。末尾仅 message.created、turn.starting。关闭并重新构造服务两次，原事件不变，仅第一次恢复多一条无轮号的 session.status(interrupted, runner_restart)。同消息 ID 查询为 turn_state_unknown、改正文 request_id_conflict，均未新增业务派发。用户主动发送新问题切换 B，仍是原组和逻辑线程；替身接收的 prompt 含首轮已确认约束和新问题，排除第二轮正文；原生 list/read/resume 零调用。注入的是落库失败，不是杀死真实模型进程。
+
+macOS 调试窗口：npm run desktop:smoke -- --local-history 退出 0，dev-window-probe-896a1f6f-fa73-4362-92ac-d0f0e6b35a70。受控客户端经过 session.open、session.replay（游标 0、6），打开、回放、手选模型零发送。界面保留同组、上一轮已确认模型与 medium、仅一条待确认提示，空输入框可编辑，无压缩资格。手选另一个模型 high 后点发送，只发一次新问题，historySource=corax，无建组或交接，替身拒绝后原待确认状态仍保留。历史列表另验中英文 320/768/1440。gone、portsClosed、removed 均 true，项目历史保留。未接触个人工作区、第二真实工具服务、Windows 或正式候选。
+
+SHA-256：
+39ca1a00d81e482c927dcfc7cae5a3484738577cd65fbe45a2e9bc808f55c010  apps/desktop-ui/src/features/conversation/start-delivery.ts
+ae869524de4548da4b777ed55ce54e8f4226c4bbf9af5d95a1a1e57a1f1577d9  apps/desktop-ui/test/send-replay.test.ts
+4155434d7513b701eebb1c7e21b814d20f9633ad8ad45e0a23a8840a4f7fa190  apps/desktop-ui/test/local-model-recovery-window.ts
+ca4e492c86220e21b5fead5036d277871d3f57b7cd119e06b2eebbd79d6c5fef  apps/runner/test/local-unconfirmed-history.test.ts
+
+全仓质量、开发包和包内零业务轮生命周期见 [0094 开发门禁](../CP10-8/quality-current.txt)。替身启动中断与早期真实 Codex 双轮分列，两者均不代表真实模型执行中异常退出验收。

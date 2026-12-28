@@ -1,0 +1,13 @@
+2026-12-26 · CP10-7 07-A/E · Mermaid 11.12.2 浏览器归档复验 · macOS arm64 / Node 24.14.1
+
+使用固定官方归档，不安装到仓库、不修改应用依赖，也不向外部渲染服务发送导出内容：
+
+    CORAX_VERIFY_MERMAID=1 CORAX_VERIFY_SVG=1 node --import tsx --test --test-isolation=none apps/runner/test/implementation-diagram.test.ts apps/runner/test/f2-payment.test.ts < mermaid-11.12.2.tgz
+
+归档：14387599 字节，SHA-512 `n34QPDPEKmaeCG4WDMGy0OT6PSyxKCfy2pJgShP+Qow2KLrvWjclwbc3yXfSIf4BanqWEhQEpngWwNp/XhZt6w==`。
+
+结果：exit 0，6/6 通过。Mermaid 11.12.2 browser SHA-256 `d0830a6c05546e9edb8fe20a8f545f3e0dc7c4c3134d584bad9c13a99d7a71e0`；V1/V2 的 sequence 和 flow Mermaid 均离线重开通过，SVG 也经既有安全重开路径通过。
+
+边界：这证明固定 Mermaid 11.12.2 浏览器归档的离线解析/布局兼容性，不等同于 `mmdc` CLI、双平台用户手动打开、人工核图、真实原生改码或正式发行验证。当前环境仍没有 `mmdc`，第三方 CLI 兼容性矩阵保持 `not_run`。
+
+日志 SHA-256：`0cd5f06c71d3a42ae1bbf5b85829b53110b81e5fc2fe00c3aa926d268b3862e8`。

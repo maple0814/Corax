@@ -1,0 +1,32 @@
+0117 · 2026-12-27 · 02-C/D、04-A、05-A 开发分项 pass，非完整门禁
+macOS arm64，a505f55 加未冻结工作树，Corax 0.9.0，Node 24.14.1，协议 v1、SQLite v3。设计见 docs/decisions/0117-handoff-first-receipt.md。隔离项目，真实 Runner 回环和 SQLite；Provider、工具调用与桌面交接对象为受控替身。未使用 .env 三模型。原生双轮另见 ../CP10-8/quality-current.txt。
+
+node --import tsx --test packages/protocol/test/handoff-tool.test.ts apps/runner/test/provider-handoff-tool.test.ts apps/runner/test/cold-handoff.test.ts apps/desktop-ui/test/api-response.test.ts apps/desktop-ui/test/run-context.test.ts
+43/43，0 跳过。首次单独类型检查：测试代码 Promise.withResolvers 超出项目库目标，JSON 未收窄；改用现有 Promise 构造器与 record 校验，未修改编译目标。修订后两端类型检查和包含上述 43 项的全仓测试均通过。
+
+1. 首包仅固定工具指令。单独授权、同模型、唯一无参调用、用量、信号、连接和绑定检查通过后，已有工具完成项携带 firstResponse。等待第二包时，WebSocket 与 SQLite 中该轮只有 turn.started、item.completed，事件一致，输入 4、输出 1、合计 5。首包取消、错模型、非法用量、错误调用、凭据轮换和绑定变化均无首包记录或第二次请求。
+2. 分别返回 HTTP 503、用户中断及正常回答。三种情形各两次请求，重启 Runner 重开同一库，逐轮事件与停机前完全一致，未发生原生历史调用。前两种无完整观测、无回答、主 Agent 未变；成功才有一次两包观测和一次回答，末包缺用量记 null。另测末包错模型、二次调用和错误合计，均只留已验证首包且不自动重试。
+3. 活动、终态及回放拒绝跨组、错线程、错轮、错摘要、错模型、顺序颠倒、同总数换输入/输出、重复和迟到替换。旧两字段工具项和普通别名规则保留。首包不足以证明交接完成、第二包是否发送或费用。
+4. npm run desktop:smoke -- --local-history 退出 0，dev-window-probe-6969acab-c9e5-41d2-9594-7d57f3fb5a88。macOS 中英文 320/768/1440，检查生产上下文组件等待和中断只列一份且有时间及缺失说明，成功两份、末包未上报、无伪造窗口百分比或水平溢出。使用合成记录。
+5. npm run desktop:smoke -- --history 退出 0，dev-window-probe-43de1e16-39fd-4133-b9b2-6e310444467c。实际桌面、受控服务，原生 → API 失败后重新确认工具交接 → 原生。按同轮和指纹核对唯一工具完成项及唯一完整两包观测，首包合计 11、末包未上报。两场均进程退出、端口关闭、实例清理，保留受管项目历史。
+
+限制：未测正式账户、第二真实工具运行时、完整 F3、Windows 或不同版本桌面与 Runner 混用。旧版严格解码器可能拒绝新增字段，未验证旧程序直接读新库；回退按既定备份恢复流程验收。无新增数据表、权限、远程请求或推理正文采集。
+
+关键文件 SHA-256（相对仓库根）：
+52ae0a60a6b2350bf0e2b4714fd066bdfb831cef57262c9bb068df028c77108d  packages/protocol/src/agent-routing.ts
+7b1b2fc149ad72fbb7ffc8db6335149e529297914b2012e094302c1e63b3d634  packages/protocol/test/handoff-tool.test.ts
+4e9538abd6767d3144a75481f8245c79c9e5c0364204278d27903f08e0b2bc19  apps/runner/src/providers/handoff-tool.ts
+f450334bb364e8a2e0c31db1181f290c69951b4833ad13becc5571d7794e3deb  apps/runner/src/providers/service.ts
+fcd470ed97be3f97f92b7a0b5619871c64ac3fe3d0e67df787a9ef4b6ae19e64  apps/runner/src/server/remote-turn.ts
+173ddbff7047d358575839a5311795fce4baabec32e8dbf925597121965b0c76  apps/runner/src/server/turn-service.ts
+8b4d6ebc7c0d5b1fdd097fc569a26567f92345bc60652aec70e4768825ca7ff1  apps/runner/test/cold-handoff.test.ts
+c8d98e3401b64f08cb93777e1fb3b509cebabc649b637f26640dbb3f19aca64f  apps/runner/test/provider-handoff-tool.test.ts
+ad2a097c8c72612eaf546bd114f44793be4f67c3fcac006e761813df2e76b72c  apps/desktop-ui/src/features/workbench/agent-projection.ts
+e06acd238c62f98055a2e665b7494a561a744959649859861509a52ee65ec64a  apps/desktop-ui/src/features/workbench/api-projection.ts
+8679425f2343f4d8102c50b439051698561fbe355d906d3ad6594428916f41db  apps/desktop-ui/src/features/workbench/ApiResponseReceipts.tsx
+a4bd6a2a973e44f0110717d59894d1ec49198239cfc5206df48811449f94425d  apps/desktop-ui/src/features/workbench/strings.ts
+2575d352310cb81b316ec12afcd3130cf79c3e6877d4bb14e83e34213317aebf  apps/desktop-ui/test/api-response-fixture.ts
+972fbbed1653f79641c3a06c64251966de112e1477b9f1b6b99b5e47ab442e72  apps/desktop-ui/test/api-response.test.ts
+f8a144e501b0e6e12f542567bf737e9c5eee68d4469d3b0108680ab50b9874e4  apps/desktop-ui/test/api-response-window.ts
+99aa0a568aba7ceeae549ff31d75b5dc8a5c107d6cd981002d88d28bedaf319b  scripts/fixtures/handoff-provider.ts
+353bbd51be158b27bd1eea1bf8793961ff8b1b1ee27f1e8a78071e2afdb5c388  scripts/native-history-window.js

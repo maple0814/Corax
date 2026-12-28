@@ -1,0 +1,40 @@
+CP10-0 · 2026-12-28 · 全局 Corax Provider 配置边界 · macOS arm64 · Node 24.14.1
+
+范围
+
+本批修正 Provider、模型目录、主 Agent、Planner/Executor 角色和 Agent 策略的配置范围。它们属于 Corax 应用配置，不能随 workspace 切换而重新建立或清空。workspace 继续单独拥有 Corax 对话、History、Context、Memory、扩展和工作区副作用。
+
+实现核对
+
+- `providerDatabasePath(projectRoot)` 将应用级数据库固定到 Corax root 下的 `data/providers/settings.sqlite`。
+- 发行 root 使用 `~/.corax/data/providers/settings.sqlite`。
+- 开发 root 使用 `<repo>/.corax/data/providers/settings.sqlite`。
+- Runner 通过独立的 `providerSettingsPath` 创建 Provider 服务，不再从 workspace History 路径推导 Provider 数据库。
+- 系统凭据 account 以应用级 Provider 数据库身份、Provider ID 和 base URL 计算。切换 workspace 不生成第二个凭据身份。
+- 设置页将 Provider、roles 和 orchestration 标为 Corax 应用范围。workspace 切换只触发对同一应用库的重新读取。
+- 旧 workspace Provider 数据库仍保留。没有执行静默合并、覆盖或删除。
+
+验证命令
+
+```text
+npx tsx --test apps/runner/test/providers.test.ts apps/runner/test/storage.test.ts
+npx tsx --test apps/runner/test/cold-processes.test.ts apps/runner/test/live-workflow-continuation.test.ts apps/runner/test/local-cold-processes.test.ts apps/runner/test/local-unconfirmed-history.test.ts
+npm test
+npm run quality:check
+npm run rust:check
+git diff --check
+```
+
+结果
+
+- Provider 和 storage 定向测试为 21/21。
+- 冷进程、工作流续聊和本地未确认 History 定向测试为 7/7。
+- 完整 `npm test` 为 1300/1300。
+- `npm run quality:check` 退出 0。lint、格式检查、完整测试、Runner/Desktop UI typecheck、Vite 构建、敏感信息扫描和依赖审计均通过。敏感扫描检查 1602 个版本控制或非忽略文件无发现，`npm audit` 为 0 vulnerabilities。
+- `npm run rust:check` 退出 0。
+- `git diff --check` 通过。
+- 本批没有读取用户 `.env`，没有调用 Provider 或模型。
+
+边界
+
+该记录证明开发工作树中的配置路径、Runner 传递和本地跨 workspace 合同。它不证明真实 macOS/Windows 安装器、正式签名、公证、双平台升级回退卸载、第二真实工具运行时或完整 CP10-0 至 CP10-8 验收。CP10-0 至 CP10-8 仍为 0/9，Corax 1.0 尚未正式发行。

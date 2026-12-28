@@ -1,0 +1,21 @@
+2026-12-26 · 0096 · 01-C/D、04-B、05-A、08-B · macOS 27.0.1 arm64，Node v24.14.1，a505f55 + 未冻结工作树，0.9.0
+
+修复前：node --import tsx --test --test-name-pattern='a pending local start' apps/desktop-ui/test/recent-run.test.ts exit 1，原有三轮之外，脱敏摘要将无启动确认的重启事件 #10 列为 interrupted。与 [0095 进程和 SQLite 对照](../CP10-1/unconfirmed-process.txt)中的零轮语义不符。
+修复后：node --import tsx --test apps/desktop-ui/test/{send-replay,recent-run,history-summary,run-context,terminal-model-selection,conversation-reducer,resume-continuation,activity}.test.ts 42/42，无跳过、取消或待定；npm run typecheck:desktop-ui 通过。确认有无显式 turn_start_uncertain 的两种本地启动，迟到的匹配启动可正常结算。未确认的尝试保留装配审计和用户消息数，脱敏 recentRuns 排除该条，未输出正文、编号或接收方。已确认后的中断、旧记录和 32 条上限保留。
+
+npm run desktop:smoke -- --local-history exit 0，dev-window-probe-1d304ccf-ae7f-4581-b3a2-c64edf50b36d。受控客户端打开同组跨页 0、6，消息待确认；最近一条 unconfirmed、前一条 completed，沿用已确认模型 medium，仅手选 high 后发送一次新问题。项目列表另验中英文 320/768/1440。
+npm run desktop:smoke -- --history exit 0，dev-window-probe-24f477e8-214b-487f-8d88-6b6991d6856f。sources 阶段真实调试 WebView，244px 容器内以固定解码事件验证中英文「最近请求 · 5」、启动未确认、无法核实模型、400 字节装配依据、相邻已完成和已启动中断，未借上轮已选模型，无横向溢出或新增派发。两个窗口 gone、portsClosed、removed 均 true，项目历史保留。受控事件不证明真实服务或读屏、Windows、发行候选通过。
+
+临时日志 SHA-256：
+7acf08a3fd2789fec61830842095f1b51aa85aaa5a240003af656dc0e47139ea  corax-0096-local-history-ki4m_agg.log
+f54aa5ec17959abc6d2c024b4f77a17304ff98c27ac1be728d253efc519772ad  corax-0096-history-g9gdkeqc.log
+
+源码 SHA-256：
+1f0cc568596dbafacc364849004b1bcc41a5068f552f85ce3a7083857272ba93  apps/desktop-ui/src/features/conversation/start-delivery.ts
+81d173aeb8f7ac30c9f157f4ea6d6937b7be50da855a2cfb87db7f72ee4c8d8a  apps/desktop-ui/src/features/workbench/recent-run.ts
+24737366e5f01c293725b758e4e6351f3879039ba2a9f73024d23f6ec49357c1  apps/desktop-ui/src/app/history-summary.ts
+96ebc311b19449d043e79bb3314fe8980f28446ed360554c8176b87e51427180  apps/desktop-ui/src/components/HistoryDetails.tsx
+fa31339f023e348ac4c990b3b6ed83ee4b04307bc37e9f6ec51920e2eb0840fa  apps/desktop-ui/src/i18n/index.ts
+335eb95d523c720d711413a853d046cd259c6baee184a27c62153da9a3a65443  apps/desktop-ui/test/recent-run.test.ts
+eca85b8bde826d983774fe9d003daa53f9b65e202e99bafcf591258d94984816  apps/desktop-ui/test/context-window.ts
+527fa87e0f7914f9e1f4916ca545054aa65c72f1ffa38d92ddf4607b07389d29  apps/desktop-ui/test/local-model-recovery-window.ts

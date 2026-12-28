@@ -1,0 +1,22 @@
+2026-12-25 · 07-D、06-C · 总结超时与已创建产物的部分运行
+macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1 / SQLite v3。隔离模型替身；本地审批夹具、真实临时目录、Runner 回环 WebSocket、文件代理和 SQLite。命令摘要为 stdout 后接 stderr 的 SHA-256。
+
+修复前 node --import tsx --test apps/runner/test/workflow-assessment.test.ts → 4/6，退出 1。模拟两个远端调用忽略取消，45 秒信号触发后两条意见均缺失。独立总结等待目录时，单组关闭在下一轮事件循环还未完成。输出 38c322077324ae5ce8799698fcb9e5281b48d261e38fad919cae8e4fee2e0311
+修复后本地结果单独收尾。模拟时钟核对 45000 ms，晚到的成功、拒绝均不落盘。截止后仍在途的两次调用占满并发名额，同号不重发，第三个不同运行直接不可用，返回后新运行可取得意见。目录迟到不派发。存储失效后释放时零写入。另用 node --import tsx --input-type=module 一次性实时时钟核对：模拟远端一直不返回，45006 ms 记录 workflow.assessed / unavailable / null，调用 1，收到取消；先完成 stop，再返回成功，无第二条记录。未调用真实模型。
+定向 node --import tsx --test apps/runner/test/{workflow-assessment,reporter-close,reporter,independent-reporter}.test.ts → 22/22，输出 68ff7c76e526e967dfeec123e2c8e951487e1036c5022971a8ed57c1b34ccc0b。会话、Runner 各测响应取消和忽略取消。关闭时各发一次取消，未触发强制释放保护；两次重开，终图和报告逐条相同，只记录一次不可用，迟到内容和新增请求均为零。
+
+联合 node --import tsx --test apps/runner/test/{workflow-assessment,reporter-close,reporter,independent-reporter,reporter-changes,report-recovery,observation-retention,execution,execution-failure,workflow-history,report-activity-limit,workflow-overlap,workflow-projection}.test.ts → 88/88，退出 0，失败、取消、跳过、待办均 0；包含上面的定向测试。输出 d6ad558da8422e09ef8a52395f07feb0be240f7bb8e382de0704532648e72730
+三种设置各测：只校验；以及批准创建 task.ts 后第二步成功、失败、用户取消、关闭 Runner 中断。后四种共 12 格，各有一次真实创建回执、两次模拟执行，逐格冷重开和回放，事件未发生变化，未发送新请求。下表为自动模型意见调用次数，不含提案与执行：
+策略            仅校验   成功   失败   取消   中断
+manual             0       0      0      0      0
+workflow           1       1      1      0      0
+changes            0       1      1      0      0
+仅校验时模拟总结不可用，运行仍成功；手动重新生成不会调用模型。新建后两种自动策略保留原终态和一项变更；模型自报 evidence_only 在失败运行中降为 needs_review。手动策略无自动实现报告。提示中未出现该文件名或源码标记。模拟原生 fileChange 与进程退出另验，重复通知不重复出图，未向模型发总结请求。
+限制：不能从本地取消推断远端停止或免计费。未验证专用账户、真实原生写入、审批、计费或其他平台；保留 07-D 实机矩阵未验状态。
+
+文件 SHA-256：
+7333d75c1d883cb90ad8601724f54b861c64c77fa5d83423f6259bc49ea6d57d  apps/runner/src/orchestration/assessment.ts
+cd54f409cb355a546ceb685617a9f3f63d3ef8b07072ca35c1243e1b3de2df1d  apps/runner/test/fixtures/approved-check.ts
+e0f8995f8347e59f970c68a35019bd6b740acc05e63068bebf958357aac2f176  apps/runner/test/workflow-assessment.test.ts
+813a03a0b3cd229d7e21ece0e330f4a0ea8cdc348ccbeadf46feefdf8d8dcba5  apps/runner/test/reporter-close.test.ts
+40f5962cbb58e4b112c58fbb88193a5c8db459f1e5dc25b7b56ac48442ce14c3  apps/runner/test/reporter-changes.test.ts

@@ -1,0 +1,41 @@
+# CP10-5 child lineage: missing root on a registered child
+
+2026-12-26 · local Node regression · Corax 0.9.0 development worktree
+
+## Scope
+
+This regression records the compatibility boundary for older native notifications
+that omit `rootTurnId`. A child that has already supplied a valid
+`thread/started` binding may start and finish its first turn after the parent
+advances to a new turn, even when the child notification omits the root. An
+unknown child thread is not inferred from the missing root and remains detached.
+
+The test does not add a protocol field, infer workflow provenance, or claim a
+real Codex runtime or second harness. Nested diagram paths remain manual static
+analysis inputs under decision 0103.
+
+## Commands and results
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test \
+  apps/runner/test/child-lineage.test.ts
+6/6 passed, 0 failed
+
+node --disable-warning=ExperimentalWarning --import tsx --test \
+  apps/runner/test/{child-lineage,context-inspector,observation-retention,dispatch-recovery,independent-reporter,local-conversation}.test.ts
+33/33 passed, 0 failed
+```
+
+The focused case covers:
+
+1. parent turn A completes and parent turn B starts;
+2. a previously registered child starts, reports usage, and completes without a
+   `rootTurnId`, and all three observations are owned by B;
+3. an unregistered child with the same missing-root shape produces no child
+   observation.
+
+## Evidence boundary
+
+This closes a local regression gap in the child-lineage compatibility contract.
+It does not prove real upstream notification ordering, complete F3, a second
+runtime, Windows, or any 1.0 release gate. Formal release remains **0/9**.

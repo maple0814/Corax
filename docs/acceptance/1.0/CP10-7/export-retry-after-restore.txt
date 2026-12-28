@@ -1,0 +1,20 @@
+# 07-E · 导出失败后的备份恢复与重试
+
+2026-12-27 06:11 UTC · Corax 本机工作树，未冻结；固定隔离文件、Runner fixture 和 SQLite。
+
+范围：对同一已持久化实现图注入渲染异常和缺失导出目录，核对时序 / 流程 × SVG / Mermaid 均返回同组 `report_failed`，不创建报告文件。随后以同一 SQLite 历史生成受管备份，隔离恢复并打开两次。每次恢复后对原图执行四种导出，读回文件与 `.receipt`，核对 `created`、`user_data`、文件名、SHA-256 和导出格式；敏感夹具名、源码符号、问题文本、异常细节和绝对路径均未进入产物。两次恢复的事件序列与原库完全一致，原生替身只收到一轮。
+
+命令：
+
+```sh
+node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/diagram-export-failure.test.ts apps/runner/test/implementation-diagram.test.ts apps/runner/test/report-recovery.test.ts
+npm run typecheck:runner
+npx eslint apps/runner/test/diagram-export-failure.test.ts
+npx prettier --check apps/runner/test/diagram-export-failure.test.ts
+```
+
+结果：Runner 专项 29/29；TypeScript、ESLint 和 Prettier 检查通过。未运行全仓 `quality:check`，未调用 Provider、Codex 模型或桌面窗口。
+
+边界：隔离恢复用两次新的 SQLite 打开验证，不是第二个 Runner 进程，也未运行第三方 Mermaid/SVG 渲染器。固定 fixture 证据不关闭 CP10-7 整体、独立人工核图、真实项目改码、双端离线导出或发行门禁。
+
+2026-12-27 07:24 UTC · 无模型定向复验：同一命令再次退出 0，Runner 专项 **29/29**；`git diff --check` 通过。没有调用 Provider、Codex 模型或桌面窗口。

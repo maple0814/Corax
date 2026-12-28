@@ -1,0 +1,23 @@
+2026-12-27 · 0120 · 01-A/B/C/D 开发分项 · macOS arm64 · 0.9.0 未冻结工作树 a505f55 · Node 24.14.1 · v1 / SQLite v3
+
+范围与重现：../../../decisions/0120-local-stop-project-crash.md，scripts/fixtures/f1-scenario.ts。仅用隔离资产，普通回放不得调用原生历史或自动发送。npm run codex:local-cold -- --f1 单参数拒绝（exit 1，未启动）；--f1 --synthetic 离线通过，A/B 36/8 条事件，A 8 条回执。首轮类型检查发现 reopen 阶段未收窄，显式拒绝异常阶段后通过。local-cold-probe、local-cold-observer、native-restart-probe 共 29/29。
+
+真实批次：npm run codex:local-cold -- --f1 --real 通过一次。Codex 0.177.4、sunhub/gpt-6.2-astra，只读。未调用 .env 三模型。五个独立 Runner、四个临时载体、六次 turn/start，输入与原生回显各六次，原生历史 list/read/resume 尝试为 0。工具、审批和文件动作均为 0。受管同名异目录项目（历史保留，位于 .corax/dev/<项目>/workspace）：
+A dev-local-cold-d4b30177-d058-4fc2-9c29-17279daf1104
+B dev-local-cold-818373ca-e830-4428-95fb-59ab4d5c77a5
+
+01-A：A 同一组、同一临时载体前三轮，首轮只确认标记（#29 completed）；第二轮收到非空增量后主动停止（#64 interrupt_requested、#68 interrupted），第三轮不重述即答出首轮标记（#80 completed）。B 独立组、另一标记，只有一轮（#28 completed）。切回 A 后复核公开输入、原生回显及两个库，没有跨项目混入。
+01-C/D：冷开 A 的第四轮带另一标记，在有增量且尚无终态时，只有专用 Runner 自行 SIGKILL。原生进程在管道 EOF 后自然退出，未按旧 PID 杀进程；核对端口和进程组。崩溃后该轮仍 running，不存在虚构的原生终态。下一次 claimRunnerProcess 恢复产生唯一 #180 session.status interrupted/runner_restart，原尝试 interrupted、原载体 detached。第五轮不重述两个标记，准确召回；提交内容含 [turn.interrupted]、[unfinished response] 和实际片段。#209 completed。
+01-B/D：最后一次仅重开、回放和重查回执，无新模型调用。相同历史消息 ID 与内容返回旧轮号，冲突内容被拒，未重复派发或改写事件。最终 A 单组五轮，209 事件、8 条回执（3 个载体、5 次发送）；B 单组一轮，28 事件。所有者均 exited，受管历史与异常退出现场依资产规则保留。
+
+只读复核：restartSnapshot(workspace,true)，逐行 decodeEventRow 后交给生产 conversationReducer。按 seq 排序的 events 数组和按 message_id 排序的 receipts 数组分别对 JSON.stringify 计算 SHA-256：
+A events   73d79a4da1353b452e1e781da6635db8145f85ffc600ea308bd3d396bde13f99
+A receipts 69c6469691a3e042a4f3c72ce2c05779c2bea133e6a3b16431d9a3d10b4edcff
+B events   ae1f021a9931664e0aa3f4848a7239fdd7cdd50446ac0e93db26da49efb5f46c
+B receipts b1014e98cc3b756c37bca71c957c5bfac1ef35f888c71be9eb5afce0f48ebdff
+
+正文修复：首次回放 A 10 条消息，侧栏依次为 completed/interrupted/completed/unknown/completed，正文两段只清除了 streaming。修复后对同样 237 个真实事件离线重放，两个事件摘要未变。仅第二轮 119 字符标 replyStopped，第四轮 296 字符标 replyUnconfirmed。其他四段完成回答均无标记、无流式状态。未重复执行真实场景。send-replay、conversation-reducer、terminal-model-selection、run-context 30/30，通过失败、多段、错组、错线程、迟到、同文导入和新轮隔离。
+
+npm run desktop:smoke -- --continuity 通过，dev-window-probe-f251e97f-d42f-4c36-ab8f-c9e5399a2810。双语 320/768/1440 和长记录滚动回归；新增三个状态使用隔离挂载的 ConversationView，320 宽中英文验证可见、无横向溢出、搜索只匹配正文、切组并返回，草稿不变。复制动作仍只取 message.text，未读写系统剪贴板。exit 0，gone/portsClosed/removed 均 true，项目历史保留。
+
+边界：真实批次为 Runner/WebSocket/SQLite 同场，非图形窗口操作；强制退出对象是 Runner。独立窗口和只读回放不合并作桌面真实 F1。未覆盖全部断线补帧、真实工具去重、载体错配矩阵、外部原生增量导入、Windows 或发行。

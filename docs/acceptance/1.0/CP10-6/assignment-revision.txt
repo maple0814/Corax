@@ -1,0 +1,18 @@
+2026-12-24 · 06-A · macOS 27.0.1 arm64 · Node 24.14.1 · Corax 0.9.0 开发工作树 · 协议 v1 · SQLite v3
+node --import tsx --test apps/desktop-ui/test/workflow-assignments.test.ts apps/desktop-ui/test/workflow-retry.test.ts apps/runner/test/workflow-projection.test.ts apps/runner/test/executor-choice.test.ts
+22/22 无跳过。含直接父版本、同名步骤、倒序展示、直接及间接依赖、旧修订、主 Agent 认领与精确定位。真实 Renderer 以外的 Runner、WebSocket、SQLite 使用隔离原生替身：同名步骤变更依赖和执行者后保留原审核记录，产生新的待审阅修订。成环、过期调整、原批准启动和未审批新版本启动都拒绝，两个版本均无运行记录。另一组验证显式改为主 Agent 并重新批准后才由主线程执行。
+npm run desktop:smoke -- --diagram
+受管三版 F2，真实 macOS 调试 WebView。另挂载合成的四步修订与审阅卡，手动从旧版切回最新，确认相同标题两项的关联标签可按编号区分，不能选下游、不能提交无变化内容。变更依赖和执行者后仅一次模拟调整，核对会话、修订、摘要、步骤、执行者和唯一依赖；最新版本显示前后值和待审阅，审阅卡匹配。缺父版本不使用相邻项，离线及历史只读均无调整表单。组件阶段无额外 WebSocket 命令。窗口退出 0，进程组消失、端口关闭、受管目录清除。
+桌面调整回执与服务集成分开，未替代真实模型规划和审批、屏幕阅读器实测或 F2 单窗口全流程。
+SHA-256：
+f4ad0df914b56be5b6e81e7cf9e6a52a852bfbbbb2a789fe0a4685bdca9eb880  apps/desktop-ui/src/features/workbench/WorkflowRevision.tsx
+e931ee546a0b278e8a9353a13da6d2af5854ef744b80edcd8e5c5588af08a7a7  apps/desktop-ui/src/features/workbench/WorkflowPanel.tsx
+08d02c20b799d65795b2945cacdb1a69a1ea464ed42490ee436f236c17524f6b  apps/desktop-ui/src/features/workbench/workflow-assignments.ts
+d43a6e5124fc12e9a2f3151634e654fb5c5212101e121726bcc07c6f183f33bc  apps/desktop-ui/src/features/workbench/strings.ts
+7611cb90a1aa44c5ba4a49a711892cfc7d15a5c6412b7c96e5e1c9aeaa4d97f2  apps/desktop-ui/src/features/workbench/workbench.css
+3ab1e68cadb8474a803ffb84af2cd8ffc9513ea17ae6d9291c2fda4e69af512f  apps/desktop-ui/src/features/plan/PlanReview.tsx
+da8d3efa8fedc053a734bc4805b024d26d104f14a1019e56bf8167d707452e30  apps/desktop-ui/test/assignment-fixture.ts
+e3862f9d1d770f65c53773fc8aa86f8c2b476a7c1cd400165755cd1db9e136d8  apps/desktop-ui/test/assignment-window.ts
+2b5739b86fd864ad459b2b5f78d4fe7d5a55db9330da7a858bde4e8dec6f6a0f  apps/desktop-ui/test/workflow-assignments.test.ts
+7f437f0738f1abf3a0ee2d3fcafa6fa49360f96519d379487eca612615c768f0  apps/runner/test/workflow-projection.test.ts
+bab4c1dbc91883c0c650414b36de36498a02c2792cd67f0c1f92e6056b4097d6  scripts/diagram-window.js

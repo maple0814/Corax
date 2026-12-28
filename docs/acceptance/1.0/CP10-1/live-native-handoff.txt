@@ -1,0 +1,37 @@
+2026-12-26 · 0076 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+01-A/C/D、02-C、04-C、06-C、08-B · 同组明确交接。隔离目录、真实 SQLite 与 Runner 服务、模拟 API 和原生端。窗口使用受控客户端。没有调用真实模型。
+
+node --import tsx --test apps/runner/test/{local-live-handoff,live-workflow-guards,workflow-context-integrity,live-workflow-continuation,local-conversation,local-unconfirmed-history,provider-handoff,handoff-retry,public-history-window,session-continuity,native-public,provider-handoff-tool,local-workflow-context}.test.ts apps/desktop-ui/test/{handoff-decision,i18n}.test.ts
+最终 73/73，零失败、取消、跳过、待定。npm run typecheck:runner 通过。npm run quality:check 退出 0，1051/1051，零失败、取消、跳过、待定；lint、格式、类型、生产构建、扫描 1242 文件和依赖审计（0 漏洞）通过。主块 917.73 kB / gzip 299.49 kB，保留超 500 kB 提示。
+
+1. 原问题 0/1：受理后失败再确认仍包含 ORCHID、answer B 和 POPPY。修正后启动前拒绝仍需原有公开问答但排除 LILAC；已确认启动后失败仍要求重新确认，旧确认无效，同代只收到本轮 IRIS，历史游标与字节均 0。重复消息仅查回执，重开前只有一个原生线程。关闭服务重开数据库后旧在线确认无效，原组新线程仅收到一份已受理问答，完成后又无新增节选。原生 list/read/resume 各 0 次。
+2. 真实 WebSocket 回环最初 35/36：测试发送缺 main 字段遭 invalid_command_envelope 拒绝，修正夹具，41/41。九次运行保留最新八份，普通追问与明确交接均检查顺序、裁剪、审计游标和私有材料排除。受理后再预览不附旧图。没有在线队列时仅保留最近一份新增持久回执并标明裁剪。
+3. 增补异常用例首轮 9/15：回执缺失、线程错配、运行身份、图和终态冲突五种预览均返回笼统 command_failed，另有裁剪标志漏报。修正后预览及持旧确认发送均返回明确的归属或回放错误，无事件增长、无派发，恢复真实记录后可用原消息号发送。中间回归 68/69 发现测试用启动恢复生成在线图导致绑定实际已脱离，另有测试收窄类型报错。改为在线追加同一持久投影，单独断言脱离后 binding_changed，保持原冷恢复夹具默认路径。最终结果见上。
+4. npm run desktop:smoke -- --local-history 退出 0，桌面 70119 / Runner 70143。中英文各 5 次交接预览、2 次发送，受理后失败再选同一原生模型和档位，第 5 次明确提示无附加节选，无空白预览块，取消后保留草稿。换模场景在调宽前执行；历史回归另跑两种语言的 320、768、1440 px。exit=0，gone/portsClosed/removed=true，保留项目历史。该窗口在回放异常映射增补前执行，不包含损坏回执注入。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+84d5d20fc333fb427b79c797bdfc798b4d34e6c8eea2e6edcb01e71b32e843df  /tmp/corax-0076-before.log
+e03e6e8ca070992499d2fdb9c46e9ed19584e88bbf9bcf09e02d6ae31e42881c  /tmp/corax-0076-runner.log
+3cabb9a226d90978421fe906757703ad76b11a812697ccc94459cb6c53678039  /tmp/corax-0076-focused.log
+b149418c20cc2be8a2641bda28ad00f07f824a9e21884e05336dc8fe7fdfffe1  /tmp/corax-0076-window.log
+a72fbc559ccad18a7f853919d8b5d2f4c2cc61dba54c2bd0c39e83a0e307a575  /tmp/corax-0076-gap-before.log
+3a9084b9c825080cd73826f94538c411090a9dfbc4fe399b0aace51de80a09b1  /tmp/corax-0076-final-focus.log
+2e5eaafaf3be3f0c99d845cb757cf53fa66ad24294fc97c5a3310f3996b7efa1  /tmp/corax-0076-final-type.log
+b5375aed4586fd12d8471177babf6563018c7ea3ec30c0729eb2f69d9090126e  /tmp/corax-0076-verified.log
+5098674678b10e6585162f1cb3995a7a711c9d58204da806c8c1104adc5b733f  /tmp/corax-0076-verified-type.log
+009315cb471eca676f2b2ed849c04397f42fb23b4358ad9408ae2e2672fd83a8  /tmp/corax-0076-quality.log
+b64e6bfeb895c64553558c865c3688e479fb4ed7ad5a1bb198873eb306954bd9  docs/decisions/0076-live-native-handoff.md
+9c0d8b056555d9fc07773650f61153a0bd8c484f23110db6c86597c919592a54  apps/runner/src/orchestration/session-port.ts
+c13040dc0ee59bfd7416f7960b1e551be988ea6a8768a0b1338a7e540eaae9b2  apps/runner/src/server/turn-service.ts
+2d31dc6fc5fd660c09f782f89fb463125649a5029cb1f5453f5feee79257b354  apps/runner/src/server/session-service.ts
+6d285e59a846e13581c0d81d4574efbe7aebc23c64cd41f7ce714d14a961576d  apps/runner/src/server/handoff.ts
+9e0d4cc02ceea0c42bd251e39f56646ed522d4786116e6272887e713a7240d1c  apps/runner/src/context/public-history.ts
+4282f63471579d9beef749b8d838729b9600b450cd689111a1c10a740e8180d0  apps/runner/test/local-live-handoff.test.ts
+a790420d7832f160770d7a71d1d4e6000ac3304f4fb798e6037f8f5e9a6386c9  apps/runner/test/live-workflow-guards.test.ts
+d756c76eaf09161a37660cac51b89fc1e053273ea80497f6f0b79ec0cdfb747d  apps/runner/test/workflow-context-integrity.test.ts
+ddbce3b87671265de0fb644cbaa87dc0bcf3ba08b354d408610265a15ec7c32b  apps/runner/test/fixtures/local-workflow.ts
+801acf9f3f02c87fb58e0a57f6fe1548df33ed198de0b4dca7b0a7f5c3c5f383  apps/desktop-ui/src/features/workbench/strings.ts
+5d934f62704b36d48cba9c6bcb93a8d80504b943c754ecd4d3890454d44cd29e  apps/desktop-ui/src/features/workbench/MainAgent.tsx
+99eb4019d7385dab2bdef8d34d1511de16f2a8dad2153b101d1ebd1e15444b94  apps/desktop-ui/src/i18n/index.ts
+7cc4c6d159a01f216c06af09da5d97bef239ae5f8bd9371d627144680225be37  apps/desktop-ui/test/follow-model-window.ts
+5fc19456bd1b585231ee52b4a8bd00dbff1db9d26d4f03b08aa027b8deb07e4a  apps/desktop-ui/test/native-return-window.ts

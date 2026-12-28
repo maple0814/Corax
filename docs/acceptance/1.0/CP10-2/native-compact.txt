@@ -1,0 +1,48 @@
+2026-12-24 · 02-A/D、04-B · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+范围：0025 主动压缩。专用空工作区、临时只读主线程，非个人历史。没有原生写入、手动放行或额外委派。原生项和用户标记只在内存核验，不存入本记录。
+首次隔离协议取证：普通轮结束 → thread/compact/start 空对象回执 → 另一轮 start → contextCompaction 开始 → 用量 3 次 → 同项结束 → 完成 → 同线程追问完成。只在第一轮输入注入随机值，最后取回，文件 0，清理通过。初次接入 turn.send 版本实测 56 条事件回放一致。早期探针与最终代码分列，不能合并计数。
+最终复验 node --import tsx scripts/codex-native-compact-smoke.ts 退出 0。真实临时 sunhub/gpt-6.2-sol。经 Runner WebSocket 三次 turn.send，三次同消息号查询均只返回已登记轮次。一个组、一条原生线程、三个不同轮次；Corax 本地三条用户记录，原生仅两条用户输入（含标记：是、否），两次回答匹配。无额外用户消息、工具、审批、编排或文件。启动无上下文装配，不生成助手正文，无压缩 itemId 进入该轮事件；53 条直播与 SQLite 回放逐条相等。cleanup: verified。
+实际原生通知（不含 RPC 回执）：start usage end start compacting usage usage usage compacted end start usage end。压缩轮提交的观测：usage usage compacted。未假设每次通知都形成新读数。
+定向 42/42 通过，后按职责拆分测试。复现入口：node --import tsx --test apps/runner/test/{native-compact,compact-failures,native-command-routing,resume-binding,context-inspector}.test.ts apps/desktop-ui/test/{activity,composer-agent,native-capabilities}.test.ts 。模拟持久绑定和 SQLite 重开：请求乱序均登记一次，重复不重发，交接和上一任务实现图依据不变；冷组仅查询旧压缩回执不启动，追问恢复到原 ID 与压缩轮。明确拒绝丢弃早到通知；空 ACK 后 3 秒无启动、归属拒绝或未知轮次时禁止盲停及重发；匹配迟到的项允许核对。缺失或错配、失败、工具增量、旧通知和审批均不能确认成功；审批被拒绝，未创建子实例。已验证停止、项结束后新读数、双语菜单、参数、引用和文本主 Agent 守卫。
+macOS 真实调试窗口、固定原生替身：npm run desktop:smoke -- --continuity 和 --history 退出 0，gone、portsClosed、removed 均 true。续聊窗口两轮检查 320/768/1440 宽度后，第四轮单发 /compact，核对同组、运行与成功、无新增助手回复、参数和紧接的重复命令被禁用。历史窗口覆盖重开、交接、面板、来源和偏好。未以窗口替代真实模型或前台时延。
+首次全量 516 项测试通过后，新增超时断言 TS2339，改为先确认回执字段并检查 compactReady 缺省。后续全量与构建见 CP10-8/native-compact-build.txt。
+未验证：真实专用账户持久化、外部客户端互通、跨客户端同时写、Windows、原生批准写入和第二工具运行时。不代表 02-A/D、04-B 或发行整项通过。
+SHA-256：
+cd1a2aadd41455a91731a7fd6128e3d0831cc7ed4a9bf8350302955f87c32c06  packages/protocol/src/agent-routing.ts
+7d6df550305ae3a94ac2d1ec1be0e4d39a0dbdbb4ed7a96b62b2a2b804c37831  packages/protocol/src/index.ts
+b08563bd2645f114f82f702ed743336695bf460a20a43eeee5ddb4acfcc1dedb  apps/runner/src/codex/app-server.ts
+86b7df50f9076b61839629af048446f3e0c713c581245cf27ef65f03fe2c51dc  apps/runner/src/codex/profile.ts
+05fc57d8985899778d4351651a57088991bf85b371cb4770e0d643b9b5f36d35  apps/runner/src/orchestration/session-port.ts
+44c860c7bc4fa6c281aceeab69824ca618c0bc2de734b8fa28eb55a2accb229b  apps/runner/src/context/public-history.ts
+d8a3efc06672a2c812193a2c43ec86d7915dd1bbb71ee61385ac1505a87985b7  apps/runner/src/server/session-service.ts
+a364ac25aed1dda7dbbb467ca8105e6d8729a8b77be141f045e9f8c5661bbe6a  apps/runner/src/server/continuity.ts
+117375e3af84c35adc352752a55489da64e8c3aa99410b0ed1324f3c471158fc  apps/runner/src/server/turn-admission.ts
+a86fb815064be7a24caf480eb11cd9ac2a123e19f114768cb497b7953b15dc1c  apps/runner/src/server/turn-service.ts
+d0dc30eaeef3f2b3c8558068691b8963dff368cc71c9c71c05675ff77b8840ea  apps/runner/src/server/turn-start.ts
+12c40e6d79e11877acd7661038f64933ed3f3bef12773792d315c0c4555e3393  apps/runner/src/server/native-compact.ts
+9947fb057896269cf000aaf11181993739d13a144e8e5670ec062050cc44ecbb  apps/runner/src/server/compact-start.ts
+b54f33a46fe362d44046a44698142fc99ddc443ca752b1bf88dd1beef3248d32  apps/runner/src/server/diagram-evidence.ts
+0e5afd5fd24ad13bfb71c9260c1e6ca90e0deb33a079dee0d0f0cbab0c1f1321  apps/runner/src/server/agent-observer.ts
+30c4849b83461e0896d35628d861becc57602af3a5d73bec19d4eadd65dd1682  apps/runner/test/fixtures/continuity.ts
+ec550e50c8660e0b520d87bc9fd1dfe052c6545010c6cb27eacb13307d5a2adb  apps/runner/test/fixtures/native-compact.ts
+bc5b8bca7dfb29c2a6275d29984e320f6e9d91c3fd294596d9bc090d16f31102  apps/runner/test/native-compact.test.ts
+e72f6e935c1b5cf76256c883dfc891881c9f568c7f11f19edde82b1ed66977c4  apps/runner/test/compact-failures.test.ts
+d789cd59bc0c38f6b4c95ad70eb8b8b50eabb5b1accf49814dafd9413125b8cc  apps/desktop-ui/src/app/use-conversation.ts
+c94844fe0e74682b9262f230cf24c76dd84f99f002b7e2a9b57882e415ddf9ce  apps/desktop-ui/src/app/conversation-state.ts
+0be3d89371e5e18b0166d88d91cf068cf323a3da30d911af74ce6aa48934d1dd  apps/desktop-ui/src/app/conversation-reducer.ts
+1de96e32ead9805419b947748b617d6be412c624eb5d9c6cdacf5228f572031c  apps/desktop-ui/src/app/App.tsx
+c0d9d973b2e9d517443d254c6da6d9ad82ee33fb4aad933d56fd32793a4fda5e  apps/desktop-ui/src/components/ConversationView.tsx
+c021c555d0d5ddc98653213cd497b0b74a918dec822d9328414942b2b68561f7  apps/desktop-ui/src/features/workbench/use-thread-model.ts
+c517951042eab4fea591420fe450ce697432b1c75d0ee91ab2f21730de6e4b3f  apps/desktop-ui/src/features/workbench/composer-agent.ts
+a72259851fb309533979a9bdcf796ea32d70c2e6b05ca15c1f01f2fc4e7bf5db  apps/desktop-ui/src/features/workbench/native-capabilities.ts
+8c46be79ee1c08bd8196927c5a6839ca18d18dfde7ebd396caa74273890d736e  apps/desktop-ui/src/features/workbench/strings.ts
+f33a6ce67d52c4f222d2bdcba4f617f2ff48f2cb6fccbb91442adc7541163ff1  apps/desktop-ui/src/features/workbench/agent-projection.ts
+9123df80b7478ec69ccbeb6acfdeff955396c4fcce49ff6aafb9437349b6e926  apps/desktop-ui/src/features/workbench/compact-receipt.ts
+5daac08ee5cb23454183818ddb4f985f8936e38198adcb860c5822f7c81729ec  apps/desktop-ui/src/features/workbench/NativeActivity.tsx
+bcfe894cc2b45f460dabe2ca581f82cca2e400fe78d4153c41f0a2203976de14  apps/desktop-ui/test/composer-agent.test.ts
+ca1a6c430f13f72c5e98711591c65d84f3fe86b1bd96da7bf24191421fd8690b  apps/desktop-ui/test/native-capabilities.test.ts
+a64d6a32f0de12610eb7425aa74fa6bdffbb0de5f1a0400a2bbad2a3e164a85d  scripts/codex-native-compact-smoke.ts
+70f3d874918cbeee4ea245984523c0ac42fb90a80ad8916096c36579d89904ef  scripts/fixtures/delegation-runner.ts
+61523f90fb70fc427b7065ff07afed66bfb9b2f9e55b04ee8c5c676da9efeee7  scripts/observation-runner.ts
+712f7ccb962498b1e31d8387ae5e5b724694457fc780442ce8223c2e59a4050b  scripts/continuity-window.js
+e1538279e46d8341f03f7d7004427d6264bcf28d4090b1d92cac2e9732c80bce  scripts/fixtures/observation-adapter.mjs

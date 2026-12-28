@@ -1,0 +1,23 @@
+2026-12-24 · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+01-B、02-B/D · 拒绝、取消与回执归属。Runner 内存替身、隔离服务与模拟 WebView 状态；没有向真实 Codex 答复审批。
+初次回归：重复 requested 将 sending 重置为 idle。提取审批投影后定向 25/25；首次类型检查 TS2550、TS7006，改用目标环境支持的倒序遍历。补充错轮、错项、错种类、错线程、迟到回执、传输未知、摘要与容量后 28/28，类型通过。
+npm run desktop:smoke -- --history  退出 0。中英文各检查 8 种状态（当前、断线、历史只读、缺能力、旧轮、发送中、未知、过期）。旧 canAccept=true 卡片也不允许放行，当前卡只有拒绝与取消进入本地回调，其余不可点，检查固定解释，零新增 WebSocket 请求。窗口使用实际组件和模拟状态，不能证明真实审批可用。
+其后增加长轮故障测试：3 项初次失败。被裁剪的已结算卡可重新出现；257 项处理后原 RPC 号重放会成为第 258 项；最早待答时后续已结算详情未被回收。将轮内去重与详情保留分开后复验：
+node --import tsx --test apps/desktop-ui/test/approval-projection.test.ts apps/desktop-ui/test/conversation-reducer.test.ts apps/desktop-ui/test/history-summary.test.ts apps/runner/test/approval.test.ts apps/runner/test/approval-recovery.test.ts apps/runner/test/server.lifecycle.test.ts
+62/62，0 跳过。32 个待办全部可见，40 个旧结果不会挤掉首项；重复卡片不复活，旧回执不夺取新轮，无回执决定不进摘要。Runner 过 256 项仍拒绝同号重放，数字和字符串号有别，单轮第 513 个新请求按容量拒绝，下一轮可进入。首项待答时其余已结算详情按上限回收；同项新号在上次结算后须独立答复。0.9 既有权限、超时与落库语义未扩大。窗口没有用 512 个真实请求施压，不替代 02-B 的原生写入与 F2 验收。
+SHA-256（本批结束时）
+95f737c77058fb8f776ee296bc1e616256d60ef93b653860db3c4e9908d06079  packages/protocol/src/workbench.ts
+8113b434e8e6a0ebb67220c786a8caa63e06b17051084edc41262fa889cec868  apps/runner/src/server/approval-service.ts
+37f39e558bddc0107c82e77d6da778ebbbdddcb743fdb6ef03ccd8ce2146b05a  apps/runner/test/approval.test.ts
+3af55dc03644a79b8fae3a3fb3ccb6f42dd61172f356469e2af0765987516ae3  apps/desktop-ui/src/app/conversation-state.ts
+ad80eb5e291298e716c888d3157089783648b4f08c692683560e0f5ae276499f  apps/desktop-ui/src/app/conversation-reducer.ts
+09242d7f941a23d9d25b20eec813497278368069410586c7ef5f4cfc3d851f13  apps/desktop-ui/src/app/history-summary.ts
+43f1e4877b762fb447587dc14ce535376c721bf79c73415eb0752b544d80f26d  apps/desktop-ui/src/app/use-conversation.ts
+7049b5cf4f23792fd89bf9d0c6dfb1c6aeb4089c38978ee0bb8408ef2dbdb574  apps/desktop-ui/src/features/workbench/approval-projection.ts
+c6127368f6180ce73b68d70d8712d18b7f14919f92514fa85ede919a6dff82b7  apps/desktop-ui/src/components/ApprovalCard.tsx
+248d42427f24f37e8937262582e21949a100d8af460fff40f3ddf50615fdec1e  apps/desktop-ui/src/components/ConversationView.tsx
+6abea6c83da947446ac23b3e5158bbd19b23a6a8b043bc52683eba981d8ba958  apps/desktop-ui/test/approval-projection.test.ts
+2e1dc98858e021cfe59fdd484bffa37f3fcf84eb65bf8bad85ea29fc440a8fb1  apps/desktop-ui/test/conversation-reducer.test.ts
+129c3430d7bf898d33850b9e2f1eb6e641b57adaecab04819c56259c37bc02e5  apps/desktop-ui/test/approval-window.ts
+acd0dabe2ec18e06757d31dcfbc9d79d8c67d6313ee15d86c0c57c9d59884e1a  apps/desktop-ui/src/features/workbench/strings.ts
+c21d9264554b871aa6e67c3e36dbfce9f0fc3cc95d40da480a1ec2339843546e  scripts/native-history-window.js

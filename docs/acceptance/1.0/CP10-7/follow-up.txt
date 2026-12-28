@@ -1,0 +1,5 @@
+2026-12-23 macOS arm64 / Node 24.14.1 / 0.9.0 dev / a505f55 + worktree / protocol v1 / SQLite v3
+node --import tsx --test apps/runner/test/implementation-diagram.test.ts
+First run 1/2: active temporary binding expected instead of detached. Fixed assertion to require detached after restart, all event contents unchanged. Retest 2/2.
+node --import tsx --test apps/runner/test/f2-payment.test.ts
+1 pass. Independent temporary Git index trees V1/V2. Real Node test subprocess: V1 2 passed / 1 failed (duplicate), exit 1; V2 3 passed, exit 0. Git diff service.mjs only. Callback, service, store, notify; failure of notification intentionally not run. Control flow, sequence endpoints, file digests, exact turn receipt and double reopen checked. Simulated native notifications, no live Codex write, no independent human review.

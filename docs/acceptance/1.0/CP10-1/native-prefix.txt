@@ -1,0 +1,19 @@
+2026-12-24 · 01-C/E · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+固定合成记录、临时工作区、真实 SQLite。node --import tsx --test apps/runner/test/native-prefix.test.ts 修复前 0/8：保留末轮时替换编号、公开内容、状态、插入、删除和改写后追加未拒绝；两响应之间同编号改正文未拒绝；缺导入回执。修复后 8/8，另补损坏回执、旧记录和重建换代两项。
+node --import tsx --test apps/runner/test/{native-prefix,native-public,native-preview,native-history,import-recovery,resume-binding,resume-isolation,rebuild-recovery,session-continuity,history-migration}.test.ts  57/57、无跳过。确认增量只入一次，改写不推进原游标、不创建及派发；SQLite 触发器拒绝更新时事件、头与回执整体回滚。只改私有项不影响校验，公开回放未含指纹或私有文本。导入后本地续聊再重开仍核对原前缀；新代次不继承。损坏回执按未知处理，旧记录不补签。
+npm run desktop:smoke -- --history  退出 0，ready、first、second、restart、handoff、panels、sources、preferences、passed。调试窗口、固定 stdio 历史替身与内存文本端；重列刷新、增量、恢复、切回与面板检查通过。gone/portsClosed/removed 均 true。
+不含专用原生账户、真实持久化、官方客户端或第二工具运行时。首次选择前同标题同时间的变化、逐条脱敏和裁剪掉的内容、非公开项、上次导入头之后未经再次导入的本地轮次不具备跨次内容比对证据。全量与开发包另记。
+SHA-256：
+8c0e0470355ada9b1a1da0ff964ed7df345dcd96ed50ce8573b9c1715562b893  apps/runner/src/codex/native-history.ts
+ed159ec083e11e62ed33bf0b8ba1a19099fb87950a311ea198bdd476e2957693  apps/runner/src/codex/public-turn.ts
+ad52c0d14e5d31a4bfbdf13fc1493d8a86174f152e9c2c289a1809fecf1ee21d  apps/runner/src/server/native-import.ts
+427782934bf612cff3bfc1af469f12d0e15d1b4d85cf22129f25fe7f784ebe6e  apps/runner/src/server/resume-binding.ts
+04692739894bd0f2cf8d77e3b2aaabc7b9f30e0bf781be457cb8f598ebc2a70b  apps/runner/src/server/runner-history.ts
+69fb53e8f3953fa2cd5a01258987101e05dfb9c3c05680d668ec4644b17043b8  apps/runner/src/persistence/sqlite-store.ts
+11b1c543f9c4b9fbcfb395ef9bf9864b2d82af153a4f4cdc3010deac94694729  apps/runner/src/persistence/store-port.ts
+6444f80bde2f379fb858cf9640608a7bdf80b9d973e83efe22e87ca6b655e7e6  apps/runner/src/persistence/agent-bindings.ts
+841f1b50b675e275684b9e1aacf8b7d464d6b737ae98df95e24df608b6a7125a  apps/runner/src/orchestration/session-port.ts
+c8f09408055d55f313dd613a2f3015ebc243950e7668ada959095a267dc0a8fd  apps/runner/test/fixtures/continuity.ts
+ec3e88e475b7f6569912131d2f4e5fabbf28ebdb840eb31c86b669d3945a7b90  apps/runner/test/native-prefix.test.ts
+dade0200316d16d74b51a7594b377a31bb2f86a00f5679d6d667402379b8d85b  scripts/fixtures/native-history-adapter.mjs
+c21d9264554b871aa6e67c3e36dbfce9f0fc3cc95d40da480a1ec2339843546e  scripts/native-history-window.js

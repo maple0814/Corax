@@ -1,0 +1,27 @@
+2026-12-26 · 0074、0075 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+08-A/B/D · 换模交接的原生模型和推理档位、实例连接编号、无回执的轨迹查找。两项合并验证，定向和全仓不累计。
+
+node --import tsx --test apps/desktop-ui/test/{composer-agent,composer-models,handoff-decision,i18n,instance-label,api-response}.test.ts apps/runner/test/{local-conversation,local-same-model,provider-handoff,provider-handoff-tool,handoff-retry}.test.ts
+定向 55/55，零跳过。npm run typecheck -w @corax/desktop-ui 两批均通过。npm run desktop:smoke -- --local-history 首轮复现交接标题不完整，修正后及合并后均通过；核对实际选择、预览和发送命令、同名实例搜索、两种语言和三种外窗宽度，分别见 ../CP10-2/native-recipient-return.txt 和 ../CP10-5/api-connections.txt。受控客户端，未调用真实 API。
+npm run desktop:smoke -- --diagram 退出 0，桌面 68520 / Runner 68549，ready、first、second、passed，exit=0，gone/portsClosed/removed 均 true，历史保留。含工作流和图示定位实例、焦点、切版与返回的窗口回归。原生替身和合成事实，不作为独立人工核图或前台延迟测量。
+
+npm run quality:check 退出 0，1049/1049；零失败、取消、跳过、待定。已核对新增用例：目录撤回模型或档位、首个启动与回放、旧数据或矛盾引用、派发与批准执行配置匹配。lint、格式、两端类型、生产构建、敏感扫描 1237 个文件及 npm audit（0 漏洞）通过。主块 917.40 kB，gzip 299.39 kB，保留超过 500 kB 的提示。npm run rust:check 离线通过。
+npm run codex:smoke -- --workspace . 退出 0。真实 Codex 0.177.4 app-server、stdio，临时线程只读两轮，delta 6/6，正文核对通过，stderr empty。源码基线，不是包内模型调用、跨服务交接或改码验证。
+npm run tauri:build 退出 0，macOS arm64，129.98 MiB。codesign --verify --deep --strict --verbose=2、codesign -dv --verbose=4、du -sk 均通过；ai.corax.desktop，Signature=adhoc，TeamIdentifier=not set，133052 KiB。路径 src-tauri/target/release/bundle/macos/Corax.app 会被后续构建覆盖。
+npm run desktop:runtime -- --lifecycle 退出 0，开发包两项目四次启动，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。无活动业务轮。
+
+尚未正式发行。未恢复已停的真实新建九格；真实原生修改已有文件及拒绝、取消、过期、重复答复仍未齐。第二真实工具运行时、活动业务轮崩溃恢复、完整 F1/F2/F3、独立人工核图、系统辅助技术、Windows WebView2 和 Job Object、同一冻结候选、正式签名公证和两平台安装升级卸载回退均未据此通过。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+cc6ab956dbc04749b808bf58dc771863f6f1c3d3ecf82bbe409a762439c2d6fd  /tmp/corax-0074-focused.log
+25c674bbbe2e35426dc5e259bc15da6155309abc2ff50a9b7dc04b3d87600ab9  /tmp/corax-0075-quality.log
+7dd0ce8b4a81154e505e45757c46e959014799d721609b6a263ff0c49bef7fa3  /tmp/corax-0075-rust.log
+07dce499cac2fdfc7cead75a555a086e9189342639c843c83fcf1e2d86ddd0d2  /tmp/corax-0075-smoke.log
+9c0af258638500ff5a76af623ac02f81bb18dd89f3262bc0116befc6d910c432  /tmp/corax-0075-build.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0075-verify.log
+ba30a55c3aeadad9ec87d729c1cf6c083ae40396159ffd57d312166365019c06  /tmp/corax-0075-sign.log
+89296d33ab1570c54a6254abb67a62cb97b5443e6dd11bb1dfb63aaf420b97c5  /tmp/corax-0075-size.log
+bd94eb5b40f556e4d84ff3b500d6588b5db653c21a8625a8197343b38fa4efea  /tmp/corax-0075-runtime.log
+af4db13e962c03273061e32ff5e54972e5b25c028e85eca7f9930a900e48afc2  /tmp/corax-0075-diagram.log
+4e62f997e186b30e7f6cb151440c568eb3aeef51eac142041182df160d9cc38d  docs/acceptance/1.0/CP10-2/native-recipient-return.txt
+8a0f8fb55e494ba80873dac053f46e2a91d67c58ba313521d19a9e8291d49c41  docs/acceptance/1.0/CP10-5/api-connections.txt

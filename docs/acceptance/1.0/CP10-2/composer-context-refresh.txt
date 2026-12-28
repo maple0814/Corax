@@ -1,0 +1,15 @@
+2026-12-27 · CP10-2 composer 上下文迟到响应边界
+
+问题：模型目录、Agent profile、项目策略和 Git 分支是并发读取的。Runner 重连、workspace 切换或同一连接再次刷新时，旧查询可能晚于新查询返回；仅检查连接状态不足以阻止旧响应覆盖发送按钮旁的当前模型上下文。
+
+实现：`useComposerContext` 为每次刷新绑定 Runner `instanceId`、workspace 和单调 refresh generation。响应只有在连接仍有效、实例和 workspace 未变、且仍属于最新 refresh generation 时才允许更新模型、策略、profile 或分支。模型选择仍在发送按钮旁完成；Corax resume 仍只使用本地 History。
+
+定向命令：
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test apps/desktop-ui/test/composer-context.test.ts apps/desktop-ui/test/composer-models.test.ts apps/desktop-ui/test/composer-agent.test.ts
+```
+
+结果：**20/20** 通过，无失败、取消、跳过或待定；`npm run typecheck:desktop-ui` 通过；`git diff --check` 通过。回归覆盖当前上下文接受、断线拒绝、Runner 实例错配、workspace 错配和同一 Runner 内较新刷新淘汰旧响应。
+
+边界：这是本地 Desktop UI 异步状态合同，不证明第二真实运行时、真实 Codex 换模或完整 CP10-2 外部门禁；本轮没有读取或调用 `.env` 模型。

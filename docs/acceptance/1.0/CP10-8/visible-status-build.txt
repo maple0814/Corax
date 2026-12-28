@@ -1,0 +1,29 @@
+2026-12-26 · 0070 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+08-A/B/D · 状态筛选、父轮重选、分支布局。窗口细节见 ../CP10-1/visible-status.txt、../CP10-5/reselect-parent.txt、../CP10-7/joined-branches.txt。
+CORAX_VERIFY_SVG=1 node --import tsx --test apps/runner/test/{diagram-directions,diagram-cleanup,diagram-async,diagram-bindings,compound-guard,implementation-diagram,f2-payment}.test.ts apps/desktop-ui/test/{history-pages,history-refresh,session-labels,window-selection,restore-selection,i18n,agent-monitor,monitor-selection,parent-instance,agent-projection}.test.ts
+68/68，零跳过。npm run quality:check 退出 0，1043/1043，零失败、跳过、取消及待定，含 empty branches rejoin the same step with distinct arrows and readable outcomes。定向测试不累加。lint、格式、两端类型、生产构建、敏感扫描 1215 文件和 npm audit（0 漏洞）通过。Vite 主块 913.45 kB（gzip 298.13 kB），仍有大于 500 kB 提示。npm run rust:check 离线通过。
+
+npm run codex:smoke -- --workspace . 退出 0，真实 Codex 0.177.4 源码临时只读线程两轮，delta 7/7，正文核对通过，stderr empty。非真实修改或恢复。
+npm run tauri:build 退出 0，macOS arm64 129.98 MiB；codesign --verify --deep --strict --verbose=2、codesign -dv --verbose=4、du -sk 通过。ai.corax.desktop，Signature=adhoc，TeamIdentifier=not set，133052 KiB。后续开发构建会覆盖相同路径。
+npm run desktop:runtime -- --lifecycle 退出 0，包内 0.9.0 两个隔离项目、启动四次，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。无活动业务轮，不能证明真实活动崩溃恢复。
+
+仍未满足原生修改已有文件与审批四态、受审新建真实九格、第二真实工具运行时、真实活动恢复、完整 F1/F2/F3、独立人工核图和系统辅助技术、Windows、同一冻结候选、正式签名公证及安装升级卸载回退。开发包非正式发行。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+43ed3a7835cc0e57535c6591877063e22a2445b5ca2a8445fbceb265903da401  /tmp/corax-0075-targeted.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0075-types.log
+bf1166fe798ea68dfcdad4c9899712e237b29fc5480d5d047bc3cae2988f7a87  /tmp/corax-0075-quality.log
+8ba051efac63bbc30745b3e415362d834dbf34be99f14c5bfc2cf175ef258a0f  /tmp/corax-0075-rust.log
+4b644b3fc48df2cd2a02a02364f4752da32bccdd21d1e78908657766dda8417e  /tmp/corax-0075-codex.log
+75668afe691fe7039e7ba69f4d28d3d097f584ad1e5e024e811f5ec2970b770c  /tmp/corax-0075-tauri.log
+f7ce5748536928ad4c11c2ff5bdfde878e2959e0bb1741d329828b592a2f58ca  /tmp/corax-0075-verify.log
+dd08a67008162c96f8b5effd24672bfce77f72ce3e6a494faf63e8537b13d7b3  /tmp/corax-0075-sign.log
+89296d33ab1570c54a6254abb67a62cb97b5443e6dd11bb1dfb63aaf420b97c5  /tmp/corax-0075-size.log
+c8bf3e84b008b0652efc71575f4cd6c29beadefa595a67240e76712f41f0a6c9  /tmp/corax-0075-lifecycle.log
+9a43098ea13a3ce9ff70358da167ab30fa43dccca999828a70db1469ffc70775  docs/decisions/0070-visible-status-and-branches.md
+56fc13ccfb2b1da3fa493914f74b7e2b0e5ea7b1bcbd8bf4c04e4b5925dfff88  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+3c843fb44a064b4011c6b2d7864ca6b7fc49f7067134f2847e525673e91ccdd3  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+de489dad1d21aea4a122dff18aa29cce53d9083ef26988ae9d5d221d9910e096  apps/desktop-ui/dist/assets/index-Copg_ObI.js
+3b51cdab370fb7e4e0f876ee40a0ad36f8d9debd4ad8a988f201bf54112da2d3  docs/acceptance/1.0/CP10-1/visible-status.txt
+18586174ab54c588ae3d8709b5751ee5d979bf3ef929b8f308a82a42d00655fb  docs/acceptance/1.0/CP10-5/reselect-parent.txt
+b448ee81a04a982895dd35bb8e192386a375bd9218d7944bf91d7cd9316a6867  docs/acceptance/1.0/CP10-7/joined-branches.txt

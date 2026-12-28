@@ -1,0 +1,14 @@
+2026-12-24 · Corax 0.9.0 / a505f55 + 未提交工作树 · macOS arm64 / Node 24.14.1 / 协议 v1 / SQLite v3
+08-A/B/C/D · macOS 开发包与父实例定位回归；未冻结发行修订。
+npm run quality:check 退出 0。lint、格式、类型检查、构建、敏感扫描及依赖审计通过。559/559，失败、取消、跳过均 0。32 个运行的调度测试正常组 256、故障组 194 次尝试，峰值 3/2/1，槽位剩余占用 0。163 模块，Vite 主包 549.41 kB，仍有超过 500 kB 的警告。归档前扫描 695 个文件，无发现，审计 0 漏洞。
+npm run rust:check、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke、git diff --check 通过。
+npm run desktop:smoke -- --history 和 npm run desktop:smoke -- --diagram 均通过，原生端为替身，窗口退出 0，gone/portsClosed/removed 均 true。图窗口通过两阶段，含运行记录返回后展开原步骤并聚焦首次尝试按钮。历史窗口新增核对见 CP10-5/parent-instance.txt。
+npm run tauri:build 通过。macOS Corax.app 129.71 MiB，Mach-O arm64，codesign --verify --deep --strict --verbose=2 通过，Signature=adhoc，TeamIdentifier=not set。
+npm run desktop:runtime -- --lifecycle 退出 0：{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+本轮未重复调用真实 Codex。上次 workbench-layout.txt 中第一轮 turn_failed:httpConnectionFailed，未解决；运行时 runner.mjs 与上次包同摘要。临时线程双轮、专用账户原生冷恢复、Windows 及签名安装升级回退卸载未获通过证据。
+
+SHA-256：
+56148863e9777a5b40034d86541e0585c47d673dffdd69d98602fa08753178cf  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+fd7362e78688ca0a4628973a1880b4736ca67eb59f88ca5e537344af569ab039  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+84d43d30dc51105b61e588d9cefdd689cda61ed6609956ae4ba34e26663d316d  docs/acceptance/1.0/CP10-1/uncertain-import.txt
+e765aefc3e876b1b42b9da405454fc27b5cb9f4c9b99311f40e27ab4678a062b  docs/acceptance/1.0/CP10-5/parent-instance.txt

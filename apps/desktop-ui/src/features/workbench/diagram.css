@@ -1,0 +1,124 @@
+.diagram-return {
+  margin: 8px 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.diagram-return:focus-visible {
+  outline: 2px solid var(--color-accent);
+}
+.implementation-panel,
+.diagram-basis,
+.diagram-canvas,
+.diagram-list,
+.diagram-origins,
+.diagram-receipts,
+.diagram-test-result,
+.native-report-turn,
+.diagram-receipt {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.implementation-panel input:not([type="range"]) {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  margin-top: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+}
+.implementation-panel pre {
+  overflow: auto;
+  max-height: 240px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diagram-scroll,
+.diagram-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: 32vh;
+  min-width: 0;
+}
+.diagram-scroll {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-raised);
+}
+.diagram-scroll svg {
+  display: block;
+  max-width: none;
+  text-anchor: middle;
+  font-size: 12px;
+  fill: currentColor;
+  color: var(--color-ink-soft);
+}
+.diagram-scroll g {
+  cursor: pointer;
+}
+.diagram-scroll g.selected {
+  color: var(--color-accent);
+  font-weight: 650;
+}
+.diagram-scroll g.selected rect {
+  stroke-width: 2;
+}
+.diagram-list {
+  max-height: 150px;
+  gap: 3px;
+}
+.diagram-list button:focus-visible,
+.diagram-scroll:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+.diagram-search small {
+  display: block;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.diagram-receipt,
+.diagram-origins,
+.diagram-test-result,
+.diagram-test-trace,
+.native-report-turn {
+  overflow-wrap: anywhere;
+}
+.diagram-list button {
+  overflow-wrap: anywhere;
+}
+.diagram-large {
+  position: fixed;
+  inset: 0;
+  width: 94vw;
+  height: 92vh;
+  margin: auto;
+  box-sizing: border-box;
+  color: var(--color-ink);
+  border: 1px solid var(--color-border);
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--color-surface);
+  box-shadow: var(--menu-shadow);
+  grid-template-rows: auto minmax(0, 1fr) auto minmax(40px, 18vh);
+  overflow: auto;
+}
+
+.diagram-large .diagram-scroll {
+  max-height: none;
+}
+.diagram-canvas label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}

@@ -1,0 +1,22 @@
+2026-12-26 · 0078 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+02-C、03-A/B · 用户只限制本轮。协议、真实隔离 Runner（WebSocket、SQLite）和调试窗口；原生端为替身，未请求真实模型。
+
+node --import tsx --test packages/protocol/test/agent-routing.test.ts apps/runner/test/local-delegation-opt-out.test.ts
+修正前退出 1，4/6。未加载策略时“分别检查 A，本次自己做”被判为 unknown；自动模式下“分别检查 A、B，本次自己做”收到计划形状的回复后，数据库的无计划断言失败。不能据此推断该次实际派发。
+
+node --import tsx --test packages/protocol/test/agent-routing.test.ts apps/runner/test/{local-delegation-opt-out,orchestration-policy,local-selected-matrix,executor-choice,command-preflight,native-command-routing,provider-handoff-tool}.test.ts apps/desktop-ui/test/{composer-agent,workflow-followup}.test.ts
+修正后退出 0，83/83，零取消、跳过、待定。协议覆盖手动、建议、自动及未加载，中英文句尾、引文与代码、显式命令和点名。按原有优先级处理开头指令。
+
+1. 自动模式同一 Corax 组、同一原生替身载体、五轮均明确指定非默认 chosen，原文进入请求，五轮均回相同只读计划。前四轮依次带“这次自己做，不要委派”“本次自己做”“本轮不委派”“please don't delegate this time.”，未登记计划，无计划、运行或工作流事件，未生成候选。第五轮去掉限制，恰好一个提案、policy_auto 审阅、一次候选，并收到 workflow.graph。未写入真实工作区，未重跑已停止的受审新建矩阵。
+2. npm run desktop:smoke -- --history 退出 0，桌面 76214 / Runner 76241，ready、monitor、first、second、restart、handoff、panels、sources、preferences、passed。exit=0，gone/portsClosed/removed=true，历史保留。脚本调用 verifyParticipation；中英文 × 三种主 Agent 参与设置，策略已加载与未加载下四种末句均无编排候选，Plan 按钮未按下，发送可用，无自动提交。此窗口早于 0079 和 0080；未验证真实原生工具执行。
+
+SHA-256（本机日志、决策和专项文件）：
+f154978fcb19152cc0ecc0faede19a8ee29d8e274094f5305fdb944d5f0b7c3e  /tmp/corax-0078-policy-before.log
+70761f7cda40e8f8b9d897651eb57c9de89e2d26e6df99bebe77179567f5128c  /tmp/corax-0078-policy.log
+67a40565a6ef8a5e50dd7abc8213128ac5a4b1c7e9d3a69187bcf4c9dda453da  /tmp/corax-0078-history.log
+f493e402f2f162daea7080ec2f0a376c965a66dcbec502247bff2727b6317006  docs/decisions/0078-current-turn-delegation.md
+cd78a305586b7fdeec44a2ebc41b208c8e05efea668f15857e6ef6caea60d07c  packages/protocol/src/agent-routing.ts
+4438f8dc092b427eedb2f1274844fd8babf492398b2dc6a5c941f47bdaf49f33  packages/protocol/test/agent-routing.test.ts
+a34b157d667abbae252c7f99b942e28abade29601a801e97b074133389029080  apps/runner/test/local-delegation-opt-out.test.ts
+adf8735e76196aab1fdebf73227ab5bef5d57d5136d0df861da3fcf138c8486b  apps/desktop-ui/test/participation-window.ts
+e18ad824a3fe7cdd24f09fb635bae8196bfaf0962e297bf2ae55f589ae33ba43  scripts/native-history-window.js

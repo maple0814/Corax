@@ -1,0 +1,26 @@
+2026-12-24 · 00-C、03-A、08-A/B/C/D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+npm run quality:check   410/410，无失败、取消或跳过；32 个并发运行正常/混合组 256/194 次，峰值 3/2/1，余量归零、复用和 33 组双次恢复。lint、格式、类型、127 模块前端构建、敏感扫描 478、依赖审计 0 漏洞。npm run rust:check、cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke、git diff --check 通过。
+npm run codex:smoke -- --workspace .   真实临时 Codex 同线程两轮，各 6 段，输出校验通过，无 stderr。
+npm run tauri:build   arm64 开发包 129.64 MiB；codesign --verify --deep --strict 通过，codesign -dv 为 adhoc、无团队标识。12 个常规文件未检出 102 个调试标记：CP10-5/monitor-preferences.txt 的 85 个加 text_capabilities、text_unexpected_dispatch、text_remove_plan、attempt_wrong_target、attempt_retry_lost、attempt_panel_dispatch、attempt_evicted、attempt_wrong_retry、verifyRetryNavigation、/test/workflow-retry-window.ts、plan_literal、suggest_routing、opt_out_dispatch、short_circuit_branch、moved_error_edge、unexpected_lifecycle_command、packaged-lifecycle。
+npm run desktop:runtime -- --lifecycle   真实包内 Node、Runner、WebSocket 和本机 Codex 进程，A/B/A/B 四次启动。A 手动、并行 1、阈值 71，B 仅编排、并行 2、阈值 92。两者初值相同，第二次打开各自恢复。B 首次退出为本次子进程 SIGKILL，原生进程组消失，次启回收已知清单，连续两次只报告保留 1 项，未知文件内容不变。会话、轮次、工作区文件均为零。只允许查询会话列表和读写策略，未测安装后 WebView 偏好保存。
+CORAX_TEST_EXECUTOR=sunhub/gpt-6.2-astra npm run desktop:runtime   同一包的临时真实调用，五轮。6.3 规划、6.2 独立候选、sha256 核验。固定批准前零文件，批准后仅新建测试文件，重复启动拒绝。扩展、记忆、报告、摘要、备份、隔离还原、工作流与总结回放、双项目、崩溃恢复、未知保留和退出全部通过。
+本次历史与三版图调试窗口见所附阶段记录，合成和真实结果不可混用。两个模型属于同一运行时。持久原生历史、原生写入、完整工具委派与真实嵌套、独立人工复核、前台计时、Windows、正式签名和双平台安装升级回退卸载 S0–S4 未通过整体验收，不是发行版。
+SHA-256：
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+9ccd4ff1651c827304bb564cc423efaca3cef57d66810eeb23739409f33d8a72  scripts/desktop-smoke.ts
+7417366ec3bcb687c62379e0021fee995783845a1160ce6df4932c7c22df900a  apps/runner/src/isolation/reconcile.ts
+2bc29caa5e6defb2b4b36803f05e4ed8b2c3cb429902766177afa7785f9d6a49  apps/runner/src/main.ts
+0a3d256e654f4a8dfcf342138455d3a1df39269a288dde92c7fe7d9369159d89  scripts/codex-smoke.ts
+97f47a8d18c73efee7ad6cd4423bc170331cf49d5dc9374c8a5e2d962cbe113b  packages/protocol/src/agent-routing.ts
+8ea7274708e8965752b7c4e0b9a1bb9de9d167c6b367ba2690922c6ce3dd024f  packages/protocol/src/workflow-attempts.ts
+16047407d86a5f19cd5590532b63d7b1e264970378d281f8c2cda31570a6b26e  apps/runner/src/orchestration/source-analysis.ts
+9c89ea241c7a9714d54a0c762e25743e84e0dd309d17467b4644b3723cd3ee86  apps/runner/src/orchestration/implementation.ts
+fb8d4cb04c75e429aeafdce23d3882cfbae41b6d6a11917e3f30f8fecf92377b  apps/desktop-ui/src/components/ConversationView.tsx
+5d8b27e9abd945f2050c04f07b3562a680505b7cca494065a885ff16f781e7ad  apps/desktop-ui/src/features/workbench/diagram-changes.ts
+fb24ca22002ff99b710a47d41275b45f2b1ab22e5e6f12686de147bc84c67fdb  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+4739a684dcc249d8a4230bc45abfefd04f5d2c92db75130b8c5ac770ea37155e  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+d09d83eaf719d80cc57fa3e3af1e49d5c5e1a0debc3b9d02eec1645a68e4053d  docs/acceptance/1.0/CP10-0/settings-upgrade.txt
+205de711e93bdfadd98515fdada19874077cba6f39ce8579ab775ec83502c6b2  docs/acceptance/1.0/CP10-2/text-capabilities.txt
+6bc102757f7241a44c512b01389b94b663a7cc0a48adacfc3487f21820db3180  docs/acceptance/1.0/CP10-3/draft-routing.txt
+055a52fa7782670b8eb83bf6256ff8c1cf1305e58c7953cceb491d2a4262216d  docs/acceptance/1.0/CP10-6/attempt-navigation.txt
+c66a17e2395485e089043bc892f6ed1fc699264d9923bc86130e4b3cc055f893  docs/acceptance/1.0/CP10-7/branch-evidence.txt

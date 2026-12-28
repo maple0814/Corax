@@ -1,0 +1,31 @@
+2026-12-23 | Corax 0.9.0 development | macOS arm64 Darwin 27 | Node v24.14.1 | v1, SQLite v3
+Base a505f55b9eb64ecc4c50b447eab878bd9af22c4d plus prior and current working tree edits. Not a frozen release.
+01-E / 08-A/B | Scope, pagination and original-thread import
+node --import tsx --test apps/runner/test/{native-history,native-preview,import-recovery,resume-isolation,session-continuity}.test.ts packages/protocol/test/{native-preview,protocol-compat}.test.ts apps/desktop-ui/test/rebuild-replay.test.ts: 23/23. Exact 100 vs eligible overflow, duplicates, unread pages, filtered five-page scan, repeated non-adjacent and malformed cursors, malformed rows, v1 compatibility, wrong scope, stale preview and stale import before/during listing or reading, changed capability and late rejection. No late commit or send. Real temporary SQLite: rename affects only preview, same-head re-import does not append, external increment once, divergence and archive preserve local events and head.
+npm run desktop:smoke -- --history: passed. Fixed debug-only synthetic stdio adapter reporting 0.177.4, fixture model; registered empty workspace, real Tauri window, local Runner, WebSocket, SQLite. No installed CLI, personal data, external client or credentials used in this scenario. Initial script lint no-this-alias fixed before launch. Stages ready / first / second / restart / passed; restart is a stage marker before follow-up, not an OS or Runner restart. exit 0, gone true, portsClosed true, removed true.
+Held the first list response, closed and reopened, scanned five filtered pages and delivered the held reply. Cutoff notice remained without false empty state or stale title. Five list commands and three imports all scoped. Child, invalid, wrong-project and duplicate rows excluded. One group, two import events (first and append), failed turn omitted with excerpt notice. No session.create, no automatic send. Only after explicit follow-up did the synthetic original thread accept read-only resume; one resumed event, one turn start, one completion. Dedicated-account CLI, official client listing and physical project switch not covered.
+npm run quality:check passed: 298/298, 0 skipped, lint and formatting, both TypeScript checks, Vite 114 modules, sensitive scan 403 files clean, audit 0 vulnerabilities. Focused tests overlap this total. npm run rust:check, cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke, git diff --check passed. npm run codex:smoke -- --workspace .: passed (separate temporary-thread check; no native history import).
+npm run tauri:build: 129.61 MiB macOS development bundle; codesign --verify --deep --strict src-tauri/target/release/bundle/macos/Corax.app passed (arm64, ad hoc). Checked 12 regular files for the three F1/F3 request markers, synthetic instance identifier, history script names and observation-runner entry; none found. Not Windows or distribution signing.
+Selected SHA-256:
+ea9265576cb9fc76929935311098234e2cc70a3d9a2dd5095f395dea063ffc4e  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+565d7208b52fcc7e50a468c434c689333d0f067bff52d2193b9a1c25a3f36a4d  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+fd98c941b0bed88dea5c9a71d429ac7f7e64ae1ae3b81fadce8c5f9219193d84  apps/desktop-ui/src/app/use-conversation.ts
+6211a25ef47359a5c143b3fab9d147f61ea09148491bf82511ef1d770fa90d6b  docs/decisions/0025-workbench-boundaries.md
+419bff8d299b6e8a7e116e8d844a903f8b75ed6c73276da88c1f156e50b834ac  packages/protocol/src/continuity.ts
+ee8b522aec187abce13322cc569eacec8c63cc18ebdbf826fa36f2158fec6d57  packages/protocol/src/index.ts
+a4a94c9d51243442ae08a88693f406e4be94d2e214a633a72012a7dc1f1d4483  packages/protocol/test/native-preview.test.ts
+4ba724aef04d3d33b7558cd3703896e80176af5032708b95f01d028d93e6c86b  apps/runner/src/codex/native-history.ts
+b46ca7f8e5cf5be1c073ca0b0d8d60e4604d6ca3026fb3cbd7771fff7828ced8  apps/runner/src/server/continuity.ts
+78d6cf5fcd7db18ba0adfd1f87199582e008db524fe89bf0c90532a75131211a  apps/runner/src/server/native-import.ts
+3617b51a3753c37b8f2e93fd409162d6dfdace952e28364f67a048f9ca558f4b  apps/runner/test/fixtures/continuity.ts
+676bad08b5bcc1e170564018ebe0b9c20fd769b575d36e53ce85fdcf57377fa8  apps/runner/test/native-history.test.ts
+fffeb7df9be92d4427770ee293c08f0700065f732e9cc3f4a5afb9da3299f010  apps/runner/test/native-preview.test.ts
+51b845c91f182c8e6e70ba1254840552942e75cf91c1def53b906446baa41dae  apps/desktop-ui/src/app/App.tsx
+d95d8ff807dd4000ea6c0d81736f0538a6b98f5bf16e0f52a4315b8a04a1ddff  apps/desktop-ui/src/features/workbench/strings.ts
+7686c1dd5daa4332b908de5fda89b2514c36e235b8bf7e729faf42e18d72d436  apps/desktop-ui/src/features/workbench/NativeHistory.tsx
+b4a415f5dfa032d555682f8396c46ecc788b78d9db748c72f5444f920aae9e6c  scripts/desktop-smoke.ts
+67226ca3e624651ac7f65da067f234815370d3e4fba1bcbab0f7403498f83358  scripts/observation-runner.ts
+db7edd0a0da3eab91e226087436a43d6dab49bdc61ed391ad1c55806b92d4c08  scripts/native-history-window.js
+66327904962cfb8e39650412308b46ad9c01f630eb690b1fa3387b4c372a75e7  scripts/fixtures/native-history-adapter.mjs
+abd98428adcc87706e5a8439d0113b1ee2d78a52927d73dc933425cfa4efa099  src-tauri/src/main.rs
+7ba6054d599d6abde5358630a8ca769b5c4a68df0e7d14da106e3785c2416be5  src-tauri/src/desktop_smoke.rs

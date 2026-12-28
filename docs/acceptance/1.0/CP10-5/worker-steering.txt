@@ -1,0 +1,15 @@
+2026-12-27 · 05-B / 0119 · macOS arm64 · Corax 0.9.0 · a505f55 + 开发工作树 · Node 24.14.1 · Codex 0.177.4
+
+范围：已批准且绑定独立临时线程的只读步骤，无产物。每次尝试限一次单行澄清，最多 512 个 UTF-16 单元。发送前复核审批、文件输入、数据域和当前轮次。受理指运行时返回匹配的 turnId，不证明模型采用。普通原生对话、主线程、子任务、API、校验器、总结者、创建步骤不开放此入口。SQLite v3 沿用；v1 新增 attempt.steer、attempt.steering 和 bound.steer。拒绝 steer_refused，未确认 steer_unknown，格式非法 invalid_command_envelope。
+
+pass（真实运行时分项）· node --disable-warning=ExperimentalWarning --import tsx scripts/codex-delegation-smoke.ts --steer，仅一次，不加载 .env 组合。隔离项目 dev-delegation-4a7c60c6-8c05-45c3-b199-40b5fb048763。固定草案完全匹配，审批前无派发。原线程 s1 和独立线程 s2 并行，仅向 s2 发一条不改变 BETA 的澄清；pending → accepted，turn/steer 恰一次。两步各 dispatch/bound/succeeded，ALPHA 和 BETA 结果匹配，8 条运行事实。规划、主执行、独立执行各 1 份用量。1 组、2 线程、3 轮、45 条事件逐条回放一致、0 文件，Runner 已关停，历史保留。此批在会话排队修复前验证正常路径，未在真实账户再跑并发或取消。
+
+pass（受控桌面）· npm run desktop:smoke -- --intervention。首次界面通过，旧 RPC 总数断言失败（dev-window-probe-a22968b6-8262-4901-a010-da8896924c50）。按场景精确要求 5 次 thread/start、5 次 turn/start、1 次 turn/steer、1 次 turn/interrupt、4 次 thread/unsubscribe，无追加场次仍要求 15 次。修正后通过，排队修复后再验 dev-window-probe-03719216-aab4-4278-af89-48803a8bcb67，24 条事件，含 12 条运行事实、两条干预记录，3 次尝试、1 次重试。两个同模型独立线程；guard/1 追加后两次断线，第一次重连后定向停止并重试、第二次补回丢失终态；guard/2 无旧回执，notify/1 无干预、无重跑。原规划者复核输入含尝试 1 的受理状态，无追加标记；停机库无标记。窗口、Runner、端口及临时资产已回收，保留历史。
+
+pass（双语）· npm run desktop:smoke -- --history，dev-window-probe-f919ecc7-7492-4ebc-811d-b5f485372004，受控 WebView。中英文核对无能力提示、输入标签和空值禁用、离线未确认、已受理提示、独立停止及重试按钮，历史重启和偏好场景通过。
+
+pass（自动化）· node_modules/.bin/tsx --test apps/runner/test/worker-steering.test.ts apps/runner/test/candidate-terminal.test.ts apps/runner/test/workflow-overlap.test.ts apps/runner/test/thread-ownership.test.ts：56/56，0 跳过。初版夹具 selfFirst 缺主线程能力被拒；改显式 @codex 委派后暴露等待 RPC 阻塞后续同组操作。修复为仅在串行队列启动经核验的请求，队列外等回执。覆盖早到终答、错修订/尝试/原生绑定、敏感输入、重复请求、受理、拒绝、未知、先结束及先停止后到达回执、工作流摘要与主 Agent 交接。未完成 pending 只按 unknown 反馈，不补发。
+
+blocked（04-A / 05-A 前台计时）· npm run desktop:smoke -- --observation：首次 timeout_foreground_hidden1_focus0_input1_0（dev-window-probe-204c3594-31be-41f8-956a-e04872f9aa7f），独立复验 lost_focus（dev-window-probe-bd70ff9a-f456-4f2c-babf-0032ca197f02）。两次均清理退出；没有完整可用样本，需保持可见、有焦点再测。本批不沿用先前 400/400 作为当前通过。
+
+未覆盖：真实异构执行者、原生嵌套、完整 F3、Windows、正式签名和发行。开发门禁见 ../CP10-8/quality-current.txt。

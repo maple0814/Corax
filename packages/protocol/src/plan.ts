@@ -1,4 +1,7 @@
+import { isRemoteRef } from "./model-ref.js";
+import { isAgentPolicy, type AgentPolicy } from "./policy.js";
 export type ExecutorInfo = {
+  ref?: string;
   id: string;
   model: string;
   harness: string;
@@ -8,7 +11,8 @@ export type ExecutorInfo = {
 export function isExecutorInfo(x: unknown): x is ExecutorInfo {
   return (
     record(x) &&
-    Object.keys(x).length === 5 &&
+    Object.keys(x).length === (x.ref === undefined ? 5 : 6) &&
+    (x.ref === undefined || isRemoteRef(x.ref)) &&
     planId(x.id) &&
     shortText(x.model, 128) &&
     planId(x.harness) &&
@@ -18,6 +22,14 @@ export function isExecutorInfo(x: unknown): x is ExecutorInfo {
 }
 
 export type Capability = "read" | "create";
+// These limits are part of the persisted dispatch-input contract. Keep them
+// in the shared protocol so admission, execution and replay use one boundary.
+export const MAX_PLAN_INPUT_FILES = 32;
+export const MAX_PLAN_INPUT_FILE_BYTES = 32 * 1024;
+export const MAX_PLAN_INPUT_BYTES = 64 * 1024;
+export const MAX_PLAN_ARTIFACT_FILES = 32;
+export const MAX_PLAN_SCOPE_FILES =
+  MAX_PLAN_INPUT_FILES + MAX_PLAN_ARTIFACT_FILES;
 export type PlanStep = {
   stepId: string;
   title: string;
@@ -33,11 +45,14 @@ export type PlanStep = {
 };
 export type PlanDraft = { summary: string; risks: string[]; steps: PlanStep[] };
 export type PlanRevision = {
+  policy?: AgentPolicy;
+  mainInstance?: string;
   revisionId: string;
   parentId: string | null;
   sessionId: string;
   workspace: string;
   author: string;
+  plannerRef?: string;
   executors?: ExecutorInfo[];
   createdAt: string;
   draft: PlanDraft;
@@ -51,7 +66,7 @@ export type Review = {
   workspace: string;
   hash: string;
   decision: ReviewDecision;
-  actor: "local_user";
+  actor: "local_user" | "policy_auto";
   at: string;
   bindings: string;
 };
@@ -104,8 +119,12 @@ export function isPlanStep(s: unknown): s is PlanStep {
     planId(s.executorProfileId) &&
     list(s.allowedCapabilities, 1) &&
     s.allowedCapabilities.every((x) => x === "read" || x === "create") &&
-    list(s.workspaceScope) &&
+    list(s.workspaceScope, 0, 512, MAX_PLAN_SCOPE_FILES) &&
     s.workspaceScope.every(scopedPath) &&
+    Array.isArray(s.expectedArtifacts) &&
+    s.workspaceScope.filter(
+      (file) => !(s.expectedArtifacts as unknown[]).includes(file),
+    ).length <= MAX_PLAN_INPUT_FILES &&
     list(s.acceptanceCriteria, 1) &&
     Number.isInteger(s.timeout) &&
     Number(s.timeout) >= 5 &&
@@ -115,7 +134,7 @@ export function isPlanStep(s: unknown): s is PlanStep {
     Number.isInteger(s.retryPolicy.maxRetries) &&
     Number(s.retryPolicy.maxRetries) >= 0 &&
     Number(s.retryPolicy.maxRetries) <= 3 &&
-    list(s.expectedArtifacts) &&
+    list(s.expectedArtifacts, 0, 512, MAX_PLAN_ARTIFACT_FILES) &&
     s.expectedArtifacts.every(scopedPath)
   );
 }
@@ -148,7 +167,18 @@ export function isPlanView(v: unknown): v is PlanView {
     d = v.review;
   return (
     Object.keys(v).length === (d === undefined ? 1 : 2) &&
-    Object.keys(r).length === (r.executors === undefined ? 9 : 10) &&
+    Object.keys(r).length ===
+      (r.executors === undefined ? 9 : 10) +
+        (r.plannerRef === undefined ? 0 : 1) +
+        (r.policy === undefined ? 0 : 2) &&
+    (r.policy === undefined
+      ? r.mainInstance === undefined
+      : isAgentPolicy(r.policy) &&
+        shortText(r.mainInstance, 256) &&
+        (!r.policy.reporter ||
+          (r.plannerRef === undefined &&
+            r.mainInstance.startsWith(`${r.policy.reporter.instanceId}:`)))) &&
+    (r.plannerRef === undefined || isRemoteRef(r.plannerRef)) &&
     (r.executors === undefined ||
       (Array.isArray(r.executors) &&
         r.executors.length <= 32 &&
@@ -174,9 +204,35 @@ export function isPlanView(v: unknown): v is PlanView {
         d.workspace === r.workspace &&
         d.hash === r.hash &&
         isReviewDecision(d.decision) &&
-        d.actor === "local_user" &&
+        (d.actor === "local_user" ||
+          (d.actor === "policy_auto" &&
+            d.decision === "approved" &&
+            isAutomaticAnalysis(r as PlanRevision))) &&
         shortText(d.at, 40) &&
         Number.isFinite(Date.parse(d.at)) &&
         digestText(d.bindings)))
+  );
+}
+
+export function isAutomaticAnalysis(r: PlanRevision) {
+  return (
+    r.policy?.mode === "auto" &&
+    !r.policy.reporter &&
+    r.mainInstance?.startsWith("codex:") === true &&
+    !r.plannerRef &&
+    r.executors?.length === 1 &&
+    r.executors[0].id === "codex" &&
+    r.executors[0].harness === "codex" &&
+    r.executors[0].version === "0.177.4" &&
+    r.draft.steps.length <= r.policy.parallel &&
+    r.draft.steps.every(
+      (s) =>
+        s.executorProfileId === "codex" &&
+        s.workspaceScope.length === 0 &&
+        s.expectedArtifacts.length === 0 &&
+        s.allowedCapabilities.length === 1 &&
+        s.allowedCapabilities[0] === "read" &&
+        s.retryPolicy.maxRetries === 0,
+    )
   );
 }

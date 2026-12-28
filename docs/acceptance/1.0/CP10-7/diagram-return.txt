@@ -1,0 +1,43 @@
+2026-12-24 · macOS 27.0.1 arm64，Node 24.14.1，codex-cli 0.177.4，Corax 0.9.0，协议 v1，SQLite v3。a505f55 + 未提交工作树，归档前 102 files changed, 8750 insertions(+), 4262 deletions(-)；未跟踪 453 文件。开发验证，未冻结版本。
+05-B、07-B/C、08-B · 跨实例和上下文返回原图
+npm run desktop:smoke -- --diagram：修前 return_origin_missing，退出 1，gone=true portsClosed=true removed=true。修复后通过，加入筛选、同号报告、独立校验及关闭回归后再次运行：
+diagram ready
+diagram first
+diagram second
+diagram passed
+diagram { exit: 0, gone: true, portsClosed: true, removed: true }
+中英文 macOS 调试 WebView + 生产投影与抽屉，固定合成 17 条工作流事实，历史只读。显式选择旧图、UML 时序和第二个节点，查看创建实例 #13，转上下文，收到新版后仍返回旧版本、原视图、同一节点并聚焦。面板菜单返回也命中。校验器 #16 返回同一节点；从运行记录首次尝试 #7 返回，步骤展开，焦点回到原按钮。无匹配结果后通过运行记录往返，清除搜索但没有自动选中节点或暴露其操作。切组、换线程、重建、关闭、重复同号、被移除和被同号替换后均撤销返回位置；关闭抽屉再打开默认最新。窗口外层核对未请求新命令。未测系统读屏。
+node --import tsx --test apps/desktop-ui/test/{artifact-attempts,workflow-evidence,workflow-retry,workflow-comparison,run-ownership,monitor-selection}.test.ts：
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 387.982792
+npm run desktop:smoke -- --payment：另一独立场景，原生替身、外层 Node 测试、双版本和隔离备份重开；非实机编排。
+payment node_test V1 { exit: 1, passed: 2, failed: 1 }
+payment node_test V2 { exit: 0, passed: 3, failed: 0 }
+payment passed
+payment { exit: 0, gone: true, portsClosed: true, removed: true }
+  exports: 4
+  exports: 4
+payment-replay passed
+payment-replay { exit: 0, gone: true, portsClosed: true, removed: true }
+  events: 19,
+  conversations: 1,
+  turns: 2,
+  added: 0,
+  originalUnchanged: true
+SHA-256：
+d38fe045fd97c7c4448d0686d53769c77014cdce2b9240d9a6521a06db56aed7  apps/desktop-ui/src/features/workbench/use-diagram-return.ts
+e20be8cfc7f96a705d9802e2e8476923a2e67635f75646121ff460a286fd543d  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+e1953992ac4295787593a961fc4779a49f73dc946a7e77834fd86b2fd0a5b398  apps/desktop-ui/src/features/workbench/use-diagram-selection.ts
+ca72a7714358a58ce4e1236ad53f2b47198e51b8268fb400a1de477446249b45  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+31618727d0da73f6f144b3e406ae410e82d68f0d5784945d5964c3ac36d6da50  apps/desktop-ui/src/features/workbench/diagram.css
+3964dc6ccb26190da47cddb4abbd3ea2d3ec8ecf6eb0e8377d2a7a9776c73855  apps/desktop-ui/src/features/workbench/AttemptEvidence.tsx
+00eff56f79101f0175052e286f767c36e0c5f0a287e9a636f8ff532bc3a057a3  apps/desktop-ui/src/components/ActivityDrawer.tsx
+d09ff984907dd1b091e8ffd9ce10d6b4725527a374c01fad91bcdff3a0ee2596  apps/desktop-ui/test/diagram-return-window.ts
+589e9051347aa584aceec1a802ca8cb987d3022a7b30107d0d8f489d17e55f99  apps/desktop-ui/test/workflow-retry-window.ts
+dc2ad4932dfe693872ee7a1bc79541899a1a4926a613eaee9eacbb840cfd83b3  apps/desktop-ui/test/artifact-attempt-fixture.ts

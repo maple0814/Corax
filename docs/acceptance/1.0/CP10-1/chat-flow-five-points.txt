@@ -1,0 +1,62 @@
+# 0146 · 五点对话流与正文分页
+
+Status: development_complete; automated_targeted_pass; real_runtime_not_run
+
+## Scope
+
+Verify the five Corax behaviors in [0146](../../../decisions/0146-native-chat-flow-and-transcript-pages.md). This file is a CP10-1/2/5 development sub-gate. It does not close CP10-1, CP10-2, CP10-5, CP10-8, or the 1.0 release gate.
+
+## Required checks
+
+1. **Conversation and carrier identity:** a Corax conversation keeps its local ID across carrier generations; each created main Codex carrier is requested with `threadSource: "user"` and `ephemeral: false`. Main carrier identity and workspace stay bound. Reopen, pagination and normal continuation make zero `thread/list`, `thread/read`, or `thread/resume` calls.
+2. **Transient process in main chat:** while running, the transcript shows only persisted command/file activity and explicitly public commentary for that turn. After completed, failed, interrupted, and cold replay, these process rows and details are absent; the user message and final public assistant response remain. Persisted events are unchanged.
+3. **Three decision surfaces:** `user_input.requested` creates only a user decision card; `approval.requested` creates only a native permission card; plan review remains a revision approval. Cross-session, wrong-turn, duplicate, late, and cross-kind responses are rejected without side effects.
+4. **Typed agent panel:** validated native parent/child notifications and Corax dispatch facts produce distinct native child / delegated instances. Source, parent, thread/turn, status and any supported public progress/result are projected from typed facts. Fabricated assistant text, malformed source, wrong root, stale terminal and cross-workspace records create or change no child.
+5. **Local transcript pages:** initial load is bounded; older pages use an exclusive stable sequence cursor and only Corax local History. Cover 0, 1, page-boundary, multi-page and imported messages; multiple deltas for one response; active turn; stale, invalid, repeated and cross-session cursors; page merge identity; anchor and offset preservation; return-to-latest; workspace switch isolation. Session-list pagination and native-history RPCs remain untouched.
+
+## Evidence to record
+
+- Exact targeted test commands and pass counts.
+- Runner/SQLite contract, protocol decoder, reducer/timeline, and transcript-window results separately.
+- Tauri UI evidence, if run, separately from automated component fixtures.
+- Fixed Codex 0.177.4 evidence for native child notifications and client-visible persistent carrier behavior, if run. Provider fixture evidence does not substitute for it.
+- Full quality gate results and any pre-existing failures separately from this sub-gate.
+
+## Results
+
+### Development and local contract evidence
+
+- Implemented the five behaviors in the Corax protocol, Runner persistence/history service, desktop reducer/timeline, native child observer and Agent sidebar projection.
+- Added the Corax-only `session.transcript` command and SQLite-backed exclusive `beforeSeq` cursor. Ordinary Corax open, cold continuation and transcript paging do not call native `thread/list`, `thread/read` or `thread/resume`.
+- Added the terminal work projection boundary: running turns can show persisted tool activity and explicitly public commentary; completed, failed and interrupted turns retain the final public response while hiding work rows from the main transcript projection.
+- Added typed native child source/progress/result projection. Missing source on legacy observations remains visible as unknown/legacy and is never inferred from text.
+- Updated the restore-selection test fixture for the transcript page contract and preserved message-array identity when a reconnect page contains no new messages.
+
+### Targeted automated evidence
+
+The following command passed with **109/109 tests** and exit code 0:
+
+```text
+npx tsx --test packages/protocol/test/*.test.ts \
+  apps/desktop-ui/test/conversation-timeline.test.ts \
+  apps/desktop-ui/test/agent-monitor.test.ts \
+  apps/desktop-ui/test/agent-projection.test.ts \
+  apps/desktop-ui/test/restore-selection.test.ts \
+  apps/runner/test/local-conversation.test.ts \
+  apps/runner/test/child-lineage.test.ts \
+  apps/runner/test/user-input.test.ts
+```
+
+Additional local gates passed:
+
+- `npm run typecheck:runner`
+- `npm run typecheck:desktop-ui`
+- Prettier checks for all files changed for this five-point implementation
+- `git diff --check`
+- `npm run build` (Vite production build; existing large-chunk and Mermaid annotation warnings remain)
+
+### Unverified gates
+
+- A full `npm test` run was started but did not finish: the process ended with exit code 143 after approximately 234 seconds. Its output included failures/timeouts in unrelated long-running observation and dispatch suites, so it is not evidence for this sub-gate.
+- Fixed Codex 0.177.4 child notifications, client-visible persistent carrier history, real Tauri windows, and macOS/Windows packaging were not run in this check.
+- Therefore CP10-1, CP10-2, CP10-5, CP10-8 and the 1.0 release gate remain open. This document records development completion and local targeted evidence only; it does not declare a formal release.

@@ -1,30 +1,30 @@
 // Only loaded by the debug WebView smoke feature. Never touch the system clipboard.
 window.__coraxHistoryChecks = ({ check, select, wait }) => ({
-  async runContexts(expectedThrough) {
-    const question = select(".message-user .message-body").textContent;
-    const answer = select(".message-assistant .message-body").textContent;
-    const bytes = new TextEncoder().encode(
-      `User: ${question}\nAssistant: ${answer}`,
-    ).length;
+  async runContexts() {
+    const questions = document.querySelectorAll(".message-user .message-body");
+    check(questions.length === 2, "context_question_count");
     const runs = select(".recent-runs");
     runs.querySelector("summary").click();
     await wait(() => runs.open);
     const rows = [...runs.querySelectorAll(".run-context")].reverse();
-    check(rows.length >= 2, "run_context_count");
-    for (const [index, row] of rows.slice(0, 2).entries()) {
+    check(rows.length === 2, "run_context_count");
+    for (const [index, row] of rows.entries()) {
       row.querySelector("summary").click();
       await wait(() => row.open);
       const history = row.querySelector(".history-through");
       const sources = row.querySelectorAll(":scope > div");
+      const bytes = new TextEncoder().encode(
+        questions[index].textContent,
+      ).length;
+      // The native thread already owns both turns. Only the current request
+      // contributes local chat bytes, even after reopening this read-only view.
       check(
         sources.length === 5 &&
-          (index === 0
-            ? !history && sources[4].textContent.includes("无内容")
-            : /^历史截至事件 #[1-9]\d*$/.test(history?.textContent) &&
-              (!expectedThrough ||
-                history.textContent === `历史截至事件 #${expectedThrough}`) &&
-              sources[4].querySelector("small").textContent ===
-                `${bytes} 字节`),
+          !history &&
+          bytes > 0 &&
+          sources[0].querySelector("small").textContent === `${bytes} 字节` &&
+          sources[4].querySelector("small").textContent ===
+            "本轮未附带本地历史",
         "run_context_crossed_turns",
       );
       row.querySelector("summary").click();
@@ -63,20 +63,23 @@ window.__coraxHistoryChecks = ({ check, select, wait }) => ({
       select(".copy-history-summary").click();
       await wait(() => typeof json === "string");
       const data = JSON.parse(json);
+      check(data.schemaVersion === 1, "summary_schema");
+      check(data.readOnly === readOnly, "summary_read_only");
+      check(data.messages.user === 1, "summary_user_count");
+      check(data.messages.assistant === 1, "summary_assistant_count");
+      check(data.recentApprovals.length === 0, "summary_approvals");
+      check(data.recentRuns.length === 1, "summary_run_count");
+      check(data.recentRuns[0].status === "completed", "summary_status");
       check(
-        data.schemaVersion === 1 &&
-          data.readOnly === readOnly &&
-          data.messages.user === 1 &&
-          data.messages.assistant === 1 &&
-          data.recentApprovals.length === 0 &&
-          data.recentRuns.length === 1 &&
-          data.recentRuns[0].status === "completed" &&
-          data.throughSequence >= data.recentRuns[0].sequence &&
-          data.context.length === 5 &&
-          !/CORAX_|Reply only|workspace-|dev-window-|[\\/]|Bearer|token|sessionId|threadId|turnId/i.test(
-            json,
-          ),
-        "history_summary_invalid",
+        data.throughSequence >= data.recentRuns[0].sequence,
+        "summary_sequence",
+      );
+      check(data.context?.length === 5, "summary_sources");
+      check(
+        !/CORAX_|Reply only|workspace-|dev-window-|[\\/]|Bearer|token|sessionId|threadId|turnId|memoryScopes|provenance/i.test(
+          json,
+        ),
+        "summary_privacy",
       );
     } finally {
       if (previous) Object.defineProperty(navigator, "clipboard", previous);

@@ -1,0 +1,19 @@
+2026-12-24 · 06-B/C、07-D · macOS 27.0.1 arm64 / Node 24.14.1 / Corax 0.9.0 / a505f55 + 工作树 / 协议 v1
+范围：桌面项目内，同一修订、连续日志和终图核对后生成一份可编辑草稿。没有修改 Runner 图顺序、独立报告输入、导出格式或发送路径。使用合成事实，不计入 F2 人工核图、实际原生续聊或报告模型调用。
+
+修复前：node_modules/.bin/tsx --test apps/desktop-ui/test/followup-provenance.test.ts → 0/6。中英文都缺少获批与终图编号对照、文件操作尝试号。整组中断 #12 时还把仅有意图的 #11 写为步骤中断。
+修复后：node_modules/.bin/tsx --test apps/desktop-ui/test/followup-provenance.test.ts apps/desktop-ui/test/workflow-*.test.ts → 27/27，零跳过。后续全量 645/645。
+- 桌面夹具只反转清单为校验、兄弟、创建，保留已有哈希、终图顺序创建、兄弟、校验。仅验证显示映射，未实际经过审批、重算哈希或调用报告模型。批准第 1 步对照终图第 3 步，批准第 3 步对照终图第 1 步；未换序的第 2 步不重复标注。
+- 仅从核实的尝试中定位动作：第 2 次尝试创建 #12，另一步第 1 次尝试独立校验 #15。移除实例列表不影响已存事实。把创建改归第一次尝试时不生成草稿。
+- 分别在重试 #7、再次派发 #8、绑定 #9 后结束整个运行，两步骤均注明无步骤终态，已有回执按事实号保留。仅有第二次写入意图 #11 时仍显示写入未确认，整组中断只引用 #12。缺号时不生成草稿。没有文件名、文件摘要、模型自由文本或原生编号，自动模式仍走普通输入。
+- npm run desktop:smoke -- --diagram → exit 0，ready → first → second → passed，gone/portsClosed/removed=true。真实 macOS 调试窗口和隔离替身。scripts/diagram-window.js 调用 verifyRetryNavigation → verifyFollowupProvenance。两种语言均核对步骤序号、尝试号、预览与填入内容相同；去掉创建记录后入口关闭，已有草稿不变。此阶段未发送草稿。
+
+独立跨层检查：node --import tsx --test scripts/verify-followup.mjs → 1/1，另计于全量套件之外。实际 Runner、WebSocket、SQLite、已登记的测试工作区和文件代理，模型为替身。原始提案按核验、创建排列，主 Agent 执行策略 selfFirst，零重试。批准前试启动被拒且目录为空；批准后主实例仅执行一次写入内容生成，文件代理在空目录新建 task.txt，独立 checksum 校验。SQLite 终图与 JSON 导出对照创建为 1、核验为 2（依赖 1）。运行事实 10 项，创建 #5、校验 #8，步骤成功 #6、#9；草稿按清单 1→终图 2、清单 2→终图 1 对照。只读快照独立重算终图，18 条事件与原库逐条相等、回放前后草稿逐字相同、快照摘要不变，未追加轮次或派发。未发送草稿，非真实模型写入证明。
+
+SHA-256：
+ff3c4927868b66ff3ce83cc4710a94e83a96bc801039069eedecea403c6db7f5  apps/desktop-ui/src/features/workbench/workflow-followup.ts
+3c0b5fdba048401d35d531224990d28ad5bc64cda57fa61c3c3acf4587da5f0e  apps/desktop-ui/src/features/workbench/strings.ts
+d10292254144409944c2ee618dde1ff15245428d78157e1e2bae4a8ee230b7e6  apps/desktop-ui/test/followup-provenance.test.ts
+9e1de0ea02a593501e624a8b47072dff90ecd6d28a8e935bb4071d5afbc3ac88  apps/desktop-ui/test/followup-provenance-window.ts
+362db362fffe978406d684afb2efc525d9e835a0a7c9c84b542e8536e48501a0  apps/desktop-ui/test/workflow-retry-window.ts
+c5d626bd33e353bba2771abd3686352c6b4e88bd343a4febe5f5f323d9ce9e75  scripts/verify-followup.mjs

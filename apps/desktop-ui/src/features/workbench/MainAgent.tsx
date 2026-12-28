@@ -1,0 +1,112 @@
+import { Button } from "@base-ui/react/button";
+import { Modal } from "../../components/ui/Modal.js";
+import {
+  handoffTool,
+  type ModelSelection,
+  type ProviderSettings,
+} from "@corax/protocol";
+import type { Text } from "../../app/workbench.js";
+import type { useMainAgent } from "./use-main-agent.js";
+import { apiModels } from "../providers/model-label.js";
+import { nativeRecipient } from "./composer-models.js";
+
+export function MainAgent({
+  model,
+  t,
+  providers,
+  disabled,
+}: {
+  model: ReturnType<typeof useMainAgent>;
+  t: Text;
+  providers?: ProviderSettings;
+  disabled: boolean;
+}) {
+  const { review } = model;
+
+  const options = apiModels(providers);
+  const name = (target?: string, native?: ModelSelection) => {
+    if (target !== "codex")
+      return options.find((o) => o.value === target)?.name;
+    const label = nativeRecipient(model.models, native);
+    return label && native?.effort
+      ? `${label} · ${t("reasoningEffort")}: ${native.effort}`
+      : label;
+  };
+  const previous = model.returned;
+  const previousName = name(previous, model.returnedNative);
+  const current = name(
+    model.selected,
+    review || previous ? model.native : undefined,
+  );
+  const label = current ?? t("executorMissing");
+  const title = `${t("handoffTitle")} · ${label}`;
+  const hint = t(
+    !model.selected
+      ? "mainUnconfirmed"
+      : !current
+        ? "defaultMainMissing"
+        : model.selected === "codex"
+          ? "commandMigration"
+          : "textOnly",
+  );
+  return (
+    <div className="native-history main-agent">
+      <span title={hint}>{hint}</span>
+      {previous && (
+        <div className="handoff-return">
+          <span role="status">
+            {t("handoffReturned")}
+            <bdi>{label}</bdi>
+          </span>{" "}
+          {previousName && (
+            <Button
+              type="button"
+              disabled={disabled || !!review}
+              onClick={model.reselect}
+            >
+              {t("handoffReselect")} <bdi>{previousName}</bdi>
+            </Button>
+          )}
+        </div>
+      )}
+      <Modal
+        className="workbench-dialog"
+        open={!!review}
+        label={title}
+        onDismiss={() => review?.resolve(false)}
+      >
+        {review && (
+          <>
+            <strong>{title}</strong>
+            {review.preview.summary ? (
+              <>
+                <p>{t("handoffDetail")}</p>
+                <pre>{review.preview.summary}</pre>
+              </>
+            ) : (
+              <p>{t("handoffNoExcerpt")}</p>
+            )}
+            {review.preview.truncated && <p>{t("nativeTruncated")}</p>}
+            <Button type="button" onClick={() => review.resolve(false)}>
+              {t("handoffCancel")}
+            </Button>{" "}
+            <Button type="button" onClick={() => review.resolve(true)}>
+              {t("handoffSend")}
+            </Button>
+            {review.toolAvailable && (
+              <>
+                <p>{t("handoffToolHint")}</p>
+                <Button
+                  type="button"
+                  onClick={() => review.resolve(handoffTool)}
+                >
+                  {t("handoffToolSend")}
+                </Button>
+              </>
+            )}
+          </>
+        )}
+      </Modal>
+    </div>
+  );
+}

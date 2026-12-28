@@ -1,0 +1,6 @@
+2026-12-23 · macOS arm64 · Node 24.14.1 · a505f55 + 工作树 · v1 / SQLite 3
+node_modules/.bin/tsx --test apps/runner/test/{provider-handoff,native-command-routing}.test.ts
+2 passed, 0 failed. WebSocket + SQLite + simulated Codex and text API.
+Unsupported commands: 0 dispatch; ordinary text: 1 turn. Missing consent or stale digest: 0 remote requests. Approved A → B → A: 1 API completion, 1 Codex thread, 2 Codex turns, B received no project rules; A preview contained only B delta.
+node_modules/.bin/tsx --test apps/runner/test/{session-continuity,plan-flow,providers,execution}.test.ts
+19 passed, 0 failed.

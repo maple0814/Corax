@@ -1,0 +1,31 @@
+CP10-5 运行 Agent 侧栏断线待核对合同
+
+范围
+
+- 当已投影的 Agent 实例收到 `session.status` 的 `interrupted`、`failed` 或 `closed` 时，实例进入 `unknown` 终态并标记为待核对。
+- Runner 连接不可用期间，侧栏继续展示这些待核对实例，让用户能找到断线时在运行的执行者。
+- 连接恢复后，待核对实例从“运行中的 Agent”列表隐藏。普通完成、失败或取消的实例不因 `unknown` 状态重新出现在列表中。
+
+不做项
+
+- 不推断原生 Agent 是否仍在运行，也不自动重试、恢复、派发或读取外部历史。
+- 不改变持久化事件、工作流状态、审批权限、执行能力或模型调用。
+- 不把普通终态的未知子任务保留在运行侧栏。
+
+验收条件
+
+1. `session.status` 异常投影的实例带有桌面本地的待核对标记、`state=unknown` 和 `end`。
+2. 连接不可用时，侧栏保留该实例并显示未知状态。
+3. 连接可用时，侧栏隐藏该实例。
+4. 已结束但没有待核对标记的未知实例在两种连接状态下都不出现在运行侧栏。
+
+证据范围
+
+本记录只证明 Desktop UI 投影和侧栏筛选的受控合同，不代表真实 Codex 断线时序、跨运行时恢复、Windows 或正式发行门禁。
+
+本轮结果 · 2026-12-27
+
+- `agent-projection`、`sidebar-agents` 和 `agent-monitor` 定向回归 **27/27**。
+- `npm run quality:check` **1,270/1,270**，Desktop UI 类型检查、构建、敏感扫描（1,559 个文件）和 `npm audit`（0 漏洞）通过。
+- `npm run rust:check` 通过，`git diff --check` 通过。
+- 没有读取 Provider `.env`，没有调用 Provider 或模型，没有重建 Tauri 安装包。

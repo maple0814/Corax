@@ -1,0 +1,22 @@
+2026-12-27 · CP10-8 macOS bundle 复制/替换/回退/删除分项 · macOS arm64 / Node v24 / Corax 0.9.0
+
+先执行 `npm run tauri:build`：macOS `Corax.app` 生成成功，包内 11 项资产 manifest 写入并通过
+`codesign --verify --deep --strict`。随后将同一开发包复制到隔离的临时 `Applications` 目录，
+从复制包内的 runtime 连续执行三次 `npm run desktop:runtime -- --lifecycle <runtime>`：
+
+```text
+install  = {"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+upgrade  = {"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+rollback = {"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+manifest_hash       = 2c9d0a227938e1c29646c61b8da266e1efa793e8c3b7c7f44260987bd62c6893
+replacement_hash    = 2c9d0a227938e1c29646c61b8da266e1efa793e8c3b7c7f44260987bd62c6893
+app_removed         = true
+user_data_retained  = true
+port_4310_clear     = true
+```
+
+替换顺序为复制新包、暂存旧包、切换新包、运行生命周期检查，再恢复旧包并复验；最后删除
+隔离应用目录，用户数据 sentinel 仍在，4310 端口无监听。该批证明的是 macOS `.app` bundle
+在受管临时目录中的复制、替换、回退和清理边界。两次包是同一 0.9.0 开发包的独立副本，
+因此不证明版本升级器、系统安装器、正式签名/公证、Windows 或卸载器；不改变 CP10-8
+正式发行门禁。

@@ -1,0 +1,17 @@
+2026-12-23 / macOS 27.0.1 arm64 / Node 24.14.1 / 0.9.0 dev / a505f55 + worktree / protocol v1 / SQLite v3
+03-E and 06-B / isolated temporary roots / synthetic read-only adapters, same model, no credentials, CLI or workspace files. Real revision review, Execution, Scheduler, SQLite, workflow and isolated backup restore. Synthetic event sink appends the terminal graph. UI projection tested separately, no native window or Windows result.
+node --import tsx --test apps/runner/test/dispatch-load.test.ts apps/desktop-ui/test/agent-projection.test.ts
+Initial load + projection: 7 passed. Added regression: --test-name-pattern=reverse-ordered on agent-projection.test.ts failed (actual a; expected a,b). After resolving all dependencies before merging causes: 8 passed, 0 failed, 0 skipped. Overlapping runs; do not sum.
+Normal: 32 runs x 8 = 256 distinct steps, each one dispatch, binding and success; dependency success precedes child dispatch. 256 adapter calls.
+Mixed: 8 normal x 8, 8 permanent failures x 7 (s0 invalid_input; s4 skipped; independent s7 succeeded), 8 transient failures x 9 (only s0 retried once), 1 in-flight cancellation x 2 and 7 queued cancellations x 0. 194 adapter calls. No other attempts.
+Both groups: peak global/per-run/restricted 3/2/1, zero counters on drain, extra run completed after release. 33 terminal graphs each persisted once and compared with all per-session events on two isolated backup opens per group. The extra run is excluded from the 32-run counts.
+UI projection: reverse-order join with one direct failure and a longer path to both failed roots shows a then a,b once each, live and final. Cyclic, missing or inconsistent evidence yields incomplete, with no invented cause.
+ad31c7677e8ec46e7bd9ff1d0292c65f55e85a53c8e1765a3b34da8f91dbc144  apps/runner/test/dispatch-load.test.ts
+de036532c13e586fa2287ecbebd3acc59fc3ecbae3c291c586fea1528fe84e7f  apps/runner/test/fixtures/restore-copy.ts
+2004ba71ade0822644f7d895d538b66bca15bf211ce16ce8c5ce6a5e5ff6b7d4  apps/runner/src/orchestration/execution.ts
+fc99b0122e3e2c06e493d4ba4194f6378a49d724340edb57fc07ffc1f2272846  apps/runner/src/orchestration/scheduler.ts
+9c95b390233a052a8ca418c7cfde09291d1c4f4d904d6b38056465b58eb27036  apps/runner/src/domain/plan/admission.ts
+48a07671f119683ed2bdd5ab4add50203e16616ff12c5ddd73a775e8d77b0882  apps/runner/src/persistence/workflows.ts
+eb78e78e7a5839ee29b3ed4a9f21c111c381c777ac9562e722b4f657544b5cc8  apps/desktop-ui/src/features/workbench/workflow-projection.ts
+82f91d40e1ef46345aeaae7a58798ebde3eeed15bda540611dcad1c9e2c1d0f7  apps/desktop-ui/test/agent-projection.test.ts
+66419c343871adbcd575cc1d413441e856c4f2329d4b0d7e7d1ebe070ad9927c  packages/protocol/src/workflow-attempts.ts

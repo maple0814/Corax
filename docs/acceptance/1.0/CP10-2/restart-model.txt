@@ -1,0 +1,22 @@
+2026-12-26 · 0066 · 01-C/D、02-C、08-B · macOS 27.0.1 arm64，Node 24.14.1，a505f55 + 未冻结工作树，0.9.0
+
+node --import tsx --test apps/desktop-ui/test/terminal-model-selection.test.ts
+修复前 exit 1：首轮已启动 B/high 后遇到无轮号的 session.status(interrupted,runner_restart)，桌面选择为空。拆开两个场景后 exit 1，另确认 A/medium 完成、切 B/high 并中断，回放错误沿用 A/medium。保留两次失败日志。
+
+node --import tsx --test apps/desktop-ui/test/{terminal-model-selection,composer-models,agent-projection,runner-wire,conversation-reducer,composer-agent,run-context}.test.ts
+修复后 61/61，失败、跳过、取消、待定均为零。三次分阶段 npm run typecheck:desktop-ui 均通过。仅在 Corax 本组当前未结束的原生主实例上保存已验证的选择；两种中断均沿用 B/high，保留未完成回答、结束流式显示、清空活动轮。重复启动不覆盖，迟到终态不改选或重复结算。主实例仍为 unknown，无伪造原生结束序号。未确认、错组、错线程、非法选择、非本地、压缩、API 和未完成跨连接交接不据此改选。
+
+npm run desktop:smoke -- --local-history
+两次 exit 0。首次在界面直接回放；最终改用受控客户端返回本地列表、打开和经协议解码的历史页，经过实际 useRunnerConversation、restoreSelection、restoreSession 和 SessionStream。冷启动首页 limit=5，原组打开一次，回放游标 0、8，启动与无轮号恢复分两页。打开及回放均为 historySource=corax，不访问原生历史。无在线快照时，保留部分回答，不启用压缩；点击发送旁模型菜单和发送按钮，核对可见名称、无障碍档位、原组、Codex、Corax 历史来源及发出次数。首次沿用 B/high，替身明确拒绝后保留草稿，改选 A/medium 再点击才再次发出，每次一条，无交接预览或新建组。另验重启后 B 下架、正常完成后模型或档位失效、在线快照优先、旧交接预览失效。替身未接受业务轮，不据此推断真实模型成功或真实进程活动崩溃。
+
+上述选模在 first 前的中文装配窗口验证；其后历史列表与 API 展示另跑中英文 320/768/1440，覆盖五条、展开第六条、145 条分页和跨项目迟到。两次均 gone=true、portsClosed=true、removed=true，工作区历史保留。进程恢复另见 ../CP10-1/active-local-restart.txt，构建及真实只读调用见 ../CP10-8/restart-model-build.txt。Windows、前台计时与正式候选另验。
+
+SHA-256：
+75f9a6ac235cb9fbbcb3688fa6675cf8da7aac254b62dca790e664ce17657bd0  /tmp/corax-0071-before.log
+c2596ceb273ee76e2393c9120e437029d77e923226def01f3d69a00f2933f777  /tmp/corax-0071-before-switch.log
+cd2f96fd81db3116908b6428006e2e67782a0720dcb0323fd946d1eda1c33481  /tmp/corax-0071-focused.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0071-types.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0071-types-2.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0071-types-3.log
+5eacf34e8e61fa5cf94d1c44773a3b20630f0abc0ac443501a88f3680ab986d5  /tmp/corax-0071-window.log
+62e0cfc1e9131ed8f5d3d575453152c91b4898b72d6d77e9a8b563c402b464aa  /tmp/corax-0071-window-2.log

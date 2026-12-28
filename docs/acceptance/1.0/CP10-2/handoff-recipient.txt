@@ -1,0 +1,14 @@
+2026-12-24 · macOS 27.0.1 (26A434) arm64，Node 24.14.1，Codex CLI 0.177.4，Corax 0.9.0，协议 v1，SQLite v3。a505f55 + 未提交工作树，归档前 101 files changed, 8673 insertions(+), 4161 deletions(-)；未跟踪 436 文件。开发验证，未冻结版本。
+01-A、02-C、08-B · 交接未完成时的草稿接收方
+npm run desktop:smoke -- --history。修前首次新增断言在 handoff_return_missing 失败，桌面退出 0、命令退出 1，进程、端口、目录清理通过。修复后窗口通过；同批类型检查因测试对跨组草稿字面量的错误收窄报 TS2367。改为重新读取对比后类型检查通过。补充不确定回执分支后再次通过：history ready / first / second / restart / handoff / panels / sources / preferences / passed，退出 0，gone=true portsClosed=true removed=true。
+受管 macOS 调试窗口与固定替身。在同一对话从 Codex 切到文本服务，取消后中文提示当前接收方 Codex；第二次确认后模拟 provider_network 失败，切英文查看当前接收方和重选按钮，草稿保留。两次点击重选均未发起交接预览或业务轮；用户再次发送才出现新预览，确认后仅发送一次。随后主动切回 Codex 只交接增量。四条交接预览、四次发送（含最初原生 Plan）、三个完成、一次失败，无新组。未自动重试、未把草稿放入提示。
+同窗口独立内存客户端覆盖单 Agent 选模被拒、在途编辑、预览拒绝、发送拒绝、清空、切组往返及结果未知。未知时保持等待，二次发送未增加预览或请求。内存客户端不连接提供方。
+node --import tsx --test apps/desktop-ui/test/{handoff-decision,composer-agent,window-selection,run-context}.test.ts apps/runner/test/provider-handoff.test.ts：16/16，零跳过。覆盖返回 Codex 失败、中断、再次同意与交接增量。未验证专用账户、真实第二种工具运行时、系统读屏、Windows 或双端发行。
+SHA-256：
+27c53ee50c2aa357c6e3cb36335ed812f52cfecdd4834f6d06e02fda92a0a13c  apps/desktop-ui/src/features/workbench/MainAgent.tsx
+dcf39b98d3888f9430d8e6a40b44b861bb6aeac1a6844e796665aefa091c071d  apps/desktop-ui/src/features/workbench/strings.ts
+8414e5ffbdba626781da2d3a1f4120d9c7664e2dda321f1de07516b296c74717  apps/desktop-ui/src/features/workbench/workbench.css
+f8047bca6282c918a19da347bae539ba34e797875fa36bfb03901e1b97c9ac38  apps/desktop-ui/src/app/use-conversation.ts
+b706cc464075fde5261784d4ecd15d825f948318f2e04afc37bbd8874f58cb02  apps/desktop-ui/test/draft-binding-window.ts
+2d776542b6c675c3311936d7ad0801f6863bf5b4f64189f965a01fc42b86cd15  scripts/native-history-window.js
+279c38df394e4e9e1c6abfdab1f78fb0427e0944ed810b06f146a9b259e4bc23  docs/decisions/0025-workbench-boundaries.md

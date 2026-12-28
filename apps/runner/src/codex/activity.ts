@@ -6,11 +6,23 @@ import {
   MAX_ACTIVITY_COMMAND_BYTES,
   MAX_ACTIVITY_FILES,
   MAX_ACTIVITY_PATH_BYTES,
+  testName,
   type ActivityChange,
 } from "@corax/protocol";
 import type { ActivityInput } from "../domain/activity/turn-activity.js";
 import { activityText, previewBytes } from "../security/activity-text.js";
 import { extractRecord, isRecord, type CodexNotification } from "./rpc.js";
+
+// Activity paths are redacted. Only unwrap a known shell before redaction;
+// a historic "[PATH]" preview cannot establish which executable was used.
+function commandPreview(raw: string) {
+  const wrapped =
+    /^\/bin\/(?:zsh|bash|sh) -l?c '(node --test ([\w.-]+))'$/.exec(raw);
+  const source = wrapped && testName(wrapped[2]) ? wrapped[1] : raw;
+  const clean = activityText(source);
+  // Removing control sequences must not manufacture a test receipt.
+  return { clean, incomplete: clean !== source && /^node --test /.test(clean) };
+}
 
 function fileName(workspace: string, path: string): string | null {
   if (!path || path.length > 4096 || /\p{Cc}/u.test(path)) return null;
@@ -91,13 +103,13 @@ export function decodeActivity(
     typeof item.command === "string" &&
     item.command.trim()
   ) {
-    const clean = activityText(item.command);
+    const { clean, incomplete } = commandPreview(item.command);
     const command = previewBytes(clean, MAX_ACTIVITY_COMMAND_BYTES);
     const tool = {
       kind: "command",
       status,
       command,
-      truncated: clean !== command,
+      truncated: incomplete || clean !== command,
       exitCode: item.exitCode ?? null,
     };
     if (!isActivityItem(tool) || tool.kind !== "command") return;

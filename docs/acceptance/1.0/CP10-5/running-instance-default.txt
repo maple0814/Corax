@@ -1,0 +1,28 @@
+2026-12-26 · 0080 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+04-B、05-B/C、06-B · 运行和上下文面板的默认详情与手动选择。合成同毫秒事件及调试窗口；读数、人为迟到回执和干预均为夹具。
+
+node --import tsx --test apps/desktop-ui/test/monitor-selection.test.ts
+修正前退出 1，2/3。retryFixture(6) 中 a 停止中、b 运行中，却默认显示 a；retryFixture(8) 中 a 的第二次尝试尚在等待绑定，详情的 turn 为 undefined，预期为 b 的 other。
+
+node --import tsx --test apps/desktop-ui/test/{monitor-selection,agent-monitor,agent-projection,instance-label,parent-instance,workflow-assignments,workflow-retry,workflow-evidence}.test.ts
+修正后退出 0，44/44，无取消、跳过、待定。npm run typecheck:desktop-ui 退出 0。无选择时按可见项中运行、停止中、其他未结束、首条历史的顺序展示；同档内沿用树顺序。核对隐藏完成项开关、子项过滤、显式等待、丢失和历史实例，不转移原选择。列表不重排。
+
+1. npm run desktop:smoke -- --diagram 退出 0，桌面 77850 / Runner 77910，ready、first、second、passed。与 0079 共用同一次成功复验，首次超时记录见 ../CP10-6/plan-connection-identity.txt。中英文 verifyInstanceNavigation 在长列表定位和焦点检查后，核对 a 待绑定、b 已绑定：运行行和上下文都显示 b，读数 15/60 = 25%。手动点 a 后无 b 的读数和干预操作，切到上下文仍为 a 的第二次尝试；绑定后详情为 second two，未借用 b 的读数，未产生干预命令。
+2. npm run desktop:smoke -- --local-history 退出 0，桌面 78405 / Runner 78434，ready、first、两轮 width320、width768、width1440、passed。first 之前 verifyInterventionSelection 以两种语言分别操作停止和停止后重试，断线、迟到回执、下一次尝试均不改变原操作目标，手选兄弟任务后可查看其独立操作。三档宽度用于后续历史场景，不据此声称所有干预均跑过三档。
+两次退出均 exit=0，gone/portsClosed/removed=true，历史保留。未测真实模型运行、前台刷新时延或 Windows。
+
+SHA-256（本机日志、决策和专项文件）：
+09bcaf491671bff8292b2834ec26576fdc660db5b4e7c82a99fb18663ae16fc5  /tmp/corax-0080-sample.log
+d868e876d9ebae5d5c3ece20eaf8fe5492a69240d08ed59465ba50bd425a6618  /tmp/corax-0080-before.log
+5a99f244f9925ced6cfd284ee41294b2d32a70adc51c586e8f727d708969ab04  /tmp/corax-0080-monitor.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0080-type.log
+56dc91ec4777121055b2cb159ff481793223c64d42fda078132988fc4ecc634b  /tmp/corax-0080-diagram.log
+8a7b68684f254c0dd24c8c4e9d7676301963f1fadfef737a721bb446cc974983  /tmp/corax-0080-local.log
+bc16f1a6b2217f7a02e8f7e5cfa00e45e723dc85c6fa0c232112d627931a1478  docs/decisions/0080-running-instance-default.md
+b9fdf8328b8e697c9ffcd1608c4552950e3b7e8b3c72fead04efc0ac831090cb  apps/desktop-ui/src/features/workbench/instance-tree.ts
+0a1be4fdd56f7bd07b58029eabcd90378489638740ab0923012c8ed119bb92f8  apps/desktop-ui/test/workflow-retry-fixture.ts
+63ecf376ca1324ef945dcdb3632036e5c186ecb78627d4729cb95e72e897863f  apps/desktop-ui/test/monitor-selection.test.ts
+9dec0d99587abea288d569b9c6867491e080ec911da356b0d28646ff53a54930  apps/desktop-ui/test/instance-navigation-window.ts
+750d5dbc05a5b9a092211289c6e11f901337c56a4657bd3a629028f1cfc4772f  apps/desktop-ui/test/intervention-selection-window.ts
+bf19b196e7f7ba4f3f1f9d1e9f50e484fd776b3a390e2da4d6b8a24ace607464  scripts/diagram-window.js
+109b03c4f2ce555759e970eea3826364ace83d0bf1e4fe6efbc2dc433c8acf1a  scripts/local-history-window.js

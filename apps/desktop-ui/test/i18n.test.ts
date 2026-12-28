@@ -26,3 +26,17 @@ test("development defaults to Chinese and stable failures have distinct bilingua
     translate("zh-CN", "turnStopped"),
   );
 });
+
+test("composer and orchestration guidance avoid middle-dot separators", () => {
+  for (const language of ["zh-CN", "en-US"] as const) {
+    for (const key of [
+      "composerHint",
+      "composerHintModEnter",
+      "commandMigration",
+      "suggestDraft",
+      "autoDraft",
+    ] as const) {
+      assert(!translate(language, key).includes("·"), `${language}.${key}`);
+    }
+  }
+});

@@ -1,5 +1,7 @@
 import type { PersistenceStore } from "../persistence/store-port.js";
 import { randomUUID } from "node:crypto";
+import { MAX_TURN_APPROVALS } from "@corax/protocol";
+import { codexProfile } from "../codex/profile.js";
 import type {
   ApprovalDecision,
   ApprovalEventPayload,
@@ -16,6 +18,7 @@ import type { Session, SessionEventSink } from "./session-state.js";
 
 type Entry = {
   sessionId: string;
+  streamThreadId: string;
   itemKey: string;
   approval: NonNullable<
     Extract<ReturnType<typeof decodeApprovalRequest>, { ok: true }>["value"]
@@ -46,6 +49,8 @@ function payloadFor(
     kind: approval.kind,
     status,
     canAccept: approval.canAccept,
+    availableDecisions: approval.availableDecisions,
+    onlyDecision: approval.onlyDecision,
     occurredAt: new Date().toISOString(),
     expiresAt: new Date(approval.expiresAt).toISOString(),
     decision,
@@ -61,6 +66,10 @@ export class ApprovalService {
   private readonly entriesById = new Map<string, Entry>();
   private readonly approvalIdByRpcId = new Map<string, string>();
   private readonly pendingItemKeys = new Set<string>();
+  private readonly turnRequests = new Map<
+    string,
+    { turnId: string; keys: Set<string> }
+  >();
 
   constructor(
     private readonly codex: CodexAppServerPort,
@@ -72,10 +81,32 @@ export class ApprovalService {
     } = {},
   ) {}
 
+  private mayAllow(session: Session): boolean {
+    return (
+      session.status === "running" &&
+      session.nativeApprovalEligible === true &&
+      session.turnAgent?.main === "codex" &&
+      !session.turnAgent.nativeMode &&
+      codexProfile(this.codex).capabilities.includes("approvals")
+    );
+  }
+
+  invalidateCallback(id: number | string): boolean {
+    const approvalId = this.approvalIdByRpcId.get(rpcIdKey(id));
+    const pending = approvalId && this.pendingById.get(approvalId);
+    if (!pending) return false;
+    this.finish(pending, "failed");
+    return true;
+  }
+
   handleRequest(
     session: Session | undefined,
     request: CodexServerRequest,
   ): void {
+    if (this.invalidateCallback(request.id)) {
+      this.reject(request.id, -32600, "Duplicate approval request ID");
+      return;
+    }
     if (!session) {
       this.reject(
         request.id,
@@ -103,9 +134,10 @@ export class ApprovalService {
     const decoded = decodeApprovalRequest(
       request,
       {
-        threadId: session.threadId,
+        threadId: session.nativeId ?? session.threadId,
         turnId: session.activeTurnId,
         workspace: session.workspace,
+        allowOnce: this.mayAllow(session),
       },
       randomUUID,
       now,
@@ -118,16 +150,37 @@ export class ApprovalService {
       );
       return;
     }
-    const itemKey = `${session.id}:${decoded.value.turnId}:${decoded.value.itemId}`;
+    const itemKey = JSON.stringify([
+      session.id,
+      decoded.value.turnId,
+      decoded.value.itemId,
+    ]);
     if (this.pendingItemKeys.has(itemKey)) {
       this.reject(request.id, -32600, "Duplicate pending approval item");
+      return;
+    }
+    // The detail cache can evict resolved entries during a long turn. An
+    // eviction must never make an already handled RPC actionable again.
+    const rpcKey = rpcIdKey(request.id);
+    const prior = this.turnRequests.get(session.id);
+    const turn =
+      prior?.turnId === decoded.value.turnId
+        ? prior
+        : { turnId: decoded.value.turnId, keys: new Set<string>() };
+    if (turn.keys.has(rpcKey) || this.approvalIdByRpcId.has(rpcKey)) {
+      this.reject(request.id, -32600, "Duplicate approval request ID");
+      return;
+    }
+    if (turn.keys.size >= MAX_TURN_APPROVALS) {
+      this.reject(request.id, -32000, "Approval capacity reached");
       return;
     }
     const ttl = this.options.approvalTtlMs ?? decoded.value.expiresAt - now;
     const entry = {
       sessionId: session.id,
+      streamThreadId: session.threadId,
       itemKey,
-      approval: { ...decoded.value, canAccept: false, expiresAt: now + ttl },
+      approval: { ...decoded.value, expiresAt: now + ttl },
       timer: setTimeout(() => {
         try {
           this.expire(entry);
@@ -137,12 +190,8 @@ export class ApprovalService {
       }, ttl),
       status: "requested" as const,
     } satisfies Entry;
-    const rpcKey = rpcIdKey(request.id);
-    if (this.approvalIdByRpcId.has(rpcKey)) {
-      clearTimeout(entry.timer);
-      this.reject(request.id, -32600, "Duplicate approval request ID");
-      return;
-    }
+    turn.keys.add(rpcKey);
+    this.turnRequests.set(session.id, turn);
     this.pendingById.set(entry.approval.approvalId, entry);
     this.entriesById.set(entry.approval.approvalId, entry);
     this.approvalIdByRpcId.set(rpcKey, entry.approval.approvalId);
@@ -171,7 +220,7 @@ export class ApprovalService {
         "Approval request already has a final result",
       );
     if (
-      session.threadId !== entry.approval.threadId ||
+      (session.nativeId ?? session.threadId) !== entry.approval.threadId ||
       session.activeTurnId !== entry.approval.turnId
     ) {
       this.finish(entry, "expired");
@@ -187,7 +236,10 @@ export class ApprovalService {
         "Approval request expired",
       );
     }
-    if (!canRespondToApproval(entry.approval, decision))
+    if (
+      (decision === "accept" && !this.mayAllow(session)) ||
+      !canRespondToApproval(entry.approval, decision)
+    )
       return errorResult(
         "approval_scope_not_supported",
         "This approval exceeds the confirmed one-time permission scope",
@@ -204,6 +256,19 @@ export class ApprovalService {
         entry.sessionId === session.id && entry.approval.turnId === turnId,
     );
     if (!entries.length) return "none";
+    // A turn is stopped as a unit. If any callback cannot cancel, let the
+    // caller interrupt the native turn instead of partially answering cards.
+    const now = this.options.now?.() ?? Date.now();
+    if (
+      entries.some(
+        ({ approval }) =>
+          !canRespondToApproval(approval, "cancel") ||
+          now >= approval.expiresAt ||
+          approval.threadId !== (session.nativeId ?? session.threadId) ||
+          approval.turnId !== session.activeTurnId,
+      )
+    )
+      return "none";
     const results = entries.map((entry) =>
       this.sendDecision(entry, "cancel", "responded"),
     );
@@ -216,9 +281,12 @@ export class ApprovalService {
     this.entriesById.clear();
     this.pendingItemKeys.clear();
     this.approvalIdByRpcId.clear();
+    this.turnRequests.clear();
   }
 
   settleTurn(sessionId: string, turnId: string): void {
+    if (this.turnRequests.get(sessionId)?.turnId === turnId)
+      this.turnRequests.delete(sessionId);
     for (const entry of [...this.pendingById.values()]) {
       if (entry.sessionId !== sessionId || entry.approval.turnId !== turnId)
         continue;
@@ -231,6 +299,7 @@ export class ApprovalService {
   }
 
   clearForSession(sessionId: string): void {
+    this.turnRequests.delete(sessionId);
     for (const entry of [...this.pendingById.values()]) {
       if (entry.sessionId !== sessionId) continue;
       this.finish(entry, "expired");
@@ -238,12 +307,18 @@ export class ApprovalService {
   }
 
   clearAll(): void {
+    this.turnRequests.clear();
     for (const entry of [...this.pendingById.values()])
       this.finish(entry, "expired");
   }
 
   private expire(entry: Entry): void {
     if (entry.status !== "requested") return;
+    if (!canRespondToApproval(entry.approval, "decline")) {
+      this.reject(entry.approval.rpcId, -32000, "Approval expired");
+      this.finish(entry, "expired");
+      return;
+    }
     this.sendDecision(entry, "decline", "expired");
   }
 
@@ -255,6 +330,7 @@ export class ApprovalService {
     try {
       this.options.store?.beginApprovalResponse({
         ...entry.approval,
+        threadId: entry.streamThreadId,
         sessionId: entry.sessionId,
       });
     } catch {
@@ -297,12 +373,14 @@ export class ApprovalService {
   ): void {
     if (entry.status !== "requested") return;
     clearTimeout(entry.timer);
+    if (status === "expired" && decision === undefined)
+      this.codex.forgetServerRequest?.(entry.approval.rpcId);
     entry.status = status;
     this.pendingById.delete(entry.approval.approvalId);
     this.pendingItemKeys.delete(entry.itemKey);
     const sessionContext = {
       id: entry.sessionId,
-      threadId: entry.approval.threadId,
+      threadId: entry.streamThreadId,
       activeTurnId: entry.approval.turnId,
     };
     this.emit(
@@ -315,11 +393,12 @@ export class ApprovalService {
   }
 
   private trimResolved(): void {
-    while (this.entriesById.size > MAX_RETAINED_APPROVALS) {
-      const [oldestId, oldest] = this.entriesById.entries().next().value ?? [];
-      if (!oldestId || !oldest || oldest.status === "requested") return;
-      this.entriesById.delete(oldestId);
-      this.approvalIdByRpcId.delete(rpcIdKey(oldest.approval.rpcId));
+    if (this.entriesById.size <= MAX_RETAINED_APPROVALS) return;
+    for (const [id, entry] of this.entriesById) {
+      if (entry.status === "requested") continue;
+      this.entriesById.delete(id);
+      this.approvalIdByRpcId.delete(rpcIdKey(entry.approval.rpcId));
+      if (this.entriesById.size <= MAX_RETAINED_APPROVALS) break;
     }
   }
 }

@@ -1,0 +1,6 @@
+2026-12-23 | macOS arm64 development, same main + dirty tree as macos.txt; after shared attempt validation and blocked dependency display
+node_modules/.bin/tsx --test apps/runner/test/dispatch-load.test.ts apps/runner/test/workflow-history.test.ts apps/desktop-ui/test/agent-projection.test.ts -> 19/19, no skips
+npm run typecheck:desktop-ui first failed TS2550/7006 (findLast unavailable in target); replaced with compatible filter + at
+node --import tsx scripts/verify-upgrade.mjs -> exit 0, 3 conversations, 3 threads, 3 turns, 1 approval, 3 snapshots, 11 events, old graph equal, old version refused v3, twice up/down. This temporary backup sha256 a6211b6b395a230c4d813e76d2b520200c1697445fa91b4c52305e73974dd565
+npm run quality:check -> exit 0, 234/234, fail/cancel/skip 0; lint, Prettier, Rust fmt, both typechecks, UI build 109 modules, 360 files screened, audit 0
+npm run tauri:build -> exit 0, Corax.app 129.59 MiB, ad hoc. Prior native and real runtime checks belong to the preceding development build.

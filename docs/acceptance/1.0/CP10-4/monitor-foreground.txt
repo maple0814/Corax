@@ -1,0 +1,17 @@
+2026-12-25 · 04-A / 05-A · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 工作树 / 0.9.0
+范围：侧栏观测范围与重开改动后的前台合成流。Tauri 调试窗口，原生替身 0.177.4。计时从 Runner 解码到可见更新，须聚焦、命中视口并经双帧确认。三实例用量与状态各需 100 个样本，各自 P95 ≤ 1,000 ms。
+
+npm run desktop:smoke -- --observation → exit 0，gone / portsClosed / removed 均 true。
+同轮 400 decoded / 400 visible。毫秒：
+main   n=100  p50=35.122042  p95=41.850125  max=48.011667
+alpha  n=100  p50=34.201292  p95=41.998250  max=157.533500
+beta   n=100  p50=35.448541  p95=42.564333  max=75.966667
+status n=100  p50=34.705875  p95=41.817291  max=52.014875
+workspace history_retained dev-window-probe-808c7d69-8c09-4ba0-919d-ebee48ee81b1
+
+本次前台合成流达标；不合并此前采样。未证明真实跨运行时投递延迟、完整 F3 或 Windows。
+SHA-256：
+b041a659dfd8efef98ad87a6c7db7849f417eeb1075908f94f4e85dd35e41993  scripts/observation-timings.ts
+44793f54d2ea01a8ebca437e5f98c90473a3430cd7fbc00d89ca094cbce5326a  scripts/observation-window.js
+dc96b6284363f1cb48744027acd6f784b9a7bda6661be69cb5d201a544fa347a  scripts/desktop-smoke.ts
+ccfcbb2092ffbc343f5bdf487ac8315bd336bacc1d72cdd9f54739346af662d6  src-tauri/src/desktop_smoke.rs

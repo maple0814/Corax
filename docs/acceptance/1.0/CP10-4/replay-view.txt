@@ -1,0 +1,21 @@
+2026-12-26 · 0067 · 04-B、05-B/C、06-B、08-B · macOS arm64，0.9.0 未冻结工作树
+
+npm run desktop:smoke -- --history（调试 WebView）
+首次新增正文核对时 exit 1，monitor_transcript_instance_unknown。接入事件流补放标记后 exit 0。再加入未完成工具，exit 1，monitor_tool_activity_drawer。活动和证据面板也按连接及补放状态投影后 exit 0，含原历史、重启、交接、来源和偏好阶段。四次均进程回收、端口关闭、受管目录清除，保留 workspace 历史。
+
+组件部分在隔离根用协议解码的合成事件和 reducer，中文及英文对照正文、实例列表与详情：主实例 85% 和阈值提醒仅在数据可用时出现，子实例压缩时间保留。补放或断线时未完主子状态待确认；仅子实例已完成时保留其终态。正文、活动和证据的未完成工具在补放、实时、断线时依次为待确认、运行中、待确认；已完成工具在补放时仍为完成。重启中断、跨组同轮号、重新挂载后均按原组区分实例。固定忙碌状态和草稿仅验证渲染与占位文案，不证明客户端草稿持久化、真实活动崩溃或前台延迟。
+
+npm run typecheck:desktop-ui 首次 exit 2，四处隔离窗口缺少新输入，补齐后及工具修改后均通过。
+node --import tsx --test apps/desktop-ui/test/{session-stream,runner-wire,agent-projection,agent-monitor,monitor-selection,instance-label,run-context,parent-instance,conversation-reducer}.test.ts 64/64。
+node --import tsx --test apps/desktop-ui/test/{activity,agent-projection,agent-monitor,session-stream,instance-label,conversation-reducer}.test.ts 50/50。两组有重叠，均零跳过。
+
+SHA-256：
+344754f75fb29bcd19530691eb5a9731fa16cc7ce91c4825ab6f861b03f44698  /tmp/corax-0072-replay-before.log
+788842dcfbc90965ee7220196df0f3a4cc8017914ebfd19f6b7e3059e6c685e3  /tmp/corax-0072-replay-types-start.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0072-replay-types.log
+0304c303765e04a1e62c449e4e468cf3fbf05578768d439168735a73ca0ac688  /tmp/corax-0072-replay-tests.log
+bc5f75ddf53f735cd312104b21dc8a512903d796bffcab50f80b6a8ec1efbbc6  /tmp/corax-0072-replay.log
+5c662979636c4690ed9feaf0d9b121eefcf485df7ef3b4ec6b51ff5c1734db45  /tmp/corax-0072-tool-before.log
+db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c  /tmp/corax-0072-tool-types.log
+6b1f3a6b09e94036fef30bf8078262ec9de686d8097491654a26d0220aebb02e  /tmp/corax-0072-tool-tests.log
+96d3aa74f0a5284539707acc852bb96020a11b741d71b9c35a50c11c68b9e8b5  /tmp/corax-0072-tool.log

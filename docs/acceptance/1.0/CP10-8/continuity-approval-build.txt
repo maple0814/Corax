@@ -1,0 +1,17 @@
+2026-12-24 · 01-B/C/D/E、02-A/B/D、08-A～D · macOS 27.0.1 arm64 / Node 24.14.1 / Codex 0.177.4 / Corax 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+构建前 git diff --shortstat：107 文件，9311 增、4368 删；未跟踪 537 文件。保留此前工作树，非干净发行候选。专项证据见 CP10-1/public-receipt.txt、CP10-2/approval-wire.txt。
+
+npm run quality:check 退出 0。620/620，失败、取消、跳过、待办均 0，35.511918 秒。ESLint、Prettier、Rust 格式、两套 TypeScript、生产构建、敏感扫描、依赖审计均通过，审计 0 漏洞。主包 559.80 kB / gzip 176.30 kB，超过 500 kB 的提示保留。npm run rust:check 离线通过。
+npm run codex:smoke -- --workspace . 退出 0，真实临时同线程两轮，stdio，deltaCounts=[6,6]，streamedTextValidated=true，stderr=empty。没有访问用户持久历史。
+npm run desktop:smoke -- --continuity 退出 0。同组两轮、重开，320 → 768 → 1440 两组全部完成，gone/portsClosed/removed=true。调试 WebView 使用隔离替身；历史窗口和双语审批卡另见专项记录。
+npm run tauri:build 退出 0。macOS Corax.app，132792 KiB。codesign --verify --deep --strict --verbose=2 通过，Signature=adhoc、TeamIdentifier=not set。不是正式分发签名或公证。
+npm run desktop:runtime -- --lifecycle 退出 0。两项目、四次启动，policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。此项只测包内生命周期。此前开发包的真实临时五轮见 attempt-detail-build.txt，本包未复跑该场景。
+
+本批未解除的门禁：真实专用账户持久化及官方客户端互通、原生改已有文件与审批、第二种真实工具运行时、受审新建九格 03-A（此前 fail，未重跑）、实机多实例前台干预、完整 F2 同窗走查与人工核图、Windows、正式签名安装升级回退卸载。不能判定 1.0 发行通过。
+
+SHA-256（本地构建产物和本批证据）：
+49d033409b62d5bc4641b4fd5fa2c8aac435f3c1c44edb0976404011395aa372  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+e66cc1757fd55e3281fcc2d63371bed9cea559c9a6ea119fa71d08c80e601a5a  apps/desktop-ui/dist/assets/index-CSIbCYeB.js
+673bef655186a45d4a242e818e7fd987636b888c8df921ae6b8d47501a1232cb  apps/desktop-ui/dist/assets/index-bZcV0vcI.css
+4ff7dccab41d7971f3fc2aba9f9e124c8659cbd865c7a16570077c3974808b08  docs/acceptance/1.0/CP10-1/public-receipt.txt
+8bf724a1955a392a5b850ea68293255bf41cfe334c33c642f524ea236bdd6640  docs/acceptance/1.0/CP10-2/approval-wire.txt

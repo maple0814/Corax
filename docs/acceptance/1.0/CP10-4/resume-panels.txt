@@ -1,0 +1,11 @@
+2026-12-25 · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / a505f55 + 工作树 · 协议 v1 · 历史 SQLite v3
+04-A、05-A、06-B/C、07-A/B/C/E · 前次 window-recheck.txt；保持原前台、焦点、采样与超时条件。原生端为替身。
+npm run desktop:smoke -- --observation → exit 1，输出 SHA-256 1899e3bac4daabc6c4e40afeaee9e2a577f4928fb3f4769b17caa699a784d998。timeout_foreground_hidden1_focus0_input1_0；前台前置条件未满足，0 有效样本，三实例用量和状态均无 P95。命令失败，计时阻塞。
+npm run desktop:smoke -- --payment → exit 0，输出 SHA-256 14de33ea69228814047c25da3bdc5d34603214e54e7515b8b2515a9e385f9ecb。隔离支付回调两个版本，真实 Node 测试：V1 退出 1，通过 2 失败 1（缺少幂等的预期反例），测试/图/核对事件 6/9/10，节点/边/泳道 20/15/13，导出 4。V2 退出 0，3/3，事件 15/18/19，节点/边/泳道 23/18/14，导出 4。独立备份重开 19 条事件、1 组、2 轮，新增 0，原库不变。
+三个窗口清理均 exit:0 gone:true portsClosed:true removed:true。未证明 Foreground 延迟、真实多实例、原生写入、独立人工核图、完整 F2 同窗或正式发行。
+SHA-256 (相对仓库)：
+d98c7ba0552f6d81e58addb30ef25f9faed2e6cb633849c65c5896bb2efb8e37  scripts/desktop-smoke.ts
+b041a659dfd8efef98ad87a6c7db7849f417eeb1075908f94f4e85dd35e41993  scripts/observation-timings.ts
+0fb47f62ecdb32f69cf0344459514bfe096a224d86202563098f41a46cfc5322  scripts/observation-window.js
+50eee16cc93dcdb845bf71e4313540b67cf440fc21680cf86a0794c01b99923c  scripts/payment-window.js
+9a5394fc3f3c3807012d96f3ffb1e8ea433da6087317fa95e85f2b0f0fe2bb69  scripts/payment-replay-window.js

@@ -1,6 +1,8 @@
 import type { CoraxEvent, SessionSummary } from "@corax/protocol";
+import type { AgentBindings } from "./agent-bindings.js";
 
 export type PersistedSession = SessionSummary & {
+  binding?: import("@corax/protocol").AgentBinding;
   contextSnapshot: Record<string, unknown>;
   activeTurnId?: string;
   lastTerminalTurnId?: string;
@@ -28,6 +30,13 @@ export type PersistedApproval = {
 };
 
 export type EventProjection = {
+  importDigest?: string;
+  sessionTitle?: string;
+  publicReceipt?: import("../domain/native-sequence.js").NativePublicReceipt;
+  resume?: import("@corax/protocol").AgentBinding;
+  initialImport?: Pick<PersistedSession, "workspace" | "contextSnapshot"> & {
+    binding: import("@corax/protocol").AgentBinding;
+  };
   approval?: PersistedApproval;
   snapshot?: {
     threadId: string;
@@ -40,21 +49,57 @@ export type PersistedEventPage = {
   hasMore: boolean;
 };
 
+export type PublicHistoryWindow = {
+  events: Iterable<CoraxEvent>;
+  throughSeq: number;
+  truncated: boolean;
+};
+
 export type RecentHistory = {
   throughSeq: number;
   truncated: boolean;
   // Oldest first. Boundaries are recorded by the reader, never parsed from user text.
-  rounds: { question: string; answers: string[] }[];
+  rounds: {
+    question: string;
+    answers: string[];
+    // Derived from this round's own receipts, never from a message body.
+    noReply?: "turn.failed" | "turn.interrupted" | "unfinished response";
+  }[];
 };
 
 export type PersistenceStore = {
   readonly path: string;
+  readonly bindings?: Pick<
+    AgentBindings,
+    | "latest"
+    | "add"
+    | "transition"
+    | "find"
+    | "receipt"
+    | "hasRebuildIntent"
+    | "reserve"
+    | "settle"
+    | "rejectCarrier"
+    | "commitCarrier"
+    | "releaseRejectedRebuild"
+    | "rebuild"
+    | "hasTurn"
+    | "hasPlanHead"
+    | "importAnchor"
+    | "nativeSequence"
+    | "lastMain"
+  >;
+  steeringHistory?(
+    session: string,
+    run: string,
+  ): import("./steering-history.js").SteeringHistory;
   workflow?(
     session: string,
     run: string,
   ): import("@corax/protocol").WorkflowGraph;
   exportReport?(session: string, run: string): string;
   backup?(): string;
+  verifyBackup?(name: string): import("./backup.js").VerifiedBackup;
   recentRunEvents?(
     sessionId: string,
   ): Pick<CoraxEvent, "eventId" | "payload">[];
@@ -62,12 +107,40 @@ export type PersistenceStore = {
   latestPlan?(
     sessionId: string,
   ): import("@corax/protocol").PlanView | undefined;
-  latestSequence(): number;
+  executorReturn?(
+    sessionId: string,
+  ): import("@corax/protocol").ExecutorReturn | undefined;
+  latestSequence(sessionId?: string): number;
   recentHistory(sessionId: string, threadId: string): RecentHistory;
+  publicHistoryWindow?(
+    sessionId: string,
+    threadId: string,
+    includeWorkflows?: boolean,
+  ): PublicHistoryWindow;
   appendEvent(event: CoraxEvent, projection?: EventProjection): void;
   listEvents(sessionId: string, lastSeq: number): PersistedEventPage;
   saveSession(session: PersistedSession): void;
-  listSessions(workspace: string): SessionSummary[];
+  renameSession?(
+    workspace: string,
+    sessionId: string,
+    threadId: string,
+    title: string,
+  ): boolean;
+  searchMessages?(
+    workspace: string,
+    command: import("@corax/protocol").MessageSearchCommand,
+  ): import("@corax/protocol").MessageSearchPage;
+  transcriptPage?(
+    workspace: string,
+    sessionId: string,
+    threadId: string,
+    beforeSeq?: number,
+  ): import("@corax/protocol").TranscriptPage;
+  listSessions(
+    workspace: string,
+    page?: import("@corax/protocol").SessionPage,
+  ): SessionSummary[];
+  findSession?(workspace: string, id: string): SessionSummary | undefined;
   saveTurn(turn: PersistedTurn): void;
   beginApprovalResponse(
     binding: Pick<

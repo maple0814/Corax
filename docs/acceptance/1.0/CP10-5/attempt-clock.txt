@@ -1,0 +1,13 @@
+2026-12-26 · 0073 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+05-A/B、06-B · 本地校验依赖重试成功的创建步骤。固定时间的事件经过协议解码和桌面 reducer；不是前台 P95 测量或真实 Agent 改码。
+
+node --import tsx --test apps/desktop-ui/test/attempt-clock.test.ts：修正前退出 1，实际 61000 ms，期望 1000 ms。等待行自工作流开始已存在，而本地 checksum 不发生模型绑定，沿用等待行起点会把前置步骤和排队时长计入执行。
+修正后同命令退出 0。运行开始后第 60 秒派发校验、第 60.5 秒核验文件、第 61 秒结束。此前为等待，派发后运行，完成耗时 1 秒，首次事件仍是 #1。a 步骤两次绑定各 4 秒，b 步骤 5 秒。直播和回放的全部实例一致。包含此例的 64 项联合检查通过，命令见 ../CP10-8/payment-restart-build.txt。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+20ddab7243e173107b0efd6f7a1ccb0b827fe3e6a574503cb47d3ce64f3524e8  apps/desktop-ui/src/features/workbench/agent-projection.ts
+6c1a6e4fe9c3cca19e14a10bec70862eb1917e360a62537f741ac959721d0fae  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+504e72b15b502593e2a6c4dc6d979413ac96089ce9c71d9a50eeb02f2216658e  apps/desktop-ui/test/attempt-clock.test.ts
+dc2ad4932dfe693872ee7a1bc79541899a1a4926a613eaee9eacbb840cfd83b3  apps/desktop-ui/test/artifact-attempt-fixture.ts
+30796446d5f28fb16ffd8be93cedbca7664522ea7f59f5213d833ac4c2279459  /tmp/corax-0073-clock-before.log
+c2ac03d3f7bf7367c0a3088b94f403d666a9619fcb0b1808e71bdb2d17c57254  /tmp/corax-0073-targeted.log

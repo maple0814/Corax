@@ -1,3 +1,87 @@
+import { isIdentifier } from "./identifier.js";
+import { isSessionPage, isSessionCursor } from "./session-page.js";
+export * from "./session-page.js";
+import {
+  isTranscriptCommand,
+  isTranscriptPage,
+  type TranscriptCommand,
+  type TranscriptPage,
+} from "./transcript-history.js";
+export * from "./transcript-history.js";
+import {
+  isMessageSearchCommand,
+  isMessageSearchPage,
+} from "./message-search.js";
+export * from "./message-search.js";
+export { isIdentifier, MAX_PROTOCOL_ID_LENGTH } from "./identifier.js";
+import { isStartOutcome } from "./continuity.js";
+import {
+  isImplementation,
+  isOpinion,
+  isDiagramCommand,
+  isDiagramSnapshot,
+  type DiagramSnapshot,
+  type DiagramCommand,
+} from "./implementation.js";
+export * from "./implementation.js";
+import { isSourceDiff, type SourceDiff } from "./source-diff.js";
+export * from "./source-diff.js";
+import { isInspection, type Inspection } from "./inspection.js";
+export * from "./inspection.js";
+export * from "./diagram-layout.js";
+import { isAdjustment, type Adjustment } from "./adjustment.js";
+export * from "./adjustment.js";
+import { isObservation } from "./observation.js";
+export * from "./observation.js";
+export * from "./api-observation.js";
+import { isRemoteRef } from "./model-ref.js";
+import {
+  routePrompt,
+  mainRef,
+  isHandoffCommand,
+  isHandoff,
+  handoffTool,
+  validHandoffToolEvent,
+  allowsHandoffTool,
+  type HandoffCommand,
+  type Handoff,
+} from "./agent-routing.js";
+export * from "./agent-routing.js";
+export * from "./codex-turn-failure.js";
+import {
+  isPolicyCommand,
+  isAgentPolicy,
+  type AgentPolicy,
+  type PolicyCommand,
+} from "./policy.js";
+export * from "./policy.js";
+import {
+  isAgentProfile,
+  type AgentBinding,
+  type AgentProfile,
+  type WorkbenchCommand,
+} from "./workbench.js";
+export * from "./workbench.js";
+import {
+  isContinuityCommand,
+  isImportedHistory,
+  isRebuiltHistory,
+  validContinuityResult,
+  type Continuation,
+  type NativePreview,
+  type RebuildPreview,
+  type ContinuityCommand,
+} from "./continuity.js";
+export * from "./continuity.js";
+export * from "./result-target.js";
+import {
+  isProviderCommand,
+  isProviderSettings,
+  type ProviderCommand,
+  type ProviderSettings,
+} from "./providers.js";
+export * from "./providers.js";
+export * from "./model-ref.js";
 import {
   isWorkflowAssessment,
   isWorkflowGraph,
@@ -19,6 +103,12 @@ import {
 } from "./memory.js";
 export * from "./memory.js";
 import { isRunFact, isRunCommand, type RunCommand } from "./execution.js";
+export * from "./steering.js";
+import {
+  isSteerCommand,
+  isSteeringReceipt,
+  type SteerCommand,
+} from "./steering.js";
 export * from "./execution.js";
 import {
   isPlanView,
@@ -28,12 +118,17 @@ import {
   type ReviewDecision,
 } from "./plan.js";
 export * from "./plan.js";
-import { isContextAudit } from "./context.js";
+import { isContextAudit, isContextMemoryScopes } from "./context.js";
 import { isActivityItem } from "./activity.js";
 export * from "./activity.js";
 export * from "./context.js";
+import { isStorageInfo, isStorageClearResult } from "./storage.js";
+export * from "./storage.js";
+import { isUserInputAnswers, isUserInputEventPayload } from "./user-input.js";
+export * from "./user-input.js";
 import {
   isGitBranch,
+  isNativeModel,
   isModelSelection,
   isModelCatalog,
   type ModelOption,
@@ -43,7 +138,30 @@ export * from "./composer.js";
 export const CORAX_VERSION = "0.9.0" as const;
 export const CORAX_PROTOCOL_VERSION = 1 as const;
 export const MAX_COMMAND_TEXT_BYTES = 64 * 1024;
-export const MAX_PROTOCOL_ID_LENGTH = 128;
+export const MAX_SESSION_TITLE_LENGTH = 160;
+
+export function normalizeSessionTitle(input: string): string {
+  const cleaned = input
+    .replace(/[\p{Cc}\p{Bidi_Control}]+/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+  let result = "";
+  for (const point of cleaned) {
+    if (result.length + point.length > MAX_SESSION_TITLE_LENGTH) break;
+    result += point;
+  }
+  return result;
+}
+
+export function isSessionTitle(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= MAX_SESSION_TITLE_LENGTH &&
+    normalizeSessionTitle(value) === value
+  );
+}
+
 export const MAX_APPROVAL_TEXT_LENGTH = 8_192;
 export const MAX_REPLAY_EVENTS = 256;
 export const MAX_REPLAY_BYTES = 512 * 1024;
@@ -68,12 +186,16 @@ export type SessionSummary = {
   status: SessionStatus;
   createdAt: string;
   updatedAt: string;
+  title?: string;
 };
 export type ApprovalEventPayload = {
   approvalId: string;
   kind: ApprovalKind;
   status: ApprovalStatus;
   canAccept: boolean;
+  /** Exact actions the current native callback offers, intersected with local scope. */
+  availableDecisions?: ApprovalDecision[];
+  onlyDecision?: "decline" | "cancel";
   occurredAt: string;
   expiresAt: string;
   decision?: ApprovalDecision;
@@ -84,9 +206,14 @@ export type ApprovalEventPayload = {
 };
 
 export type CoraxEventType =
+  | "diagram.created"
+  | "diagram.reviewed"
+  | "agent.observed"
+  | "history.imported"
   | "workflow.assessed"
   | "workflow.unavailable"
   | "workflow.graph"
+  | "attempt.steering"
   | "run.fact"
   | "plan.revised"
   | "plan.reviewed"
@@ -109,12 +236,17 @@ export type CoraxEventType =
   | "activity.updated"
   | "codex.notification"
   | "approval.requested"
-  | "approval.resolved";
+  | "approval.resolved"
+  | "user_input.requested"
+  | "user_input.resolved"
+  | "user_input.delivery";
 
 export type CoraxEvent = {
   version: typeof CORAX_PROTOCOL_VERSION;
   eventId: string;
   seq: number;
+  /** Global sequence of the previous committed event in this session (0 for the first). */
+  previousSessionSeq?: number;
   type: CoraxEventType;
   sessionId: string;
   threadId?: string;
@@ -125,10 +257,18 @@ export type CoraxEvent = {
 };
 
 export type CoraxCommand =
+  | DiagramCommand
+  | Adjustment
+  | PolicyCommand
+  | HandoffCommand
+  | ContinuityCommand
+  | WorkbenchCommand
+  | ProviderCommand
   | { type: "report.export"; sessionId: string; runId: string }
   | ExtensionCommand
   | MemoryCommand
   | RunCommand
+  | SteerCommand
   | {
       type: "plan.review";
       sessionId: string;
@@ -136,24 +276,44 @@ export type CoraxCommand =
       hash: string;
       decision: ReviewDecision;
     }
-  | { type: "session.create" }
-  | { type: "session.list" }
-  | { type: "session.open"; sessionId: string }
+  | { type: "session.create"; historySource?: "corax" }
+  | import("./message-search.js").MessageSearchCommand
+  | {
+      type: "session.list";
+      page?: import("./session-page.js").SessionPage;
+      includeTitles?: true;
+    }
+  | { type: "session.rename"; sessionId: string; title: string }
+  | {
+      type: "session.open";
+      sessionId: string;
+      historySource?: "corax";
+      includeTitle?: true;
+    }
   | {
       type: "session.replay";
+      historySource?: "corax";
       sessionId: string;
       lastSeq: number;
     }
+  | TranscriptCommand
   | { type: "history.backup" }
   | { type: "workspace.status" }
+  | { type: "storage.info" }
+  | { type: "storage.clear"; scope: import("./storage.js").StorageClearScope }
   | { type: "models.list" }
   | {
       type: "turn.send";
       sessionId: string;
       messageId?: string;
       text: string;
+      historySource?: "corax";
       selection?: ModelSelection;
       executor?: string;
+      secondExecutor?: string;
+      main?: string;
+      handoff?: string;
+      handoffTool?: typeof handoffTool;
     }
   | { type: "turn.interrupt"; sessionId: string }
   | {
@@ -162,8 +322,25 @@ export type CoraxCommand =
       approvalId: string;
       decision: ApprovalDecision;
     }
+  | {
+      type: "user_input.respond";
+      sessionId: string;
+      inputId: string;
+      answers: import("./user-input.js").UserInputAnswers;
+    }
   | { type: "session.status"; sessionId: string }
-  | { type: "session.close"; sessionId: string };
+  | {
+      type: "session.close";
+      sessionId: string;
+      historySource?: never;
+      threadId?: never;
+    }
+  | {
+      type: "session.close";
+      sessionId: string;
+      historySource: "corax";
+      threadId: string;
+    };
 
 export type CoraxRequestEnvelope = {
   version: typeof CORAX_PROTOCOL_VERSION;
@@ -173,19 +350,44 @@ export type CoraxRequestEnvelope = {
 
 export type CoraxCommandResult = {
   ok: boolean;
+  status?: SessionStatus;
+  profile?: AgentProfile;
+  policy?: AgentPolicy;
+  handoff?: Handoff;
+  handoffToolDigest?: string;
+  continuation?: Continuation;
+  nativePersistence?: AgentBinding["persistence"];
+  rebuildPending?: true;
+  nativeHistory?: NativePreview[];
+  nativeHistoryTruncated?: boolean;
+  rebuild?: RebuildPreview;
   requestId?: string;
+  providers?: ProviderSettings;
   reportName?: string;
+  diagramSnapshot?: DiagramSnapshot;
+  sourceLine?: string;
+  sourceDiff?: SourceDiff;
+  inspection?: Inspection;
   apiEnabled?: boolean;
   extension?: ExtensionReport;
   memories?: MemoryRecord[];
   models?: ModelOption[];
+  nativeSelection?: ModelSelection;
+  compactReady?: true;
   backupName?: string;
   gitBranch?: string;
+  storage?: import("./storage.js").StorageInfo;
+  storageClear?: import("./storage.js").StorageClearResult;
   sessionId?: string;
   threadId?: string;
   turnId?: string;
   readOnly?: boolean;
+  openedSession?: SessionSummary;
   sessions?: SessionSummary[];
+  sessionTitle?: string;
+  messageSearch?: import("./message-search.js").MessageSearchPage;
+  transcript?: TranscriptPage;
+  nextSessionCursor?: import("./session-page.js").SessionCursor;
   events?: CoraxEvent[];
   replayComplete?: boolean;
   nextSeq?: number;
@@ -199,9 +401,14 @@ export type CoraxCommandResultEnvelope = CoraxCommandResult & {
 };
 
 const EVENT_TYPES = new Set<CoraxEventType>([
+  "diagram.created",
+  "diagram.reviewed",
+  "agent.observed",
+  "history.imported",
   "workflow.assessed",
   "workflow.unavailable",
   "workflow.graph",
+  "attempt.steering",
   "run.fact",
   "plan.revised",
   "plan.reviewed",
@@ -225,6 +432,9 @@ const EVENT_TYPES = new Set<CoraxEventType>([
   "codex.notification",
   "approval.requested",
   "approval.resolved",
+  "user_input.requested",
+  "user_input.resolved",
+  "user_input.delivery",
 ]);
 
 const SESSION_STATUSES = new Set<SessionStatus>([
@@ -242,29 +452,27 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function isIdentifier(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length > 0 &&
-    value.trim() === value &&
-    value.length <= MAX_PROTOCOL_ID_LENGTH
-  );
-}
-
 function isWithinTextLimit(value: string): boolean {
   return new TextEncoder().encode(value).byteLength <= MAX_COMMAND_TEXT_BYTES;
 }
 
 export function isCoraxCommand(value: unknown): value is CoraxCommand {
   if (!isRecord(value) || typeof value.type !== "string") return false;
+  if (isDiagramCommand(value)) return true;
+  if (isAdjustment(value)) return true;
+  if (isHandoffCommand(value) || isPolicyCommand(value)) return true;
+  if (isContinuityCommand(value)) return true;
+  if (value.type === "agent.profile") return Object.keys(value).length === 1;
   if (value.type === "report.export")
     return (
       Object.keys(value).length === 3 &&
       planId(value.sessionId) &&
       planId(value.runId)
     );
+  if (isProviderCommand(value)) return true;
   if (isExtensionCommand(value)) return true;
   if (isMemoryCommand(value)) return true;
+  if (isSteerCommand(value)) return true;
   if (isRunCommand(value)) return true;
   if (value.type === "plan.review")
     return (
@@ -274,35 +482,90 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
       digestText(value.hash) &&
       isReviewDecision(value.decision)
     );
-  if (value.type === "session.create" || value.type === "session.list")
-    return Object.keys(value).length === 1;
+  if (value.type === "session.search") return isMessageSearchCommand(value);
+  if (value.type === "session.transcript") return isTranscriptCommand(value);
+  if (value.type === "session.list")
+    return (
+      Object.keys(value).length >= 1 &&
+      Object.keys(value).length <= 3 &&
+      Object.keys(value).every(
+        (key) => key === "type" || key === "page" || key === "includeTitles",
+      ) &&
+      (value.page === undefined || isSessionPage(value.page)) &&
+      (value.includeTitles === undefined || value.includeTitles === true)
+    );
+  if (value.type === "session.rename")
+    return (
+      isIdentifier(value.sessionId) &&
+      isSessionTitle(value.title) &&
+      Object.keys(value).length === 3
+    );
+  if (value.type === "session.create")
+    return (
+      Object.keys(value).length === 1 ||
+      (value.historySource === "corax" && Object.keys(value).length === 2)
+    );
   if (value.type === "session.open")
-    return isIdentifier(value.sessionId) && Object.keys(value).length === 2;
+    return (
+      isIdentifier(value.sessionId) &&
+      (value.historySource === undefined || value.historySource === "corax") &&
+      (value.includeTitle === undefined ||
+        (value.includeTitle === true && value.historySource === "corax")) &&
+      Object.keys(value).every(
+        (key) =>
+          key === "type" ||
+          key === "sessionId" ||
+          key === "historySource" ||
+          key === "includeTitle",
+      ) &&
+      Object.keys(value).length >= 2 &&
+      Object.keys(value).length <= 4
+    );
   if (value.type === "session.replay") {
     return (
       isIdentifier(value.sessionId) &&
       Number.isSafeInteger(value.lastSeq) &&
       Number(value.lastSeq) >= 0 &&
-      Object.keys(value).length === 3
+      (Object.keys(value).length === 3 ||
+        (Object.keys(value).length === 4 && value.historySource === "corax"))
     );
   }
   if (
     value.type === "history.backup" ||
     value.type === "workspace.status" ||
+    value.type === "storage.info" ||
     value.type === "models.list"
   )
     return Object.keys(value).length === 1;
+  if (value.type === "storage.clear")
+    return Object.keys(value).length === 2 && value.scope === "runtime_cache";
   if (value.type === "turn.send") {
     return (
       isIdentifier(value.sessionId) &&
       (value.messageId === undefined || isIdentifier(value.messageId)) &&
       typeof value.text === "string" &&
       value.text.trim().length > 0 &&
-      value.text.trim() !== "/plan" &&
+      (value.historySource === undefined || value.historySource === "corax") &&
+      routePrompt(value.text) !== "invalid" &&
+      (value.main === undefined || mainRef(value.main)) &&
+      (value.handoff === undefined ||
+        (mainRef(value.main) && digestText(value.handoff))) &&
+      (value.handoffTool === undefined ||
+        (value.handoffTool === handoffTool &&
+          isRemoteRef(value.main) &&
+          digestText(value.handoff) &&
+          value.executor === undefined &&
+          value.selection === undefined &&
+          allowsHandoffTool(value.text, { mode: "manual" }))) &&
       isWithinTextLimit(value.text) &&
       (value.executor === undefined ||
-        (/^\/plan\s/.test(value.text.trim()) &&
-          isModelSelection({ id: value.executor }))) &&
+        (routePrompt(value.text) === "orchestrate" &&
+          (isRemoteRef(value.executor) ||
+            isModelSelection({ id: value.executor })))) &&
+      (value.secondExecutor === undefined ||
+        (isRemoteRef(value.executor) &&
+          isRemoteRef(value.secondExecutor) &&
+          value.secondExecutor !== value.executor)) &&
       (value.selection === undefined || isModelSelection(value.selection)) &&
       Object.keys(value).every(
         (key) =>
@@ -310,7 +573,12 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
           key === "sessionId" ||
           key === "messageId" ||
           key === "text" ||
+          key === "historySource" ||
           key === "executor" ||
+          key === "secondExecutor" ||
+          key === "main" ||
+          key === "handoff" ||
+          key === "handoffTool" ||
           key === "selection",
       )
     );
@@ -325,10 +593,24 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
       Object.keys(value).length === 4
     );
   }
+  if (value.type === "user_input.respond") {
+    return (
+      isIdentifier(value.sessionId) &&
+      isIdentifier(value.inputId) &&
+      isUserInputAnswers(value.answers) &&
+      Object.keys(value).length === 4
+    );
+  }
+  if (value.type === "session.close")
+    return (
+      isIdentifier(value.sessionId) &&
+      (Object.keys(value).length === 2 ||
+        (value.historySource === "corax" &&
+          isIdentifier(value.threadId) &&
+          Object.keys(value).length === 4))
+    );
   return (
-    (value.type === "turn.interrupt" ||
-      value.type === "session.status" ||
-      value.type === "session.close") &&
+    (value.type === "turn.interrupt" || value.type === "session.status") &&
     isIdentifier(value.sessionId) &&
     Object.keys(value).length === 2
   );
@@ -357,7 +639,11 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
   if (
     !isIdentifier(value.eventId) ||
     !Number.isSafeInteger(value.seq) ||
-    Number(value.seq) < 1
+    Number(value.seq) < 1 ||
+    (value.previousSessionSeq !== undefined &&
+      (!Number.isSafeInteger(value.previousSessionSeq) ||
+        Number(value.previousSessionSeq) < 0 ||
+        Number(value.previousSessionSeq) >= Number(value.seq)))
   )
     return false;
   if (
@@ -376,11 +662,121 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
   if (value.turnId !== undefined && !isIdentifier(value.turnId)) return false;
   if (value.itemId !== undefined && !isIdentifier(value.itemId)) return false;
   if (!isRecord(value.payload)) return false;
+  if (!validHandoffToolEvent(value, value.payload)) return false;
+  if (value.type === "turn.starting" && value.payload.nativeMode !== undefined)
+    return (
+      value.payload.nativeMode === "compact" &&
+      value.payload.status === "starting" &&
+      !!value.threadId &&
+      !value.turnId &&
+      !value.itemId &&
+      Object.keys(value.payload).length === 2
+    );
+  if ("memoryScopes" in value.payload)
+    return (
+      value.type === "turn.starting" &&
+      !!value.threadId &&
+      !value.turnId &&
+      !value.itemId &&
+      value.payload.status === "starting" &&
+      isContextAudit(value.payload.context) &&
+      isContextMemoryScopes(value.payload.memoryScopes, value.payload.context)
+    );
+  if (
+    value.type === "turn.started" &&
+    value.payload.nativeSelection !== undefined &&
+    (!isModelSelection(value.payload.nativeSelection) ||
+      !isNativeModel(value.payload.nativeSelection.id) ||
+      value.payload.source !== "native")
+  )
+    return false;
+  if (
+    value.type === "turn.started" &&
+    "workspaceDigest" in value.payload &&
+    (!value.turnId ||
+      !value.threadId ||
+      !digestText(value.payload.workspaceDigest))
+  )
+    return false;
+  if (
+    (value.type === "turn.started" ||
+      value.type === "turn.completed" ||
+      value.type === "turn.failed" ||
+      value.type === "turn.interrupted") &&
+    value.payload.nativeMode !== undefined &&
+    ((value.payload.nativeMode !== "plan" &&
+      value.payload.nativeMode !== "compact") ||
+      (value.payload.nativeMode === "compact" &&
+        (!value.threadId ||
+          !value.turnId ||
+          value.payload.handoff !== undefined ||
+          value.payload.throughSeq !== undefined ||
+          (value.type === "turn.started" &&
+            (!isIdentifier(value.payload.nativeThread) ||
+              !isIdentifier(value.payload.messageId))))) ||
+      value.payload.main !== "codex" ||
+      (value.type === "turn.started" && value.payload.source !== "native"))
+  )
+    return false;
+  if (
+    value.type === "session.status" &&
+    (value.payload.reason === "turn_rejected" ||
+      value.payload.reason === "turn_start_uncertain")
+  )
+    return (
+      !!value.threadId &&
+      !value.turnId &&
+      !value.itemId &&
+      isStartOutcome(value.payload)
+    );
+  if (value.type === "turn.started" && value.payload.messageId !== undefined)
+    return (
+      !!value.threadId &&
+      !!value.turnId &&
+      isIdentifier(value.payload.messageId) &&
+      value.payload.status === "running" &&
+      (value.payload.source === "native" || value.payload.source === "api")
+    );
+  if (value.type === "diagram.created")
+    return (
+      !value.turnId &&
+      isImplementation(value.payload) &&
+      value.payload.sessionId === value.sessionId
+    );
+  if (value.type === "diagram.reviewed")
+    return !value.turnId && isOpinion(value.payload);
+  if (value.type === "agent.observed")
+    return (
+      !!value.threadId &&
+      isObservation(value.payload) &&
+      (value.payload.kind !== "api" || (!!value.turnId && !value.itemId)) &&
+      (value.payload.kind !== "reporter" ||
+        (value.turnId === undefined &&
+          value.itemId === undefined &&
+          value.payload.nativeThread !== value.threadId)) &&
+      (!value.payload.origin || value.turnId === undefined)
+    );
+  if (
+    value.type === "session.status" &&
+    value.payload.reason === "history_rebuilt"
+  )
+    return (
+      !!value.threadId &&
+      !value.turnId &&
+      !value.itemId &&
+      isRebuiltHistory(value.payload)
+    );
+  if (value.type === "history.imported")
+    return (
+      !!value.threadId && !value.turnId && isImportedHistory(value.payload)
+    );
   if (value.type === "workflow.assessed")
     return isWorkflowAssessment(value.payload);
   if (value.type === "workflow.unavailable")
     return isWorkflowIssue(value.payload);
   if (value.type === "workflow.graph") return isWorkflowGraph(value.payload);
+  if (value.type === "attempt.steering")
+    return !value.turnId && !value.itemId && isSteeringReceipt(value.payload);
   if (value.type === "run.fact") return isRunFact(value.payload);
   if (value.type === "plan.revised" || value.type === "plan.reviewed")
     return (
@@ -403,6 +799,17 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
   ) {
     return isApprovalEventPayload(value.payload, value.type);
   }
+  if (
+    value.type === "user_input.requested" ||
+    value.type === "user_input.resolved" ||
+    value.type === "user_input.delivery"
+  )
+    return (
+      !!value.threadId &&
+      !!value.turnId &&
+      !!value.itemId &&
+      isUserInputEventPayload(value.payload, value.type)
+    );
   if (value.type === "turn.starting" && value.payload.context !== undefined)
     return isContextAudit(value.payload.context);
   if (value.type === "message.created") {
@@ -420,6 +827,37 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
   return true;
 }
 
+function validDecisionSet(payload: Record<string, unknown>): boolean {
+  const {
+    availableDecisions: actions,
+    canAccept,
+    onlyDecision,
+    decision,
+  } = payload;
+  return (
+    Array.isArray(actions) &&
+    actions.length >= 1 &&
+    actions.length <= 3 &&
+    new Set(actions).size === actions.length &&
+    actions.every(
+      (action) =>
+        action === "accept" || action === "decline" || action === "cancel",
+    ) &&
+    (actions.includes("decline") || actions.includes("cancel")) &&
+    canAccept === actions.includes("accept") &&
+    (onlyDecision === undefined ||
+      (actions.length === 1 && actions[0] === onlyDecision)) &&
+    (decision === undefined || actions.includes(decision)) &&
+    (payload.status === "responded"
+      ? decision === "accept" || decision === "decline"
+      : payload.status === "cancelled"
+        ? decision === "cancel"
+        : payload.status === "expired"
+          ? decision === undefined || decision === "decline"
+          : decision === undefined)
+  );
+}
+
 export function isApprovalEventPayload(
   value: unknown,
   eventType?: "approval.requested" | "approval.resolved",
@@ -435,6 +873,12 @@ export function isApprovalEventPayload(
       value.status !== "cancelled" &&
       value.status !== "failed") ||
     typeof value.canAccept !== "boolean" ||
+    (value.availableDecisions !== undefined && !validDecisionSet(value)) ||
+    (value.onlyDecision !== undefined &&
+      ((value.onlyDecision !== "decline" && value.onlyDecision !== "cancel") ||
+        value.canAccept ||
+        (value.decision !== undefined &&
+          value.decision !== value.onlyDecision))) ||
     typeof value.occurredAt !== "string" ||
     Number.isNaN(Date.parse(value.occurredAt)) ||
     typeof value.expiresAt !== "string" ||
@@ -471,6 +915,8 @@ export function isApprovalEventPayload(
       "kind",
       "status",
       "canAccept",
+      "availableDecisions",
+      "onlyDecision",
       "occurredAt",
       "expiresAt",
       "decision",
@@ -479,6 +925,34 @@ export function isApprovalEventPayload(
       "target",
       "reason",
     ].includes(key),
+  );
+}
+
+function isSessionSummary(session: unknown): session is SessionSummary {
+  return (
+    isRecord(session) &&
+    isIdentifier(session.id) &&
+    isIdentifier(session.threadId) &&
+    typeof session.workspace === "string" &&
+    session.workspace.trim().length > 0 &&
+    session.workspace.length <= 4096 &&
+    typeof session.createdAt === "string" &&
+    Number.isFinite(Date.parse(session.createdAt)) &&
+    typeof session.updatedAt === "string" &&
+    Number.isFinite(Date.parse(session.updatedAt)) &&
+    (session.title === undefined || isSessionTitle(session.title)) &&
+    SESSION_STATUSES.has(session.status as SessionStatus) &&
+    Object.keys(session).every((key) =>
+      [
+        "id",
+        "threadId",
+        "workspace",
+        "status",
+        "createdAt",
+        "updatedAt",
+        "title",
+      ].includes(key),
+    )
   );
 }
 
@@ -493,6 +967,41 @@ export function isCoraxCommandResultEnvelope(
     typeof value.ok !== "boolean"
   )
     return false;
+  if (
+    value.profile !== undefined &&
+    (!value.ok || !isAgentProfile(value.profile))
+  )
+    return false;
+  if (
+    value.handoff !== undefined &&
+    (!value.ok || !isIdentifier(value.sessionId) || !isHandoff(value.handoff))
+  )
+    return false;
+  if (
+    value.handoffToolDigest !== undefined &&
+    (!isHandoff(value.handoff) ||
+      !isRemoteRef(value.handoff.target) ||
+      !value.handoff.summary ||
+      !value.handoff.throughSeq ||
+      !digestText(value.handoffToolDigest) ||
+      value.handoffToolDigest === value.handoff.digest)
+  )
+    return false;
+  if (value.policy !== undefined && (!value.ok || !isAgentPolicy(value.policy)))
+    return false;
+  if (!validContinuityResult(value)) return false;
+  if (
+    value.status !== undefined &&
+    (!value.ok || !SESSION_STATUSES.has(value.status as SessionStatus))
+  )
+    return false;
+  if (
+    value.sessionTitle !== undefined &&
+    (!value.ok ||
+      !isIdentifier(value.sessionId) ||
+      !isSessionTitle(value.sessionTitle))
+  )
+    return false;
   for (const key of ["threadId", "sessionId", "turnId"]) {
     if (value[key] !== undefined && !isIdentifier(value[key])) return false;
   }
@@ -503,6 +1012,15 @@ export function isCoraxCommandResultEnvelope(
       !/^backup-[a-f0-9-]{36}\.sqlite$/.test(value.backupName))
   )
     return false;
+  if (value.storage !== undefined || value.storageClear !== undefined) {
+    if (!value.ok || Object.keys(value).length !== 5) return false;
+    if (
+      value.storage !== undefined
+        ? !isStorageInfo(value.storage)
+        : !isStorageClearResult(value.storageClear)
+    )
+      return false;
+  }
   if (value.readOnly !== undefined && typeof value.readOnly !== "boolean")
     return false;
   if (value.gitBranch !== undefined && !isGitBranch(value.gitBranch))
@@ -526,42 +1044,118 @@ export function isCoraxCommandResultEnvelope(
   )
     return false;
   if (
+    value.inspection !== undefined &&
+    (!value.ok || !planId(value.sessionId) || !isInspection(value.inspection))
+  )
+    return false;
+  if (
+    value.diagramSnapshot !== undefined &&
+    (!value.ok ||
+      !planId(value.sessionId) ||
+      !isDiagramSnapshot(value.diagramSnapshot) ||
+      value.sourceLine !== undefined ||
+      value.sourceDiff !== undefined ||
+      value.reportName !== undefined)
+  )
+    return false;
+  if (
+    value.sourceDiff !== undefined &&
+    (!value.ok ||
+      !planId(value.sessionId) ||
+      !isSourceDiff(value.sourceDiff) ||
+      value.sourceLine !== undefined)
+  )
+    return false;
+  if (
+    value.sourceLine !== undefined &&
+    (!value.ok ||
+      typeof value.sourceLine !== "string" ||
+      value.sourceLine.length > 512 ||
+      !isIdentifier(value.sessionId))
+  )
+    return false;
+  if (
     value.reportName !== undefined &&
     (!value.ok ||
       typeof value.reportName !== "string" ||
-      !/^report-[a-f0-9-]{36}\.json$/.test(value.reportName))
+      !/^report-[a-f0-9-]{36}\.(?:json|mmd|svg)$/.test(value.reportName))
   )
     return false;
+  if (
+    value.providers !== undefined &&
+    (!value.ok || !isProviderSettings(value.providers))
+  )
+    return false;
+  if (value.messageSearch !== undefined)
+    return (
+      value.ok &&
+      isMessageSearchPage(value.messageSearch) &&
+      Object.keys(value).every((k) =>
+        ["kind", "version", "requestId", "ok", "messageSearch"].includes(k),
+      )
+    );
+  if (value.transcript !== undefined)
+    return (
+      value.ok &&
+      isTranscriptPage(value.transcript) &&
+      isIdentifier(value.sessionId) &&
+      isIdentifier(value.threadId) &&
+      Object.keys(value).every((k) =>
+        [
+          "kind",
+          "version",
+          "requestId",
+          "ok",
+          "sessionId",
+          "threadId",
+          "transcript",
+        ].includes(k),
+      )
+    );
   if (value.models !== undefined && !isModelCatalog(value.models)) return false;
+  if (
+    value.nextSessionCursor !== undefined &&
+    (!value.ok ||
+      !Array.isArray(value.sessions) ||
+      !value.sessions.length ||
+      !isSessionCursor(value.nextSessionCursor) ||
+      value.sessions.at(-1)?.id !== value.nextSessionCursor.id ||
+      value.sessions.at(-1)?.updatedAt !== value.nextSessionCursor.updatedAt)
+  )
+    return false;
+  if (
+    value.compactReady !== undefined &&
+    (value.compactReady !== true ||
+      value.status !== "idle" ||
+      !value.nativeSelection)
+  )
+    return false;
+  if (
+    value.nativeSelection !== undefined &&
+    (!value.ok ||
+      !isIdentifier(value.sessionId) ||
+      !isIdentifier(value.threadId) ||
+      !isModelSelection(value.nativeSelection) ||
+      !isNativeModel(value.nativeSelection.id))
+  )
+    return false;
+  if (
+    value.openedSession !== undefined &&
+    (value.continuation !== "local" ||
+      !isSessionSummary(value.openedSession) ||
+      value.openedSession.id !== value.sessionId ||
+      value.openedSession.threadId !== value.threadId ||
+      value.openedSession.status !== value.status ||
+      value.sessions !== undefined ||
+      value.events !== undefined ||
+      value.turnId !== undefined)
+  )
+    return false;
   if (
     value.sessions !== undefined &&
     (!Array.isArray(value.sessions) ||
       value.sessions.length > 128 ||
-      value.sessions.some(
-        (session) =>
-          !isRecord(session) ||
-          !isIdentifier(session.id) ||
-          !isIdentifier(session.threadId) ||
-          typeof session.workspace !== "string" ||
-          session.workspace.trim().length === 0 ||
-          session.workspace.length > 4096 ||
-          typeof session.createdAt !== "string" ||
-          Number.isNaN(Date.parse(session.createdAt)) ||
-          typeof session.updatedAt !== "string" ||
-          Number.isNaN(Date.parse(session.updatedAt)) ||
-          !SESSION_STATUSES.has(session.status as SessionStatus) ||
-          Object.keys(session).some(
-            (key) =>
-              ![
-                "id",
-                "threadId",
-                "workspace",
-                "status",
-                "createdAt",
-                "updatedAt",
-              ].includes(key),
-          ),
-      ))
+      !value.sessions.every(isSessionSummary))
   )
     return false;
   if (
@@ -588,6 +1182,7 @@ export function isCoraxCommandResultEnvelope(
     (value.models !== undefined ||
       value.sessions !== undefined ||
       value.events !== undefined ||
+      value.transcript !== undefined ||
       value.replayComplete !== undefined ||
       value.nextSeq !== undefined ||
       value.gitBranch !== undefined ||
@@ -598,6 +1193,13 @@ export function isCoraxCommandResultEnvelope(
   if (
     value.events !== undefined &&
     (value.replayComplete === undefined || value.nextSeq === undefined)
+  )
+    return false;
+  if (
+    value.transcript !== undefined &&
+    (value.events !== undefined ||
+      value.sessions !== undefined ||
+      value.messageSearch !== undefined)
   )
     return false;
   if (value.replayComplete !== undefined && value.events === undefined)
@@ -647,6 +1249,7 @@ export type Bootstrap = {
   workspace: string;
   instanceId: string;
   codexVersion: string;
+  scope?: "corax" | "workspace";
 };
 export function isBootstrap(value: unknown): value is Bootstrap {
   return (
@@ -668,6 +1271,9 @@ export function isBootstrap(value: unknown): value is Bootstrap {
     (value.gitBranch === undefined || isGitBranch(value.gitBranch)) &&
     isIdentifier(value.instanceId) &&
     typeof value.codexVersion === "string" &&
-    /^(unknown|\d+\.\d+\.\d+)$/.test(value.codexVersion)
+    /^(unknown|\d+\.\d+\.\d+)$/.test(value.codexVersion) &&
+    (value.scope === undefined ||
+      value.scope === "corax" ||
+      value.scope === "workspace")
   );
 }

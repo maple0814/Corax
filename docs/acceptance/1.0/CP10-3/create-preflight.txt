@@ -1,0 +1,25 @@
+2026-12-26 · 03-A / 0057 · macOS 27.0.1 arm64、Node 24.14.1、Codex 0.177.4、0.9.0 / a505f55 + 工作树
+
+node --import tsx scripts/codex-create-matrix.ts suggest/adaptive suggest/selfFirst auto/selfFirst manual/coordinate manual/adaptive manual/selfFirst suggest/coordinate auto/coordinate auto/adaptive
+exit 1。首格 suggest/adaptive，probe stopped: unclassified，runner shutdown: verified，project retained: no_artifact，policy matrix failed: create。其余八格未执行。按本次日志创建时间限定唯一新增的受管项目，只读打开 workspace 里的 SQLite：一组 conversation、一条具有原生编号的 thread、八事件（session.started 1、codex.notification 7），未见发送、修订、审批、运行或产物。保留项目和失败记录。旧批次停止条件见 03-macos.md，未从失败格继续调用。
+
+旧脚本在目录、策略写回、session.create 和载体默认值断言期间仅有 create 一个阶段。现已区分 workspace_entries、policy_set、policy_readback、session_create 和 carrier_model；仍要求固定样本 sunhub/gpt-6.2-sol，未改真实模型选择、默认配置、断言、重试或时限。
+
+node --import tsx scripts/codex-create-preflight.ts：独立的只读临时线程与目录检查，exit 1（前置不匹配）。listed=true，carrierMatches=false，turns=0，history=0，cleanup=true。首次及修正 lint 后结果相同。说明当前固定模型在目录中，但该线程默认模型不同；不反推旧进程具体模型值，不能定性为模型拒绝、写入失败或网络故障。未通过原九格，不能与 create-matrix.txt 中不同批次的六种成功组合拼接。此探针不测桌面发送旁显式选模，后者的真实跨进程证据见 ../CP10-1/local-model-roundtrip.txt。
+
+node --import tsx --test apps/runner/test/{matrix-diagnostics,matrix-project}.test.ts：7/7，exit 0，含日志白名单、转发关闭和空项目 PARTIAL，均为隔离测试。
+SHA-256：
+254e32f0cb6a54d0ae33f516f746600b8a65705b24558fb5f4e538daece1d8a4  /tmp/corax-0061-create-matrix.log
+d195b4ef657fd28542e2fb9b7c7141e49f81292f3585867fdbc01a871dd7402b  /tmp/corax-0062-preflight.log
+d195b4ef657fd28542e2fb9b7c7141e49f81292f3585867fdbc01a871dd7402b  /tmp/corax-0062-preflight-final.log
+4d04806a9081ac39ad1578c1f58c78261f746b0f5f9f0899a1b90bb1e1583352  /tmp/corax-0062-matrix-tests.log
+73cec5a32607df26e22a6fb9b9970c93464462e5daf611ad9b174e44bbc92c5c  scripts/codex-create-preflight.ts
+e3948481dfc4afd8d497bff45a71124c6b342cee6f4c7ce6bd72bfad945eeb76  scripts/fixtures/policy-matrix.ts
+
+2026-12-26 · 03-A model selection preflight · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · Corax 0.9.0 / a505f55 + 工作树
+
+本轮修正后重新运行 `node --import tsx scripts/codex-create-preflight.ts`，exit 0：`listed=true`、`carrierMatches=true`、`turns=0`、`history=0`、`cleanup=true`。临时线程通过 `thread/start.model` 显式使用固定样本 `sunhub/gpt-6.2-sol`，并回读实际载体模型。探针未发模型轮次、未读取原生历史，受管进程与临时资产已确认清理。
+
+`matrixCell` 现在通过 `models.list` 核对目录，并在两个 `turn.send` 请求中显式携带同一个模型选择。载体断言在首轮 start 回执后检查实际线程模型。隔离 Runner 专项 `node --import tsx --test apps/runner/test/app-server.test.ts apps/runner/test/orchestration-policy.test.ts apps/runner/test/matrix-diagnostics.test.ts apps/runner/test/matrix-project.test.ts` 为 40/40。完整九格尚未复验，本记录只解除模型前置不匹配，不计入受审新建矩阵通过。
+
+后续边界复核：发送旁模型选择应用于 `turn.send` 本轮；新建临时载体的默认模型不作为通过条件。恢复不带 `thread/start.model` 的零轮次预检后再次运行，exit 0：`listed=true`、`carrierMatches=false`、`turns=0`、`history=0`、`cleanup=true`。`carrierMatches` 仅作当前默认值诊断，未用于退出判定。前次通过 `thread/start.model` 得到匹配的实验只证明原生接口接受该字段，不代表产品选模路径，也不计为矩阵验收。

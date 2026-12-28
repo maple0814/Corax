@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { CoraxEvent, SessionStatus } from "@corax/protocol";
+import { AgentBindings } from "./agent-bindings.js";
 import { text, boundedJson } from "./sqlite-values.js";
 export class EventProjectionWriter {
   constructor(private readonly db: DatabaseSync) {}
@@ -32,6 +33,54 @@ export class EventProjectionWriter {
     if (!thread) throw new Error("persistence_event_scope_mismatch");
     const threadId = text(thread, "thread_id");
     const codexThreadId = text(thread, "codex_thread_id");
+    if (
+      event.type === "run.fact" &&
+      event.payload.state === "bound" &&
+      typeof event.payload.nativeThread === "string" &&
+      typeof event.payload.nativeTurn === "string"
+    ) {
+      this.db
+        .prepare(
+          `UPDATE agent_binding SET head=? WHERE conversation_id=? AND native_id=? AND persistence='persistent' AND generation=(SELECT MAX(generation) FROM agent_binding WHERE conversation_id=?)`,
+        )
+        .run(
+          event.payload.nativeTurn,
+          event.sessionId,
+          event.payload.nativeThread,
+          event.sessionId,
+        );
+    }
+    if (
+      event.type === "history.imported" ||
+      (event.type === "turn.started" && event.payload.source === "native")
+    ) {
+      const head =
+        event.type === "history.imported" ? event.payload.head : event.turnId;
+      if (typeof head !== "string") throw new Error("binding_invalid");
+      const change = this.db
+        .prepare(
+          `UPDATE agent_binding SET head=? WHERE conversation_id=? AND persistence='persistent' AND generation=(SELECT MAX(generation) FROM agent_binding WHERE conversation_id=?)`,
+        )
+        .run(head, event.sessionId, event.sessionId);
+      if (event.type === "history.imported") {
+        if (change.changes !== 1) throw new Error("binding_changed");
+        this.db
+          .prepare(
+            "UPDATE conversation SET updated_at=? WHERE conversation_id=?",
+          )
+          .run(event.occurredAt, event.sessionId);
+        this.db
+          .prepare("UPDATE snapshot SET last_seq=? WHERE conversation_id=?")
+          .run(event.seq, event.sessionId);
+      }
+    }
+    if (event.type === "message.created") {
+      // The user message is the first durable activity signal. Keep workspace
+      // history order current even if turn/start is delayed or never arrives.
+      // The current turn status remains unchanged until its own event arrives.
+      this.touchSession(event.sessionId, event.occurredAt);
+      return;
+    }
     if (event.type === "turn.starting") {
       this.updateSessionStatus(event.sessionId, "starting", event.occurredAt);
       this.saveSnapshotInTransaction(
@@ -46,6 +95,12 @@ export class EventProjectionWriter {
       return;
     }
     if (event.type === "turn.started" && event.turnId) {
+      if (typeof event.payload.messageId === "string")
+        new AgentBindings(this.db).confirmSend(
+          event.sessionId,
+          event.payload.messageId,
+          event.turnId,
+        );
       const existing = this.db
         .prepare("SELECT thread_id FROM turn WHERE turn_id = ?")
         .get(event.turnId);
@@ -126,6 +181,11 @@ export class EventProjectionWriter {
       return;
     }
     if (event.type === "session.status") {
+      if (event.payload.reason === "history_rebuilt")
+        new AgentBindings(this.db).commitRebuild(
+          event.sessionId,
+          event.payload,
+        );
       const status = event.payload.status;
       if (
         status === "idle" ||
@@ -171,6 +231,19 @@ export class EventProjectionWriter {
         "UPDATE thread SET status = ?, updated_at = ? WHERE conversation_id = ?",
       )
       .run(status, updatedAt, sessionId);
+    if (Number(conversation.changes) !== 1 || Number(thread.changes) !== 1)
+      throw new Error("persistence_event_scope_mismatch");
+  }
+
+  private touchSession(sessionId: string, updatedAt: string): void {
+    const conversation = this.db
+      .prepare(
+        "UPDATE conversation SET updated_at = ? WHERE conversation_id = ?",
+      )
+      .run(updatedAt, sessionId);
+    const thread = this.db
+      .prepare("UPDATE thread SET updated_at = ? WHERE conversation_id = ?")
+      .run(updatedAt, sessionId);
     if (Number(conversation.changes) !== 1 || Number(thread.changes) !== 1)
       throw new Error("persistence_event_scope_mismatch");
   }

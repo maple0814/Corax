@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import {
   readFileSync,
@@ -58,11 +59,18 @@ for (const mode of [
       { id: "test", name: "Test", efforts: [], isDefault: true },
       { id: "another", name: "Another", efforts: [], isDefault: false },
     ];
+    const source = join(f.workspace, "input.txt");
+    const originals = ["第一版", "second version"];
+    if (mode === "success") writeFileSync(source, originals[0]);
     let calls = 0;
     f.codex.generateCandidate = async (prompt, model, signal) => {
       calls++;
       assert(!prompt.includes("SECRET_HISTORY"));
       assert.equal(model, "test");
+      if (mode === "success") {
+        assert(prompt.includes(originals[calls - 1]));
+        if (calls === 1) writeFileSync(source, originals[1]);
+      }
       if (mode === "timeout" || mode === "cancel")
         await wait(15000, undefined, { signal });
       if (calls === 1) throw new Retryable();
@@ -76,7 +84,7 @@ for (const mode of [
       const unknown = await sendCommand(f, "missing", {
         type: "turn.send",
         sessionId,
-        text: "/plan task",
+        text: "/corax orchestrate task",
         executor: "not-registered",
       });
       assert.equal(unknown.error?.code, "model_not_available");
@@ -86,7 +94,7 @@ for (const mode of [
     const { turnId } = await sendCommand(f, "send", {
       type: "turn.send",
       sessionId,
-      text: "/plan SECRET_HISTORY",
+      text: "/corax orchestrate SECRET_HISTORY",
     });
     const done = waitForMessage(
       f.socket,
@@ -96,7 +104,13 @@ for (const mode of [
       summary: "greeting",
       risks: [],
       steps: [
-        step,
+        mode === "success"
+          ? {
+              ...step,
+              workspaceScope: ["input.txt", "greeting.txt"],
+              allowedCapabilities: ["read", "create"],
+            }
+          : step,
         {
           ...step,
           stepId: "check",
@@ -140,7 +154,7 @@ for (const mode of [
       const refused = await sendCommand(f, "new-plan", {
         type: "turn.send",
         sessionId,
-        text: "/plan new",
+        text: "/corax orchestrate new",
         executor: "another",
       });
       assert(!refused.ok);
@@ -202,10 +216,15 @@ for (const mode of [
       assert.equal(calls, 0);
       return;
     }
-    assert((await sendCommand(f, "start", cmd)).ok);
+    const started = await sendCommand(f, "start", cmd);
+    assert(started.ok);
     if (mode === "cancel")
       assert((await sendCommand(f, "stop", { ...cmd, type: "run.cancel" })).ok);
-    assert(!(await sendCommand(f, "repeat", cmd)).ok);
+    if (mode === "success") {
+      assert.deepEqual(await sendCommand(f, "start", cmd), started);
+    } else {
+      assert(!(await sendCommand(f, "repeat", cmd)).ok);
+    }
     for (let i = 0; i < 650; i++) {
       const last = facts().at(-1);
       if (last && !last.stepId && last.state !== "started") break;
@@ -250,12 +269,33 @@ for (const mode of [
           "completed",
         ],
       );
+      assert.equal(list.filter((f) => f.state === "created").length, 1);
+      const receipt = (file: string, text: string) => ({
+        file,
+        bytes: Buffer.byteLength(text),
+        sha256: createHash("sha256").update(text).digest("hex"),
+      });
+      const expected = [
+        ...originals.map((text) => [receipt("input.txt", text)]),
+        [receipt("greeting.txt", "hello")],
+      ];
+      writeFileSync(source, "after completion");
+      assert.deepEqual(
+        facts()
+          .filter((f) => f.state === "dispatch")
+          .map((f) => f.inputs),
+        expected,
+      );
+      assert(!JSON.stringify(facts()).includes(originals[0]));
+      assert(!JSON.stringify(facts()).includes(originals[1]));
       assert.equal(graph.artifacts.length, 2);
       assert.deepEqual(graph.nodes[0].retries, [3]);
       const name = store.exportReport(sessionId, graph.runId);
       const report = readFileSync(join(store.path, "..", name), "utf8");
       assert(
         !report.includes("greeting.txt") &&
+          !report.includes("input.txt") &&
+          !report.includes(expected[0][0].sha256) &&
           !report.includes("SECRET_HISTORY") &&
           !report.includes(f.workspace),
       );
@@ -285,6 +325,8 @@ test("parallel scheduler respects profile, run and shared limits across dependen
       const steps = Array.from({ length: 8 }, (_, n) => ({
         ...step,
         stepId: String(n),
+        workspaceScope: [`target-${i}-${n}`],
+        expectedArtifacts: [`target-${i}-${n}`],
         executorProfileId: n % 2 ? "a" : "b",
         dependsOn: n > 3 ? [String(n - 4)] : [],
       }));

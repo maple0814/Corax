@@ -1,0 +1,25 @@
+2026-12-25 · 01-B/C、02-C · 真实模型跨进程 Corax 本地续聊
+
+macOS 27.0.1 arm64，Node 24.14.1，npm 10.9.3，a505f55 加既有未提交工作树。应用仍为 0.9.0，协议 v1，SQLite v3，未发行。范围、不做项、IPC 和资产边界见决策 0032。本项使用当前源码 Runner、真实 Codex 0.177.4、真实 SQLite 和 WebSocket，没有读取个人原生历史或改变 HOME、CODEX_HOME、原生权限与审批规则。
+
+npm run codex:local-cold 一次执行退出 0，没有重试或更换目标。三个 Runner 及三个原生进程的 PID 全部不同，严格顺序运行。前一阶段实际退出、输出管道关闭、原生进程组不存在、HTTP 端口拒绝连接、短期 manifest 移除后才进入下一阶段。外层 workspace、历史数据库和清单按 user_data 保留，没有递归删除。
+
+seed 阶段在当前模型目录核对两种指定模型，显式选择 sunhub/gpt-6.2-astra，仅发送一次随机公开标记并要求只答 RECORDED。真实回复精确为该确认词，不含标记。Corax 只有一个逻辑对话及逻辑 threadId，原生执行使用一个受管只读临时载体。
+
+resume 阶段使用第二个独立 Runner。列表、打开和完整回放均只使用 historySource corax，不新增原生请求。显式选择 sunhub/gpt-6.3-astra，发送一次未重述标记的问题。探针在公开 startTurn 入口核对实际将发出的正文，当前问题不含标记，历史部分含首轮用户标记与带 Assistant 标签的 RECORDED。原生 userMessage echo 全文摘要、thread、turn 与接受回执一致。真实回复精确匹配首轮标记，逻辑对话和 threadId 不变，新临时载体与首轮不同。
+
+reopen 阶段使用第三个独立 Runner。只打开、回放和查询两条旧消息回执，返回原 turnId。修改旧消息正文得到 request_id_conflict。回放前后完全相同，原生请求计数不增加，thread/start 与 turn/start 均为零。
+
+两次真实发送各只有一个 thread/start、一个 turn/start、一个公开输入、一个匹配 echo 和一个完成通知。发送后的重复消息不改变任何原生计数，完整回放逐事件相等。跨三阶段合计两个临时载体、两次真实发送、一个逻辑对话。所有原生 RPC 尝试在写出前经过 requestMethod 观察，thread/list、thread/read、thread/resume 尝试均为零，若出现则在写出前拒绝并判失败。本次没有观察到工具、审批、委派或失败终态。各阶段检查 workspace 顶层无预期外文件并核验历史库，不据此声称递归证明整个 .corax 内部无额外文件。
+
+独立只读核验只搜索本探针固定前缀清单，找到唯一完整真实 workspace，使用 node:sqlite DatabaseSync 的 readOnly true 模式先查 sqlite_master，再运行聚合。conversation=1、thread=1、turn=2，两轮 completed 且 ended_at 非空。message.created=2、message.delta=2、turn.started=2、turn.completed=2，失败和中断终态为零。turn_receipt=4，含两次临时载体准备和两次发送回执。agent_binding 共两代，各一条，均为 temporary/detached。两种请求模型各一轮。runner_process 共三条，均 exited 且退出时间非空。外层三项 Runner 和三项 client 资产均为 removed。该核验未输出正文、标记、真实 ID、路径或 token。
+
+真实日志为 /tmp/corax-local-cold-real.log，SHA-256 为 7f0059fe81ce82563be3b3571229c609d5b2916afabaa393239f98c761114b0f。该日志记录五条阶段验证/收尾通过及最终汇总，不含正文或原生标识。源码入口 scripts/codex-local-cold-smoke.ts 的 SHA-256 为 780d0a01ec98ae8d61c5beb532c5d99a5c8a400dc28c772a2a09fea7892ba95e。行为脚本 scripts/fixtures/local-cold-scenario.ts 为 2fed12e288d3129109df73d4b2ab2846b36ea6aef5e1413dee4d6cf13a4b0eb8。原生出站观察及正文绑定脚本 local-cold-observer.ts 为 5b02277c45d01db1f13f99f0f273ffb3db456ca8437eaf9729ce67897e714880。IPC 与生命周期脚本 local-cold-process.ts 为 d3a93569b6e25cbccfa3fb68d49f2cd584190f91668fec720e7c406a255a9967。
+
+真实执行前，定向测试最终 9/9，通过命令为 node --import tsx --test apps/runner/test/local-cold-probe.test.ts apps/runner/test/local-cold-observer.test.ts apps/runner/test/request-method.test.ts apps/runner/test/local-cold-processes.test.ts。其中新增八项，另一项为既有四进程替身测试。覆盖固定离线 CLI 的正常三阶段、错误回答、禁止历史请求、原生提前退出、收尾期失败、IPC 边界、旧助手回答标签、错误 turn echo 和工具 item 拒绝、方法观察阻止写出及解除后继续调用。各失败场景均在本阶段收尾，未启动下一阶段。输出 /tmp/corax-local-cold-targeted.log，SHA-256 为 1594327132e80a7056e84e47ec0c28461d630538ed94aa78ee40a91db029a3ea。最终全仓 891/891 又覆盖了这些测试。
+
+独立命令入口 npm run codex:local-cold -- --synthetic 退出 0。其日志 /tmp/corax-local-cold-offline.log，SHA-256 为 accc80f6ee6388f48bc0abd0f5bdd01d73f904a7584af5903ac11511b8aef640。合成路径使用固定 stdio 夹具，不冒充上述真实模型结果。早期离线开发曾因在 workspace 创建前计算数据库路径、将 session.started 漏出回放基线和原生提前退出分类不准而失败，均在真实调用前修正。早期输出未单独归档，本文只引用最终定向日志。最终 lint 修正了 finally 内覆盖异常的写法，全仓已重新通过。
+
+本次模型名称为目录可选且原生已接受的请求模型，提供方内部物理模型身份未独立核验。没有跨工具运行时、A→B→A 完整模型往返、桌面完整 F1、真实工作区写入、审批接受、Windows 或异常强杀的通过结论。若未来强杀 Runner 后不能证明原生组消失，探针保持失败并保留凭据，不凭旧 PID 追加信号。
+
+独立的标准 npm run codex:smoke -- --workspace . 在第一轮收到 turn_failed:httpConnectionFailed，退出 1，未发送第二轮且未重试。该失败发生在同原生线程标准冒烟中，未改变以上本地冷续一次通过的结果，也未被其覆盖。没有证据将失败归因为具体模型、构建或并发。完整门禁、开发包和未满足项见 ../CP10-8/local-cold-model-build.txt。08-A 仍未通过，目标保持 active。

@@ -1,0 +1,13 @@
+2026-12-24 · 03-B、05-B、06-C · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 工作树 / 协议 v1 / SQLite v3
+边界：受审 WebSocket + 真实 Runner 与 SQLite，模拟 Codex 通知。只测试已绑定执行者的错误归属；不操作个人历史，不把主对话或此前开发包失败追认为某个原生错误。实机另见 ../CP10-8/execution-failure-build.txt。
+
+node_modules/.bin/tsx --test apps/runner/test/execution-failure.test.ts：修复前 4/12，八类已知错误均只得到 executor_failed。修复后 12/12，主 Agent、独立候选交替执行；已知类别区分限额、鉴权、连接、流建立、流断开、过载、请求及服务内部错误；空、未知、多义或数组保留通用错误。状态依次为 started、dispatch、bound、failed、failed；步骤引用 #4，依赖跳过。每例允许重试一次，实际仅调用一次，零产物、目标目录空、监听器已释放。事件不带注入正文，导出不含原始错误和内部码。独立打开备份并重新投影，终图与原库一致。
+node_modules/.bin/tsx --test apps/desktop-ui/test/execution-failure.test.ts apps/desktop-ui/test/workflow-*.test.ts apps/runner/test/execution.test.ts apps/runner/test/candidate-terminal.test.ts apps/runner/test/execution-failure.test.ts → 51/51，退出 0。提前到达、其他线程、冲突编号、重复终态、伪装异常、主动中断、工具、空结果和未知状态；另含既有执行超时回归。没有把超时归因为原生端错误。重试缺绑定、停止后或有写入意图时的原生分类不入图，事实和终图冲突时显示证据不完整。八类原因分别检查中英文，旧 executor_failed 保持通用。追问只引用 #4、#5 等事实，不复制错误原因。
+npm run desktop:smoke -- --diagram → 退出 0。macOS 真实调试窗口，合成事件。两种语言分别挂载鉴权、响应流中断与旧通用错误，从工作流定位到实例，核对原因和 #4、无操作按钮；追问未带原因或代码。gone、portsClosed、removed 均为 true。未覆盖真实同时运行的多实例干预或 F2 人工核图。
+
+SHA-256：
+e3e04a7229c9825895b764d6afb133675421d94e2ca135edf58e9df22482f464  apps/runner/src/codex/native-failure.ts
+60c2eb504febee1017b06de265fbaa7a1c3e8c77ec48bb43c9c5ca2931794921  apps/runner/test/execution-failure.test.ts
+edc635c895f046355dd54a6539a09a76533eeb14712befeb8b0391c195302223  apps/runner/test/candidate-terminal.test.ts
+110cea0831ecd7bac6b5b932666a408fa21fa66aa5966370f4d42599ba95ebce  apps/desktop-ui/test/execution-failure.test.ts
+7e23d723bb43d3c5106c262d6bf1a1642ab957c8c493c989c33a6357b2d09441  apps/desktop-ui/test/execution-failure-window.ts

@@ -1,0 +1,16 @@
+2026-12-24 · 04-A、05-A/B/C · macOS 27.0.1 arm64 · Node 24.14.1 · Corax 0.9.0 开发工作树 · 协议 v1
+node --import tsx --test apps/desktop-ui/test/instance-label.test.ts apps/desktop-ui/test/agent-monitor.test.ts apps/desktop-ui/test/agent-projection.test.ts apps/desktop-ui/test/workflow-retry.test.ts
+22/22 无跳过。固定同一时间、同模型、同一原生线程的两轮与另两次 API 同名步骤；轮次与调用 ID 各自后八位相同。四项在反序、筛选和回放中保持各自首次事件编号。另核对同一次启动的两个等待步骤和一次重试，绑定与终态不改首次编号。单测覆盖嵌套、重复、迟到状态、压缩与总结者。
+npm run desktop:smoke -- --diagram
+macOS 调试窗口通过，包含模拟原生端的三版 F2 及同一 WebView 的独立合成侧栏。使用正式 reducer 和面板，分别在中文和英文显示全部四项，从列表选择、打开上下文并轮流选择四个实例；逐个核对标题、首次事件和完整绑定，终态无操作入口。组件阶段 WebSocket 命令增量为零；窗口退出 0，已核实进程组退出、两端口关闭及受管目录移除。
+首次记录仅用于分辨显示；同一次启动的等待项需合看步骤与尝试。未将合成输入计为原生嵌套、真实工具委派、前台时延或第二种运行时。
+SHA-256：
+087d1eab977c52dfa938d48cec97d1c5b1ea1db38d17c397ad8f5ee07b31e4bd  apps/desktop-ui/src/features/workbench/agent-projection.ts
+6d399663fb3f00983b50098f949622d44710753123cb0c7bc89a85f6972475b9  apps/desktop-ui/src/features/workbench/reporter-projection.ts
+5fd636e30fb0c033f18403e214763f1f17c3ca638afc283227074672fc6d859c  apps/desktop-ui/src/app/conversation-reducer.ts
+2ac37f20865a3677365b621a97c29be2d58c13224432de8b9c3d33a064a6367d  apps/desktop-ui/src/features/workbench/instance-label.ts
+4548019f5d7ca55387abd9d2623f61cd2a6987f994fb3b3f8b8720d6f849dc73  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+e4243e986a072db6745e7f2ea961cad602f4a724593980d76ab61fb7e7d47563  apps/desktop-ui/src/features/workbench/strings.ts
+c5af882db0e2ff221557dd2db523cab97d0957212c3b34c66221c9e686b2eed5  apps/desktop-ui/test/instance-label-fixture.ts
+eeaac89f3a99084cd8fdaf30beba82d3945481048296b84f4bd2663a32cf5e81  apps/desktop-ui/test/instance-label.test.ts
+0ab2578d32b6082b1e05851f160499712abe5ef069ebfb678ded57ef37cdbfa6  apps/desktop-ui/test/workflow-retry-window.ts

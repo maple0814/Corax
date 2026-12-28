@@ -1,0 +1,26 @@
+2026-12-24 · 07-B/C、08-A～D · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+npm run desktop:smoke -- --diagram  支付回调三版见 node-feedback.txt。此窗口在长对话变更前通过，未将三版测试计入全量条数。
+npm run desktop:smoke -- --continuity  调试窗口，固定原生替身。在三轮续聊、断线修复、原组重开和两组六档大字号检查之后，另挂载真实对话组件，使用内存中 128 对固定消息与未提交草稿。不走 Runner 分页，不接触个人历史。窗口宽度 1440，长对话容器宽度 920 → 320 → 768 → 920。
+第一次退出 1，timeout_history_append，滚动到中段后追加消息导致原消息漂移。改按首个可见消息定位，第二次 timeout_history_width；分开检查宽度和位置，第三次 history_narrow_above。处理布局触发的滚动后第四次 history_wide_rounding，放宽到 920 时偏移超过 2 且小于 10 个逻辑像素。前四次外层退出 1、窗口退出 0，gone、portsClosed、removed 均为 true。
+修正滚动后沿用用户原始位置，避免累积像素取整误差。第五次退出 0，ready、first、second、restart、两组 width320/width768/width1440、passed，三项清理通过。第 128 条消息相对顶部目标 -10px，允许 2px。追加第 257 条、末条由 2 行增到 48 行、无搜索结果再命中一条后退出、容器三次变宽变窄均符合。点击回到最新，增到 64 行仍跟随；再上滚切入另一组合成数据时从底部开始。没有触发测试组件命令，原窗口仍一组、三次发送，布局和长对话段额外业务命令 0。检查消息位置，不承诺换行后同一字词或跨重启保存。
+npm run quality:check  退出 0，465/465，失败、跳过、取消均 0。两组各 32 个运行，尝试 256、194，峰值 3/2/1，归零并复用，33 组恢复两次。lint、格式、双端类型及构建通过，144 模块，主脚本 511.55 kB，gzip 160.35 kB，有拆分提示。扫描 541 文件，审计 0 漏洞。npm run rust:check 和 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过。
+npm run codex:smoke -- --workspace .  退出 0，真实临时两轮，各 6 段，流式通过，stderr 空。
+npm run tauri:build  退出 0，macOS arm64 129.66 MiB，codesign --verify --deep --strict 通过。codesign -dv 为 adhoc，无团队标识。逐一检查 12 个常规文件，无读取错误、未发现 80 个测试标记：沿用 continuity-receipts-build.txt 的 68 项，另加 /test/long-transcript-window.ts、verifyLongTranscript、long_transcript_import、absent_callback_example、history_append、history_unexpected_action、filtered_node_controls、filtered_selection、review_pending_target、lost_review_failure、review_failure_wrong_version、review_failure_wrong_node。
+npm run desktop:runtime -- --lifecycle  退出 0，2 个项目 4 次启动、策略恢复、受管崩溃回收、两次保留未知项和退出通过，零轮。未复测包内五轮。
+非冻结候选。专用原生账户冷恢复、官方客户端换端、原生操作权限和写入、不同工具运行时、工具委派、真实嵌套实例计时、完整 F2 和独立复核、系统输入法及读屏、Windows、正式签名及双端 S0–S4 尚未验齐。
+SHA-256：
+c6b0d975e7dffc16b6040a34145df62d6de4ce1781b08e20ee2cfe26d7f2679d  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+6e2919c0009f5c80b713216f2c82a8d09fb79a1ada0e1078f5b426a372283790  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+95b257581af4fad94e133f824a3a3a6fc48051b834a0f1a3c395993120913fab  apps/desktop-ui/src/components/ConversationView.tsx
+7f767638fae480acd1f6d3c2603de727e81904dc0f3235d43f21b9ddec3a2784  apps/desktop-ui/src/components/Transcript.tsx
+b5c1694899b4cdfee2b182a77d53fa9d5fac240b2fa0439181de2e1e8763be66  apps/desktop-ui/src/features/conversation/use-transcript-scroll.ts
+5f5150b57bd38a33cd7b727c8451aa7a73fa291697749e6d6fd46477e0fc627e  apps/desktop-ui/src/styles/conversation.css
+c778151b2470f13fad1bc4242061b2c598433cd34e5ce35ae9e26194d9872c94  apps/desktop-ui/test/long-transcript-window.ts
+734947f73288fd053a2f5736dfd1c77342be842eab9cff1c9ed595793cb24ba1  apps/desktop-ui/test/large-layout-window.ts
+a9a275cfded815e480fd5ed17990e778534963d893c88f47587656681bb5cc4f  scripts/continuity-window.js
+ffea9ebb9ac891ed3433ddbca8b248498cd19d44af2d8f0d5cd66177d7244c7d  scripts/desktop-smoke.ts
+a0d871497c3521363d2975b5958661acb0445020ac3b4bb22ca013df8c6b1d75  src-tauri/src/desktop_smoke.rs
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+0a3d256e654f4a8dfcf342138455d3a1df39269a288dde92c7fe7d9369159d89  scripts/codex-smoke.ts
+f4283f3c9202e5860c4ed97dfab2a57d20244408608554029aaed5d9c4fee2b9  docs/acceptance/1.0/CP10-7/node-feedback.txt

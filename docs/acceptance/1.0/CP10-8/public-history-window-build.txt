@@ -1,0 +1,19 @@
+2026-12-25 · 08-A/B/D · 长历史窗口与模型沿用开发包
+
+macOS 27.0.1 arm64，Node 24.14.1，npm 10.9.3，a505f55 加未提交工作树。版本仍 0.9.0，协议 v1，SQLite v3，未发行。范围与非目标见 0029，功能结果见 CP10-1/public-history-window.txt。既有未提交改动保留，没有提交、推送或部署。
+
+npm run quality:check 退出 0，861/861，fail/cancelled/skipped/todo 均为零，比上一轮新增五项 Runner 回归与一项桌面 reducer 回归。lint、格式、类型、前端构建、敏感扫描（940 文件）及依赖审计（0 漏洞）通过。主 JS 为 index-u-jydGB_.js，590.60 kB，gzip 185.20 kB，仍有超过 500 kB 的非阻断 Vite 提示。输出 /tmp/corax-history-window-quality.log，SHA-256 为 e1211447ae4a7f3ea4d65501788fb5c291cceb21ad974d4b01f7921e5799224e。
+
+npm run rust:check 退出 0，离线 cargo check，输出 /tmp/corax-history-window-rust.log，SHA-256 为 030da76498cf0a65c80d321feaad8cd80f00c76696891ef561c065d45a1e5fea。
+
+npm run tauri:build 退出 0，生成 macOS arm64 Corax.app，129.77 MiB。包路径 src-tauri/target/release/bundle/macos/Corax.app。输出 /tmp/corax-history-window-build.log，SHA-256 为 4bdbbd3297f0aa5a59040231a3947ee6b541860b986fc45daac6f537f3716bb9。构建后仅加强测试调用计数断言和更新文档，未改产品源码。
+
+codesign --verify --deep --strict --verbose=2 通过，valid on disk 与 satisfies its Designated Requirement。codesign 详情为 adhoc、TeamIdentifier 未设置，CFBundleShortVersionString 为 0.9.0。输出 /tmp/corax-history-window-signature.log，SHA-256 为 e335f737a143c4e01661b58c62b8ce845aebee07229ead3e4fb76a3854082a0e。这是开发签名完整性检查，正式签名与公证另验。
+
+包内二进制 SHA-256 为 4d4716e11e80bcaff576ea41286e3f438f69f5b2d6ec4bb03a10c1a1b00bdb59；包内 runner.mjs 为 a33daf9790d4f9d428bffdef02197d43bdfc11d56a5c3b3ba418732fa838929c；前端 index-u-jydGB_.js 为 9abbfc788add595991b0c9d5f01e386b9e59f0377d8b1247bf61d742a2c33df6。
+
+npm run desktop:runtime -- --lifecycle 在本包退出 0。launches=4、projects=2、policyRestored=true、crashReclaimed=true、unknownRetained=2、turns=0、shutdown=true。使用实际包内 Node、Runner 和本机 Codex，只验无模型生命周期，没有会话创建、模型请求或原生写入。两项未知残留按清单保留，没有标记 clean。输出 /tmp/corax-history-window-runtime.log，SHA-256 为 372382c78af38ee64d4812db54c708d11a59ae852752f2d19956dab6a6899ab2。
+
+双语三宽的 macOS 窗口、实际 hook 发送参数及 33,000 条增量场景使用合成客户端或原生替身，分别见 CP10-1/public-history-window.txt。没有重发此前停止或失败的真实模型矩阵、原生探针。真实权限、第二真实工具运行时、完整业务矩阵与人工核图、Windows、正式签名公证、安装升级回退卸载及 S0–S4 尚未满足，08-A 未通过，不冻结正式候选。
+
+目标控制器已恢复 active，本轮继续原目标，没有创建重复目标或标记 completed。上一轮 local-history-build.txt 记录的 paused 是当时状态。

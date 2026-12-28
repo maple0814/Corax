@@ -1,0 +1,3 @@
+2026-12-23 macOS arm64 / Node 24.14.1 / 0.9.0 dev / a505f55 + worktree / protocol v1 / SQLite v3
+node --import tsx --test apps/runner/test/{session-continuity,provider-handoff,native-history}.test.ts
+7 pass, 0 fail, 0 skipped. Same run as CP10-1. Simulated provider. Imported public excerpts included in API preview, Corax reference envelopes and internal planner prompts excluded. No automatic resend to Codex.

@@ -1,0 +1,32 @@
+2026-12-27 · CP10-2 · native compact capability fail-closed boundary
+
+范围：Codex app-server adapter 与 Runner capability profile 的本地合同。`compact` 只有在
+Codex `0.177.4`、macOS、初始化成功且 `collaborationMode/list` 返回完整且不重复的
+`default`/`plan` 模式集合时才可宣称；模式查询错误、重复或缺失时，不显示 `compact`，
+也不发送 `thread/compact/start`。
+
+变更：`CodexAppServer.nativeCompact` 复用已确认的模式握手状态；`startCompact()` 在
+握手能力未确认时返回 `capability_unavailable` 并在原生 RPC 前停止。`codexProfile()`
+改为使用该已验证能力，而不是仅检查 adapter 方法是否存在。测试替身显式声明
+`nativeCompact`，不改变真实能力范围。
+
+定向命令：
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test \
+  apps/runner/test/app-server.test.ts \
+  apps/runner/test/native-compact.test.ts \
+  apps/runner/test/compact-failures.test.ts \
+  apps/runner/test/live-workflow-guards.test.ts
+npm run typecheck:runner
+npx prettier --check apps/runner/src/codex/app-server.ts \
+  apps/runner/src/codex/profile.ts \
+  apps/runner/test/fixtures/native-compact.ts \
+  apps/runner/test/fixtures/live-workflow.ts \
+  apps/runner/test/app-server.test.ts
+```
+
+结果：45/45 tests passed；Runner TypeScript passed；Prettier passed。`mode_error` 和
+`duplicate_mode` 均验证 `compact` 不在 profile 中，且不会产生 `thread/compact/start`。
+本地合同不调用模型、不执行工作区写入，不替代真实 Codex 压缩、第二 Harness、Windows
+或正式发行门禁。

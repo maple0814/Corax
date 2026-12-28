@@ -1,4 +1,16 @@
+import { Disclosure, DisclosureTitle } from "../../components/ui/Disclosure.js";
+import { Button } from "@base-ui/react/button";
+import { ResourceLink } from "../desk/Links.js";
+import { planAddress } from "../desk/resources.js";
 import { Workflow } from "./Workflow.js";
+import { projectFlow } from "../workbench/workflow-projection.js";
+import { stepName } from "../workbench/workflow-assignments.js";
+import { executorName, plannerName } from "../workbench/plan-identity.js";
+import { AssignmentDiff } from "../workbench/WorkflowRevision.js";
+import {
+  attemptFactLabel,
+  executionError,
+} from "../workbench/workflow-attempts.js";
 import { useState } from "react";
 import type { PlanView, ReviewDecision, RunFact } from "@corax/protocol";
 import type { Localized } from "../../app/workbench.js";
@@ -10,26 +22,36 @@ export type ReviewAction = (
 export function PlanReview({
   t,
   view,
+  plans,
   disabled,
   onReview,
+  onReturn,
   graph,
+  comparisonVerified,
   issue,
   assessment,
+  assessmentMissing,
   exportReport,
   facts = [],
 }: Localized & {
   assessment?: import("@corax/protocol").WorkflowAssessment;
-  issue?: import("@corax/protocol").WorkflowIssue;
+  assessmentMissing?: boolean;
+  issue?: Pick<import("@corax/protocol").WorkflowIssue, "code">;
   graph?: import("@corax/protocol").WorkflowGraph;
+  comparisonVerified?: boolean;
   exportReport?: (id: string) => Promise<string>;
   facts?: RunFact[];
   view: PlanView;
+  plans?: PlanView[];
   disabled: boolean;
   onReview: ReviewAction;
+  onReturn?: (request: string) => void;
 }) {
   const [saving, setSaving] = useState(false),
     [failed, setFailed] = useState(false);
   const { revision: r, review } = view;
+  const flow = projectFlow(view, facts, graph);
+  const incomplete = issue || flow.phase === "incomplete";
   async function decide(decision: ReviewDecision | "start") {
     if (saving || disabled) return;
     setSaving(true);
@@ -40,31 +62,53 @@ export function PlanReview({
     }
   }
   return (
-    <section className="plan-sheet" aria-label={t("reviewPlan")}>
+    <section
+      data-message-id={JSON.stringify(["revision", r.revisionId, r.hash])}
+      className="plan-sheet"
+      aria-label={t("reviewPlan")}
+    >
       <header>
         <b>{t("reviewPlan")}</b>
         <span>{review ? t(review.decision) : t("awaitingReview")}</span>
       </header>
       <h3>{r.draft.summary}</h3>
+      <ResourceLink t={t} to={planAddress(r)}>
+        {t("deskOpenPlan")}
+      </ResourceLink>
+      {r.policy && (
+        <p>
+          {t(`policy_${r.policy.mode}`)} ·{" "}
+          {t(`policy_${r.policy.participation}`)} · {t("policyParallel")}{" "}
+          {r.policy.parallel}
+        </p>
+      )}
       {r.draft.risks.length > 0 && (
         <p className="plan-risk">
           {t("planRisks")} · {r.draft.risks.join(" · ")}
         </p>
       )}
       <p>
-        {t("plannerLabel")} · {r.author}
+        {t("plannerLabel")} · {plannerName(r)}
       </p>
+      {r.draft.steps.some((s) => s.expectedArtifacts.length > 0) && (
+        <p>{t("planCreateBoundary")}</p>
+      )}
+      {r.policy?.reporter && (
+        <p>
+          {t("policyReporter")} · Codex / {r.policy.reporter.model}
+          <small>{t("reporterFacts")}</small>
+        </p>
+      )}
       {r.executors?.map((x) => (
-        <small key={x.id}>
-          {x.id} · {x.provider} / {x.model} · {x.harness} {x.version}
-        </small>
+        <small key={x.id}>{executorName(r, x.id, true)}</small>
       ))}
+      {!review && plans && <AssignmentDiff t={t} revision={r} plans={plans} />}
       <ol>
         {r.draft.steps.map((step) => (
           <li key={step.stepId}>
-            <strong>{step.title}</strong>
+            <strong>{stepName(step)}</strong>
             <small>
-              {step.stepId} · {step.executorProfileId} ·{" "}
+              {executorName(r, step.executorProfileId)} ·{" "}
               {step.allowedCapabilities
                 .map((cap) => t(cap === "create" ? "createFiles" : "readOnly"))
                 .join(" + ")}
@@ -72,7 +116,15 @@ export function PlanReview({
             <p>{step.description}</p>
             {step.dependsOn.length > 0 && (
               <p>
-                {t("planRequires")} · {step.dependsOn.join(", ")}
+                {t("planRequires")} ·{" "}
+                {step.dependsOn
+                  .map((id) => {
+                    const dependency = r.draft.steps.find(
+                      (s) => s.stepId === id,
+                    );
+                    return dependency ? stepName(dependency) : id;
+                  })
+                  .join(", ")}
               </p>
             )}
             <p>
@@ -97,10 +149,10 @@ export function PlanReview({
           </li>
         ))}
       </ol>
-      <details>
-        <summary>
-          {t("planRevision")} · {r.hash.slice(0, 12)} · {r.author}
-        </summary>
+      <Disclosure>
+        <DisclosureTitle>
+          {t("planRevision")} · {r.hash.slice(0, 12)} · {plannerName(r)}
+        </DisclosureTitle>
         <p>
           {new Date(r.createdAt).toLocaleString()} · {r.workspace}
         </p>
@@ -118,15 +170,16 @@ export function PlanReview({
         )}
         {review && (
           <p>
-            {t("reviewedBy")} · {new Date(review.at).toLocaleString()}
+            {t(review.actor === "policy_auto" ? "policy_auto" : "reviewedBy")} ·{" "}
+            {new Date(review.at).toLocaleString()}
           </p>
         )}
-      </details>
+      </Disclosure>
       {!review && !disabled && (
         <footer>
           {(["approved", "revision_requested", "rejected"] as const).map(
             (decision) => (
-              <button
+              <Button
                 key={decision}
                 type="button"
                 disabled={saving}
@@ -139,8 +192,26 @@ export function PlanReview({
                       ? "rejectPlan"
                       : "revisePlan",
                 )}
-              </button>
+              </Button>
             ),
+          )}
+          {onReturn && r.policy && (
+            <Button
+              disabled={saving}
+              title={t("skipDelegation")}
+              onClick={async () => {
+                setSaving(true);
+                try {
+                  if (await onReview(view, "rejected"))
+                    onReturn(t("selfPrefix") + r.draft.summary);
+                  else setFailed(true);
+                } finally {
+                  setSaving(false);
+                }
+              }}
+            >
+              {t("selfInstead")}
+            </Button>
           )}
         </footer>
       )}
@@ -151,44 +222,54 @@ export function PlanReview({
         !issue &&
         !facts.length && (
           <footer>
-            <button
+            <Button
               type="button"
               disabled={saving}
               onClick={() => void decide("start")}
             >
               {t("runStart")}
-            </button>
+            </Button>
           </footer>
         )}
-      {issue && (
+      {incomplete && (
         <p role="alert">
-          {t(issue.code === "legacy_plan" ? "flowLegacy" : "flowInconsistent")}
+          {t(issue?.code === "legacy_plan" ? "flowLegacy" : "flowInconsistent")}
         </p>
       )}
-      {graph && (
+      {!incomplete && flow.final && (
         <Workflow
           t={t}
-          graph={graph}
+          graph={flow.final}
+          nodes={flow.nodes}
+          comparisonVerified={comparisonVerified}
+          assessmentMissing={assessmentMissing}
           assessment={
-            assessment?.runId === graph.runId ? assessment : undefined
+            assessment?.runId === flow.final.runId ? assessment : undefined
           }
           exportReport={exportReport}
         />
       )}
       {facts.length > 0 && (
-        <details open={!graph}>
-          <summary aria-live="polite">
-            {t("runLog")} · {t(`run_${facts.at(-1)!.state}`)}
-          </summary>
+        <Disclosure open={!graph}>
+          <DisclosureTitle aria-live="polite">
+            {t("runLog")} ·{" "}
+            {incomplete
+              ? t("workflow_incomplete")
+              : attemptFactLabel(t, facts.at(-1)!)}
+          </DisclosureTitle>
           {facts.map((f) => (
             <p key={f.index}>
               <code>
                 {f.index} {f.stepId} {f.model}
               </code>{" "}
-              · {t(`run_${f.state}`)} {f.file} {f.sha256} {f.detail}
+              · {attemptFactLabel(t, f)} {f.file} {f.sha256}{" "}
+              {f.stepId &&
+                f.state === "failed" &&
+                executionError(t, f.state, f.detail)}
+              {f.stepId && f.state === "succeeded" && f.detail}
             </p>
           ))}
-        </details>
+        </Disclosure>
       )}
       {failed && <p role="alert">{t(review ? "runRefused" : "staleReview")}</p>}
     </section>

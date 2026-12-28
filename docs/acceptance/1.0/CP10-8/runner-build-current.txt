@@ -1,0 +1,21 @@
+2026-12-27 · CP10-7 Runner 变更打包与 macOS 开发包生命周期
+
+范围：验证当前 Runner 静态分析边界变更可以进入 macOS 桌面开发包，并核对包内无业务轮次的受管生命周期。该记录不冻结候选、不验证真实模型或原生工作轮次。
+
+检查结果：
+
+```text
+npm run tauri:build
+exit 0
+Corax.app · 130.10 MiB · macOS arm64 · 11 项 asset manifest preflight 通过
+
+codesign --verify --deep --strict src-tauri/target/release/bundle/macos/Corax.app
+exit 0 · ad-hoc signature
+
+npm run desktop:runtime -- --lifecycle
+exit 0 · launches=4 · projects=2 · policyRestored=true
+crashReclaimed=true · unknownRetained=2 · externalUserDataRetained=true
+turns=0 · shutdown=true
+```
+
+构建过程的 Vite 主 chunk 为 958.27 kB，显示既有的 500 kB 体积提醒。本批没有 Provider 或模型请求。正式签名与公证、Windows、冻结候选、安装器升级/回退/卸载和 S0–S4 资产生命周期仍待验。

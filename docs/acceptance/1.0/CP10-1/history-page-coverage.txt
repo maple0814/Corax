@@ -1,0 +1,14 @@
+2026-12-26 · 0058 / 01-F、02-C、08-B · macOS 27.0.1 arm64、Node 24.14.1、0.9.0 / a505f55 + 工作树
+
+npm run desktop:smoke -- --local-history（macOS 调试 WebView、生产历史 hook 与侧栏、合成客户端）：
+1. 增加回归后 exit 1，missing_history_gap_cursor_new_head。已翻至末页的 6 条之间插入 6 条更新记录，刷新仅取最近 5 条，缺失第六条且没有加载入口。
+2. 按返回页合并覆盖区间后 exit 1，timeout_follow_starting_follow_starting。FollowClient 原来将旧组插到首位却沿用变动前的游标，和 v1 的末行身份不符。改为先对历史源排序再分页，状态随同一行返回；保留正式解析器、排序、游标、请求数量和原断言。
+3. 最终 exit 0。中英文、320/768/1440px。刷新和一次手动展开只多两次请求，12 条逐一倒序，无重复，选中项和原编号保持。收起 5 条，另验 145 条、页外选中、迟到旧项目、末页不回退、翻页失败及重试，同名模型按连接恢复并只发送一次。gone、portsClosed、removed 均 true；workspace 历史保留。
+
+node --import tsx --test --test-isolation=none apps/desktop-ui/test/{history-pages,history-refresh,session-labels,window-selection}.test.ts apps/runner/test/{local-conversation,persistence}.test.ts：21/21，exit 0。延迟旧页期间由 46 增至 75 再至 81，按断点补齐并接回已读页，覆盖相同时刻的二进制顺序、不前进及与末行不符的游标。该窗口未使用真人输入或真实模型，Windows 及完整 F1 未验。
+
+SHA-256：
+445c0c6e0d0cf67a569bc9ae193893276b2c7465b1bcebdcf3e7581bb3dd6efc  /tmp/corax-0062-history-before.log
+f7ba1a3158d827fb20a64ca2d3cdee0ce78e8ce7db0e4280ee426fc2c16cc333  /tmp/corax-0062-history-after.log
+09fa8f0eebaedd8e3cbee3bb5e90370763126f7a7097af163367c1078220bc65  /tmp/corax-0062-history-bridge.log
+266737edc5a475a620a30def307da1f2a959231213d4ec2069c78f4e22e7c63d  /tmp/corax-0062-pages.log

@@ -1,5 +1,17 @@
 import { candidate } from "./candidate.js";
-import { tmpdir } from "node:os";
+import { matchesRootTurn } from "./child-lineage.js";
+import { analysisToolSpec } from "./analysis-proposal.js";
+import { dataDomain } from "./profile.js";
+import { matchesWorkspace } from "./thread-scope.js";
+import {
+  NativeFailure,
+  NativeHistory,
+  nativePolicy,
+  type NativePort,
+} from "./native-history.js";
+import { ThreadOwnership } from "./thread-ownership.js";
+import { readRpcLines } from "./rpc-lines.js";
+import { hasNativeModes, NativeModes } from "./native-mode.js";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { EventEmitter, once } from "node:events";
 import { realpathSync } from "node:fs";
@@ -36,19 +48,36 @@ function serverRequestKey(id: number | string): string {
 }
 
 type Pending = {
+  method: string;
   resolve: (result: RpcResponse) => void;
   reject: (error: Error) => void;
   timer: NodeJS.Timeout;
 };
 type Started = { id: string; raw: Record<string, unknown> };
 
+// Public in-process observation. Parameters and responses never cross this event.
+export type CodexRequestMethod = { version: 1; method: string };
+
 export class CodexAppServer extends EventEmitter {
+  private readonly ownership = new ThreadOwnership();
+  private readonly analysisThreads = new Set<string>();
+  private readonly modes = new NativeModes();
+  private modesAvailable = false;
+  get nativePlan() {
+    return this.initialized && this.modesAvailable;
+  }
+  get nativeCompact() {
+    return this.initialized && this.modesAvailable;
+  }
   private child?: ChildProcessWithoutNullStreams;
-  private effectiveModel?: string;
-  get threadModel() {
-    return this.effectiveModel;
+  threadModel(threadId: string) {
+    return this.ownership.threadModel(threadId);
+  }
+  threadEffort(threadId: string) {
+    return this.ownership.threadEffort(threadId);
   }
   private spawned?: AppServerIdentity;
+  private launchDomain?: string;
   private group: Member[] = [];
   private nextRequestId = 1;
   private readonly pending = new Map<number, Pending>();
@@ -63,6 +92,8 @@ export class CodexAppServer extends EventEmitter {
       env: NodeJS.ProcessEnv;
       executable?: string;
       requestTimeoutMs?: number;
+      nativeHistory?: boolean;
+      temporaryAnalysisTool?: true;
     },
   ) {
     super();
@@ -70,6 +101,55 @@ export class CodexAppServer extends EventEmitter {
 
   get identity(): AppServerIdentity | undefined {
     return this.spawned;
+  }
+  get analysisTool() {
+    return (
+      this.initialized &&
+      this.options.temporaryAnalysisTool === true &&
+      !this.options.nativeHistory &&
+      process.platform === "darwin" &&
+      this.spawned?.version === "0.177.4" &&
+      this.providerInstanceId !== "codex:unknown"
+    );
+  }
+  hasAnalysisTool(threadId: string) {
+    return this.analysisThreads.has(threadId) && this.analysisTool;
+  }
+  protected resolveDomain() {
+    return dataDomain(this.options.env);
+  }
+  get providerInstanceId() {
+    const current = this.resolveDomain();
+    return this.launchDomain === undefined || this.launchDomain === current
+      ? current
+      : "codex:unknown";
+  }
+  get history(): NativePort | undefined {
+    if (
+      !this.options.nativeHistory ||
+      !this.initialized ||
+      this.spawned?.version !== "0.177.4"
+    )
+      return;
+    const owner = this.providerInstanceId;
+    if (owner === "codex:unknown") return;
+    const check = () => {
+      if (owner !== this.providerInstanceId || !this.initialized)
+        throw new NativeFailure("binding_changed");
+    };
+    return new NativeHistory(
+      this.spawned.cwd,
+      async (method, params) => {
+        check();
+        const response = await this.request(method, params);
+        check();
+        return response;
+      },
+      (id, previous, model, effort, afterPlan) => {
+        this.ownership.resume(id, previous, model, effort);
+        if (afterPlan) this.modes.afterPlan(id);
+      },
+    );
   }
   get stderrText(): string {
     return this.hasStderr ? "present_redacted" : "";
@@ -98,6 +178,7 @@ export class CodexAppServer extends EventEmitter {
       throw new CodexFailure("codex_not_found");
     }
     try {
+      this.launchDomain = this.resolveDomain();
       const child = spawn(
         executable,
         [
@@ -135,6 +216,9 @@ export class CodexAppServer extends EventEmitter {
       onSpawn?.(this.spawned);
       const response = await this.request("initialize", {
         clientInfo: { name: "corax-runner", version: CORAX_VERSION },
+        ...(process.platform === "darwin"
+          ? { capabilities: { experimentalApi: true } }
+          : {}),
       });
       const agent = response.result?.userAgent;
       if (typeof agent !== "string" || !agent.trim())
@@ -146,6 +230,21 @@ export class CodexAppServer extends EventEmitter {
       if (version) this.spawned = Object.freeze({ ...this.spawned, version });
       this.group = captureGroup(this.spawned);
       this.write({ jsonrpc: "2.0", method: "initialized", params: {} });
+      if (process.platform === "darwin" && version === "0.177.4") {
+        const reply = await this.request(
+          "collaborationMode/list",
+          {},
+          1500,
+        ).catch((error) => {
+          if (
+            error instanceof CodexRpcError ||
+            (error instanceof CodexFailure && error.code === "codex_timeout")
+          )
+            return;
+          throw error;
+        });
+        this.modesAvailable = hasNativeModes(reply?.result?.data);
+      }
       this.initialized = true;
     } catch (error) {
       try {
@@ -158,67 +257,72 @@ export class CodexAppServer extends EventEmitter {
     }
   }
 
-  async startThread(cwd: string): Promise<Started> {
+  async startThread(
+    cwd: string,
+    temporary?: boolean,
+    threadSource?: "user",
+  ): Promise<Started> {
     this.assertReady();
     if (realpathSync(cwd) !== this.spawned?.cwd)
       throw new CodexFailure("codex_protocol_error");
-    return this.startEntity("thread", {
+    const register = this.analysisTool;
+    const thread = await this.startEntity("thread", {
       cwd: this.spawned.cwd,
-      ephemeral: true,
-      approvalPolicy: "on-request",
-      sandbox: "read-only",
+      ephemeral:
+        temporary === true || (threadSource !== "user" && !this.history),
+      ...(threadSource ? { threadSource } : {}),
+      ...nativePolicy,
+      ...(register
+        ? {
+            dynamicTools: [analysisToolSpec()],
+            config: {
+              features: {
+                shell_tool: false,
+                apps: false,
+                plugins: false,
+                skip_host_skill_discovery: true,
+                skill_mcp_dependency_install: false,
+                multi_agent: false,
+              },
+              mcp_servers: {},
+              web_search: "disabled",
+              project_doc_max_bytes: 0,
+            },
+          }
+        : {}),
     });
+    if (register) this.analysisThreads.add(thread.id);
+    return thread;
   }
 
-  async generateCandidate(prompt: string, model: string, signal: AbortSignal) {
+  async generateCandidate(
+    prompt: string,
+    model: string,
+    signal: AbortSignal,
+    bound?: Parameters<typeof candidate>[5],
+  ) {
     this.assertReady();
-    signal.throwIfAborted();
-    const cwd = realpathSync(tmpdir());
-    if (cwd === this.spawned?.cwd) throw new Error("executor_cwd");
-    const { result } = await this.request("thread/start", {
-      cwd,
-      ephemeral: true,
+    return this.ownership.generate(
+      this,
+      (method, params, timeout) => this.request(method, params, timeout),
+      this.spawned!.cwd,
+      prompt,
       model,
-      sandbox: "read-only",
-      approvalPolicy: "never",
-      baseInstructions:
-        "You return JSON candidate text only. Never call tools or read files.",
-      config: {
-        features: {
-          shell_tool: false,
-          apps: false,
-          plugins: false,
-          skip_host_skill_discovery: true,
-          skill_mcp_dependency_install: false,
-          multi_agent: false,
-        },
-        mcp_servers: {},
-        web_search: "disabled",
-        project_doc_max_bytes: 0,
-      },
-    });
-    const thread = extractRecord(result, "thread");
-    if (
-      !thread ||
-      typeof thread.id !== "string" ||
-      !thread.id ||
-      thread.id.length > 128
-    )
-      throw new Error("executor_thread");
-    try {
-      if (
-        result?.model !== model ||
-        result.approvalPolicy !== "never" ||
-        extractRecord(result, "sandbox")?.type !== "readOnly" ||
-        result.cwd !== cwd
-      )
-        throw new Error("executor_policy");
-      return await candidate(this, thread.id, model, prompt, signal);
-    } finally {
-      await this.request("thread/unsubscribe", { threadId: thread.id }).catch(
-        () => {},
-      );
-    }
+      signal,
+      bound,
+    );
+  }
+  async generateInThread(
+    threadId: string,
+    prompt: string,
+    model: string,
+    signal: AbortSignal,
+    bound?: Parameters<typeof candidate>[5],
+  ) {
+    this.assertReady();
+    if (this.spawned?.version !== "0.177.4") throw new Error("executor_policy");
+    this.ownership.assertMain(threadId);
+    return candidate(this, threadId, model, prompt, signal, bound);
   }
   async matchesThreadWorkspace(
     threadId: string,
@@ -228,6 +332,7 @@ export class CodexAppServer extends EventEmitter {
     const { result } = await this.request("thread/list", {
       includedThreadIds: [threadId],
       sourceKinds: ["appServer"],
+      currentAccountOnly: true,
       useStateDbOnly: true,
       limit: 1,
     });
@@ -240,8 +345,7 @@ export class CodexAppServer extends EventEmitter {
     // Ephemeral threads need not have an indexed rollout. A match never grants write access.
     if (!result.data.length) return true;
     const record = extractRecord({ thread: result.data[0] }, "thread");
-    if (record?.id !== threadId || typeof record.cwd !== "string") return false;
-    return realpathSync(record.cwd) === realpathSync(workspace);
+    return record?.id === threadId && matchesWorkspace(record.cwd, workspace);
   }
 
   async listModels(): Promise<ModelOption[]> {
@@ -250,38 +354,85 @@ export class CodexAppServer extends EventEmitter {
     return decodeModels(response.result?.data ?? response.result?.models);
   }
 
+  async startCompact(threadId: string): Promise<void> {
+    this.assertReady();
+    if (
+      process.platform !== "darwin" ||
+      this.spawned?.version !== "0.177.4" ||
+      !this.nativeCompact
+    )
+      throw new NativeFailure("capability_unavailable");
+    this.ownership.assertMain(threadId);
+    this.ownership.beforeTurn(threadId);
+    const { result } = await this.request(
+      "thread/compact/start",
+      { threadId },
+      5000,
+    );
+    if (!result || Object.keys(result).length !== 0)
+      throw new CodexFailure("codex_protocol_error");
+  }
+
+  acceptCompact(threadId: string, turnId: string) {
+    this.ownership.assertMain(threadId);
+    this.ownership.acceptTurn(threadId, turnId);
+  }
+
   async startTurn(
     threadId: string,
     text: string,
     selection?: ModelSelection,
+    mode?: "plan",
   ): Promise<Started> {
     this.assertReady();
-    return this.startEntity("turn", {
+    this.ownership.beforeTurn(threadId);
+    const operation = this.modes.prepare(
+      this.ownership,
+      this.nativePlan,
+      threadId,
+      selection,
+      mode,
+    );
+    const turn = await this.startEntity("turn", {
       threadId,
       input: [{ type: "text", text }],
-      model: selection?.id,
-      effort: selection?.effort,
+      ...(operation
+        ? { collaborationMode: operation.collaborationMode }
+        : { model: selection?.id, effort: selection?.effort }),
     });
+    this.ownership.acceptTurn(
+      threadId,
+      turn.id,
+      selection?.id,
+      selection?.effort,
+    );
+    operation?.accepted();
+    return turn;
   }
 
   private async startEntity(
     kind: "thread" | "turn",
     params: Record<string, unknown>,
   ): Promise<Started> {
-    const response = await this.request(`${kind}/start`, params);
+    const response =
+      kind === "thread"
+        ? await this.ownership.start(
+            (method, input) => this.request(method, input),
+            params,
+            this.spawned!.cwd,
+          )
+        : await this.request("turn/start", params);
     const raw = extractRecord(response.result, kind);
-    const model = response.result?.model;
-    if (
-      kind === "thread" &&
-      typeof model === "string" &&
-      /^[a-zA-Z0-9_./:[\]-]{1,128}$/.test(model)
-    )
-      this.effectiveModel = model;
     if (
       !raw ||
+      (kind === "turn" &&
+        ((raw.threadId !== undefined && raw.threadId !== params.threadId) ||
+          (response.result?.threadId !== undefined &&
+            response.result.threadId !== params.threadId))) ||
       typeof raw.id !== "string" ||
       !raw.id.trim() ||
-      raw.id.length > 128
+      raw.id.length > 128 ||
+      (kind === "turn" && !matchesRootTurn(raw, raw.id))
     )
       throw new CodexFailure("codex_protocol_error");
     return { id: raw.id, raw };
@@ -290,6 +441,10 @@ export class CodexAppServer extends EventEmitter {
   async interruptTurn(threadId: string, turnId: string): Promise<void> {
     this.assertReady();
     await this.request("turn/interrupt", { threadId, turnId });
+  }
+
+  forgetServerRequest(id: number | string): void {
+    this.serverRequests.delete(serverRequestKey(id));
   }
 
   respondToServerRequest(
@@ -323,24 +478,11 @@ export class CodexAppServer extends EventEmitter {
   }
 
   private attachStreams(child: ChildProcessWithoutNullStreams): void {
-    let buffer = "";
-    let dropping = false;
-    child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      const lines = chunk.split("\n");
-      for (const [index, part] of lines.entries()) {
-        if (!dropping) buffer += part;
-        if (buffer.length > 4 * 1024 * 1024) {
-          this.protocolFailure();
-          dropping = true;
-          buffer = "";
-        }
-        if (index === lines.length - 1) break;
-        if (!dropping) this.handleLine(buffer);
-        buffer = "";
-        dropping = false;
-      }
-    });
+    readRpcLines(
+      child.stdout,
+      (line) => this.handleLine(line),
+      () => this.protocolFailure(),
+    );
     child.stderr.on("data", () => {
       this.hasStderr = true;
     });
@@ -364,17 +506,31 @@ export class CodexAppServer extends EventEmitter {
     this.emit("diagnostic", { type: "codex_protocol_error" });
   }
 
-  private handleLine(line: string): void {
+  private handleLine(line: string): "turn/start" | void {
     const frame = decodeRpc(line);
     if (!frame) return this.protocolFailure();
     if (frame.kind === "notification") {
-      this.emit("notification", frame.value);
+      if (!this.ownership.restoredStart(frame.value))
+        this.emit("notification", frame.value);
       return;
     }
     if (frame.kind === "request") {
       try {
         const key = serverRequestKey(frame.value.id);
-        if (this.serverRequests.has(key) || this.serverRequests.size >= 64) {
+        if (this.serverRequests.has(key)) {
+          try {
+            this.rejectServerRequest(
+              frame.value.id,
+              -32600,
+              "Duplicate server request",
+            );
+          } finally {
+            // Ownership is ambiguous even if the error frame could not be written.
+            this.emit("requestConflict", frame.value.id);
+          }
+          return;
+        }
+        if (this.serverRequests.size >= 64) {
           this.write({
             jsonrpc: "2.0",
             id: frame.value.id,
@@ -401,6 +557,7 @@ export class CodexAppServer extends EventEmitter {
     clearTimeout(pending.timer);
     this.pending.delete(frame.value.id);
     pending.resolve(frame.value);
+    if (pending.method === "turn/start") return "turn/start";
   }
 
   private write(message: object): void {
@@ -415,16 +572,24 @@ export class CodexAppServer extends EventEmitter {
   private async request(
     method: string,
     params: Record<string, unknown>,
+    timeoutMs = this.options.requestTimeoutMs ?? 30_000,
   ): Promise<RpcResponse> {
     if (this.pending.size >= 32) throw new CodexFailure("codex_backpressure");
     const id = this.nextRequestId++;
     const response = await new Promise<RpcResponse>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(id);
-        reject(new CodexFailure("codex_timeout"));
-      }, this.options.requestTimeoutMs ?? 30_000);
-      this.pending.set(id, { resolve, reject, timer });
+      const timer = setTimeout(
+        () => {
+          this.pending.delete(id);
+          reject(new CodexFailure("codex_timeout"));
+        },
+        Math.min(this.options.requestTimeoutMs ?? timeoutMs, timeoutMs),
+      );
+      this.pending.set(id, { method, resolve, reject, timer });
       try {
+        this.emit("requestMethod", {
+          version: 1,
+          method,
+        } satisfies CodexRequestMethod);
         this.write({ jsonrpc: "2.0", id, method, params });
       } catch (error) {
         clearTimeout(timer);
@@ -454,7 +619,23 @@ export class CodexAppServer extends EventEmitter {
 }
 
 export type CodexAppServerPort = Pick<EventEmitter, "on"> &
-  Partial<Pick<CodexAppServer, "generateCandidate" | "threadModel">> &
+  Partial<
+    Pick<
+      CodexAppServer,
+      | "generateCandidate"
+      | "forgetServerRequest"
+      | "nativePlan"
+      | "nativeCompact"
+      | "hasAnalysisTool"
+      | "startCompact"
+      | "acceptCompact"
+      | "threadModel"
+      | "threadEffort"
+      | "providerInstanceId"
+      | "history"
+      | "generateInThread"
+    >
+  > &
   Pick<
     CodexAppServer,
     | "start"

@@ -1,0 +1,26 @@
+2026-12-26 · 0068 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+03-A/B、06-A · 隔离 Runner、SQLite、原生替身及受控 API。未调用外部模型。
+
+接入 restore 解码、尚未校验来源时，三项拒绝场景均未返回预期的 stale_review，包括原七字段命令省略来源。补齐来源校验后，只有远程主 Agent 时的同名 API 往返曾报 stale_review，等待事件超时。修正后只从已绑定的主连接重建其能力。
+
+node --import tsx --test apps/desktop-ui/test/{workflow-assignments,workflow-retry,workflow-evidence,workflow-comparison}.test.ts apps/runner/test/{workflow-projection,executor-choice,return-executor,local-planner-model,live-workflow-guards,providers}.test.ts packages/protocol/test/adjustment.test.ts
+最终 56/56，未跳过。仅计一次，含 ../CP10-6/return-executor-window.txt 中的非窗口断言。
+
+1. 指定 chosen 后手动改给主 Agent，名单仅 checksum 和 main。审阅主版再改校验依赖，回选后保留新依赖，执行者与第一版逐项一致。新修订无审阅，旧批准不能启动；再次批准后只有 worker-0、chosen:write，隔离 task.txt 为 chosen。事件逐一通过 v1 解码，手调标记依次为 adjust:write、adjust:verify、adjust:write。
+2. 未给来源、伪造来源、同父同步骤的新规划、临时移开隔离根目录、清空运行缓存并重新读取已下架模型均拒绝。下架测试确认只重读一次，当前主版仍可合法审批执行，仅 main:write。逐版穿插批准，第 16 个提案仍能定位第一版，第 17 个过期，拒绝后原批准保留，零派发。未检查未刷新目录时上游即时下架。
+3. 两个受控 API 连接同名 same，改给主 Agent 后交换默认角色。回选仍指向初始执行连接，规划仍指向初始主连接。审批前只有一次规划，审批后只向原执行连接发送一次执行，Codex 零轮。不能据此判定第二真实工具运行时或真实写入矩阵通过。
+
+SHA-256（本次快照）：
+09e610e3a1ee2c0315a6860c393a9cf56d44ce10497d030401e1cbfca3e56482  /tmp/corax-0073-before.log
+260f673723c3115d2d8c88163b205a0e8708a144d02d06f484b5fcaf5a759fe7  /tmp/corax-0073-api-before.log
+c153ff26ad0c580adc5176cfe047a5c9e58cbbf4883888b0ba61b5be6cebef84  /tmp/corax-0073-tests.log
+55474ca196ab7a02bbb1f9c227ebb6ac3c8c82cb1db3b76dedf3a86cd6185ba2  docs/decisions/0068-workflow-return-executor.md
+4cd0a5431a58628027a781e1ce6ef1b2f71bcecfadc850b6db008798bd6c9829  packages/protocol/src/adjustment.ts
+3d974ed108c886dd4a11777f177f6e5eeb8fa9b3b77bb861a4b2054ffcc11266  packages/protocol/test/adjustment.test.ts
+bfd30e95bbd9b3dda99a38b3380d233ddff2767dd4b0eddf1cde7bac18d8d6b0  apps/runner/src/persistence/store-port.ts
+4e6c1d4021e40017378d5da62f4edaf717693330aed5553427e6f21feea6043e  apps/runner/src/persistence/sqlite-store.ts
+b4feb950ecdaa3bb789d0785a4d3b05622a9c652a4043483e98f8b29fab67959  apps/runner/src/persistence/plan-history.ts
+ce6f7071efba2de347959eed753d2e24a9e6d1adf33c044f98d2c41d0faa64d6  apps/runner/src/orchestration/planner.ts
+b542c19aa09f5817f3405f341028ef793870a74bd9a5822dcf89b69eef22a178  apps/runner/src/orchestration/policy.ts
+b5d9056b402d6d37d69d380eeb7897dc561a51bc4837aabfa78b4be4023a8ad5  apps/runner/test/return-executor.test.ts
+7e58694b9319ec2fa658cc849c54ca19c1e1c3caa366c80cad069fbd35c62aeb  apps/runner/test/providers.test.ts

@@ -1,0 +1,934 @@
+// Embedded only by the isolated debug smoke. One fixed synthetic conversation.
+(async () => {
+  const one = (selector) => document.querySelector(selector);
+  const all = (selector) => [...document.querySelectorAll(selector)];
+  // Sample immediately on DOM or observer events, including when WebKit pauses frames.
+  const updates = new EventTarget();
+  const frame = () =>
+    new Promise((resolve) => {
+      const changes = new MutationObserver(done);
+      const timer = setTimeout(done, 100);
+      function done() {
+        changes.disconnect();
+        updates.removeEventListener("change", done);
+        clearTimeout(timer);
+        resolve();
+      }
+      changes.observe(document.documentElement, {
+        subtree: true,
+        attributes: true,
+        childList: true,
+        characterData: true,
+      });
+      updates.addEventListener("change", done);
+    });
+  const url = "ws://127.0.0.1:4310/ws";
+  const send = WebSocket.prototype.send;
+  let observer,
+    replayPages,
+    phase = "start",
+    app,
+    dropped,
+    repaired,
+    releaseRepair,
+    invalid,
+    disconnected;
+  let sends = 0,
+    nativeHistory = 0,
+    creates = 0,
+    repairs = 0,
+    recovering = false,
+    refusedSend = false,
+    refusedOpen = false,
+    reopened = 0;
+  const events = [];
+  const of = (type) => events.filter((e) => e.type === type);
+  const text = () => one(".message-assistant .message-body")?.textContent;
+  const check = (condition, reason) => {
+    if (!condition) throw new Error(reason);
+  };
+  async function wait(name, predicate, ms = 8000) {
+    phase = name;
+    const start = performance.now();
+    while (!predicate()) {
+      check(performance.now() - start < ms, "timeout_" + name);
+      await frame();
+    }
+  }
+  async function stage(name) {
+    location.hash = name;
+    await wait(name, () => location.hash === "#ack-" + name);
+  }
+  function keydown(target, key, mode, modifiers = {}) {
+    const event = new KeyboardEvent("keydown", {
+      key,
+      bubbles: true,
+      cancelable: true,
+      isComposing: mode === "composing",
+      ...modifiers,
+    });
+    if (mode === "legacy")
+      Object.defineProperty(event, "keyCode", { value: 229 });
+    if (mode === "composing") check(event.isComposing, "ime_event_missing");
+    target.dispatchEvent(event);
+    return event;
+  }
+  try {
+    location.hash = "ack-loading";
+    await wait(
+      "ready",
+      () => one(".connection-state.is-ready") && one("textarea:enabled"),
+      25000,
+    );
+    phase = "bootstrap";
+    const data = await (
+      await fetch("/corax/bootstrap", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      })
+    ).json();
+    check(
+      data.port === 4310 &&
+        data.protocolVersion === 1 &&
+        /^[a-f0-9]{48}$/.test(data.token) &&
+        /\/dev-window-probe-[a-f0-9-]{36}\/workspace$/.test(data.workspace),
+      "bootstrap",
+    );
+    observer = new WebSocket(url, ["corax.v1", "corax.auth." + data.token]);
+    let ready = false;
+    let measuringLayout = false;
+    let extraCommands = 0;
+    observer.onmessage = ({ data }) => {
+      const msg = JSON.parse(data);
+      if (msg.kind === "ready") ready = true;
+      if (msg.kind === "event") events.push(msg.event);
+      updates.dispatchEvent(new Event("change"));
+    };
+    await wait("observer", () => ready);
+    const { watchReplayPages } = await import("/test/replay-pages-window.ts");
+    replayPages = watchReplayPages();
+    await stage("ready");
+    one(".startup-splash")?.click();
+    await wait("workbench", () => !one(".startup-splash"));
+    WebSocket.prototype.send = function (raw) {
+      if (this.url !== url || this === observer || typeof raw !== "string")
+        return send.call(this, raw);
+      const request = JSON.parse(raw);
+      const cmd = request.command;
+      if (cmd?.type?.startsWith("history.")) nativeHistory++;
+      if (measuringLayout && cmd) {
+        extraCommands++;
+        return;
+      }
+      if (sends === 3 && cmd?.sessionId === dropped?.sessionId && dropped) {
+        let code;
+        if (cmd.type === "turn.send" && !refusedSend) {
+          refusedSend = true;
+          code = "session_not_found";
+        } else if (cmd.type === "session.open" && refusedSend) {
+          if (refusedOpen) reopened++;
+          else {
+            refusedOpen = true;
+            code = "session_scope_unverified";
+          }
+        }
+        if (code) {
+          const data = JSON.stringify({
+            version: 1,
+            kind: "result",
+            ok: false,
+            requestId: request.requestId,
+            error: { code, message: "fixture" },
+          });
+          queueMicrotask(() =>
+            this.onmessage(new MessageEvent("message", { data })),
+          );
+          return;
+        }
+      }
+      if (cmd?.type === "session.create") {
+        creates++;
+        app = { socket: this };
+        const original = this.onmessage;
+        this.onmessage = function (message) {
+          const msg = JSON.parse(message.data);
+          const e = msg.event;
+          if (
+            msg.kind === "event" &&
+            e.type === "message.delta" &&
+            e.payload.delta === "BRAVO。" &&
+            !dropped
+          ) {
+            dropped = e;
+            return;
+          }
+          if (
+            msg.kind === "result" &&
+            msg.requestId === repaired &&
+            msg.events?.some((x) => x.eventId === dropped?.eventId)
+          )
+            recovering = true;
+          return original.call(this, message);
+        };
+      }
+      if (cmd?.type === "turn.send") sends++;
+      if (
+        cmd?.type === "session.replay" &&
+        dropped &&
+        cmd.sessionId === dropped.sessionId
+      ) {
+        if (reopened) {
+          replayPages.observe(this, request.requestId, cmd.lastSeq);
+        } else if (
+          this === app.socket &&
+          cmd.lastSeq === dropped.previousSessionSeq
+        ) {
+          repairs++;
+          repaired = request.requestId;
+          // Hold this one outgoing repair, not the server's reply. The app
+          // must show stale observations while the connection is still ready.
+          releaseRepair = () => send.call(this, raw);
+          return;
+        } else if (
+          disconnected &&
+          !invalid &&
+          this !== app.socket &&
+          cmd.lastSeq > 0
+        ) {
+          invalid = true;
+          cmd.lastSeq = Number.MAX_SAFE_INTEGER;
+          return send.call(this, JSON.stringify(request));
+        }
+      }
+      return send.call(this, raw);
+    };
+    const box = one("textarea:enabled");
+    await wait("native_plan", () => one(".native-plan-trigger:enabled"));
+    async function verifyProfile(online) {
+      const trigger = one(".permission-control .composer-mode");
+      trigger.focus();
+      trigger.click();
+      await wait("capability_open", () =>
+        one('.permission-menu[role="dialog"][aria-label]'),
+      );
+      const menu = one(".permission-menu");
+      const caps = menu.querySelector(".native-capabilities")?.textContent;
+      if (online) {
+        check(
+          caps?.includes("Codex · 0.177.4") &&
+            caps.includes("原生 Plan") &&
+            caps.includes("停止生成") &&
+            caps.includes("用量上报") &&
+            caps.includes("压缩通知") &&
+            caps.includes("主动压缩 /compact") &&
+            caps.includes("子任务通知") &&
+            trigger.title.includes("默认只读") &&
+            caps.includes("可允许一次") &&
+            caps.includes("每张审批卡") &&
+            !/导入|续接|codex:/.test(caps),
+          "capability_wrong_scope",
+        );
+      } else {
+        check(
+          !caps &&
+            !trigger.title.includes("默认只读") &&
+            !one(".native-plan-trigger") &&
+            menu
+              .querySelector('[role="status"]')
+              ?.textContent.includes("无法核实"),
+          "capability_stale",
+        );
+      }
+      menu.focus();
+      if (online) {
+        for (const mode of ["composing", "legacy"]) {
+          keydown(menu, "Escape", mode);
+          await frame();
+          check(
+            menu.isConnected && document.activeElement === menu,
+            "ime_permission_closed",
+          );
+        }
+      }
+      menu.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await wait(
+        "capability_closed",
+        () => !one(".permission-menu") && document.activeElement === trigger,
+      );
+    }
+    const picker = one(".model-picker-button:enabled");
+    check(picker, "ime_picker_missing");
+    picker.focus();
+    picker.click();
+    await wait("ime_models", () => one(".model-picker-search"));
+    const modelSearch = one(".model-picker-search");
+    modelSearch.focus();
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    ).set.call(modelSearch, "模型");
+    modelSearch.dispatchEvent(new Event("input", { bubbles: true }));
+    for (const mode of ["composing", "legacy"]) {
+      const confirm = keydown(modelSearch, "Enter", mode);
+      check(
+        !confirm.defaultPrevented && modelSearch.form === null,
+        "ime_model_submit",
+      );
+      keydown(modelSearch, "Escape", mode);
+      await frame();
+      check(
+        modelSearch.value === "模型" &&
+          document.activeElement === modelSearch &&
+          !creates &&
+          !sends,
+        "ime_model_closed",
+      );
+    }
+    keydown(modelSearch, "Escape");
+    await wait(
+      "ime_model_back",
+      () => !one(".model-picker-search") && document.activeElement === picker,
+    );
+    await verifyProfile(true);
+    const { verifyCommandMenu } = await import("/test/command-menu-window.ts");
+    await verifyCommandMenu(wait, box, keydown);
+    const { verifyRunStop } = await import("/test/run-stop-window.ts");
+    await verifyRunStop(wait);
+    check(!creates && !sends, "menu_dispatched");
+    for (const value of ["/review", "/compact"]) {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      ).set.call(box, value);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait(
+        "unsupported",
+        () =>
+          one(".send-button:disabled") &&
+          one(".plan-trigger:disabled") &&
+          one(".composer-routing")?.textContent.includes("不支持"),
+      );
+      check(!creates && !sends, "unsupported_sent");
+    }
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    ).set.call(box, "");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait(
+      "ordinary_mode",
+      () => one(".native-plan-trigger:enabled") && !one(".composer-routing"),
+    );
+    one(".native-plan-trigger").click();
+    await wait(
+      "plan_empty",
+      () =>
+        box.value === "/plan " &&
+        one(".plan-trigger:disabled") &&
+        one(".send-button:disabled"),
+    );
+    check(
+      !creates &&
+        !sends &&
+        one(".composer-routing")?.textContent.includes("只读") &&
+        one(".permission-control .composer-mode")?.title.includes("不能修改"),
+      "bare_plan",
+    );
+    one(".native-plan-trigger").click();
+    await wait(
+      "exit_plan",
+      () => box.value === "" && one(".plan-trigger:enabled"),
+    );
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    ).set.call(box, "CORAX_RECOVER_F1");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait("submit", () => one(".send-button[type=submit]:enabled"));
+    one(".native-plan-trigger").click();
+    await wait(
+      "plan_task",
+      () =>
+        box.value === "/plan CORAX_RECOVER_F1" &&
+        one('.native-plan-trigger[aria-pressed="true"]') &&
+        one(".plan-trigger:disabled"),
+    );
+    const storage = () => one(".native-history:not(.main-agent) > span[title]");
+    const local = () =>
+      storage()?.textContent === "Corax 本地对话" &&
+      storage().title ===
+        "对话保存在项目 workspace 下，续聊使用本组历史和当前所选模型。" &&
+      !one(".native-storage, .native-current") &&
+      !nativeHistory;
+    check(!storage() && !one(".native-storage"), "storage_before_create");
+    one(".send-button").click();
+    await wait("create", () => creates === 1);
+    await wait("sent", () => sends === 1);
+    one(".panel-toggle").click();
+    await wait("gap_menu", () =>
+      one('.surface-options button[data-panel="agents"]'),
+    );
+    one('.surface-options button[data-panel="agents"]').click();
+    await wait("gap_live", () =>
+      one(".instance-entry small")?.textContent.startsWith("运行中"),
+    );
+    await wait("delta", () => of("message.delta").length >= 2);
+    await wait("dropped", () => dropped);
+    await wait("repair", () => repairs === 1);
+    await wait(
+      "gap_stale",
+      () =>
+        one('.observation-sync[role="status"]')?.textContent.includes(
+          "正在补齐",
+        ) && one(".usage-inspector p")?.textContent.includes("读数可能过期"),
+    );
+    check(
+      app.socket.readyState === WebSocket.OPEN &&
+        one(".connection-state.is-working") &&
+        !one(".header-reconnect") &&
+        !one(".context-alert-count, .usage-inspector meter") &&
+        !recovering &&
+        text() === "ALPHA。",
+      "gap_visibility",
+    );
+    releaseRepair();
+    releaseRepair = undefined;
+    await wait("recovered", () => recovering);
+    await wait("gap", () => {
+      const visible = text();
+      check(!visible?.includes("DELTA"), "missed_repair_window");
+      return visible === "ALPHA。BRAVO。CHARLIE。";
+    });
+    check(repairs === 1 && of("turn.completed").length === 0, "repair_count");
+    await wait(
+      "gap_current",
+      () =>
+        !one(".observation-sync") &&
+        one(".instance-entry small")?.textContent.startsWith("运行中"),
+    );
+    one(".panel-toggle").click();
+    await wait("gap_closed", () => !one(".activity-drawer.is-open"));
+    check(local(), "created_storage");
+    await stage("first");
+    app.socket.close(1000, "fixture");
+    await wait(
+      "disconnect",
+      () =>
+        one(".header-reconnect") && app.socket.readyState === WebSocket.CLOSED,
+    );
+    disconnected = true;
+    check(!of("turn.completed").length, "early_terminal");
+    await verifyProfile(false);
+    await wait("background", () => of("turn.completed").length === 1);
+    check(text() === "ALPHA。BRAVO。CHARLIE。", "disconnected_changed");
+    await stage("second");
+    one(".header-reconnect").click();
+    await wait(
+      "incomplete",
+      () =>
+        invalid &&
+        one(".header-reconnect") &&
+        one(".error-banner")?.textContent.includes("会话记录未能完整恢复"),
+    );
+    check(
+      !one(".send-button:enabled") && text() === "ALPHA。BRAVO。CHARLIE。",
+      "unsafe_cursor",
+    );
+    await stage("restart");
+    one(".header-reconnect").click();
+    await wait(
+      "restored",
+      () =>
+        one(".connection-state.is-ready") &&
+        !one(".error-banner") &&
+        text() === "ALPHA。BRAVO。CHARLIE。DELTA。ECHO",
+    );
+    await frame();
+    await wait("profile_restored", () => one(".native-plan-trigger:enabled"));
+    check(local(), "restored_storage");
+    await verifyProfile(true);
+    check(
+      one('.native-plan-trigger[aria-pressed="false"]') &&
+        !one(".plan-sheet") &&
+        of("message.created")[0]?.payload.text === "/plan CORAX_RECOVER_F1" &&
+        of("turn.started")[0]?.payload.nativeMode === "plan",
+      "plan_restore",
+    );
+    check(
+      sends === 1 &&
+        creates === 1 &&
+        repairs === 1 &&
+        all(".message-user").length === 1 &&
+        all(".message-assistant").length === 1 &&
+        all(".thread-item").length === 1 &&
+        one("textarea:enabled"),
+      "duplicate_ui",
+    );
+    check(
+      of("session.started").length === 1 &&
+        of("turn.started").length === 1 &&
+        of("turn.completed").length === 1 &&
+        of("message.delta").length === 5 &&
+        events.every(
+          (e) =>
+            e.sessionId === dropped.sessionId &&
+            e.threadId === dropped.threadId,
+        ),
+      "duplicate_stream",
+    );
+    async function followUp(value) {
+      const field = one("textarea:enabled");
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      ).set.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait("next_submit", () => one(".send-button[type=submit]:enabled"));
+      one(".send-button[type=submit]").click();
+    }
+    await followUp("CORAX_STOP_F1");
+    await wait(
+      "second_stream",
+      () =>
+        one(".stop-button:enabled") &&
+        all(".message-assistant .message-body").at(-1)?.textContent ===
+          "正在处理回调。",
+    );
+    check(
+      one("textarea:disabled")?.placeholder.includes("暂不支持排队或追加"),
+      "no_queue_notice",
+    );
+    one(".command-trigger").click();
+    await wait("stop_menu", () =>
+      one(".corax-commands[open] .command-stop:enabled"),
+    );
+    check(
+      !one(".corax-commands[open] > button:first-of-type:enabled") &&
+        !one("textarea:enabled"),
+      "busy_menu_send",
+    );
+    one(".corax-commands[open] .command-stop").click();
+    await wait(
+      "stop_request",
+      () =>
+        of("turn.interrupt_requested").length === 1 &&
+        one(".stop-button:disabled")?.textContent.includes("等待 Codex 停止"),
+    );
+    check(
+      !of("turn.interrupted").length &&
+        !one("textarea:enabled") &&
+        !one(".connection-state.is-ready"),
+      "premature_stop",
+    );
+    check(
+      !one(".corax-commands[open]") && sends === 2 && creates === 1,
+      "stop_menu_duplicate",
+    );
+    await wait(
+      "stopped",
+      () =>
+        of("turn.interrupted").length === 1 &&
+        one("textarea:enabled") &&
+        one(".connection-state.is-ready"),
+    );
+    await followUp("重复回调不得重复记账");
+    await wait(
+      "third_done",
+      () =>
+        of("turn.completed").length === 2 &&
+        one(".connection-state.is-ready") &&
+        all(".message-assistant .message-body").at(-1)?.textContent ===
+          "已记录幂等约束。",
+    );
+    const starts = of("turn.started");
+    const ends = events.filter((e) =>
+      ["turn.completed", "turn.failed", "turn.interrupted"].includes(e.type),
+    );
+    check(
+      creates === 1 &&
+        sends === 3 &&
+        of("session.started").length === 1 &&
+        of("message.created").length === 3 &&
+        starts.length === 3 &&
+        starts.slice(1).every((e) => e.payload.nativeMode === undefined) &&
+        !events.some((e) => /^(plan|run|approval)\./.test(e.type)) &&
+        new Set(starts.map((e) => e.turnId)).size === 3 &&
+        ends.length === 3 &&
+        ends.every(
+          (e, i) =>
+            e.turnId === starts[i].turnId &&
+            e.type === (i === 1 ? "turn.interrupted" : "turn.completed"),
+        ) &&
+        events.every(
+          (e) =>
+            e.sessionId === dropped.sessionId &&
+            e.threadId === dropped.threadId,
+        ) &&
+        all(".thread-item").length === 1 &&
+        all(".message-user").length === 3 &&
+        all(".message-assistant").length === 3,
+      "three_turns",
+    );
+    const transcript = () =>
+      all(".message-user .message-body, .message-assistant .message-body").map(
+        (el) => el.textContent,
+      );
+    const beforeReopen = transcript();
+    const draft = "保留草稿";
+    const composer = one("textarea:enabled");
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    ).set.call(composer, draft);
+    composer.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait("monitor_draft", () => one(".send-button[type=submit]:enabled"));
+    composer.focus();
+    for (const mode of ["composing", "legacy"]) {
+      keydown(composer, "Enter", mode);
+      keydown(composer, "k", mode, { metaKey: true });
+      keydown(composer, "f", mode, { ctrlKey: true });
+      keydown(composer, ",", mode, { metaKey: true });
+      await frame();
+      check(
+        !refusedSend &&
+          !one(".conversation-search, dialog[open]") &&
+          composer.value === draft &&
+          document.activeElement === composer &&
+          creates === 1 &&
+          sends === 3 &&
+          all(".message-user").length === 3,
+        "ime_global_shortcut",
+      );
+    }
+    one(".sidebar-settings-button").click();
+    await wait("monitor_preferences", () => one(".settings-search input"));
+    const findPreference = async (term, id) => {
+      const search = one(".settings-search input");
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      ).set.call(search, term);
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      const link = () => one(`a[href="#pref-${id}"]`);
+      await wait("monitor_search", link);
+      search.focus();
+      for (const mode of ["composing", "legacy"]) {
+        for (const key of ["ArrowDown", "ArrowUp", "Enter", "Escape"]) {
+          keydown(search, key, mode);
+          await frame();
+          check(
+            search.value === term &&
+              link() &&
+              document.activeElement === search &&
+              one("dialog.settings-page[data-open]"),
+            "ime_settings_navigation",
+          );
+        }
+      }
+      search.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      await wait(
+        "monitor_focus",
+        () => document.activeElement === one(`#monitor #pref-${id} button`),
+      );
+    };
+    const checks = () =>
+      all('#monitor [role="switch"]')
+        .map((e) => e.getAttribute("aria-checked"))
+        .join();
+    await findPreference("显示已结束的实例", "showEndedAgents");
+    check(
+      checks() === "false,true,true" && !one(".settings-page .scope-label"),
+      "monitor_defaults",
+    );
+    for (const button of all('#monitor [role="switch"]')) button.click();
+    await wait("monitor_updated", () => checks() === "true,false,false");
+    const general = async (index, language) => {
+      one('a[href="#general"]').click();
+      await wait(
+        "monitor_general",
+        () => all("#general .language-option").length === 2,
+      );
+      all("#general .language-option")[index].click();
+      await wait(
+        "monitor_language",
+        () => document.documentElement.lang === language,
+      );
+    };
+    await general(1, "en-US");
+    await findPreference("Show native child agents", "showNativeChildren");
+    check(
+      checks() === "true,false,false" &&
+        document.activeElement.getAttribute("aria-label") ===
+          "Show native child agents",
+      "monitor_locale",
+    );
+    await general(0, "zh-CN");
+    one(".settings-back-button").click();
+    await wait("monitor_back", () => !one(".settings-page"));
+    check(
+      composer.value === draft && !one(".activity-drawer.is-open"),
+      "monitor_draft_changed",
+    );
+    one(".panel-toggle").click();
+    await wait("workflow_menu", () =>
+      one('.surface-options button[data-panel="workflow"]'),
+    );
+    one('.surface-options button[data-panel="workflow"]').click();
+    await wait(
+      "native_runs",
+      () => all(".native-flow .native-run").length === 3,
+    );
+    const runs = all(".native-flow .native-run");
+    composer.focus();
+    for (const mode of ["composing", "legacy"]) {
+      keydown(composer, "Escape", mode);
+      await frame();
+      check(
+        runs[0].isConnected &&
+          composer.value === draft &&
+          one(".activity-drawer.is-open"),
+        "ime_outer_escape",
+      );
+    }
+    const summary = (run) => run.querySelector("summary").textContent;
+    const receipts = of("activity.updated").filter((e) =>
+      ["command", "file"].includes(e.payload.kind),
+    );
+    check(
+      receipts.length === 3 &&
+        receipts.every((e) => e.turnId === starts[2].turnId),
+      "native_receipt_owner",
+    );
+    check(
+      runs.every((run, i) =>
+        summary(run).endsWith(
+          `#${starts[2 - i].seq} · #${ends[2 - i].seq} · ${i === 1 ? "中断" : "已完成"}`,
+        ),
+      ) &&
+        summary(runs[2]).includes("原生 Plan") &&
+        !one(".workflow-node") &&
+        !runs[1].querySelector("li") &&
+        !runs[2].querySelector("li"),
+      "native_run_scope",
+    );
+    const steps = [...runs[0].querySelectorAll("li")];
+    check(
+      steps.length === 2 &&
+        steps[0].textContent.includes(
+          `#${receipts[0].seq} · #${receipts[1].seq}`,
+        ) &&
+        steps[0].textContent.includes("退出码 0") &&
+        steps[1].textContent.includes(`#${receipts[2].seq}`) &&
+        steps[1].textContent.includes("已拒绝"),
+      "native_tool_receipts",
+    );
+    steps[0].querySelector(".execution-preview summary").click();
+    await wait("native_command_open", () =>
+      steps[0].querySelector(".execution-preview[open] pre"),
+    );
+    check(
+      steps[0].querySelector(".execution-preview[open] pre")?.textContent ===
+        "printf F1_RECEIPT",
+      "native_command_detail",
+    );
+    runs[1].querySelector("summary").click();
+    await wait("native_turn_open", () => runs[1].open);
+    runs[1].querySelector(".native-instance").click();
+    await wait(
+      "native_location",
+      () =>
+        one(".instance-detail > small")?.textContent ===
+        `main ${starts[1].turnId}`,
+    );
+    check(
+      all(".instance-entry").length === 1 &&
+        all('.instance-filters .ui-check[aria-checked="true"]').length === 2 &&
+        one('.agent-monitor [role="status"]')?.textContent.includes(
+          "临时显示",
+        ) &&
+        sends === 3 &&
+        creates === 1 &&
+        !of("run.fact").length &&
+        all(".thread-item").length === 1 &&
+        !one(".instance-detail .execution-preview"),
+      "native_extra_request",
+    );
+    const filter = one(".instance-filters .ui-check");
+    filter.click();
+    await wait("monitor_show_all", () => all(".instance-entry").length === 3);
+    check(
+      one(".instance-detail > small")?.textContent ===
+        `main ${starts[1].turnId}`,
+      "monitor_target_changed",
+    );
+    filter.click();
+    await wait(
+      "monitor_hide_all",
+      () => !one(".instance-detail") && !one(".instance-entry"),
+    );
+    check(
+      !one(".attempt-actions") &&
+        composer.value === draft &&
+        sends === 3 &&
+        creates === 1,
+      "monitor_extra_action",
+    );
+    one(".send-button[type=submit]").click();
+    const retry = () => one(".history-readonly-notice button:enabled");
+    await wait(
+      "missing_group",
+      () => refusedSend && retry() && one("textarea:disabled")?.value === draft,
+    );
+    check(
+      !one(".send-button:enabled") && one('.thread-item[aria-current="page"]'),
+      "missing_send_enabled",
+    );
+    retry().click();
+    await wait(
+      "open_refused",
+      () =>
+        refusedOpen &&
+        retry() &&
+        one(".error-banner")?.textContent.includes("无法核实这条对话"),
+    );
+    check(
+      one(".connection-state.is-ready") &&
+        one("textarea:disabled")?.value === draft &&
+        !reopened,
+      "refused_detached",
+    );
+    retry().click();
+    await wait(
+      "same_group_reopened",
+      () =>
+        reopened === 1 &&
+        !retry() &&
+        one("textarea:enabled")?.value === draft &&
+        all(".message-assistant").length === 3,
+    );
+    replayPages.verify(events, starts[2].turnId);
+    check(local(), "reopened_storage");
+    check(
+      beforeReopen.length === 6 &&
+        JSON.stringify(transcript()) === JSON.stringify(beforeReopen) &&
+        !one(".error-banner") &&
+        all(".thread-item").length === 1 &&
+        all(".message-user").length === 3 &&
+        creates === 1 &&
+        sends === 3 &&
+        of("turn.started").length === 3,
+      "reopen_resent",
+    );
+    phase = "layout_import";
+    const { verifyLargeLayout } = await import("/test/large-layout-window.ts");
+    measuringLayout = true;
+    await verifyLargeLayout({ stage, wait, keydown });
+    phase = "long_transcript_import";
+    const { verifyLongTranscript } =
+      await import("/test/long-transcript-window.ts");
+    await verifyLongTranscript(wait);
+    check(
+      !extraCommands &&
+        creates === 1 &&
+        sends === 3 &&
+        all(".thread-item").length === 1 &&
+        all(".message-user").length === 3 &&
+        of("turn.started").length === 3,
+      "layout_extra_command",
+    );
+    measuringLayout = false;
+    const field = one(".composer-surface textarea:enabled");
+    const edit = (value) => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      ).set.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    edit("/compact other");
+    await wait(
+      "compact_args",
+      () =>
+        one(".send-button:disabled") &&
+        one(".composer-routing")?.textContent.includes("/compact alone"),
+    );
+    edit("/compact");
+    await wait(
+      "compact_enabled",
+      () =>
+        one(".send-button:enabled") &&
+        one(".plan-trigger:disabled") &&
+        one(".composer-routing")?.textContent.includes(
+          "Some details may be lost",
+        ),
+    );
+    one(".send-button").click();
+    await wait(
+      "compact_running",
+      () =>
+        one(".compact-status")?.textContent.includes("Compacting") &&
+        one(".stop-button:enabled"),
+    );
+    await wait(
+      "compact_complete",
+      () =>
+        one(".compact-status")?.textContent.includes("Context compacted") &&
+        of("turn.completed").length === 3 &&
+        one("textarea:enabled"),
+    );
+    const compact = of("turn.started").at(-1);
+    check(
+      creates === 1 &&
+        sends === 4 &&
+        compact.payload.nativeMode === "compact" &&
+        compact.threadId === dropped.threadId &&
+        compact.sessionId === dropped.sessionId &&
+        of("turn.completed").at(-1).turnId === compact.turnId &&
+        of("agent.observed").filter(
+          (e) => e.turnId === compact.turnId && e.payload.kind === "compacted",
+        ).length === 1 &&
+        all(".message-user").length === 4 &&
+        all(".message-assistant").length === 3 &&
+        !of("run.fact").length,
+      "compact_binding",
+    );
+    edit("/compact");
+    await wait(
+      "compact_repeat",
+      () =>
+        one(".send-button:disabled") &&
+        one(".composer-routing")?.textContent.includes("/compact alone"),
+    );
+    check(!nativeHistory, "native_history_called");
+    location.hash = "passed";
+  } catch (error) {
+    const reason =
+      phase === "stop_request" && error.message === "timeout_stop_request"
+        ? "stop_" +
+          of("turn.interrupt_requested").length +
+          "_" +
+          of("turn.interrupted").length
+        : phase === "gap" && error.message === "timeout_gap"
+          ? "gap_" + (text()?.length ?? 0) + "_" + of("message.delta").length
+          : error instanceof Error && /^[a-z_]{1,90}$/.test(error.message)
+            ? error.message
+            : "failed_" + phase;
+    location.hash = "failed:" + reason;
+  } finally {
+    WebSocket.prototype.send = send;
+    replayPages?.dispose();
+    observer?.close();
+  }
+})();

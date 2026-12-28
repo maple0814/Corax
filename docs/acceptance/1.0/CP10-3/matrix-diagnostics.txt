@@ -1,0 +1,14 @@
+2026-12-26 · 0057 · CP10-3 真实编排矩阵失败诊断字段
+
+范围：只增强真实矩阵探针的失败日志。产品 Runner、Planner、Execution、协议、用户界面、重试和等待门槛均未修改。失败日志只允许保留最后一条 `run.fact` 的 `state` 和固定安全词表中的 `detail`，不输出模型文本、摘要、路径、哈希、身份、输入或原始异常。
+
+验证：
+
+- `node --import tsx --test apps/runner/test/matrix-diagnostics.test.ts`：4/4，通过安全枚举、敏感文本过滤、等待信号、原生故障分类和双步骤计划拒绝回归。
+- `npm run typecheck:runner`：通过。
+- `npx prettier --check scripts/fixtures/policy-matrix.ts apps/runner/test/matrix-diagnostics.test.ts docs/decisions/0057-policy-matrix-failure-diagnostics.md`：通过。
+- `git diff --check`：通过。
+
+结果：下一次真实矩阵失败时，`before shutdown` 日志可以区分最后一条运行事实的受限状态与细节。现有 CP10-3 `create-matrix.txt` 中的模型超时、开放式规划两步输出和绑定后执行失败仍保持原始失败状态；本增强不放宽固定断言、不重试、不延长等待，也不构成真实写入或第二 Harness 证据。
+
+边界：真实模型稳定性、完整原生直接写入矩阵、第二真实 Harness、Windows 和正式发行门禁仍未通过。

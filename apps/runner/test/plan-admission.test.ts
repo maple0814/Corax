@@ -75,6 +75,50 @@ test("DAG orders dependencies and rejects ambiguous or unauthorized work before 
     compilePlan(draft, [{ ...scope.profiles[0], capabilities: ["read"] }]),
   );
 });
+
+test("dispatch input scope is bounded per step after expected artifacts are excluded", () => {
+  const inputs = Array.from({ length: 32 }, (_, i) => `input-${i}.txt`);
+  const accepted = {
+    ...step,
+    stepId: "bounded",
+    allowedCapabilities: ["read"] as const,
+    workspaceScope: inputs,
+    expectedArtifacts: [],
+  };
+  assert.equal(
+    compilePlan({ ...draft, steps: [accepted] }, scope.profiles).steps[0]
+      .workspaceScope.length,
+    32,
+  );
+  assert.throws(
+    () =>
+      compilePlan(
+        {
+          ...draft,
+          steps: [
+            {
+              ...accepted,
+              workspaceScope: [...inputs, "input-32.txt"],
+            },
+          ],
+        },
+        scope.profiles,
+      ),
+    /invalid_plan/,
+  );
+  const withArtifact = {
+    ...accepted,
+    stepId: "artifact",
+    allowedCapabilities: ["read", "create"] as const,
+    workspaceScope: [...inputs, "output.txt"],
+    expectedArtifacts: ["output.txt"],
+  };
+  assert.equal(
+    compilePlan({ ...draft, steps: [withArtifact] }, scope.profiles).steps[0]
+      .workspaceScope.length,
+    33,
+  );
+});
 test("approval binds exact immutable content, session, workspace, scope and model", () => {
   const revision = revise(draft, scope, "planner");
   const view: PlanView = { revision };
@@ -125,4 +169,28 @@ test("approval binds exact immutable content, session, workspace, scope and mode
   assert.throws(() => admit({ ...view, revision: next }, scope));
   revision.draft.steps[0].description = "substituted";
   assert.throws(() => admit(view, scope), /hash_mismatch/);
+});
+
+test("approval is refused when the current executor loses an approved capability", () => {
+  const revision = revise(draft, scope, "planner");
+  const view: PlanView = { revision };
+  view.review = reviewPlan(
+    view,
+    scope,
+    revision.revisionId,
+    revision.hash,
+    "approved",
+  );
+
+  const downgraded: Scope = {
+    ...scope,
+    profiles: [
+      {
+        ...scope.profiles[0],
+        capabilities: ["read"],
+      },
+    ],
+  };
+
+  assert.throws(() => admit(view, downgraded), /unsupported_profile/);
 });

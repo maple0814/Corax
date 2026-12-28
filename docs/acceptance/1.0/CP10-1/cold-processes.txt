@@ -1,0 +1,25 @@
+2026-12-24 · 01-B/C/D、08-A/C · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+命令：node --import tsx --test apps/runner/test/{rpc-lines,cold-processes,session-continuity,resume-isolation,send-receipts,thread-model,runner-process,process-tree,app-server,thread-ownership,approval}.test.ts
+最终 77/77，失败、取消和跳过均 0。两次关联全量分别为 484/485 和修复、补例后的 488/488，不与定向累加。npm run typecheck:runner 和改动范围 ESLint 通过。
+冷恢复：测试入口 cold-runner.ts 启动真实 startRunnerServer 和 CodexAppServer，使用 Node 子进程内的固定 0.177.4 协议替身和两个合成域标识，非产品入口 main.ts。真实回环 WebSocket、SQLite 及 stdio。四次启动使用四个不同 Runner 和四个不同替身进程；父进程只通过清单内的隔离目录传递合成历史，工作区与测试数据不在个人原生目录。模型及档位为合成值。
+1. seed：一组一个主线程，首轮含随机标记，仅 thread/start、turn/start；正文 recorded，完成一次。替身将启动响应、正文和完成通知一次写出，无额外 turn/started。
+2. foreign：另一域可回放同一组和原事件；无活动状态，追问 capability_unavailable，线程与轮次调用增量 0。
+3. resume：回原域，仅列表、打开、状态、回放无派发。首次新追问才 thread/read → thread/resume → turn/start，前两者均核对原线程和首轮头，仍 read-only / on-request。追问和恢复输入不含标记；替身从独立存储取回。原事件逐条相等，新增 native_resumed 一次、用户消息一次、第二轮启动和终态各一次、正文等于原标记；活动模型 cold-model / medium。重复消息返回第二轮回执。
+4. reopen：再启动并重查原消息，回执未变；同号改文 request_id_conflict。回放无新增，累计仍 5 次线程及轮次调用。每轮均验退出码、管道无输出、原生进程组 ESRCH、监听端口 ECONNREFUSED、服务实例回收；无 dev-cold-* 残留。未知项禁止清理。
+失败与修复：首个夹具在主动断 IPC 后等 close 超时 60 秒，改验进程 exit 与两条输出管道结束。随后单项及关联 23 项通过，首次全量却出现冷续完成而正文为空。固定同写三帧后 seed 即失败；该次隔离库记录忽略终态 terminal_turn_mismatch 先于 turn.started，关停额外中断也被替身拒绝。两份失败夹具逐份核对清单、目录设备与文件号、SQLite 受管进程退出身份、父子及组不存在、监听已关和文件白名单后回收。未清除外部历史。
+处理：命中待处理 turn/start 响应先暂停读入，等原启动验证及绑定的 Promise 链完成再处理尾帧，保持原 4 Mi 字符行上限。改用固定 Node 入口后首组 71/73：合包末次正常 EOF 在第二回执暂停时自动销毁流，缺失尾部；另一次受管启动 EOF 返回 2。正常读完与主动中断分开，九个 UTF-8 拆分点、两个启动回执、超长行后恢复和主动销毁丢弃尾部均通过，复验 73/73。
+受管退出：单独复验 3/3。失败时 startup PARTIAL 仅确认启动阶段未拿到完整清理结果，事后父子和组 ESRCH、监听仍 planned、临时工作区已移除、数据库 runner_process 已退出且所有身份字段相符。仅存清单，核实路径、创建时间和资产后用 updateAsset + cleanupDevInstance 回收，保留 user_data 历史库。原清单 SHA-256 a217372f982ab60d9e7af3fe57dcf6340e221948f6bf8b42e349b27e84d43f6d。其他旧项未动。
+不能由事后结果断定该次原因。另用受控退出通知验证独立竞态：信号未发出，同步检查时还未收到退出，旧逻辑对稍后退出和一直未退出都返回 false。改为至多再观察 250 ms，不补发信号；前者 true 后者 false。实际 EOF、重复信号、异常退出、后代 TERM 和强杀保留清单均验证。未用组不存在替代 Node 退出证据。
+边界：替身只验证本地进程、协议顺序及绑定；未验证专用账户、原生真实冷恢复、外部 CLI / 客户端可见性、Windows 或正式清理门禁。01-C 保持 blocked。
+SHA-256：
+ee5fd147d1774a5ccd8038e9223bb703b41da24b5881c4ae8fe5c0f0a3b87950  apps/runner/src/codex/app-server.ts
+bb91df8decec6e9b6ca538598659eab58d93c6a42a44c97dd2fe617002e104fd  apps/runner/src/codex/rpc-lines.ts
+821e0d33e37cc6cebb4a934eeda5ca587b127841e9ecd65afca1d99eb6f2e6e3  apps/runner/src/codex/process-tree.ts
+1c0db3a1d151326e3a2923a7488c0a2746f28bd4c344102d9c5f83a9297754ed  apps/runner/test/rpc-lines.test.ts
+9884f42c03913ebbb7ae04f6e83c99ed9a74168465b2ddbb86fb6bc3ff6fa6c5  apps/runner/test/cold-processes.test.ts
+a6fab3eca72caa4c9de8c05a1612639f449c0219d32f341ba0e6a83350704562  apps/runner/test/fixtures/cold-processes.ts
+52d68e31f50af59fbaf63bcbf58f30463c0914e1156bb1e26770bdbdeb2dd4e8  apps/runner/test/fixtures/cold-runner.ts
+f1b1c17e775214fa5752d9208cf444153cdf6b68b3d846517e4451303550a4b4  apps/runner/test/fixtures/cold-native.mjs
+49c719efcdaf515cc076b1a815aac41139887bf77159270e675235ba1576741a  apps/runner/test/fixtures/runner-server.ts
+35dd18fe29c1d351058730a64e49f7ef99263d0339968ff946147a4c55e4e4ba  apps/runner/test/runner-process.test.ts
+db0658d5ea11dbfec3d352a1e1e471dedf6df6f739abb4f5114ab744b4fe33d1  apps/runner/test/process-tree.test.ts

@@ -1,0 +1,18 @@
+2026-12-26 · 0073 · macOS 27.0.1 arm64 / Node 24.14.1 / a505f55 + 未冻结工作树 / 0.9.0
+05-B、07-B/C/D、08-B · npm run desktop:smoke -- --diagram 退出 0，桌面 60474 / Runner 60503 / 替身 60506。原生模型切换和工具裁剪由调试窗口内的受控事件驱动生产投影及运行面板，不代表服务端执行模型证明。
+
+中英文各核对同组四轮两版。无工具的新版显示 fixture-beta，开始 #107、结束 #108，明确未记录工具。切回早期版本，32 项工具已移出当前列表，仍显示 fixture-alpha、开始 #1、结束 #37，测试回执 #4 保留。点击查看实例，目标为 root first，详情显示 fixture-alpha 并获得键盘焦点。返回时仍为原报告且展开运行记录，焦点回到同一按钮。只读查看没有增加业务命令。
+缺少模型或结束号时显示占位，不借用其他轮次。找不到实例、同轮多条主实例或首次事件号不符时不提供跳转，独立测试回执继续可读。原有工作流、报告、长列表实例定位和导出窗口断言也通过。
+退出核对 gone、portsClosed、removed 均为 true；保留历史 dev-window-probe-55c73043-8869-4901-9272-2d4fe282bff1。窗口检查期间系统锁屏，不作前台计时、系统辅助技术、人工核图或完整 F2 的结论。
+
+SHA-256（当次快照，/tmp 为本机日志）：
+acfe703e48041723fc7d3c19a310382ce93fbe4663df5ae670b6983ad2ecdd17  apps/desktop-ui/src/features/workbench/NativeReportRecord.tsx
+d56430eb34b903aff98f66f48d6994417213ed476e41b60c8a052af5509dd1b5  apps/desktop-ui/src/features/workbench/ImplementationPanel.tsx
+142844f4d5af418c9b6e7be374e51b69351460b2f7bc0c37aa58c169ad047500  apps/desktop-ui/src/features/workbench/diagram-strings.ts
+d4e841872437d353428b5a6d96c0eaa336ef3b922d705fb3bd63276f59352933  apps/desktop-ui/src/features/workbench/diagram.css
+9806073947ac4c37141c14cf5a2098e1e198862f0855b99d87f3ac58bb671253  apps/desktop-ui/src/features/workbench/native-flow.ts
+b501f403127d16dba98ab500a0db88cd78d4773c099d4023200d74730741b15b  apps/desktop-ui/src/features/workbench/use-diagram-return.ts
+8a44dab4d3ad25a0e83faf6e5d73312db83838a645b8fdded353da3873340d24  apps/desktop-ui/test/native-report-fixture.ts
+21ae730e48665d45513698ea02025863895587a3038494019263027193002b63  apps/desktop-ui/test/workflow-receipts-window.ts
+03ba76aaa706bf16c35b89d9691d55c37049becf4089e18d31f8fec63850331e  apps/desktop-ui/test/workflow-retry-window.ts
+cfdf1e30e39bbab8748b8cf5e45b6aa83a80102d97a8030470b0791d5b05c48c  /tmp/corax-0073-diagram.log

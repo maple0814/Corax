@@ -1,12 +1,14 @@
 import type {
   ActivityItem,
   ApprovalDecision,
-  ApprovalKind,
-  ApprovalStatus,
+  ApprovalEventPayload,
   CoraxCommandResultEnvelope,
   CoraxEvent,
-  ContextAudit,
+  UserInputAnswers,
+  UserInputQuestion,
 } from "@corax/protocol";
+import type { RecordedContext } from "../features/workbench/recorded-context.js";
+import type { RecentRun } from "../features/workbench/recent-run.js";
 import type { TranslationKey } from "../i18n/index.js";
 
 export type TurnUiStatus =
@@ -19,12 +21,30 @@ export type TurnUiStatus =
   | "interrupted"
   | "failed";
 
+export function uncertainSend(code?: string) {
+  return (
+    code === "turn_start_uncertain" ||
+    code === "turn_state_unknown" ||
+    code === "command_failed" ||
+    code === "turn_active"
+  );
+}
+
 export type ConversationMessage = {
   id: string;
   role: "user" | "assistant" | "system";
   text: string;
+  firstSeq?: number;
+  lastSeq?: number;
+  readonly imported?: true;
   streaming?: boolean;
+  readonly replyTurnId?: string;
+  incomplete?: "replyStopped" | "replyFailed" | "replyUnconfirmed";
   delivery?: "failed" | "unknown";
+  compaction?: {
+    turn: string;
+    label: "compactRunning" | "compactDone" | "compactUnknown" | "turnStopped";
+  };
 };
 
 export type ConversationActivity = {
@@ -35,53 +55,109 @@ export type ConversationActivity = {
   execution?: {
     turnId: string;
     itemId: string;
+    firstSeq: number;
+    statusSeq: number;
     tool: Extract<ActivityItem, { kind: "command" | "file" }>;
     output: string;
     truncated: boolean;
   };
 };
 
+export type ConversationProgress = {
+  id: string;
+  turnId: string;
+  itemId: string;
+  firstSeq: number;
+  lastSeq: number;
+  text: string;
+};
+
+export type ConversationTurnTiming = {
+  turnId: string;
+  firstSeq: number;
+  startedAt: string;
+  terminalSeq?: number;
+  endedAt?: string;
+  outcome?: "completed" | "interrupted" | "failed";
+};
+
 export type ApprovalResponseState = "idle" | "sending" | "unknown" | "failed";
 
-export type ConversationApproval = {
-  approvalId: string;
-  kind: ApprovalKind;
-  status: ApprovalStatus;
-  canAccept: boolean;
-  occurredAt: string;
-  expiresAt: string;
-  decision?: ApprovalDecision;
-  command?: string;
-  cwd?: string;
-  target?: string;
-  reason?: string;
+export type ConversationApproval = ApprovalEventPayload & {
+  turnId?: string;
+  itemId?: string;
   responseState: ApprovalResponseState;
 };
 
+export type ConversationUserInput = {
+  inputId: string;
+  turnId: string;
+  itemId: string;
+  questions: UserInputQuestion[];
+  status: "pending" | "answered" | "expired" | "failed";
+  answers?: UserInputAnswers;
+  delivery?: "pending" | "sent" | "unknown";
+};
+
 export type ConversationUiState = {
+  attemptActions?: ReadonlyMap<
+    string,
+    import("../features/workbench/run-stop.js").StopStatus
+  >;
+  runStop?: import("../features/workbench/run-stop.js").StopStatus;
+  monitorNotice?:
+    | { eventId: string; kind: "run" }
+    | { eventId: string; kind: "child"; instanceKey: string };
+  implementations?: import("@corax/protocol").Implementation[];
+  opinions?: import("@corax/protocol").Opinion[];
+  instances?: import("../features/workbench/agent-projection.js").Instance[];
   assessments?: import("@corax/protocol").WorkflowAssessment[];
   workflowIssues?: import("@corax/protocol").WorkflowIssue[];
   workflows?: import("@corax/protocol").WorkflowGraph[];
+  comparisonBases?: {
+    runId: string;
+    revisionId: string;
+    previous: Pick<
+      import("@corax/protocol").WorkflowGraph,
+      "runId" | "revisionId" | "hash"
+    >;
+  }[];
   facts?: import("@corax/protocol").RunFact[];
+  activeRun?: import("@corax/protocol").RunFact;
+  runGaps?: string[];
   plans?: import("@corax/protocol").PlanView[];
+  executorReturn?: import("@corax/protocol").ExecutorReturn;
   invalidPlan?: boolean;
   sessionId?: string;
   threadId?: string;
   historyReadOnly: boolean;
-  context?: ContextAudit;
-  activeContext?: ContextAudit;
-  runs: {
-    status: "completed" | "interrupted" | "failed";
-    sequence: number;
-    occurredAt: string;
-    context?: ContextAudit;
-  }[];
+  selectionBlocked?: boolean;
+  importTruncated?: boolean;
+  rebuiltAt?: string;
+  rebuildPending?: true;
+  lastCloseEvent?: string;
+  main?: string;
+  lastNativeSelection?: import("@corax/protocol").ModelSelection;
+  continuation?: import("@corax/protocol").Continuation;
+  nativePersistence?: CoraxCommandResultEnvelope["nativePersistence"];
+  context?: RecordedContext;
+  activeContext?: RecordedContext;
+  runs: RecentRun[];
   turnId?: string;
   turnStatus: TurnUiStatus;
+  turnTimings: ConversationTurnTiming[];
   sessionCreationUnknown: boolean;
+  confirmedMessageId?: string;
+  pendingLocalSend?: { id: string; starting: boolean };
   messages: ConversationMessage[];
+  transcriptBeforeSeq?: number;
+  transcriptComplete?: boolean;
+  transcriptPageCount: number;
+  progress: ConversationProgress[];
   activities: ConversationActivity[];
   approvals: ConversationApproval[];
+  userInputs: ConversationUserInput[];
+  turnApprovals?: { turnId: string; ids: string[] };
   error?: TranslationKey;
   lastSequence: number;
   seenEventIds: string[];
@@ -94,12 +170,18 @@ export type RunnerCommandType =
   | "turn.send"
   | "turn.interrupt"
   | "approval.respond"
+  | "user_input.respond"
   | "session.close"
   | "session.open";
 
 export type ConversationAction =
   | { type: "send_requested"; message: ConversationMessage }
-  | { type: "runner_event"; event: CoraxEvent }
+  | {
+      type: "runner_event";
+      event: CoraxEvent;
+      live?: boolean;
+      direct?: boolean;
+    }
   | {
       type: "command_result";
       commandType: RunnerCommandType;
@@ -125,7 +207,26 @@ export type ConversationAction =
       approvalId: string;
       message: TranslationKey;
     }
+  | {
+      type: "binding_notice";
+      continuation?: "local" | "resume" | "live";
+      sessionId: string;
+      threadId: string;
+      nativePersistence: CoraxCommandResultEnvelope["nativePersistence"];
+    }
+  | {
+      type: "readonly_access";
+      sessionId: string;
+      threadId: string;
+      continuation: "replay" | "rebuild" | undefined;
+      rebuildPending?: true;
+    }
   | { type: "runner_changed" }
+  | {
+      type: "transcript_page";
+      mode: "replace" | "prepend";
+      page: import("@corax/protocol").TranscriptPage;
+    }
   | { type: "clear_error" }
   | { type: "reset" };
 
@@ -133,10 +234,15 @@ export const initialConversationState: ConversationUiState = {
   historyReadOnly: false,
   runs: [],
   turnStatus: "idle",
+  turnTimings: [],
   sessionCreationUnknown: false,
   messages: [],
+  transcriptComplete: false,
+  transcriptPageCount: 0,
+  progress: [],
   activities: [],
   approvals: [],
+  userInputs: [],
   lastSequence: 0,
   seenEventIds: [],
   retiredSessionIds: [],

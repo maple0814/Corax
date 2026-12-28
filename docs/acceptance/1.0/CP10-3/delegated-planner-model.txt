@@ -1,0 +1,26 @@
+# CP10-3 · 全部委派的规划模型绑定
+
+日期：2026-12-25 UTC。macOS arm64，Node v24.14.1，SQLite 隔离库，Codex 夹具；不代表真实模型、Windows 或正式发行门禁。
+
+范围：验证本轮选择的主模型即使没有承担任何步骤，也必须保持在已批准修订上。审阅、启动和候选返回分别在模型被换掉、模型读数丢失以及运行时实例变化后复核；拒绝的选模不污染旧身份；成功换模后重新提案才可继续。
+
+先例复现：在修复前扩展 `apps/runner/test/executor-identity.test.ts`，主 / independent 两种角色、review / start / result 三个时点各覆盖模型改变与模型缺失。18 项中 6 项失败：独立角色的旧修订仍能审阅和启动，候选返回后写出 `task.txt`。
+
+实现：`matchesNativePlanner` 在执行绑定入口按当前受管线程模型与修订 author 比对。缺失或不一致时，旧修订分别返回 `stale_review` 或 `run_refused`；在途结果以失败结算，不重试，不写入。保留独立执行者自己的绑定摘要和原生审批语义。
+
+复验：
+
+```text
+node --import tsx --test apps/runner/test/executor-identity.test.ts apps/runner/test/local-planner-model.test.ts
+20/20 passed, 0 failed, 0 skipped
+node --import tsx --test apps/runner/test/{executor-identity,local-planner-model,executor-choice,thread-model,provider-handoff,live-workflow-guards,after-orchestration,local-conversation}.test.ts
+63/63 passed, 0 failed, 0 skipped
+npm run typecheck:runner
+passed
+```
+
+定向覆盖还包括：被明确拒绝的换模保留原批准和独立执行者；同组接受换模后旧修订不能调整或启动，重新提案产生新 revision；主角色和全部委派角色在审阅、启动、结果三个边界均无越权写入。测试工作区仅保留 `.corax`。
+
+2026-12-26 本地复核：再次运行 `node --import tsx --test apps/runner/test/executor-identity.test.ts apps/runner/test/local-planner-model.test.ts`，20/20 通过，0 失败、0 跳过。此轮未进行真实模型派发或工作区文件写入，仍不能满足 CP10-3 计划要求的真实派发和文件结果检查。
+
+限制：本证据使用合成 Codex 端和真实 SQLite、Runner、WebSocket、文件代理；未覆盖真实多运行时、真实权限变化、Windows、签名公证和正式发布。

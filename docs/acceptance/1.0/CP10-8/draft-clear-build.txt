@@ -1,0 +1,104 @@
+2026-12-25 · 08-A/B/D · a505f55 + 工作树 / darwin arm64 / Node v24.14.1 / Corax 0.9.0
+npm run desktop:smoke -- --continuity → exit 0
+continuity created {
+desktop: 16716,
+runner: 16743,
+codex: 16745,
+group: 16745,
+version: '0.177.4'
+}
+continuity ready
+continuity first
+continuity second
+continuity restart
+continuity width320
+continuity width768
+continuity width1440
+continuity width320
+continuity width768
+continuity width1440
+continuity passed
+continuity { exit: 0, gone: true, portsClosed: true, removed: true }
+(Use `node --trace-warnings ...` to show where the warning was created)
+npm run quality:check → exit 0
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+(Use `node --trace-warnings ...` to show where the warning was created)
+ℹ workflow=20 native=7 facts=12 overlap=13/16/17/21/22/23/24
+(Use `node --trace-warnings ...` to show where the warning was created)
+ℹ tests 727
+ℹ suites 0
+ℹ pass 727
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 38783.871625
+dist/index.html                   0.45 kB │ gzip:   0.29 kB
+dist/assets/index-HtUvGd-D.css   62.84 kB │ gzip:  13.13 kB
+dist/assets/index-DRS61O-N.js   580.97 kB │ gzip: 182.21 kB
+✓ built in 506ms
+Sensitive scan passed: 856 version-controlled or non-ignored files checked; no findings
+found 0 vulnerabilities
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+npm run rust:check → exit 0
+Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.47s
+npm run tauri:build → exit 0
+vite v6.4.6 building for production...
+transforming...
+✓ 179 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.45 kB │ gzip:   0.29 kB
+dist/assets/index-HtUvGd-D.css   62.84 kB │ gzip:  13.13 kB
+dist/assets/index-DRS61O-N.js   580.97 kB │ gzip: 182.21 kB
+✓ built in 488ms
+Info Looking up installed tauri packages to check mismatched versions...
+Running beforeBuildCommand `npm run build && npm run runtime:build`
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+Finished `release` profile [optimized] target(s) in 12.20s
+Finished 1 bundle at:
+src-tauri/target/release/bundle/macos/Corax.app: replacing existing signature
+codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Corax.app → exit 0
+src-tauri/target/release/bundle/macos/Corax.app: valid on disk
+src-tauri/target/release/bundle/macos/Corax.app: satisfies its Designated Requirement
+codesign -dv --verbose=4 src-tauri/target/release/bundle/macos/Corax.app → exit 0
+Identifier=ai.corax.desktop
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20400 size=28969 flags=0x2(adhoc) hashes=899+3 location=embedded
+VersionPlatform=1
+VersionMin=720896
+VersionSDK=1769984
+Hash type=sha256 size=32
+CandidateCDHash sha256=7d98f2ebf3ec227be17a589f175cf63834675ecb
+CandidateCDHashFull sha256=7d98f2ebf3ec227be17a589f175cf63834675ecbc3530cdfc7246bd45002a2b8
+Hash choices=sha256
+CMSDigest=7d98f2ebf3ec227be17a589f175cf63834675ecbc3530cdfc7246bd45002a2b8
+CMSDigestType=2
+Executable Segment base=0
+Executable Segment limit=12500992
+Executable Segment flags=0x1
+Page size=16384
+CDHash=7d98f2ebf3ec227be17a589f175cf63834675ecb
+Signature=adhoc
+Info.plist entries=13
+TeamIdentifier=not set
+Sealed Resources version=2 rules=13 files=9
+Internal requirements count=0 size=12
+Total signatures=1
+Chosen signature=1
+npm run desktop:runtime -- --lifecycle → exit 0
+{"check":"packaged-lifecycle","version":"0.9.0","launches":4,"projects":2,"policyRestored":true,"crashReclaimed":true,"unknownRetained":2,"turns":0,"shutdown":true}
+(Use `node --trace-warnings ...` to show where the warning was created)
+2e8e80774e29928da90749afa3a1290ccf59b99f7f4d9750226b7c316009c719  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+00523f687c43fd268c5e13cce15ca6d46be5bbb7c94207661e05ca68eb0f1163  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+7022445c2afdea48b4ada62b5d1bc2a7f6ff368ad132bd0bdfa857ed83b16b59  apps/desktop-ui/dist/assets/index-DRS61O-N.js
+18f0dd99d4df571e45048e6236872941c469e4b6f374ae7e66b36b96e98ddc8c  apps/desktop-ui/dist/assets/index-HtUvGd-D.css
+ef4103ee28cac2dda99e0662211de679d022078327c48006609eb9effb0edda5  scripts/desktop-runtime.ts
+桌面时序与窗口见 CP10-2/draft-clear.txt、CP10-4/window-recheck.txt。未重发此前失败的真实模型调用，08-A 仍不通过。没有正式候选、双平台安装升级回退、卸载、正式签名公证或第二种真实工具运行时验收。

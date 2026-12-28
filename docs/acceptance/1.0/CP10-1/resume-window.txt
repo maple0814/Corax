@@ -1,0 +1,21 @@
+2026-12-25 · macOS arm64 / Node v24.14.1 / Corax 0.9.0 / a505f55 + 工作树 · 协议 v1 · 历史 SQLite v3
+01-A/B/C/E、02-A/C、05-A · 先前失败见 ../CP10-8/discovery-pages-smoke.txt。原生端替身，不含真实账户冷启动或官方客户端。
+npm run desktop:smoke -- --history → 第一次 not_same_thread；拆分断言后第二次 exit 1，输出 SHA-256 7cf5cd48b5915673d6bfdf9adecb040207b59f388e4fbaa34c213e51b81b9b25。
+ready → first → second → restart → follow_resume_action → failed；exit:0 gone:true portsClosed:true removed:true。唯一追问与终态、逻辑组、原生 ID、模型和 Plan 正确，仍有核对入口。
+node --import tsx --test apps/desktop-ui/test/{resume-continuation,restore-selection}.test.ts → 修复前 exit 1，9/11，两处 resume !== live，输出 SHA-256 3c68ee42b5ee140db9ad77215d14b60fd2bb15e05da4307e56d431a555b298b2。
+修复：区分绑定、消息、轮次；同组已提交的实时恢复只切换绑定状态，不抢占正在发送或等待确认的轮次。历史回放不激活。普通补缺可更新绑定，不触发自动展开。重连从 session.open 校正读写组的 live/resume，保留原游标、消息和草稿。
+node --import tsx --test apps/desktop-ui/test/{resume-continuation,restore-selection,send-stop-receipts,send-replay,session-stream,runner-wire,agent-projection,rebuild-replay}.test.ts → exit 0，55/55，输出 SHA-256 adbf55afbf93b6179f60ef78b2239588b95d71f3fe2cdb20be4d70233b6ba521。
+npm run typecheck:desktop-ui → exit 0，输出 SHA-256 db983a7b26a0a748c2c180efa7e14c759de9fb253bf13f2b45366bd3641b561c。
+npm run desktop:smoke -- --history → 第三次 exit 0，输出 SHA-256 257e11390fd05ed8317d0ae5a4368c99ce8cd71949636913d4af46cd6a103452。ready → first → second → restart → handoff → panels → sources → preferences → passed。原组一次恢复、一次追问，核对入口已消失。未延长等待，未减少原断言。
+npm run desktop:smoke -- --continuity → exit 0，输出 SHA-256 d2c24a43f71d4ecd07f35f8673fac36f404ad9af968ac7469883dd5dfabde215。ready → first → second → restart → 320、768、1440 各两次 → passed。
+两个窗口均 exit:0 gone:true portsClosed:true removed:true。restart 仅为阶段名。未重发此前连接失败的真实模型请求。
+SHA-256 (相对仓库)：
+4db6d5dd42768fe83a0b8c63964a0ca84efe916a62008be4e956a0c07535e013  scripts/native-history-window.js
+d98c7ba0552f6d81e58addb30ef25f9faed2e6cb633849c65c5896bb2efb8e37  scripts/desktop-smoke.ts
+7fe5af17f8e93b6f8d47fc8d8229c3437e3cfaf2cf9bf2fc890e7938af2ca7a3  apps/desktop-ui/src/app/binding-projection.ts
+cc619e6b97af778a2f3bced7a62fbf875518611661ee1969d01e927246b20206  apps/desktop-ui/src/app/conversation-reducer.ts
+b219da6925e14a2b217390d4b098bd4ad2d190ff62193b93bf1d42126b989aff  apps/desktop-ui/src/app/conversation-state.ts
+4d0dfe6db9582397783eff6a29887c9c7020cb1e9af85b894531969e812036df  apps/desktop-ui/src/app/use-conversation.ts
+426bd98ec3ea70d567ec4f445103872590290a061474c7290d46be2c670fe427  apps/desktop-ui/src/app/restore-selection.ts
+842f1fdd83e50a8c25b99663c1735f17540d91e4b3202b3764e05101819b87e2  apps/desktop-ui/test/resume-continuation.test.ts
+38d7df66346ee498f6852ecfee6439374e2f6f334d14f11cd4cd2c19c4237325  apps/desktop-ui/test/restore-selection.test.ts

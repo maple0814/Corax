@@ -1,0 +1,29 @@
+2026-12-24 · 08-B、08-A/C/D 开发复验 · macOS 27.0.1 arm64 · Node 24.14.1 · Codex 0.177.4 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+组合输入、窗口快捷键和弹窗焦点。非冻结候选。窗口使用模拟原生端，按键为合成 KeyboardEvent，分别检查 isComposing 和模拟键码 229；非物理输入法或读屏实测。
+npm run desktop:smoke -- --continuity  修复前外层退出 1，ime_model_submit：模型搜索的组合 Enter 默认处理及表单归属联合断言失败，窗口退出 0，进程、端口和目录清理通过。不能据此推断真实输入法已发出消息。
+修复后 npm run typecheck:desktop-ui 通过；node --import tsx --test apps/desktop-ui/test/preferences.test.ts  6/6。重新运行 --continuity 退出 0，passed。中英文设置搜索、方向键、回车与退出，草稿、权限和模型菜单，Ctrl F、Meta K、Meta 逗号及逐层退出；原组共三轮，流式停止后续聊，拒绝后重开，无意外发送。
+npm run desktop:smoke -- --diagram  退出 0，passed。受管单文件 V1、V2 与回退；放大 140% 时两类组合 Escape 保持弹窗、焦点和版本，普通 Escape 返回按钮；核对意见、导出与重试。两次复验均 gone/portsClosed/removed 为 true。
+npm run quality:check  退出 0，450/450，失败、跳过、取消均 0，组合输入和弹窗用例均进入全量测试。两组各 32 个运行，尝试 256、194，峰值 3/2/1，释放归零并复用，33 组恢复两次。lint、格式、双端类型、139 模块构建通过。主脚本 508.05 kB，gzip 159.06 kB，Vite 有拆分提示。敏感扫描 526 文件，依赖审计 0 漏洞。npm run rust:check 与 cargo check --offline --manifest-path src-tauri/Cargo.toml --features desktop-smoke 通过。
+npm run codex:smoke -- --workspace .  退出 0，真实临时线程同组两轮，各 7 段，流式文本通过，stderr 空。未测持久化及原生审批。
+npm run tauri:build  退出 0，macOS arm64 129.66 MiB，codesign --verify --deep --strict 通过。codesign -dv 为 adhoc，无团队标识。逐一检查 12 个常规文件，无读取错误、未发现 50 个调试标记：沿用 run-ownership-build.txt 的 39 项，另加 ime_event_missing、ime_permission_closed、ime_picker_missing、ime_models、ime_model_submit、ime_model_closed、ime_model_back、ime_global_shortcut、ime_settings_navigation、ime_outer_escape、ime_diagram_closed。
+npm run desktop:runtime -- --lifecycle  退出 0，2 个项目 4 次启动，策略恢复、受管崩溃回收、两次保留未知项和退出均通过，零对话。本次未重测包内模型五轮及前台时延。
+仍缺专用账户原生持久化与冷恢复、官方客户端观察、真实写入和审批、第二工具运行时、真实工具委派、嵌套前台计时、完整 F2 和独立复核、双平台物理输入及读屏、Windows 与正式签名安装升级回退卸载及 S0–S4。非正式发布证据。
+SHA-256：
+f98874e18f8285fdaa063d65b4021bd614cbc1cf7c4cc5cb088f628850c771f8  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
+280590ed3992818cec87e87027ed94af0332ac7572ba42224ec895c715d1cd4e  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+0a6d2fd1223ae3fcfba25db430ba0040b3cecb230e1bbbd903a37d093ff7da88  apps/desktop-ui/src/features/preferences/keyboard.ts
+b512213469228094b074f30d370334d0c7a97d26efd9f7523e9d123ca6eac7d3  apps/desktop-ui/src/features/preferences/runtime.ts
+dfaf33adef13a667b6de2794e4b70523d664f963da8bec74aa882e6c36606442  apps/desktop-ui/src/app/App.tsx
+a2d657e95b9354b40e19cf0a4153e4941981ff9e712d79148420c8c91e488f0b  apps/desktop-ui/src/components/ComposerModel.tsx
+714ea4299c2acedc824c13d7457ba0745a71f634c0f7cdf3ae4924997d23ebc2  apps/desktop-ui/src/features/workbench/ComposerPermissions.tsx
+b386f210f0300bec568995a5e64d9b237f9da28c7947921534f461b2dbde0320  apps/desktop-ui/src/components/SettingsNavigation.tsx
+262ca86ce0c68ac851aec58b5c17cc799692ce978d2ab6bab54d9ccf2a4ebbe8  apps/desktop-ui/src/components/SettingsPage.tsx
+06408f8f3ade504eb567a2359f153a2ef300dbc7e07a1e5ee86d47cdc87953a5  apps/desktop-ui/src/features/workbench/DiagramCanvas.tsx
+dc183bd0e56c0a9f060e488ad2d697a7951d467e90edeb33f42dc3236adc2577  apps/desktop-ui/test/preferences.test.ts
+04b8768532bb403ba8a2f9231b8005b021f6f970654cb0eeb250531d5651b1b2  scripts/continuity-window.js
+f7b86dd501b16b78ca7290781bc3c4c48ed55e48ce254f08e63145fdf8e80948  scripts/diagram-window.js
+ffea9ebb9ac891ed3433ddbca8b248498cd19d44af2d8f0d5cd66177d7244c7d  scripts/desktop-smoke.ts
+edc1bc8b4ce236a9da0b90b2027f152de1681ae824d23400afd246ea6d61ed4f  src-tauri/src/desktop_smoke.rs
+c97630bec4908a166b53d5cee2a03cb25ce340bac067f3bf22182c1fdd284453  scripts/package-desktop.ts
+da7e16f4efa1328b4382c31440b4ab927ee39b1f4215329429096f200ceef41a  scripts/desktop-runtime.ts
+0a3d256e654f4a8dfcf342138455d3a1df39269a288dde92c7fe7d9369159d89  scripts/codex-smoke.ts

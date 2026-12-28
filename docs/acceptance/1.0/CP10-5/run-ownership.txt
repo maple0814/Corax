@@ -1,0 +1,29 @@
+2026-12-24 · 04-B、05-A/B/C、06-B/C、07-D · macOS 27.0.1 arm64 · Node 24.14.1 · 0.9.0 / a505f55 + 工作树 / v1 / SQLite v3
+范围：桌面端的运行归属、会话占用、文件、尝试干预、工作流及总结者。模拟输入与正常回放、macOS 调试窗口；无实际工具委派、原生写入、审批放行或前台延迟采样。
+node --import tsx --test apps/desktop-ui/test/run-ownership.test.ts  首次 0/4：孤立绑定成为运行中、跨组计划创建实例、旧修订复活、只读步骤的创建意图被当作有效。首版修正后四项通过；联合 agent-projection、workflow-retry、workflow-evidence 共 23/24，旧提醒夹具要求同修订重复启动。Runner 对同修订有 hasRun 拒绝条件，改以重复启动不弹、结束后新批准修订才弹对照。API 同名夹具补齐声明的执行者版本；总结夹具先证只有图无日志时不出现实例，再给完整日志。
+node --import tsx --test apps/desktop-ui/test/{run-ownership,agent-projection,workflow-retry,workflow-evidence,agent-monitor,conversation-reducer,run-context}.test.ts apps/runner/test/{workflow-projection,workflow-history,independent-reporter}.test.ts  72/72，通过。缺序、复用绑定、错误执行者、事后批准、交错停止、旧尝试及兄弟步骤、派发前失败、无绑定校验、重启中断、4096 条滚动、截断、终态冲突和历史恢复。桌面类型检查通过。
+npm run desktop:smoke -- --history  退出 0，模拟原生端。双步骤从已批准日志投影，检查六次本地干预回调及迟到结果。中英文 × 实例列表和上下文选择器：注入越范围文件意图，选中项不变、显示证据缺口、未出现文件或干预按钮。组件检查无新增 Runner 命令。
+npm run desktop:smoke -- --diagram  退出 0。调试窗口按三版源文件固定夹具核对回退、两条意见和定位；合成工作流查看首次、重试、未绑定、缺失实例、错号和同名四项，冲突隐藏总结，不再派发。两次窗口进程退出、端口关闭、受管目录移除均通过。
+窗口后复核：started 紧跟无步骤的 completed 时，原先冲突分支仍能清空活动运行。node --import tsx --test --test-name-pattern 'an impossible completion' apps/desktop-ui/test/run-ownership.test.ts  0/1；限定成功必须具备完整步骤后，同一文件 9/9 通过。缺证据时仅同运行、同修订与摘要的后续失败、取消或中断可消除等待。未以窗口结果代替该新增故障测试；最终工作树见全量门禁。
+SHA-256：
+095ba9e2516b5169c3127e9958dbdaf41216848c5788c1d1155537c9665c47fa  apps/desktop-ui/src/features/workbench/run-journal.ts
+4626ea1f086bce71562c84883e90d2746f018954cf688a59b41a62f520b861ba  apps/desktop-ui/src/features/workbench/run-projection.ts
+05e3cee5abccf051bd96d275f9feb88eeee2dde77bc2d4f4b7c3665e1c3cd04b  apps/desktop-ui/src/features/workbench/run-controls.ts
+dc2d924abc59eea850229ee72f5c18d8c6dbee464874fd79bd6392b3e798cff4  apps/desktop-ui/src/features/workbench/workflow-projection.ts
+c9c64293e4d27854dc2206bff78c0f097a12f2f1ef09dbd515492d8e31259546  apps/desktop-ui/src/features/workbench/workflow-attempts.ts
+cfa4f7287bacd3e63d1818e367787576d552c44128be01d0b70785986989447e  apps/desktop-ui/src/features/workbench/workflow-evidence.ts
+53d67391e52e209fba7748efcbeb0e0ac52382f4be4ebbe2069d5cc5d1842fcb  apps/desktop-ui/src/features/workbench/agent-projection.ts
+d5c887ccd63e86a457e613d4ac22e71f142f4a591ff62f3154d2d05238f2cc04  apps/desktop-ui/src/features/workbench/reporter-projection.ts
+7b433f071872e86835556b03ae1e31eba37d68a5533240566d488349001723f9  apps/desktop-ui/src/features/workbench/AgentMonitor.tsx
+9eea719dbb77da51a07ae0f99d5e57c1c4c87c84fd7df85508ca085fe8a81c51  apps/desktop-ui/src/app/conversation-reducer.ts
+9d1d63a6e440a5c75fea874d9a6fe21dd7f7a3d0e77b91507349eda758f2227b  apps/desktop-ui/src/app/conversation-state.ts
+3b10b61fe088804b545e6384286094c75d7f692b32768ea6d944ce1085947635  apps/desktop-ui/src/app/use-conversation.ts
+23783b313664370f4bfb697fca9216b34ea82c99954eca6db17182edcad7d1ea  apps/desktop-ui/test/agent-projection.test.ts
+c86c16ba344882fb3e7ca4cfc94ec277de5a41d20cdda2390ce65bb8c71f5a9a  apps/desktop-ui/test/run-ownership.test.ts
+2d65234b6ebb56da99cca66ccb569383bcac75d85b08ef56bbc3c5d7afadda74  apps/desktop-ui/test/instance-label-fixture.ts
+e93ae2ca1af0fbed8e8f9af87fad272f7153410c5e096113ef4aacb9b45c8ee2  apps/desktop-ui/test/workflow-retry-fixture.ts
+6d554970c25bbc00c2733b7e40d2bd11c1614ac0b34d9de8ca4645bcd1b04d22  apps/desktop-ui/test/monitor-window.ts
+6a11ed9125cf3dd712e390e2178f83e37c0fcfbcea379958f14c52cd6e94f065  apps/desktop-ui/test/workflow-retry-window.ts
+8ea7274708e8965752b7c4e0b9a1bb9de9d167c6b367ba2690922c6ce3dd024f  packages/protocol/src/workflow-attempts.ts
+2004ba71ade0822644f7d895d538b66bca15bf211ce16ce8c5ce6a5e5ff6b7d4  apps/runner/src/orchestration/execution.ts
+48a07671f119683ed2bdd5ab4add50203e16616ff12c5ddd73a775e8d77b0882  apps/runner/src/persistence/workflows.ts
