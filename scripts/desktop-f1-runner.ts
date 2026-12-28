@@ -95,7 +95,7 @@ async function run() {
       assert(
         !failure &&
           cwd === workspace &&
-          temporary &&
+          temporary === false &&
           !this.history &&
           this.identity?.version === "0.177.4",
       );

@@ -1,0 +1,8 @@
+check_id: CP10-8-quality-f1-rerun
+requirement: 本轮验收修复后执行仓库质量门禁，并区分 F1 定向通过与全仓发行门禁状态
+environment_and_version: macOS arm64; Corax 0.9.0; Node 24.14.1; Codex 0.177.4; 工作树未冻结
+command_or_manual_steps: `npm run quality:check`; 随后单独执行 `npm run build`、`npm run security:secrets`、`npm run security:audit`、`npm run rust:check`，以及 F1 定向测试、`npm run typecheck`、`npm run lint`、`npm run format:check`
+observed_result: F1 定向测试 15/15 通过，Runner/Desktop TypeScript、lint、Prettier、生产 Vite build、Rust check、敏感信息扫描（1612 个版本控制或非忽略文件）和 npm audit（0 vulnerabilities）通过。完整 `quality:check` 在全仓测试阶段未通过并被中止：`dispatch-recovery.test.ts` 出现约 282 秒超时，另有与本轮 F1 工具摘要兼容修复无关的 local-cold、native-restart、observation-capacity、observation-retention、release-launch 和 native-write-receipt 集成测试失败；因此未进入完整质量命令的后续阶段，不能把本批标为全仓门禁通过。
+evidence_path_or_hash: F1 真实完整证据见 `CP10-1/desktop-f1-real-persistent-carrier-rerun.txt`；终端输出保留在本次运行会话，独立 build/security/rust 命令均退出 0
+status: blocked
+notes: 失败项未被改写为通过，也没有因为本轮真实 F1 通过而提升 CP10-8 或整阶段状态。需在后续独立批次定位全仓集成测试的环境/并发/生命周期失败后重新运行完整 `quality:check`。

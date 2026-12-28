@@ -33,6 +33,14 @@ export type F1ToolDiagnostic = {
   terminal: boolean;
   starts: number;
   completions: number;
+  turnItems?: Array<{
+    type: string | null;
+    status: string | null;
+    hasId: boolean;
+    isCommandExecution: boolean;
+    matchesExpectedCommand: boolean;
+    exitCode: number | null;
+  }>;
 };
 
 export type F1Diagnostic = {
@@ -74,6 +82,9 @@ export function f1DiagnosticLine(value: F1Diagnostic): string {
               terminal: value.tool.terminal,
               starts: value.tool.starts,
               completions: value.tool.completions,
+              ...(value.tool.turnItems
+                ? { turnItems: value.tool.turnItems }
+                : {}),
             },
           }
         : {}),

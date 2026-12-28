@@ -1,5 +1,9 @@
 # Corax 1.0 开发计划 · 原生 Agent 工作台
 
+2026-12-29 · CP10-1 [真实桌面 F1 完整复验](acceptance/1.0/CP10-1/desktop-f1-real-persistent-carrier-rerun.txt)：在 macOS arm64、Corax 0.9.0、Codex 0.177.4 和本机第三方 Provider 配置下，`npm run desktop:smoke -- --f1-window --real` 退出 0。首窗口完成 A/B/A 同组续聊、主动停止后追问、模型切换、Runner 重启和 workspace 隔离，并发出 `CORAX_F1_RPC first 3`、`second 1`、`return 0`；reopen 窗口完成 Corax History 冷恢复、只读 `sleep 2` 工具 start/complete、重启和 `CORAX_F1_RPC reopen 1`。最终 `events=128`、`eventCount=133`、`turns=5`、`carriers=3`、`nativeHistory=0`、`realCodex=true`，两个窗口均 `exit=0, gone=true, portsClosed=true, removed=true`。本次关闭 CP10-1 的真实 F1 子项；此前真实失败记录仍保留，CP10-0 至 CP10-8 完整阶段继续 **0/9**，未正式发行。
+
+2026-12-29 · CP10-8 [F1 修复后全仓质量门禁复验](acceptance/1.0/CP10-8/quality-f1-rerun.txt)：F1 定向 15/15、lint、格式、类型、Vite build、Rust check、敏感扫描和 npm audit 通过；完整 `npm run quality:check` 在全仓测试阶段因 `dispatch-recovery.test.ts` 超时及多项既有集成/生命周期测试失败而阻塞，中止前未进入后续完整门禁。该失败证据不覆盖、不改写既有记录；CP10-0 至 CP10-8 仍 **0/9**，未正式发行。
+
 2026-12-28 · CP10-1 [F1 低频诊断复验](acceptance/1.0/CP10-1/desktop-f1-diagnostic-followup.txt)：一次真实复验未到达第一窗口 `ready`，以 `timeout_before_ready` 失败；Runner observer 为 `requests=3, threads=0, turns=0`，工具未开始，整场 exit 1。事后 PID/端口检查显示进程最终退出，但 harness 的 `gone=false` 仍是失败回执。此前走到 reopen 的批次仍因缺少 `CORAX_F1_RPC reopen 1` 失败；两种运行时证据分别保留，均不能记为真实 F1 通过。先查本地 WebView/Runner readiness 与关闭回执，不再频繁调用真实模型；无需用户登录 Codex。
 
 2026-12-28 · 同一代码状态下随后执行的 [synthetic F1](acceptance/1.0/CP10-1/desktop-f1-diagnostic-followup.txt) 退出 0，两个窗口、工具回放、`CORAX_F1_RPC reopen 1` 和资源清理均通过。这确认合成启动/回执通路可运行，但不能解释真实模式的 ready 超时或替代真实验收。

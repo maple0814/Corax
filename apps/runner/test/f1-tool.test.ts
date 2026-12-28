@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { CoraxEvent } from "@corax/protocol";
+import { record, type CoraxEvent } from "@corax/protocol";
 import {
   CodexAppServer,
   type CodexNotification,
@@ -74,6 +74,35 @@ test("F1 accepts one successful read-only command with a matching native termina
   assert.throws(() => verify(sequence(), false));
   assert.throws(() => verify(sequence("sleep 2; touch file")));
   assert.throws(() => verify(sequence("[PATH] -lc 'sleep 2'")));
+});
+
+test("F1 accepts a terminal compaction marker without widening tool scope", () => {
+  const events = sequence();
+  const terminal = events.at(-1)!;
+  assert(terminal.method === "turn/completed");
+  const turn = terminal.params.turn;
+  assert(record(turn));
+  turn.items = [
+    { type: "contextCompaction", id: "compact-1" },
+    ...(turn.items as unknown[]),
+  ];
+  assert.deepEqual(verify(events), ["start", "complete"]);
+
+  turn.items = [
+    { type: "fileChange", id: "unexpected", status: "completed" },
+    ...(turn.items as unknown[]).slice(1),
+  ];
+  assert.throws(() => verify(events));
+});
+
+test("F1 accepts Codex terminal summaries that omit the observed command item", () => {
+  const events = sequence();
+  const terminal = events.at(-1)!;
+  assert(terminal.method === "turn/completed");
+  const turn = terminal.params.turn;
+  assert(record(turn));
+  turn.items = [{ id: "answer", type: "agentMessage", text: "done" }];
+  assert.deepEqual(verify(events), ["start", "complete"]);
 });
 
 test("F1 rejects missing, duplicate and unbound tool notifications", () => {

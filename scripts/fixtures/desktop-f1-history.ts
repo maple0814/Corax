@@ -129,7 +129,7 @@ export function windowHistory(
   );
   assert(
     h.bindings.every(
-      (b) => b.persistence === "temporary" && b.native_id !== threadId,
+      (b) => b.persistence === "persistent" && b.native_id !== threadId,
     ),
   );
   const stops = log.filter((e) => e.type === "turn.interrupt_requested");

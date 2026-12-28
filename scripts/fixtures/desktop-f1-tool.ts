@@ -21,6 +21,11 @@ const textOnly = (item: unknown) =>
   ["userMessage", "agentMessage", "reasoning", "plan"].includes(
     String(item.type),
   );
+// Codex may include a completed context-compaction marker in the terminal
+// turn summary. It has no tool side effect and is safe to accept only with a
+// valid item identity; every other non-text item remains rejected below.
+const terminalMetadata = (item: unknown) =>
+  record(item) && item.type === "contextCompaction" && isIdentifier(item.id);
 
 export type F1ToolFailure =
   | "invalid_turn_started"
@@ -40,6 +45,16 @@ export function observeF1Tool(
     turn: string | undefined,
     item: string | undefined;
   const statuses: string[] = [];
+  let turnItems:
+    | Array<{
+        type: string | null;
+        status: string | null;
+        hasId: boolean;
+        isCommandExecution: boolean;
+        matchesExpectedCommand: boolean;
+        exitCode: number | null;
+      }>
+    | undefined;
   const reject = (code: F1ToolFailure) => {
     hasFailed = true;
     failureCode ??= code;
@@ -80,19 +95,52 @@ export function observeF1Tool(
         reject("invalid_turn_completed");
       if (record(p.turn) && p.turn.items !== undefined) {
         const items = p.turn.items;
-        if (
-          !Array.isArray(items) ||
-          items.filter((i) => !textOnly(i)).length !== 1 ||
-          !items.every(
+        turnItems = Array.isArray(items)
+          ? items.map((raw) => ({
+              type:
+                record(raw) && typeof raw.type === "string" ? raw.type : null,
+              status:
+                record(raw) && typeof raw.status === "string"
+                  ? raw.status
+                  : null,
+              hasId: record(raw) && isIdentifier(raw.id),
+              isCommandExecution:
+                record(raw) && raw.type === "commandExecution",
+              matchesExpectedCommand:
+                record(raw) && raw.type === "commandExecution"
+                  ? matchesSleep(raw.command)
+                  : false,
+              exitCode:
+                record(raw) && typeof raw.exitCode === "number"
+                  ? raw.exitCode
+                  : null,
+            }))
+          : undefined;
+        if (!Array.isArray(items)) reject("invalid_turn_items");
+        else {
+          const commandItems = items.filter(
+            (i) => record(i) && i.type === "commandExecution",
+          );
+          const unsupported = items.filter(
             (i) =>
-              textOnly(i) ||
-              (matches(i) &&
-                record(i) &&
-                i.status === "completed" &&
-                i.exitCode === 0),
-          )
-        )
-          reject("invalid_turn_items");
+              !textOnly(i) &&
+              !terminalMetadata(i) &&
+              !(record(i) && i.type === "commandExecution"),
+          );
+          const terminalCommandsValid =
+            commandItems.length === 0
+              ? true
+              : commandItems.length === 1 &&
+                commandItems.every(
+                  (i) =>
+                    matches(i) &&
+                    record(i) &&
+                    i.status === "completed" &&
+                    i.exitCode === 0,
+                );
+          if (!items.length || unsupported.length || !terminalCommandsValid)
+            reject("invalid_turn_items");
+        }
       }
       terminal = true;
       return;
@@ -135,6 +183,7 @@ export function observeF1Tool(
       terminal,
       starts: statuses.filter((status) => status === "running").length,
       completions: statuses.filter((status) => status === "completed").length,
+      ...(turnItems ? { turnItems } : {}),
     }),
     verify() {
       assert(!hasFailed);

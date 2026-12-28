@@ -404,10 +404,58 @@
   } catch (error) {
     const reason = error?.message ?? "unknown";
     const diagnosis = reason === "timeout_ready" ? "_" + readyState() : "";
+    let compactDiagnostic = "";
+    // Keep failed real runs actionable without printing prompts, markers or
+    // provider output. This summary is intentionally limited to public
+    // command/event kinds and result error codes.
+    try {
+      const sockets = [...logs.values()].map((log) => ({
+        requests: log.requests.map((request) => request.command.type),
+        events: log.events.map((event) => event.type),
+        results: log.frames.map((frame) => ({
+          ok: frame.ok,
+          error: frame.ok ? undefined : frame.error?.code,
+        })),
+        invalid: log.invalid,
+      }));
+      compactDiagnostic = sockets
+        .map(
+          (socket) =>
+            [
+              `r${socket.requests.length}`,
+              `f${socket.results.length}`,
+              `e${socket.events.length}`,
+              socket.invalid ? "invalid" : "valid",
+              socket.requests
+                .slice(-3)
+                .map((request) => request)
+                .join("."),
+              socket.results
+                .map((result) => (result.ok ? "ok" : (result.error ?? "error")))
+                .join("."),
+            ].join("_") || "empty",
+        )
+        .join("_")
+        .replace(/[^a-zA-Z0-9_]/g, "_")
+        .slice(0, 110);
+      console.log(
+        "CORAX_F1_WINDOW_DIAGNOSTIC " +
+          JSON.stringify({
+            version: 1,
+            reason,
+            ready: readyState(),
+            sockets,
+          }),
+      );
+    } catch {
+      console.log("CORAX_F1_WINDOW_DIAGNOSTIC unavailable");
+    }
     location.hash =
       "failed:" +
-      (/^[a-z_]{1,150}$/.test(reason + diagnosis)
-        ? reason + diagnosis
+      (/^[a-zA-Z0-9_]{1,150}$/.test(reason + diagnosis + compactDiagnostic)
+        ? reason +
+          diagnosis +
+          (compactDiagnostic ? "_" + compactDiagnostic : "")
         : "failed_" + phase);
   } finally {
     WebSocket.prototype.send = original;
