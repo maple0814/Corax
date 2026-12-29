@@ -144,10 +144,10 @@ export function conversationTimeline(
   );
   const detailsByTurn = new Map<string, ConversationTimelineDetailRow[]>();
   const visibleRows: ConversationTimelineRow[] = [];
-  const terminalTurns = new Set(
+  const collapsedTurns = new Set(
     hideTerminalWork
       ? turnTimings
-          .filter((timing) => timing.outcome !== undefined)
+          .filter((timing) => timing.outcome === "completed")
           .map((timing) => timing.turnId)
       : [],
   );
@@ -157,7 +157,7 @@ export function conversationTimeline(
       continue;
     }
     const turnId = row.kind === "progress" ? row.progress.turnId : row.turnId;
-    if (terminalTurns.has(turnId)) continue;
+    if (collapsedTurns.has(turnId)) continue;
     const timing = timingByTurn.get(turnId);
     if (
       !timing ||
@@ -180,12 +180,13 @@ export function conversationTimeline(
   }
 
   for (const timing of turnTimings) {
-    if (hideTerminalWork && timing.outcome !== undefined) continue;
     visibleRows.push({
       kind: "turnWork",
       key: `turn-work:${timing.turnId}:${timing.firstSeq}`,
       timing,
-      details: detailsByTurn.get(timing.turnId) ?? [],
+      details: collapsedTurns.has(timing.turnId)
+        ? []
+        : (detailsByTurn.get(timing.turnId) ?? []),
       seq: timing.firstSeq,
     });
   }

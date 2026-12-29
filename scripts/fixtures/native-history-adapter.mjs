@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { referenceInput } from "./native-context.mjs";
 // Fixed synthetic external history. No files, credentials, installed CLI or network.
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
@@ -240,13 +241,13 @@ input.on("line", (line) => {
       ((otherStep === 1 &&
         params.model === "fixture" &&
         params.effort === "low" &&
-        params.input?.[0]?.text?.includes("独立对话") &&
-        !/初始约束|PRIVATE_|CORAX_HISTORY_F1/.test(params.input[0].text) &&
-        params.input?.[0]?.text?.endsWith("CORAX_MODEL_FOLLOW")) ||
+        referenceInput(params)?.includes("独立对话") &&
+        !/初始约束|PRIVATE_|CORAX_HISTORY_F1/.test(referenceInput(params)) &&
+        referenceInput(params)?.endsWith("CORAX_MODEL_FOLLOW")) ||
         (otherStep === 2 &&
           params.model === "fixture" &&
           params.effort === "high" &&
-          params.input?.[0]?.text?.endsWith("CORAX_MODEL_SELECT")))
+          referenceInput(params)?.endsWith("CORAX_MODEL_SELECT")))
     ) {
       const turnId = "other-" + otherStep++;
       reply({ turn: { id: turnId } });
@@ -274,7 +275,7 @@ input.on("line", (line) => {
     reads++;
     return reply({ thread: thread() });
   }
-  const prompt = params.input?.[0]?.text ?? "";
+  const prompt = referenceInput(params) ?? "";
   const publicImport =
     prompt.includes("已记录初始约束") &&
     prompt.includes("核对重复回调") &&
@@ -288,8 +289,8 @@ input.on("line", (line) => {
     params.collaborationMode?.mode === "plan" &&
     params.collaborationMode.settings?.model === "fixture-main" &&
     params.collaborationMode.settings.reasoning_effort === "medium" &&
-    !params.input?.[0]?.text?.includes("/plan") &&
-    params.input?.[0]?.text?.includes("CORAX_HISTORY_F1")
+    !referenceInput(params)?.includes("/plan") &&
+    referenceInput(params)?.includes("CORAX_HISTORY_F1")
   ) {
     sent = true;
     // A delayed start for an imported, non-head turn must not take the new message.
@@ -341,8 +342,8 @@ input.on("line", (line) => {
     params.collaborationMode === undefined &&
     params.model === "fixture-main" &&
     params.effort === "medium" &&
-    params.input?.[0]?.text?.endsWith("CORAX_RETURN_F1") &&
-    params.input[0].text.includes("文本实例已接收") &&
+    referenceInput(params)?.endsWith("CORAX_RETURN_F1") &&
+    referenceInput(params).includes("文本实例已接收") &&
     prompt.includes("本地同组续聊成功") &&
     prompt.includes("CORAX_HISTORY_F1") &&
     prompt.includes("CORAX_TRANSFER_F1")

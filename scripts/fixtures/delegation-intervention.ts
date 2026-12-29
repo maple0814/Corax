@@ -1,3 +1,4 @@
+import { referencePrompt } from "../../apps/runner/src/context/turn-input.js";
 import assert from "node:assert/strict";
 import {
   isRunFact,
@@ -118,13 +119,13 @@ export async function askAboutRetry(
   const feedback = await prepareFollowup(probe, graph, threadId, model, facts);
   const start = codex.startTurn.bind(codex);
   let calls = 0;
-  codex.startTurn = async (id, prompt, selection, mode) => {
+  codex.startTurn = async (id, prompt, selection, mode, references) => {
     assert(
       !failed() && ++calls === 1 && id === threadId && !selection && !mode,
     );
     assert.equal(codex.threadModel(id), model);
-    assert.equal(prompt, feedback.prompt);
-    return start(id, prompt, selection, mode);
+    assert.equal(referencePrompt(prompt, references ?? {}), feedback.prompt);
+    return start(id, prompt, selection, mode, references);
   };
   observer.allowFollowup(threadId);
   codex.on("notification", feedback.observe);

@@ -147,6 +147,11 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     runnerId,
     runnerState === "ready" && !workspaceSelecting,
   );
+  const requestAgentAuth = useCallback(
+    (input: import("@corax/protocol").AgentAuthCommand) =>
+      runner.command(input),
+    [runner],
+  );
   const running = !!conversation.activeRun && !conversation.historyReadOnly;
   const isBusy =
     running ||
@@ -165,6 +170,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     providerError,
     providerBusy,
     manageProvider,
+    probeProvider,
     resetProviders,
   } = useProviders(runner);
   const {
@@ -384,6 +390,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     runner,
     connect,
     manageProvider,
+    probeProvider,
     resetProviders,
     resetContext,
     refreshComposerContext,
@@ -922,6 +929,8 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     providerBusy,
     providerError,
     manageProvider,
+    probeProvider,
+    requestAgentAuth,
     apiEnabled,
     exportReport: async (runId: string) => {
       if (!sessionId) throw new Error("missing_session");

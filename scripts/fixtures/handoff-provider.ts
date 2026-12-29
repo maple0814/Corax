@@ -31,9 +31,10 @@ export class HandoffProvider extends Providers {
     return { providers: [provider], pending: false, plan: "", exec: "" };
   }
   override async command(cmd: ProviderCommand) {
-    if (cmd.action === "list") return { ok: true, providers: this.settings() };
+    if (cmd.action === "list")
+      return { ok: true as const, providers: this.settings() };
     return {
-      ok: false,
+      ok: false as const,
       error: { code: "provider_rejected", message: "provider_rejected" },
     };
   }

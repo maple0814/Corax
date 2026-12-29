@@ -154,6 +154,7 @@ export class Planner {
     return {
       ...context,
       prompt,
+      nativeInput: undefined,
       audit: { ...context.audit, bytes, tokenEstimate: Math.ceil(bytes / 4) },
     };
   }

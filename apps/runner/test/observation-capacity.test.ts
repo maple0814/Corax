@@ -3,6 +3,7 @@ import test from "node:test";
 import { createContextSnapshot } from "../src/context/context-snapshot.js";
 import { AgentObserver } from "../src/server/agent-observer.js";
 import type { Session } from "../src/server/session-state.js";
+import { childSpawnSource } from "./fixtures/child-spawn.js";
 
 function pool() {
   const scope = { sessionId: "s", threadId: "main", workspace: "/fixture" };
@@ -27,7 +28,12 @@ function pool() {
     observer.accept({
       method: "thread/started",
       params: {
-        thread: { id, parentThreadId: "main", cwd: session.workspace },
+        thread: {
+          id,
+          parentThreadId: "main",
+          cwd: session.workspace,
+          source: childSpawnSource("main"),
+        },
       },
     });
   const turn = (threadId: string, id: string, done = false) =>

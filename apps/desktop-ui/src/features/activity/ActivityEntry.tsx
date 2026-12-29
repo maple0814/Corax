@@ -33,9 +33,8 @@ export function ActivityEntry({
           {t("activityExit").replace("{code}", String(tool.exitCode))}
         </small>
       )}
-      {(tool?.truncated || execution?.truncated) && (
-        <small>{t("activityTruncated")}</small>
-      )}
+      {((tool && "truncated" in tool && tool.truncated) ||
+        execution?.truncated) && <small>{t("activityTruncated")}</small>}
     </>
   );
   return (
@@ -66,7 +65,7 @@ export function ActivityEntry({
                   </pre>
                 )}
               </>
-            ) : (
+            ) : tool.kind === "file" ? (
               tool.changes.map(({ path, operation }, index) => (
                 <div
                   className="execution-change"
@@ -76,6 +75,12 @@ export function ActivityEntry({
                   <code>{path ?? t("activityHiddenPath")}</code>
                 </div>
               ))
+            ) : (
+              <p>
+                {tool.kind === "computer_use" && tool.appName
+                  ? t("computerUseApp").replace("{name}", tool.appName)
+                  : t("agentToolActivity")}
+              </p>
             )}
           </Disclosure>
         ) : (

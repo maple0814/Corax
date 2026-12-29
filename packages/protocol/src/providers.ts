@@ -16,8 +16,17 @@ export type ProviderSettings = {
   exec: string;
   pending: boolean;
 };
+export type ProviderProbe = {
+  models: string[];
+};
 export type ProviderCommand = { type: "provider.manage" } & (
   | { action: "list" | "cleanup" }
+  | {
+      action: "probe";
+      mode: "test" | "models";
+      baseUrl: string;
+      key: string;
+    }
   | { action: "save"; name: string; baseUrl: string; key: string; id?: string }
   | { action: "refresh" | "remove"; id: string }
   | { action: "main"; main: string }
@@ -92,6 +101,17 @@ export function isProviderSettings(x: unknown): x is ProviderSettings {
     new Set(x.providers.map((p) => p.id)).size === x.providers.length
   );
 }
+export function isProviderProbe(x: unknown): x is ProviderProbe {
+  return (
+    record(x) &&
+    Object.keys(x).length === 1 &&
+    Array.isArray(x.models) &&
+    x.models.length > 0 &&
+    x.models.length <= 1000 &&
+    x.models.every(isRemoteModel) &&
+    new Set(x.models).size === x.models.length
+  );
+}
 export function isProviderCommand(x: unknown): x is ProviderCommand {
   if (!record(x) || x.type !== "provider.manage") return false;
   const n = Object.keys(x).length;
@@ -99,6 +119,13 @@ export function isProviderCommand(x: unknown): x is ProviderCommand {
     case "cleanup":
     case "list":
       return n === 2;
+    case "probe":
+      return (
+        n === 5 &&
+        (x.mode === "test" || x.mode === "models") &&
+        !!providerUrl(x.baseUrl) &&
+        isApiKey(x.key)
+      );
     case "refresh":
     case "remove":
       return n === 3 && isProviderId(x.id);

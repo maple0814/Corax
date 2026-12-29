@@ -6,6 +6,10 @@ import { SqliteStore } from "../../src/persistence/sqlite-store.js";
 import { SessionService } from "../../src/server/session-service.js";
 import { FakeCodex } from "./runner-server.js";
 import {
+  referencePrompt,
+  type ContextReferences,
+} from "../../src/context/turn-input.js";
+import {
   NativeFailure,
   type NativePort,
 } from "../../src/codex/native-history.js";
@@ -39,9 +43,11 @@ class Agent extends FakeCodex {
     threadId: string,
     text: string,
     selection?: ModelSelection,
+    mode?: "plan",
+    references?: ContextReferences,
   ) {
-    this.prompts.push(text);
-    return super.startTurn(threadId, text, selection);
+    this.prompts.push(referencePrompt(text, references ?? {}));
+    return super.startTurn(threadId, text, selection, mode, references);
   }
 }
 export function setup(

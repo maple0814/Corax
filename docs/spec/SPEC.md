@@ -4,7 +4,7 @@
 
 **状态：Normative / 强制规范**
 
-**规范修订版本：1.0**（增加 [1.0 版本边界](../decisions/0024-native-agent-workbench.md) 和 [原生 Agent 用户输入请求](../decisions/0142-native-user-input-requests.md)；0.x 运行权限不变）
+**规范修订版本：1.1**（增加 [1.0 版本边界](../decisions/0024-native-agent-workbench.md)、[原生 Agent 用户输入请求](../decisions/0142-native-user-input-requests.md) 和 [Agent Hook 受控生命周期](../decisions/0149-agent-hook-ownership-and-removal.md)；0.x 运行权限不变）
 
 本文中的 `MUST`、`MUST NOT`、`SHOULD`、`SHOULD NOT` 和 `MAY` 具有规范含义。任何安装器、探针、Runner、编排器、Harness adapter、插件、桌面壳、更新器或未来的远程组件，都必须遵守本文。
 
@@ -56,7 +56,7 @@ Corax command 的 `requestId` 是逻辑命令的幂等键，客户端超时后�
 - 原生回合由用户选定的原生 Agent 按可核验的工作区、模式及权限执行。原生工具请求只转交原生审批，不要求另造 Corax 计划。MUST 记录授权来源、实例、轮次、审批归属与实际可观察的操作；缺失证据明确标记，不能宣称完整。切换、重启或导入不得沿用未决授权。
 - 在 [0142](../decisions/0142-native-user-input-requests.md) 固定范围内，原生 Agent 发起的 `user_input` 是对话交互，不是权限请求。答案只能回给同一 session、thread、turn、item 和原生问题，不得被解释为 sandbox、工具审批、Corax 计划批准或工作区副作用授权。
 - Corax 派发的工作区副作用，包括编排期间由主 Agent 认领的实现步骤，仍受 §0.1 约束。自动委派不等于写入批准。只读、原生 Plan、仅编排等限制 MUST 在相应角色与子任务上执行；不得通过换身份、切换路径或重试扩大权限。
-- 选择顶层 Agent 只能使用已登记实例的已验证能力。上下文交接、外部历史导入及 Reporter 读取源码须按作用域和接收方控制。原生历史和凭据属于外部资产，MUST NOT 直接修改外部索引、接管其他客户端的活动写入或自动清理外部线程。
+- 选择顶层 Agent 只能使用已登记实例的已验证能力。上下文交接、外部历史导入及 Reporter 读取源码须按作用域和接收方控制。原生历史和凭据属于外部资产，MUST NOT 直接修改外部索引、接管其他客户端的活动写入或自动清理外部线程。Agent callback 和 native hook event 只能按 [0149](../decisions/0149-agent-hook-ownership-and-removal.md) 的固定版本合同及 session 生命周期使用；需要写入共享配置的 host-config hook 还须经过明确安装授权和资产卸载门禁。Codex 持久用户线程仍使用公开 app-server 创建合同，不安装 hook 来补写历史。
 
 ## 0.2 工作区与执行副作用边界
 
@@ -163,9 +163,9 @@ Corax 的所有具有系统侵入性的动作都必须可登记、可停止、�
 卸载完成后，Corax MUST 不再：
 
 - 运行任何 Corax UI、Runner、sidecar、探针、插件 worker 或 app-server 子进程；
-- 注册或保持任何 Corax 启动项、服务、计划任务、shell hook、URL scheme、文件关联或宿主插件；
+- 注册或保持任何未按 [0149](../decisions/0149-agent-hook-ownership-and-removal.md) 登记和验证的 Corax 启动项、服务、计划任务、host-config Agent hook、URL scheme、文件关联或宿主插件；
 - 监听或持有任何 Corax 创建的端口、socket、pipe、lock 或临时通道；
-- 修改用户的 PATH、环境变量、shell 配置、Codex 配置或第三方配置；
+- 保留由 Corax 写入的用户 PATH、环境变量、shell/Agent 配置增量；卸载前必须按归属回执精确撤销，无法核验时结果为 `PARTIAL`/`BLOCKED`；
 - 持有仍有效的 Corax 专属 token、密钥、证书、凭据或远程租约；
 - 在用户工作区继续执行任务、恢复任务或写入文件；
 - 在重启、重新登录、宿主启动、定时唤醒或按需唤醒后重新出现。
@@ -178,7 +178,7 @@ Corax 是独立项目。Corax MUST NOT 调用、依赖或复用 `oh-my-openagent
 
 Corax 仅交付 macOS 和 Windows 桌面应用，不提供独立 Web 产品。Tauri WebView 和仅用于桌面开发的 Vite 服务器属于桌面实现。
 
-Codex CLI 是外部依赖。Corax MUST NOT 把 Codex 的安装、认证、全局配置、历史状态或用户独立启动的进程登记为 Corax-owned，也 MUST NOT 在普通卸载中删除它们。
+Codex CLI 是外部依赖。Corax MUST NOT 把 Codex 的安装、认证、全局配置、历史状态或用户独立启动的进程登记为 Corax-owned，也 MUST NOT 在普通卸载中删除它们。按 [0149](../decisions/0149-agent-hook-ownership-and-removal.md) 明确授权时，只能登记和撤销 Corax 自己追加的准确 hook 配置项，不能据此接管或删除整个 Agent 配置。
 
 工作区是用户数据边界。Corax 创建的应用状态、诊断文件和临时文件可以登记；项目源代码、Git 工作树、用户手工修改和 Codex 产生的结果默认都是 `external` 或 `user_data`，不得因卸载而删除或回滚。
 
@@ -362,7 +362,15 @@ Corax 只能删除自己追加的精确路径、精确变量或带边界标记�
 
 用户主动添加的 Provider 只可由 Runner 使用。设置命令通过已有受鉴权桥传递 Key；禁止在日志、回传、历史、配置库、报告、URL、命令行、Web 存储中保存 Key。凭据仅写入 macOS Keychain 或 Windows Credential Manager 的 Corax 专属服务；身份绑定配置库位置、连接 UUID 和规范化地址。新增前持久化意图并拒绝覆盖未知凭据；读回核验，移除或更新前记录清理意图，删除后核验。失败须保留待清理记录并提供重试，不能明文回退。卸载时保留用户配置，彻底清理必须按登记身份逐项移除本地凭据，不撤销提供方账户或外部 Key。凭据库不可用或身份不明则保留并报告。Provider 目录和角色是独立用户配置，不进入历史备份。
 
+兼容 API 的可选 Agent/提供方标识只用于界面显示，使用封闭枚举并按 Provider 连接 UUID 保存。它不能改变连接、模型引用、主 Agent、凭据、权限或实际 Harness；尤其 Claude 标识不等于已接入 Claude Code。旧连接和旧 Runner 缺少标识时继续可读，不得从 URL、模型名或未知字段推断能力。
+
 仅允许用户指定的 HTTPS 地址（本机环回也可 HTTP），不得自动跟随重定向。变更目的地址不得携带旧 Key。模型目录、Plan 和 Exec 结果均须有界解码；执行模型更换、连接替换须重新审批。用户选择 API Plan 表示允许向该服务发送规划上下文和验收证据，不授权工具或工作区写权限。
+
+### 8.2 Agent 账号登录和自定义连接
+
+Agent 的认证方式必须由实际运行时提供。原生账号登录仅经该适配器受支持的公开命令，由用户明确发起，固定支持版本与平台。默认沿用已验证的 Codex 外部登录域；首个 Codex 设备登录切片仅在本机桌面已连接工作区、Codex 明确报告需要账号且未登录时发起。由官方 CLI 保管和续期 OAuth 凭据；Corax 不读写其凭据文件、不注销外部账户、不经自定义 API 转发账号令牌。设备授权仅将短期用户码通过同一受鉴权桌面桥显示，不进入请求回执缓存、日志、SQLite、History、诊断、URL 或剪贴板自动写入。绑定受管 app-server 与单次尝试；取消、进程退出或超时停止等待并回收状态。卸载按外部认证保留，不删除或接管该账号的状态。
+
+自定义 API 与 OAuth 在每个启用的 Agent 实例上互斥，凭据范围和模型协议由运行时明确验证。通用兼容 API 保持 8.1 合同，从未验证的品牌、OAuth 状态或任意地址不能推断 Agent 能力。详见 [0151](../decisions/0151-agent-connection-methods.md)。未过对应能力与清理验收前，不启用新增运行时或把通用连接当成该运行时。
 
 ## 9. Workspace 修改
 
@@ -434,7 +442,7 @@ S4  注销、冷重启并启动相关宿主后
 
 ## 12. 实现门禁
 
-在以下内容完成前，Corax 不得实现任何侵入性安装器、插件安装器、全局探针、系统启动项或自动更新器：
+在以下内容完成前，Corax 不得实现任何侵入性安装器、插件安装器、Agent host-config hook 安装器、全局探针、系统启动项或自动更新器：
 
 1. `Asset Manifest` 和 intent journal 数据模型；
 2. `plan → execute → verify` 卸载状态机；
@@ -442,5 +450,7 @@ S4  注销、冷重启并启动相关宿主后
 4. 幂等卸载和 fail-closed 错误语义；
 5. 独立验证器和 S0–S4 验收方案；
 6. 不影响 Codex 外部认证和用户工作区的回归测试。
+
+Agent host-config hook 安装还必须完成 [0149](../decisions/0149-agent-hook-ownership-and-removal.md) 规定的版本合同、用户 opt-in、共享配置增量、intent/receipt、部分清理和每个平台的安装/卸载验收。Session-local callback 必须完成版本合同、scope/释放和崩溃/停止测试；native hook event consumer 必须验证 wire schema、事实来源和终态投影。通用 Hook 开关或虚构 Agent 夹具不能替代具体 adapter 的真实运行时验证。
 
 Phase 0 的 `codex exec --json` 和 `codex app-server --listen stdio://` 探针默认只能运行在 isolated probe 模式。它们在项目专属临时目录内运行，不写全局配置、不注册启动项、不安装插件、不创建长期凭据。任何需要突破此边界的探针，必须先扩展 manifest、卸载计划和用户确认流程。

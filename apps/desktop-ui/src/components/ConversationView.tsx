@@ -63,10 +63,15 @@ import type {
   ConversationTimelineRow,
 } from "../features/conversation/timeline.js";
 import { ConversationTurnWork } from "../features/conversation/ConversationTurnWork.js";
+import { ConversationTurnContext } from "../features/conversation/ConversationTurnContext.js";
 import { ConversationWorkGroup } from "../features/conversation/ConversationWorkGroup.js";
 import { visibleUserInput } from "../features/conversation/user-input-projection.js";
 import { UserInputComposerCard } from "../features/conversation/UserInputComposerCard.js";
-import { finalAssistantMessageId } from "../features/conversation/message-copy.js";
+import {
+  completedTurnEndedAt,
+  finalAssistantMessageIds,
+} from "../features/conversation/message-copy.js";
+import { useTimestamp } from "../features/preferences/runtime.js";
 
 type CommandProps = {
   commandDialog?: React.RefObject<ModalHandle | null>;
@@ -194,9 +199,9 @@ export function ConversationView({
   const empty = conversation.messages.length === 0;
   const query = searchQuery.trim();
   const normalizedQuery = query.toLocaleLowerCase(language);
-  const copyableAssistantId = query
-    ? undefined
-    : finalAssistantMessageId(conversation.messages);
+  const copyableAssistantIds = query
+    ? new Set<string>()
+    : finalAssistantMessageIds(conversation.messages, conversation.turnTimings);
   const visibleMessages = query
     ? conversation.messages.filter((message) =>
         message.text.toLocaleLowerCase(language).includes(normalizedQuery),
@@ -214,6 +219,7 @@ export function ConversationView({
       <ConversationWorkGroup
         key={row.key}
         activities={row.activities}
+        density={desk?.state.density ?? "standard"}
         t={t}
         language={language}
       />
@@ -265,10 +271,8 @@ export function ConversationView({
         language={language}
         query={query}
         observationsReady={observationsReady}
-        copyable={
-          row.message.role === "assistant" &&
-          row.message.id === copyableAssistantId
-        }
+        copyable={copyableAssistantIds.has(row.message.id)}
+        endedAt={completedTurnEndedAt(row.message, conversation.turnTimings)}
         busy={busy}
         runnerReady={runnerReady}
         draft={draft}
@@ -399,6 +403,20 @@ export function ConversationView({
             )}
             {approvalStack}
           </Transcript>
+          {!query && (
+            <ConversationTurnContext
+              timings={conversation.turnTimings}
+              usages={conversation.turnUsages}
+              activeTurnId={
+                conversation.turnStatus === "running" ||
+                conversation.turnStatus === "interrupt_requested"
+                  ? conversation.turnId
+                  : undefined
+              }
+              t={t}
+              language={language}
+            />
+          )}
           {composer}
         </>
       )}
@@ -414,6 +432,7 @@ function MessageBlock({
   query,
   observationsReady,
   copyable,
+  endedAt,
   busy,
   runnerReady,
   draft,
@@ -425,13 +444,22 @@ function MessageBlock({
   query: string;
   observationsReady: boolean;
   copyable: boolean;
+  endedAt?: string;
   busy: boolean;
   runnerReady: boolean;
   draft: string;
   setDraft: (value: string) => void;
   focusComposer: () => void;
 }): ReactElement {
+  const timestamp = useTimestamp();
   const key = transcriptKey(message);
+  const canEdit = message.role === "user" && !busy && runnerReady && !draft;
+  const onEdit = canEdit
+    ? () => {
+        setDraft(message.text);
+        focusComposer();
+      }
+    : undefined;
   return (
     <article
       className={`message message-block message-${message.role}`}
@@ -487,20 +515,31 @@ function MessageBlock({
           <span className="cursor-block" aria-label={t("working")} />
         )}
       </div>
-      {message.text && !message.streaming && (
-        <MessageActions
-          t={t}
-          text={message.text}
-          copyable={copyable}
-          onEdit={
-            message.role === "user" && !busy && runnerReady && !draft
-              ? () => {
-                  setDraft(message.text);
-                  focusComposer();
-                }
-              : undefined
-          }
-        />
+      {message.text && !message.streaming && (copyable || onEdit) && (
+        <div
+          className="message-footer"
+          data-final-output={copyable ? "true" : undefined}
+        >
+          <MessageActions
+            t={t}
+            text={message.text}
+            copyable={copyable}
+            onEdit={onEdit}
+          />
+          {copyable && endedAt && (
+            <time
+              className="message-ended-at"
+              dateTime={endedAt}
+              title={timestamp(endedAt, true)}
+              aria-label={t("turnEndedAt").replace(
+                "{time}",
+                timestamp(endedAt, true),
+              )}
+            >
+              {timestamp(endedAt)}
+            </time>
+          )}
+        </div>
       )}
     </article>
   );

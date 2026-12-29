@@ -323,6 +323,7 @@ async function runWindow(
     | F1Options
     | { other: string }
     | { reconnect: ReconnectMode; seed: string }
+    | { localHistoryOnly: true }
     | PaymentOptions
     | { paired?: { checkpoint: string; hash: string }; retry: boolean },
 ): Promise<void> {
@@ -402,6 +403,8 @@ async function runWindow(
           options && "paired" in options && options.paired
             ? options.paired.hash
             : "",
+        CORAX_LOCAL_HISTORY_ONLY:
+          options && "localHistoryOnly" in options ? "1" : "",
         CORAX_PAYMENT_REPLAY: original ?? "backup",
         CORAX_PAYMENT_LEG: leg,
         CORAX_PAYMENT_CHECKPOINT:
@@ -781,6 +784,7 @@ async function main(): Promise<void> {
         "--history",
         "--approval",
         "--local-history",
+        "--local-history-ui",
         "--intervention",
         "--delegation-fixture",
         "--native-delegation",
@@ -880,6 +884,10 @@ async function main(): Promise<void> {
       await runWindow(workspace, "continuity");
     else if (args[0] === "--local-history")
       await runWindow(workspace, "local-history");
+    else if (args[0] === "--local-history-ui")
+      await runWindow(workspace, "local-history", undefined, {
+        localHistoryOnly: true,
+      });
     else if (args[0] === "--history") await runWindow(workspace, "history");
     else if (args[0] === "--payment" || args[0] === "--payment-resume") {
       await exercisePayment(

@@ -1,4 +1,9 @@
 import { createHash } from "node:crypto";
+import {
+  referencePrompt,
+  type ContextReferences,
+} from "../../apps/runner/src/context/turn-input.js";
+import { supportsAdditionalContext } from "../../apps/runner/src/codex/additional-context.js";
 import { record } from "@corax/protocol";
 import type {
   CodexAppServer,
@@ -159,7 +164,13 @@ export function observeLocalCold(
       return invalid("input");
     counts.workflowDigest = digest(facts);
   }
-  function input(thread: string, text: string, selectedModel?: string) {
+  function input(
+    thread: string,
+    request: string,
+    selectedModel?: string,
+    references?: ContextReferences,
+  ) {
+    const text = referencePrompt(request, references ?? {});
     if (
       stage === "reopen" ||
       counts.inputs >= maxTurns ||
@@ -180,7 +191,9 @@ export function observeLocalCold(
     carrierId = thread;
     counts.carrier = digest(thread);
     counts.inputs++;
-    promptDigest = digest(text);
+    promptDigest = digest(
+      supportsAdditionalContext(codex.identity?.version) ? request : text,
+    );
     if (f1) return;
     if (scenario === "workflow") return workflowInput(text, selectedModel);
     const markers = [...new Set(text.match(/COLD_[a-f0-9]{32}/g))];

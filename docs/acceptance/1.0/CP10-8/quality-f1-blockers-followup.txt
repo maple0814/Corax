@@ -1,0 +1,12 @@
+check_id: CP10-8-quality-f1-blockers-followup
+requirement: 恢复真实 F1 通过后的全仓质量门禁。
+scope: 对齐离线载体和子线程夹具、修复失败时的夹具回收与桌面启动帧键校验；复验关联定向测试及全仓门禁。
+out_of_scope: 不扩大原生权限、不修改 Codex 配置或历史、不把离线结果计作真实运行时或发行验收。
+acceptance: 独立来源和父链继续严格核验；待释放夹具不阻塞 Runner 清理；兼容六字段旧启动帧及可选布尔 providerOnly，拒绝其它键和错误类型；所有相关测试及全仓质量命令退出 0。
+environment_and_version: macOS 27.0.1 arm64; Corax 0.9.0; Node 24.14.1; Codex 0.177.4
+command_or_manual_steps: 定向 `node --import tsx --test --test-timeout=25000 apps/runner/test/{child-lineage,context-inspector,desktop-runtime,dispatch-recovery,local-cold-probe,native-restart-probe,native-write-receipt,observation-capacity,observation-retention}.test.ts apps/desktop-ui/test/restore-selection.test.ts`; `npm run quality:check`; `npm run rust:check`; `npm run desktop:smoke -- --f1-window --synthetic`; `npm run desktop:smoke -- --f1-window --real`
+expected_result: 定向、完整开发质量门禁、Rust check 及两种桌面 F1 均退出 0；真实 F1 必须断言用户来源持久载体及清理回执。
+observed_result: 先前全仓失败已定位并修复。子 Agent fixture 补齐与父链一致的 threadSource；本地 Codex fixture 改为请求 ephemeral=false、threadSource=user；F1 wrapper 保留并断言 threadSource，History fixture 断言 persistent binding；失败时先解开执行 gate 再关闭 Runner。desktop launch decoder 显式白名单字段并严格检查可选 providerOnly。AgentObserver 将子线程 contextCompaction 传入原压缩读数逻辑。定向测试 68/68；npm run quality:check 1359/1359、lint、Prettier、Runner/UI TypeScript、生产构建、敏感扫描 1617 文件无发现、npm audit 0 vulnerabilities；npm run rust:check 通过。合成桌面 F1 完整通过。修正 wrapper 后真实桌面 F1 退出 0，首/reopen 窗口均通过，first 3、second 1、return 0、reopen 1，唯一 sleep 2 工具 start/complete，events=117、eventCount=122、turns=5、carriers=3、nativeHistory=0、realCodex=true；两个窗口 exit=0、gone=true、portsClosed=true、removed=true。此前同名 real persistent carrier 记录中 wrapper 丢弃 threadSource，故不作为持久线程通过证据；本次结果替代其验收结论。
+evidence_path_or_hash: quality log `/tmp/corax-quality-followup.iLZQUS2R/quality.log` SHA-256 `05eb5e4388cea3c43d353c4d49bad26b5b815c68e1cc85f615ad4a199fefc843`; Rust log `/tmp/corax-quality-followup.iLZQUS2R/rust.log`; targeted log `/tmp/corax-quality-followup.iLZQUS2R/target2.log`; synthetic log `/tmp/corax-quality-followup.iLZQUS2R/desktop-synthetic.log` SHA-256 `06b78a8e92e988c1fcc666254963c21b8287ef2669c4094499f8577499bfcdd6`; real log `/tmp/corax-quality-followup.iLZQUS2R/desktop-real.log` SHA-256 `c2e793ea110f0fa4c2fea3e8b7f8db4125f838b95ca4503b2d0f41659fece2b5`
+status: pass
+notes: 当前代码及 macOS 开发构建门禁通过；官方 Codex 客户端历史里能否看见持久用户线程仍需该客户端实机确认。CP10-1 其余检查、CP10-0 至 CP10-8 完整阶段、第二真实运行时、F2/F3 以及双平台安装和发行门禁继续按原矩阵评估；本次不把它们记为通过。

@@ -24,6 +24,7 @@ import {
 import { projectRun } from "../features/workbench/run-projection.js";
 import { withMonitorNotice } from "../features/workbench/monitor-notice.js";
 import { recordedContext } from "../features/workbench/recorded-context.js";
+import { projectTurnUsage } from "../features/conversation/turn-usage.js";
 import {
   acceptsAssessment,
   projectReporter,
@@ -224,7 +225,15 @@ function applyEvent(
     event.type === "agent.observed" ||
     (event.type === "item.completed" && isHandoffToolReceipt(event.payload))
   )
-    return { ...recorded, instances: projectAgents(state, event) };
+    return {
+      ...recorded,
+      instances: projectAgents(state, event),
+      turnUsages: projectTurnUsage(
+        state.turnUsages,
+        event,
+        state.settledTurnIds,
+      ),
+    };
   if (event.type === "history.imported" && isImportedHistory(event.payload))
     return {
       ...recorded,

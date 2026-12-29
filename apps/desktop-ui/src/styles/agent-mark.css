@@ -51,6 +51,33 @@
   fill: color-mix(in srgb, #07856e 11%, var(--color-surface-raised));
   stroke: none;
 }
+.agent-mark-openai {
+  color: #10a37f;
+}
+.agent-mark-qwen {
+  color: #615ced;
+}
+.agent-mark-gemini {
+  color: #4f7cff;
+}
+.agent-mark-mistral {
+  color: #e8892e;
+}
+.agent-mark-grok {
+  color: #f4f4f5;
+}
+.agent-mark-kimi {
+  color: #4d8cff;
+}
+.agent-mark-doubao {
+  color: #4b7bec;
+}
+.agent-mark-llama {
+  color: #6b55d9;
+}
+.agent-mark-minimax {
+  color: #e05276;
+}
 .agent-mark-api {
   color: #697587;
 }

@@ -53,7 +53,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   else if (method === "thread/start") {
     assert(
       !hasStarted &&
-        p.ephemeral &&
+        p.ephemeral === false &&
+        p.threadSource === "user" &&
         p.cwd === process.cwd() &&
         p.approvalPolicy === "on-request" &&
         p.sandbox === "read-only",
@@ -64,7 +65,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         id: threadId,
         cwd: process.cwd(),
         source: "vscode",
-        ephemeral: true,
+        ephemeral: false,
         turns: [],
       },
       cwd: process.cwd(),

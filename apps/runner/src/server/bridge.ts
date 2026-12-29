@@ -83,6 +83,7 @@ function commandFingerprint(command: CoraxCommand): string {
       break;
     case "agent.handoff":
     case "provider.manage":
+    case "agent.auth":
     case "history.native":
     case "history.preview":
     case "history.rebuild":
@@ -413,7 +414,9 @@ export function createBridge(options: {
         command.type === "storage.info" ||
         command.type === "diagram.diff" ||
         command.type === "diagram.source" ||
-        command.type === "session.status";
+        command.type === "session.status" ||
+        (command.type === "provider.manage" && command.action === "probe") ||
+        (command.type === "agent.auth" && command.action === "status");
       let lease: RequestLease<Record<string, unknown>>;
       try {
         lease = requestLedger.acquire(

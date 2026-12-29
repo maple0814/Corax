@@ -1,3 +1,5 @@
+import { supportsAdditionalContext } from "../../apps/runner/src/codex/additional-context.js";
+import { referencePrompt } from "../../apps/runner/src/context/turn-input.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
@@ -104,7 +106,10 @@ function observe(codex: CodexAppServer) {
             !record(raw.content[0]) ||
             raw.content[0].type !== "text" ||
             typeof raw.content[0].text !== "string" ||
-            raw.content[0].text !== expectedInput
+            raw.content[0].text !==
+              (supportsAdditionalContext(codex.identity?.version)
+                ? text
+                : expectedInput)
           )
             return reject();
           input = true;
@@ -295,16 +300,16 @@ export async function checkLocalTool(
   const startTurn = codex.startTurn;
   let sent = false;
   // Guard the fully assembled prompt on this probe instance, before the native RPC.
-  codex.startTurn = async (thread, prompt, selection, mode) => {
+  codex.startTurn = async (thread, prompt, selection, mode, references) => {
     assert(
       !sent &&
         !mode &&
         selection?.id === model &&
         selection.effort === "medium" &&
-        prompt === expectedInput,
+        referencePrompt(prompt, references ?? {}) === expectedInput,
     );
     sent = true;
-    return startTurn.call(codex, thread, prompt, selection, mode);
+    return startTurn.call(codex, thread, prompt, selection, mode, references);
   };
   try {
     const { sessionId, threadId } = await first.command({

@@ -1,5 +1,9 @@
 # Corax 1.0 开发计划 · 原生 Agent 工作台
 
+2026-12-29 · [CP10-8 全仓开发门禁和 F1 持久载体纠正复验](acceptance/1.0/CP10-8/quality-f1-blockers-followup.txt)：清除上一轮完整质量门禁的测试失败，`quality:check` **1,359/1,359**、定向 **68/68**、`rust:check`、synthetic F1 和修正 wrapper 后的真实桌面 F1 均通过。复核发现此前 F1 wrapper 丢弃了 `threadSource: "user"`，原真实桌面运行未证明持久载体；纠正运行实测 `ephemeral=false` 与用户来源请求，5 轮、3 个持久载体、`nativeHistory=0`、两个窗口和清理均通过。该结论见新的 [CP10-1 纠正证据](acceptance/1.0/CP10-1/desktop-f1-real-persistent-carrier-corrected.txt)，旧证据保留为历史，不再承载持久载体通过判定。Codex 客户端历史可见性、完整 CP10 阶段和发行门禁仍未关闭。
+
+2026-12-29 · [0149 Agent Hook 生命周期边界](decisions/0149-agent-hook-ownership-and-removal.md)：T3 按 adapter 区分进程内 callback、native hook event 与持久 host-config hook。Corax 后续可为固定版本 adapter 实现受限 session-local callback；Codex History 继续走持久 app-server 线程，native hook event 需要先核实 wire schema。当前全局 root manifest 与卸载器不支持逐项 host-config hook receipt 和共享配置增量，1.0 不写入 Agent 配置；具体 adapter、hook 事件和生命周期另行立项。
+
 2026-12-29 · CP10-1 [真实桌面 F1 完整复验](acceptance/1.0/CP10-1/desktop-f1-real-persistent-carrier-rerun.txt)：在 macOS arm64、Corax 0.9.0、Codex 0.177.4 和本机第三方 Provider 配置下，`npm run desktop:smoke -- --f1-window --real` 退出 0。首窗口完成 A/B/A 同组续聊、主动停止后追问、模型切换、Runner 重启和 workspace 隔离，并发出 `CORAX_F1_RPC first 3`、`second 1`、`return 0`；reopen 窗口完成 Corax History 冷恢复、只读 `sleep 2` 工具 start/complete、重启和 `CORAX_F1_RPC reopen 1`。最终 `events=128`、`eventCount=133`、`turns=5`、`carriers=3`、`nativeHistory=0`、`realCodex=true`，两个窗口均 `exit=0, gone=true, portsClosed=true, removed=true`。本次关闭 CP10-1 的真实 F1 子项；此前真实失败记录仍保留，CP10-0 至 CP10-8 完整阶段继续 **0/9**，未正式发行。
 
 2026-12-29 · CP10-8 [F1 修复后全仓质量门禁复验](acceptance/1.0/CP10-8/quality-f1-rerun.txt)：F1 定向 15/15、lint、格式、类型、Vite build、Rust check、敏感扫描和 npm audit 通过；完整 `npm run quality:check` 在全仓测试阶段因 `dispatch-recovery.test.ts` 超时及多项既有集成/生命周期测试失败而阻塞，中止前未进入后续完整门禁。该失败证据不覆盖、不改写既有记录；CP10-0 至 CP10-8 仍 **0/9**，未正式发行。

@@ -3,6 +3,7 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 import {
   isActivityItem,
   isIdentifier,
+  MAX_ACTIVITY_APP_NAME_BYTES,
   MAX_ACTIVITY_COMMAND_BYTES,
   MAX_ACTIVITY_FILES,
   MAX_ACTIVITY_PATH_BYTES,
@@ -72,7 +73,37 @@ export function isToolNotification({
     return true;
   if (method !== "item/started" && method !== "item/completed") return false;
   const type = extractRecord(params, "item")?.type;
-  return type === "commandExecution" || type === "fileChange";
+  return (
+    type === "commandExecution" ||
+    type === "fileChange" ||
+    type === "mcpToolCall"
+  );
+}
+
+function mcpStatus(item: Record<string, unknown>, method: string) {
+  if (method === "item/started")
+    return item.status === "inProgress" ? "running" : undefined;
+  if (item.status === "completed") return "completed";
+  if (item.status === "failed") return "failed";
+  return;
+}
+
+function hasComputerUseSurface(item: Record<string, unknown>): boolean {
+  const result = extractRecord(item, "result");
+  const metadata = extractRecord(result, "_meta");
+  const surface = extractRecord(metadata, "codex/toolSurface");
+  return surface?.kind === "computerUse";
+}
+
+function computerUseAppName(item: Record<string, unknown>): string | null {
+  if (!hasComputerUseSurface(item)) return null;
+  const context = extractRecord(item, "appContext");
+  if (typeof context?.appName !== "string") return null;
+  const clean = previewBytes(
+    activityText(context.appName.trim()),
+    MAX_ACTIVITY_APP_NAME_BYTES,
+  );
+  return clean && !/\p{Cc}/u.test(clean) ? clean : null;
 }
 
 export function decodeActivity(
@@ -96,6 +127,20 @@ export function decodeActivity(
     (params.itemId !== undefined && params.itemId !== item.id)
   )
     return;
+  if (item.type === "mcpToolCall") {
+    const mcpToolStatus = mcpStatus(item, method);
+    if (!mcpToolStatus) return;
+    const tool =
+      method === "item/completed" && hasComputerUseSurface(item)
+        ? {
+            kind: "computer_use",
+            status: mcpToolStatus,
+            appName: computerUseAppName(item),
+          }
+        : { kind: "mcp_tool", status: mcpToolStatus };
+    if (isActivityItem(tool)) return { itemId: item.id, tool };
+    return;
+  }
   const status = item.status === "inProgress" ? "running" : item.status;
   if ((method === "item/started") !== (status === "running")) return;
   if (

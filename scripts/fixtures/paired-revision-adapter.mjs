@@ -1,3 +1,4 @@
+import { referenceInput } from "./native-context.mjs";
 // Isolated stdio fixture. Observe the fixed revision; only the outer harness can write it.
 import { createHash } from "node:crypto";
 import {
@@ -113,7 +114,7 @@ export function revisionAdapter(output, notify) {
       Array.isArray(params.input) &&
       params.input.length === 1 &&
       params.input[0]?.type === "text" &&
-      matches(params.input[0].text)
+      matches(referenceInput(params))
     ) {
       state = "started";
       reply({ turn: { id: turnId } });

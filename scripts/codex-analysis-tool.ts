@@ -1,3 +1,4 @@
+import { referencePrompt } from "../apps/runner/src/context/turn-input.js";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
@@ -167,7 +168,7 @@ async function main() {
       respond(id, result);
     };
     const send = codex.startTurn.bind(codex);
-    codex.startTurn = async (id, text, selection, mode) => {
+    codex.startTurn = async (id, text, selection, mode, references) => {
       assert(!invalid && !mode && forwarded < (feedback ? 3 : 2));
       if (!forwarded) {
         assert(
@@ -183,10 +184,10 @@ async function main() {
       } else {
         assert(feedback && id === threadId && !selection);
         assert.equal(codex.threadModel(id), model);
-        assert.equal(text, feedback.prompt);
+        assert.equal(referencePrompt(text, references ?? {}), feedback.prompt);
       }
       forwarded++;
-      return send(id, text, selection, mode);
+      return send(id, text, selection, mode, references);
     };
     codex.on("notification", observe);
     codex.prependListener("request", request);

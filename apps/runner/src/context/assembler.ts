@@ -1,4 +1,4 @@
-import { prefix, separator } from "../security/history-visibility.js";
+import { referencePrompt, type ContextReferences } from "./turn-input.js";
 import {
   MAX_COMMAND_TEXT_BYTES,
   contextBudget,
@@ -41,13 +41,14 @@ export type ContextInput = Record<
 export type AssembledContext = {
   prompt: string;
   request: string;
+  nativeInput?: { text: string; references: ContextReferences };
   audit: ContextAudit;
   memoryScopes?: MemoryScope[];
 };
 // The request gets the first allocation. JSON quoting and wrappers count against the same budget.
 export function assembleContext(input: ContextInput): AssembledContext {
   const fragments: ContextFragment[] = [];
-  const reference: Partial<Record<ContextSource, string>> = {};
+  const reference: ContextReferences = {};
   // A confirmed transfer has already been redacted and fitted. Reserve its
   // encoded bytes before allocating space to optional reference materials.
   if ("summary" in input.history && input.history.summary) {
@@ -56,10 +57,7 @@ export function assembleContext(input: ContextInput): AssembledContext {
     reference.history = input.history.summary;
   }
   let request = "";
-  const render = () =>
-    Object.keys(reference).length
-      ? prefix + JSON.stringify(reference) + separator + request
-      : request;
+  const render = () => referencePrompt(request, reference);
   for (const source of contextOrder) {
     const raw = input[source];
     if (!raw) continue;
@@ -137,6 +135,7 @@ export function assembleContext(input: ContextInput): AssembledContext {
   return {
     prompt,
     request,
+    nativeInput: { text: request, references: reference },
     audit,
     ...(isContextMemoryScopes(scopes, audit) ? { memoryScopes: scopes } : {}),
   };

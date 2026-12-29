@@ -1,3 +1,4 @@
+import { referenceInput } from "./native-context.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 
 const referenceHeader =
@@ -166,7 +167,7 @@ export function projectAdapter(leg, notify) {
     return true;
   }
   function turn(params, reply) {
-    const body = params.input?.[0]?.text;
+    const body = referenceInput(params);
     if (
       !Array.isArray(params.input) ||
       params.input.length !== 1 ||

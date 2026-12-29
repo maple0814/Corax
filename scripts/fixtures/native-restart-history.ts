@@ -69,8 +69,8 @@ export function verifyActiveContinuation(final: State, unconfirmed: boolean) {
   assert.deepEqual(
     final.bindings.map((b) => [b.generation, b.persistence]),
     [
-      [1, "temporary"],
-      [2, "temporary"],
+      [1, "persistent"],
+      [2, "persistent"],
     ],
   );
   assert.equal(new Set(final.bindings.map((b) => b.native_id)).size, 2);

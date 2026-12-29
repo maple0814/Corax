@@ -455,12 +455,17 @@ export async function verifyLocalHistory(
     opened = undefined;
     await reset(145);
     await verifyMessageSearch(host, runner, wait, t);
-    expect(
-      api.sessions.length === 6 &&
-        api.sessionPage.firstPageOnly &&
-        api.sessionPage.more,
-      "lookup_mutated_pages",
-    );
+    if (
+      api.sessions.length !== 6 ||
+      !api.sessionPage.firstPageOnly ||
+      !api.sessionPage.more
+    )
+      throw new Error(
+        `lookup_mutated_pages_${api.sessions.map((session) => session.id).join("-")}_${api.sessionPage.firstPageOnly}_${api.sessionPage.more}_${runner.requests
+          .slice(before)
+          .map((request) => request.type)
+          .join("-")}`,
+      );
     clearSelection();
     opened = undefined;
     await reset(145);
@@ -639,15 +644,17 @@ export async function verifyLocalHistory(
         earlier()?.textContent === t("deskHiddenCurrent") &&
         !host.querySelector(".thread-item[aria-current]"),
     );
-    const [page, restored] = runner.requests.slice(start);
+    const [page, restored, transcript] = runner.requests.slice(start);
     expect(
-      runner.requests.length === start + 2 &&
+      runner.requests.length === start + 3 &&
         page?.type === "session.list" &&
         page.page?.limit === 5 &&
         !page.page.before &&
         restored?.type === "session.open" &&
         restored.sessionId === "local-000" &&
         restored.historySource === "corax" &&
+        transcript?.type === "session.transcript" &&
+        transcript.sessionId === "local-000" &&
         api.sessions.length === 6 &&
         api.sessions.every((row) => row.workspace === firstProject),
       "off_page_unbounded_requests",
@@ -788,6 +795,53 @@ export async function verifyLocalHistory(
     await wait(
       "previous_context_menu_closed",
       () => !document.querySelector(".session-context-menu"),
+    );
+    const selectedBeforeActions = opened;
+    const actionTrigger = host.querySelectorAll<HTMLButtonElement>(
+      ".thread-actions-trigger",
+    )[1];
+    if (!actionTrigger) throw new Error("missing_session_actions_trigger");
+    actionTrigger.focus();
+    expect(
+      document.activeElement === actionTrigger,
+      "session_action_trigger_not_focusable",
+    );
+    expect(
+      actionTrigger.getAttribute("aria-label") === t("renameConversation"),
+      "session_action_missing_accessible_focus_state",
+    );
+    const fixtureWidth = host.style.width;
+    host.style.width = "220px";
+    const actionRow = actionTrigger.closest<HTMLElement>(".thread-row");
+    const actionRowButton =
+      actionRow?.querySelector<HTMLElement>(".thread-item");
+    const actionTitle = actionRowButton?.querySelector<HTMLElement>("strong");
+    const actionStatus =
+      actionRowButton?.querySelector<HTMLElement>(".thread-status");
+    const actionBounds = actionTrigger.getBoundingClientRect();
+    const rowBounds = actionRow?.getBoundingClientRect();
+    expect(
+      !!rowBounds &&
+        !!actionTitle &&
+        !!actionStatus &&
+        actionTitle.getBoundingClientRect().width > 0 &&
+        actionBounds.right <= rowBounds.right + 1 &&
+        actionTitle.getBoundingClientRect().right <= actionBounds.left + 1 &&
+        actionStatus.getBoundingClientRect().width > 0,
+      "narrow_sidebar_row_overlaps_or_hides_status",
+    );
+    host.style.width = fixtureWidth;
+    actionTrigger.click();
+    await wait("touch_session_rename_dialog", () =>
+      document.querySelector(".session-rename-dialog"),
+    );
+    expect(opened === selectedBeforeActions, "session_actions_selected_row");
+    document
+      .querySelector<HTMLButtonElement>(".session-rename-cancel")!
+      .click();
+    await wait(
+      "button_rename_cancelled",
+      () => !document.querySelector(".session-rename-dialog"),
     );
     const selectedIndex = Array.from(rows()).findIndex((row) =>
       row.hasAttribute("aria-current"),

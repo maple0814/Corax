@@ -1,3 +1,4 @@
+import { referencePrompt } from "../src/context/turn-input.js";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -140,10 +141,10 @@ async function switchedToText(t: TestContext) {
   const local: string[] = [];
   const threads: string[] = [];
   const start = f.codex.startTurn.bind(f.codex);
-  f.codex.startTurn = async (id, text, selection) => {
+  f.codex.startTurn = async (id, text, selection, mode, references) => {
     threads.push(id);
-    local.push(text ?? "");
-    return start(id, text, selection);
+    local.push(referencePrompt(text ?? "", references ?? {}));
+    return start(id, text, selection, mode, references);
   };
   return {
     f,

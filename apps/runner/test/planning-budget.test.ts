@@ -1,3 +1,4 @@
+import { referencePrompt } from "../src/context/turn-input.js";
 import assert from "node:assert/strict";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -32,9 +33,15 @@ for (const [mode, prefix, role] of [
       writeFileSync(join(f.workspace, name), "\t".repeat(12 * 1024));
     const sent: string[] = [];
     const start = port.startTurn.bind(port);
-    port.startTurn = async (thread, prompt, selection, nativeMode) => {
-      sent.push(prompt);
-      return start(thread, prompt, selection, nativeMode);
+    port.startTurn = async (
+      thread,
+      prompt,
+      selection,
+      nativeMode,
+      references,
+    ) => {
+      sent.push(referencePrompt(prompt, references ?? {}));
+      return start(thread, prompt, selection, nativeMode, references);
     };
     const text = prefix.padEnd(MAX_COMMAND_TEXT_BYTES, "x");
     const step = {

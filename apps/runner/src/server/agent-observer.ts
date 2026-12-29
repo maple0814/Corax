@@ -439,9 +439,16 @@ export class AgentObserver {
     const root =
       owner.rootTurn ?? owner.origin?.turn ?? owner.reporter?.nativeTurn;
     if (!matchesRootTurn(p.turn, root)) return true;
+    const item =
+      method === "item/completed" &&
+      record(p.item) &&
+      p.item.type === "contextCompaction"
+        ? p.item
+        : undefined;
     if (
       owner.child &&
       owner.turn === turn &&
+      !item &&
       (method === "item/started" ||
         method === "item/completed" ||
         method === "item/agentMessage/delta")
@@ -459,12 +466,6 @@ export class AgentObserver {
         method === "turn/started",
       );
     if (owner.turn !== turn) return false;
-    const item =
-      method === "item/completed" &&
-      record(p.item) &&
-      p.item.type === "contextCompaction"
-        ? p.item
-        : undefined;
     const compact = method === "thread/compacted" || !!item;
     if (!compact && method !== "thread/tokenUsage/updated") return false;
     const key = readingKey(id, owner);

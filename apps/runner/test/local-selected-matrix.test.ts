@@ -39,9 +39,11 @@ function localAdapter(agent: FakeCodex, model: string) {
       thread: string,
       text: string,
       selection?: ModelSelection,
+      mode?: "plan",
+      references?: Parameters<FakeCodex["startTurn"]>[4],
     ) => {
       assert(selection);
-      const result = await start(thread, text, selection);
+      const result = await start(thread, text, selection, mode, references);
       accepted.set(thread, selection.id);
       turns.push(thread);
       return result;

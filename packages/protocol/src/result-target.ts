@@ -6,12 +6,28 @@ export type ResultTarget = {
   sessionId?: string;
   threadId?: string;
   localClose?: boolean;
+  authAction?: "status" | "start" | "cancel";
+  providerAction?: Extract<CoraxCommand, { type: "provider.manage" }>["action"];
 };
 
 export function matchesResultTarget(
-  { type, sessionId, threadId, localClose }: ResultTarget,
+  {
+    type,
+    sessionId,
+    threadId,
+    localClose,
+    authAction,
+    providerAction,
+  }: ResultTarget,
   result: CoraxCommandResultEnvelope,
 ): boolean {
+  if (
+    (result.agentAuth !== undefined) !== (result.ok && type === "agent.auth") ||
+    (result.agentAuth?.state === "waiting" &&
+      result.agentAuth.userCode !== undefined &&
+      authAction !== "status")
+  )
+    return false;
   if (
     (result.transcript !== undefined) !==
     (result.ok && type === "session.transcript")
@@ -77,7 +93,15 @@ export function matchesResultTarget(
   if (!result.ok) return true;
   if (
     (result.handoff !== undefined) !== (type === "agent.handoff") ||
-    (result.providers !== undefined) !== (type === "provider.manage") ||
+    (result.providers !== undefined &&
+      (type !== "provider.manage" || providerAction === "probe")) ||
+    (result.providerProbe !== undefined &&
+      (type !== "provider.manage" || providerAction !== "probe")) ||
+    (type === "provider.manage" &&
+      (providerAction === "probe"
+        ? result.providerProbe === undefined || result.providers !== undefined
+        : result.providers === undefined ||
+          result.providerProbe !== undefined)) ||
     (result.profile !== undefined) !== (type === "agent.profile") ||
     (result.readOnly !== undefined) !== (type === "session.open") ||
     (result.status !== undefined &&

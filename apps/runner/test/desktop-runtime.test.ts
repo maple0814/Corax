@@ -35,6 +35,15 @@ test("release launch and transport reject incompatible versions and untrusted st
   };
   assert(isBootstrap(bootstrap));
   assert.equal(decodeLaunch(frame).workspace, workspace);
+  assert.equal(decodeLaunch(frame).providerOnly, undefined);
+  assert.equal(
+    decodeLaunch({ ...frame, providerOnly: false }).providerOnly,
+    undefined,
+  );
+  assert.equal(
+    decodeLaunch({ ...frame, providerOnly: true }).providerOnly,
+    true,
+  );
   for (const change of [
     { protocolVersion: 0 },
     { version: "0.0.1" },
@@ -44,7 +53,14 @@ test("release launch and transport reject incompatible versions and untrusted st
     assert(!isBootstrap({ ...bootstrap, ...change }));
     assert.throws(() => decodeLaunch({ ...frame, ...change }));
   }
-  assert.throws(() => decodeLaunch({ ...frame, extra: true }));
+  for (const extra of [
+    { extra: true },
+    { providerOnly: true, extra: true },
+    { providerOnly: "true" },
+    { providerOnly: null },
+    { providerOnly: undefined },
+  ])
+    assert.throws(() => decodeLaunch({ ...frame, ...extra }), /invalid_launch/);
   assert(
     !isRunnerReady({ kind: "ready", protocolVersion: 1, version: "0.1.0" }),
   );

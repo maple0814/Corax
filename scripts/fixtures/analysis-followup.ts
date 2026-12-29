@@ -226,7 +226,7 @@ export async function prepareFollowup(
   console.log("followup: draft checked");
   const prompt =
     prefix + JSON.stringify({ workspace: "workspace" }) + separator + text;
-  const receipt = nativeReceipt(threadId, prompt, answer);
+  const receipt = nativeReceipt(threadId, text, answer);
   const messageId = randomUUID();
   const reply = { messageId, text, answer };
   const first = events.length;

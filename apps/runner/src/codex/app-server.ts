@@ -1,3 +1,12 @@
+import { CodexAccount } from "./account.js";
+import {
+  additionalContext,
+  supportsAdditionalContext,
+} from "./additional-context.js";
+import {
+  referencePrompt,
+  type ContextReferences,
+} from "../context/turn-input.js";
 import { candidate } from "./candidate.js";
 import { matchesRootTurn } from "./child-lineage.js";
 import { analysisToolSpec } from "./analysis-proposal.js";
@@ -85,6 +94,17 @@ export class CodexAppServer extends EventEmitter {
   private hasStderr = false;
   private initialized = false;
   private stopPromise?: Promise<boolean>;
+
+  readonly account = new CodexAccount(
+    async (method, params) =>
+      (await this.request(method, params, 8_000)).result,
+    () =>
+      this.initialized &&
+      !this.stopPromise &&
+      this.options.env.CORAX_MODE === "desktop" &&
+      this.spawned?.version === "0.177.4" &&
+      this.providerInstanceId !== "codex:unknown",
+  );
 
   constructor(
     private readonly options: {
@@ -383,6 +403,7 @@ export class CodexAppServer extends EventEmitter {
     text: string,
     selection?: ModelSelection,
     mode?: "plan",
+    references?: ContextReferences,
   ): Promise<Started> {
     this.assertReady();
     this.ownership.beforeTurn(threadId);
@@ -393,9 +414,20 @@ export class CodexAppServer extends EventEmitter {
       selection,
       mode,
     );
+    const separateContext = supportsAdditionalContext(this.spawned?.version);
     const turn = await this.startEntity("turn", {
       threadId,
-      input: [{ type: "text", text }],
+      input: [
+        {
+          type: "text",
+          text: separateContext
+            ? text
+            : referencePrompt(text, references ?? {}),
+        },
+      ],
+      ...(separateContext
+        ? { additionalContext: additionalContext(references ?? {}) }
+        : {}),
       ...(operation
         ? { collaborationMode: operation.collaborationMode }
         : { model: selection?.id, effort: selection?.effort }),
@@ -493,6 +525,7 @@ export class CodexAppServer extends EventEmitter {
     child.on("error", disconnected);
     child.on("exit", (code, signal) => {
       this.initialized = false;
+      this.account.close();
       this.serverRequests.clear();
       disconnected();
       child.stdout.destroy();
@@ -510,6 +543,11 @@ export class CodexAppServer extends EventEmitter {
     const frame = decodeRpc(line);
     if (!frame) return this.protocolFailure();
     if (frame.kind === "notification") {
+      if (frame.value.method.startsWith("account/")) {
+        if (frame.value.method === "account/login/completed")
+          this.account.complete(frame.value.params);
+        return;
+      }
       if (!this.ownership.restoredStart(frame.value))
         this.emit("notification", frame.value);
       return;
@@ -622,6 +660,7 @@ export type CodexAppServerPort = Pick<EventEmitter, "on"> &
   Partial<
     Pick<
       CodexAppServer,
+      | "account"
       | "generateCandidate"
       | "forgetServerRequest"
       | "nativePlan"

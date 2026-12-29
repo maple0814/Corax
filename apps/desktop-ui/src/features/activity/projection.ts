@@ -101,7 +101,10 @@ export function projectActivity(
   }
   if (
     execution &&
-    (execution.tool.kind !== payload.kind ||
+    ((execution.tool.kind !== payload.kind &&
+      !(
+        execution.tool.kind === "mcp_tool" && payload.kind === "computer_use"
+      )) ||
       (execution.tool.kind === "command" &&
         payload.kind === "command" &&
         execution.tool.command !== payload.command) ||
@@ -111,7 +114,14 @@ export function projectActivity(
   const entry: ConversationActivity = {
     id: previous?.id ?? event.eventId,
     occurredAt: previous?.occurredAt ?? occurredAt,
-    label: payload.kind === "command" ? "approvalCommandText" : "activityFiles",
+    label:
+      payload.kind === "command"
+        ? "approvalCommandText"
+        : payload.kind === "file"
+          ? "activityFiles"
+          : payload.kind === "computer_use"
+            ? "computerUseActivity"
+            : "agentToolActivity",
     detail: statuses[payload.status],
     execution: {
       turnId,

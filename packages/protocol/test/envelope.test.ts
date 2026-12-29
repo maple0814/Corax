@@ -8,6 +8,7 @@ import {
   MAX_COMMAND_TEXT_BYTES,
   isModelCatalog,
 } from "../src/index.js";
+import { matchesResultTarget } from "../src/result-target.js";
 
 test("accepts the supported command shapes and rejects malformed identifiers", () => {
   assert.equal(isCoraxCommand({ type: "session.create" }), true);
@@ -33,6 +34,50 @@ test("accepts the supported command shapes and rejects malformed identifiers", (
   );
   assert.equal(
     isCoraxCommand({ type: "workspace.status", unexpected: true }),
+    false,
+  );
+  assert.equal(
+    isCoraxCommand({
+      type: "provider.manage",
+      action: "probe",
+      mode: "models",
+      baseUrl: "https://api.example.test/v1",
+      key: "test-key",
+    }),
+    true,
+  );
+});
+
+test("accepts a read-only provider probe result", () => {
+  assert.equal(
+    isCoraxCommandResultEnvelope({
+      kind: "result",
+      version: 1,
+      requestId: "probe-1",
+      ok: true,
+      providerProbe: { models: ["gpt-5", "claude-4"] },
+    }),
+    true,
+  );
+  const result = {
+    kind: "result" as const,
+    version: 1 as const,
+    requestId: "probe-1",
+    ok: true as const,
+    providerProbe: { models: ["gpt-5"] },
+  };
+  assert.equal(
+    matchesResultTarget(
+      { type: "provider.manage", providerAction: "probe" },
+      result,
+    ),
+    true,
+  );
+  assert.equal(
+    matchesResultTarget(
+      { type: "provider.manage", providerAction: "save" },
+      result,
+    ),
     false,
   );
 });

@@ -1,0 +1,19 @@
+# CP10-7 报告结果状态降级回归
+
+日期：2026-12-29。
+
+## 范围
+
+为 `decodeAssessment()` 增加直接合同回归：同一份合法 `evidence_only` 报告在 completed 工作流中可保留该结果；在 failed、cancelled 和 interrupted 工作流中必须降级为 `needs_review`，避免未成功完成的工作流被标记为仅有证据、无需复核。
+
+## 验证
+
+```text
+node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/workflow-assessment.test.ts
+```
+
+定向测试 **8/8**；`npm run typecheck:runner`、针对该测试文件的 ESLint 与 Prettier 检查通过。没有读取 workspace `.env`，没有调用 Provider 或模型。
+
+## 边界
+
+该证据只锁定 Runner 本地报告状态解析合同，不替代真实 F2 同场、真实报告策略全矩阵、独立人工核图、双平台离线导出、Windows 或 CP10-7 整阶段门禁。1.0 完整阶段仍为 **0/9**。

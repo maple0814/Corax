@@ -1,19 +1,49 @@
-import type { ConversationMessage } from "../../app/conversation-state.js";
+import type {
+  ConversationMessage,
+  ConversationTurnTiming,
+} from "../../app/conversation-state.js";
 
 /**
- * Returns the only assistant message that may expose the conversation-level
- * copy action. A running assistant message keeps the action hidden until its
- * final text has been received.
+ * Returns final assistant outputs for turns with a confirmed completed result.
+ * The last assistant item for a turn owns the copy action; partial or uncertain
+ * output must not make an earlier message look like that turn's final answer.
  */
-export function finalAssistantMessageId(
+export function finalAssistantMessageIds(
   messages: readonly ConversationMessage[],
-): string | undefined {
-  const lastAssistant = [...messages]
-    .reverse()
-    .find((message) => message.role === "assistant");
-
-  if (!lastAssistant || lastAssistant.streaming || !lastAssistant.text) {
-    return undefined;
+  timings: readonly ConversationTurnTiming[],
+): ReadonlySet<string> {
+  const completedTurns = new Set(
+    timings
+      .filter((timing) => timing.outcome === "completed")
+      .map((timing) => timing.turnId),
+  );
+  const finalByTurn = new Map<string, ConversationMessage>();
+  for (const message of messages) {
+    if (
+      message.role === "assistant" &&
+      message.replyTurnId &&
+      completedTurns.has(message.replyTurnId)
+    )
+      finalByTurn.set(message.replyTurnId, message);
   }
-  return lastAssistant.id;
+  return new Set(
+    [...finalByTurn.values()]
+      .filter(
+        (message) =>
+          !message.streaming &&
+          !message.incomplete &&
+          !message.delivery &&
+          message.text.length > 0,
+      )
+      .map((message) => message.id),
+  );
+}
+
+export function completedTurnEndedAt(
+  message: ConversationMessage,
+  timings: readonly ConversationTurnTiming[],
+): string | undefined {
+  if (message.role !== "assistant" || !message.replyTurnId) return;
+  const timing = timings.find((entry) => entry.turnId === message.replyTurnId);
+  return timing?.outcome === "completed" ? timing.endedAt : undefined;
 }

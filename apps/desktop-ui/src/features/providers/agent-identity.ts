@@ -1,7 +1,21 @@
 import type { AgentProfile, ProviderSettings } from "@corax/protocol";
 
 export type AgentMarkKind =
-  "codex" | "claude" | "deepseek" | "glm" | "api" | "unknown";
+  | "codex"
+  | "claude"
+  | "deepseek"
+  | "glm"
+  | "openai"
+  | "qwen"
+  | "gemini"
+  | "mistral"
+  | "grok"
+  | "kimi"
+  | "doubao"
+  | "llama"
+  | "minimax"
+  | "api"
+  | "unknown";
 
 export type AgentIdentity = {
   kind: AgentMarkKind;

@@ -195,10 +195,11 @@ export class TurnService {
     return this.starts.start(
       session,
       messageId,
-      context?.prompt ?? "",
+      context?.nativeInput?.text ?? context?.prompt ?? "",
       selection,
       (id) => this.confirmStarted(session, id),
       commandMessage,
+      context?.nativeInput?.references,
     );
   }
 

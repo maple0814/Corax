@@ -86,7 +86,7 @@ export function observe(
   // Automatic runs may start before the WebSocket delivers the proposal.
   // Guard the last outbound call, not just the client-side review action.
   const send = codex.startTurn.bind(codex);
-  codex.startTurn = async (id, text, selection, mode) => {
+  codex.startTurn = async (id, text, selection, mode, references) => {
     try {
       assert(
         !stopped &&
@@ -123,7 +123,7 @@ export function observe(
       fail("input_guard");
       throw new Error("matrix_input_refused");
     }
-    return send(id, text, selection, mode);
+    return send(id, text, selection, mode, references);
   };
   if (test.create) {
     const check = (raw: string) => {

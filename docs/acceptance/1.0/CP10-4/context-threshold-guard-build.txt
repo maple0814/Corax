@@ -1,0 +1,9 @@
+2026-12-29 11:25 +0800 · macOS arm64 · Node 24.14.1 · Corax 0.9.0 · HEAD f360d3ca43200bf8f2d2a3677b4a0e1e58fd96dd + 未提交工作树。此记录只覆盖 Agent Monitor 阈值边界保护，不关闭 CP10-4。
+
+`contextAlert` 现在只接受 0–100 的有限阈值。新增 NaN、Infinity、-1、101 边界断言；`node --disable-warning=ExperimentalWarning --import tsx --test apps/desktop-ui/test/agent-monitor.test.ts` 通过 7/7。
+
+质量检查：ESLint 通过；`npm test` 通过 1374/1374；Runner 与 Desktop UI TypeScript 检查通过；生产 UI 构建通过（Mermaid 注释解析警告和 1.24 MB 主 chunk 提示仍存在）；敏感扫描检查 1630 个文件无发现；`npm audit` 为 0 vulnerabilities；`npm run rust:check` 与 desktop-smoke feature 的 `cargo check --offline` 通过。改动 TS 文件的 Prettier 检查和 `git diff --check` 通过。
+
+全仓 `npm run quality:check` 由于既有 `packages/protocol/src/providers.ts` 的 Prettier 检查失败而中止；该文件不属于本增量且未被改动。其余检查在门禁停止后单独执行并记录如上。测试中的 F1 为 synthetic/local fixture，不替代真实 F1、第二运行时或双平台发行证据。
+
+源码摘要：`instance-tree.ts` `d1700454960654cd02a925bc880c558bed58c629f8f78c8aca3fc3d8a26aedb2`；`agent-monitor.test.ts` `1dfca5a4872a098d8bc953dd5c0fcdc648f151e063053148904d7747715bca1b`。

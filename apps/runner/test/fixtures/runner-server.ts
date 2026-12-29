@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import type { ContextReferences } from "../../src/context/turn-input.js";
 import { mkdtempSync, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -71,6 +72,11 @@ export class FakeCodex extends EventEmitter implements CodexAppServerPort {
       throw new Error("unexpected_dispatch");
     };
   selections: (ModelSelection | undefined)[] = [];
+  turnInputs: {
+    text?: string;
+    mode?: "plan";
+    references?: ContextReferences;
+  }[] = [];
   failStartTurn: "before_accept" | "after_accept" | "rpc_reject" | undefined;
   failInterrupt = false;
   threadStartGate: Promise<void> | undefined;
@@ -98,10 +104,13 @@ export class FakeCodex extends EventEmitter implements CodexAppServerPort {
 
   async startTurn(
     threadId: string,
-    _text?: string,
+    text?: string,
     selection?: ModelSelection,
+    mode?: "plan",
+    references?: ContextReferences,
   ): Promise<{ id: string; raw: Record<string, unknown> }> {
     this.selections.push(selection);
+    this.turnInputs.push({ text, mode, references });
     this.turnStarts += 1;
     const turnId = `turn-${this.turnStarts}`;
     if (this.failStartTurn === "after_accept") {

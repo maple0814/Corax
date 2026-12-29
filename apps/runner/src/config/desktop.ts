@@ -11,13 +11,23 @@ export type DesktopLaunch = {
   providerOnly?: boolean;
 };
 
+const launchKeys = new Set([
+  "version",
+  "protocolVersion",
+  "workspace",
+  "projectRoot",
+  "instanceId",
+  "token",
+  "providerOnly",
+]);
+
 export function decodeLaunch(input: unknown): DesktopLaunch {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new Error("invalid_launch");
   const data = input as Record<string, unknown>;
   const { workspace, projectRoot, instanceId, token } = data;
   if (
-    (Object.keys(data).length !== 6 && Object.keys(data).length !== 7) ||
+    Object.keys(data).some((key) => !launchKeys.has(key)) ||
     data.version !== CORAX_VERSION ||
     data.protocolVersion !== CORAX_PROTOCOL_VERSION ||
     typeof workspace !== "string" ||
@@ -30,7 +40,7 @@ export function decodeLaunch(input: unknown): DesktopLaunch {
     !/^app-[a-f0-9]{32}$/.test(instanceId) ||
     typeof token !== "string" ||
     !/^[a-f0-9]{48}$/.test(token) ||
-    (data.providerOnly !== undefined &&
+    (Object.hasOwn(data, "providerOnly") &&
       typeof data.providerOnly !== "boolean") ||
     !statSync(workspace).isDirectory() ||
     !lstatSync(projectRoot).isDirectory()

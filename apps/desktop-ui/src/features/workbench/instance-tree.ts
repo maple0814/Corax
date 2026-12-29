@@ -18,6 +18,9 @@ export function contextAlert(
   threshold: number,
 ) {
   if (
+    !Number.isFinite(threshold) ||
+    threshold < 0 ||
+    threshold > 100 ||
     !connected ||
     item.end ||
     (item.state !== "running" && item.state !== "stopping")

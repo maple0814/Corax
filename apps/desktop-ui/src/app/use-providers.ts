@@ -1,5 +1,9 @@
 import { useCallback, useRef, useState } from "react";
-import type { ProviderCommand, ProviderSettings } from "@corax/protocol";
+import type {
+  ProviderCommand,
+  ProviderProbe,
+  ProviderSettings,
+} from "@corax/protocol";
 import type { CoraxRunnerClient } from "../runner/client.js";
 import { failureKey, type TranslationKey } from "../i18n/index.js";
 
@@ -8,6 +12,7 @@ export function useProviders(runner: CoraxRunnerClient) {
   const [providerError, setProviderError] = useState<TranslationKey>();
   const version = useRef(0);
   const inFlight = useRef(false);
+  const probeInFlight = useRef(false);
   const [providerBusy, setProviderBusy] = useState(false);
   const resetProviders = useCallback(() => {
     version.current++;
@@ -67,11 +72,33 @@ export function useProviders(runner: CoraxRunnerClient) {
     },
     [runner],
   );
+  const probeProvider = useCallback(
+    async (
+      input: Extract<ProviderCommand, { action: "probe" }>,
+    ): Promise<
+      { ok: true; probe: ProviderProbe } | { ok: false; error: TranslationKey }
+    > => {
+      if (probeInFlight.current) return { ok: false, error: "provider_busy" };
+      probeInFlight.current = true;
+      try {
+        const result = await runner.command(input);
+        if (result.ok && result.providerProbe)
+          return { ok: true, probe: result.providerProbe };
+        return { ok: false, error: failureKey(result.error?.code) };
+      } catch {
+        return { ok: false, error: "providerUnknown" };
+      } finally {
+        probeInFlight.current = false;
+      }
+    },
+    [runner],
+  );
   return {
     providers,
     providerError,
     providerBusy,
     manageProvider,
+    probeProvider,
     resetProviders,
   };
 }

@@ -1,3 +1,4 @@
+import { referencePrompt } from "../src/context/turn-input.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -78,9 +79,9 @@ test("native Plan treats an embedded delegation as data, replays redacted conten
   );
   const requests: { prompt: string; mode?: string }[] = [];
   const start = port.startTurn.bind(port);
-  port.startTurn = async (thread, prompt, selection, mode) => {
-    requests.push({ prompt, mode });
-    return start(thread, prompt, selection, mode);
+  port.startTurn = async (thread, prompt, selection, mode, references) => {
+    requests.push({ prompt: referencePrompt(prompt, references ?? {}), mode });
+    return start(thread, prompt, selection, mode, references);
   };
   const text = "/plan /corax orchestrate @executor create";
   const request = {

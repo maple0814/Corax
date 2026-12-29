@@ -4,7 +4,7 @@
 
 **适用范围：** Corax 全部源代码、脚本、桌面壳、协议、探针和文档。
 
-**规范修订版本：** 0.5（见 [0148](decisions/0148-engineering-standards-1.0.md)、[0024](decisions/0024-native-agent-workbench.md)、[0146](decisions/0146-native-chat-flow-and-transcript-pages.md)、[0138](decisions/0138-global-corax-provider-configuration.md)、[0035](decisions/0035-base-ui.md)）
+**规范修订版本：** 0.6（见 [0149](decisions/0149-agent-hook-ownership-and-removal.md)、[0148](decisions/0148-engineering-standards-1.0.md)、[0024](decisions/0024-native-agent-workbench.md)、[0146](decisions/0146-native-chat-flow-and-transcript-pages.md)、[0138](decisions/0138-global-corax-provider-configuration.md)、[0035](decisions/0035-base-ui.md)）
 
 本文规定后续开发的工程边界和质量门禁。目的在于让每个模块有明确所有者，让状态、协议、资源和错误都能被验证，避免继续把业务逻辑堆进巨型文件或通过隐式约定连接模块。
 
@@ -41,7 +41,7 @@
 - 原生 Agent、原生 Plan/权限和 Corax 编排 MUST 保持独立。用户选择当前主 Agent；编排是可选策略，允许自动委派不等于允许写入。
 - Corax 发起的任何工作区副作用，包括编排中主 Agent 自行实现，dispatch 前 MUST 绑定不可变修订、批准范围、workspace、执行身份、能力和版本，并在发送前重新核验。编排拒绝的步骤 MUST NOT 改走原生路径。
 - Provider 连接、模型目录、主 Agent、Planner/Executor 角色和编排策略属于 Corax 应用级配置。workspace 切换 MUST NOT 替换 Provider 配置、凭据身份或模型目录；History、Context、Memory 和工作区副作用仍按 workspace 隔离。
-- Corax 对 Codex MUST 保持零入侵边界：不得写入 Codex 配置、安装 hook、改写原生 History 或把未经验证的原生能力当作通用能力。原生权限和审批继续由固定版本的适配器合同决定。
+- Corax 对 Codex 原生对话继续使用 app-server 持久载体，不得通过 hook 补写 Codex History。按 [0149](decisions/0149-agent-hook-ownership-and-removal.md)，adapter 可在固定版本 API 支持下使用受限 session-local callback，或消费已核实的 native hook 事实；只有 host-config hook 需要明确安装授权、intent/receipt、共享配置合并及卸载清理验证。不能把未经验证的原生能力当作通用能力。原生权限和审批继续由固定版本的适配器合同决定。
 
 ## 3. 目录和模块所有权
 
@@ -250,4 +250,4 @@ npm run tauri:build
 
 当前 0.1 的 `app/App.tsx` 和 `server/index.ts` 仍包含待拆分的业务逻辑，现有工具链也尚不完整。目录归位不代表完成领域拆分。后续开发必须优先补齐 feature/domain 模块、协议解码、资源上限、per-session 串行化、测试工具链和平台退出测试。1.0 的真实 Provider、真实 Tauri、第二真实运行时以及 macOS/Windows 发行证据仍必须按验收矩阵逐项取得，不能以本地定向测试替代。新功能不得继续扩大这些遗留点。
 
-本规范的后续修改必须通过一个新的 `docs/decisions/` 决策记录，并在本文件顶部更新版本号。本次 0.5 修订见 [0148](decisions/0148-engineering-standards-1.0.md)。
+本规范的后续修改必须通过一个新的 `docs/decisions/` 决策记录，并在本文件顶部更新版本号。本次 0.6 修订见 [0149](decisions/0149-agent-hook-ownership-and-removal.md)；0.5 修订见 [0148](decisions/0148-engineering-standards-1.0.md)。

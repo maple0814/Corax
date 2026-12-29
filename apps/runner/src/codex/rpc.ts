@@ -19,7 +19,7 @@ export class CodexRpcError extends CodexFailure {
   constructor(
     readonly method: string,
     readonly rpcCode: number | undefined,
-    detail: string,
+    readonly detail: string,
   ) {
     super(
       isAuthenticationError(detail, rpcCode)

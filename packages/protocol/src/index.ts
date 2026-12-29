@@ -75,8 +75,17 @@ import {
 export * from "./continuity.js";
 export * from "./result-target.js";
 import {
+  isAgentAuthCommand,
+  isAgentAuthStatus,
+  type AgentAuthCommand,
+  type AgentAuthStatus,
+} from "./agent-auth.js";
+export * from "./agent-auth.js";
+import {
+  isProviderProbe,
   isProviderCommand,
   isProviderSettings,
+  type ProviderProbe,
   type ProviderCommand,
   type ProviderSettings,
 } from "./providers.js";
@@ -264,6 +273,7 @@ export type CoraxCommand =
   | ContinuityCommand
   | WorkbenchCommand
   | ProviderCommand
+  | AgentAuthCommand
   | { type: "report.export"; sessionId: string; runId: string }
   | ExtensionCommand
   | MemoryCommand
@@ -363,6 +373,8 @@ export type CoraxCommandResult = {
   rebuild?: RebuildPreview;
   requestId?: string;
   providers?: ProviderSettings;
+  providerProbe?: ProviderProbe;
+  agentAuth?: AgentAuthStatus;
   reportName?: string;
   diagramSnapshot?: DiagramSnapshot;
   sourceLine?: string;
@@ -469,7 +481,7 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
       planId(value.sessionId) &&
       planId(value.runId)
     );
-  if (isProviderCommand(value)) return true;
+  if (isProviderCommand(value) || isAgentAuthCommand(value)) return true;
   if (isExtensionCommand(value)) return true;
   if (isMemoryCommand(value)) return true;
   if (isSteerCommand(value)) return true;
@@ -1086,6 +1098,19 @@ export function isCoraxCommandResultEnvelope(
     (!value.ok || !isProviderSettings(value.providers))
   )
     return false;
+  if (
+    value.providerProbe !== undefined &&
+    (!value.ok || !isProviderProbe(value.providerProbe))
+  )
+    return false;
+  if (Object.hasOwn(value, "agentAuth"))
+    return (
+      value.ok &&
+      isAgentAuthStatus(value.agentAuth) &&
+      Object.keys(value).every((key) =>
+        ["kind", "version", "requestId", "ok", "agentAuth"].includes(key),
+      )
+    );
   if (value.messageSearch !== undefined)
     return (
       value.ok &&
@@ -1180,6 +1205,7 @@ export function isCoraxCommandResultEnvelope(
   if (
     !value.ok &&
     (value.models !== undefined ||
+      value.providerProbe !== undefined ||
       value.sessions !== undefined ||
       value.events !== undefined ||
       value.transcript !== undefined ||

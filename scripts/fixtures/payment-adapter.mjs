@@ -1,3 +1,4 @@
+import { referenceInput } from "./native-context.mjs";
 // Only a fixed probe marker's size is observed. No workspace content, commands
 // or edits are available to this simulated native endpoint.
 import { lstatSync } from "node:fs";
@@ -114,7 +115,14 @@ export function paymentAdapter(notify, leg) {
       params.approvalPolicy === undefined &&
       params.collaborationMode === undefined
     ) {
-      if (!validPrompt(params.input[0], turns === 0, resumed)) return false;
+      if (
+        !validPrompt(
+          { type: "text", text: referenceInput(params) },
+          turns === 0,
+          resumed,
+        )
+      )
+        return false;
       active = true;
       const turnId = "payment-" + ++turns;
       reply({ turn: { id: turnId } });

@@ -1,3 +1,4 @@
+import { referencePrompt } from "../apps/runner/src/context/turn-input.js";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -74,10 +75,16 @@ async function main() {
     observers.push(observer);
     const start = codex.startTurn;
     let hasSent = false;
-    codex.startTurn = function (thread, text, selection, collaboration) {
+    codex.startTurn = function (
+      thread,
+      text,
+      selection,
+      collaboration,
+      references,
+    ) {
       assert(generation === 0 && !hasSent && !collaboration);
       assert.equal(
-        text,
+        referencePrompt(text, references ?? {}),
         prefix +
           JSON.stringify({ workspace: "workspace" }) +
           separator +
@@ -85,7 +92,14 @@ async function main() {
       );
       assert.deepEqual(selection, { id: coldModels[0], effort: "medium" });
       hasSent = true;
-      return start.call(codex, thread, text, selection, collaboration);
+      return start.call(
+        codex,
+        thread,
+        text,
+        selection,
+        collaboration,
+        references,
+      );
     };
     const instance = createDevInstance({
       projectRoot: project.workspace,

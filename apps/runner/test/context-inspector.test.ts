@@ -15,6 +15,7 @@ import type { SqliteStore } from "../src/persistence/sqlite-store.js";
 import { AgentObserver, decodeUsage } from "../src/server/agent-observer.js";
 import { createContextSnapshot } from "../src/context/context-snapshot.js";
 import type { Session } from "../src/server/session-state.js";
+import { childSpawnSource } from "./fixtures/child-spawn.js";
 const usage = (i: number, window?: number) => ({
   last: { inputTokens: i, reasoningOutputTokens: 444 },
   total: { totalTokens: 10000 + i },
@@ -35,15 +36,21 @@ test("three concurrent instances keep 100 samples each; stale totals, forged par
     assert(isObservation(p));
     rows.push(p);
   });
-  for (const [id, parentThreadId] of [
-    ["a", "main"],
-    ["b", "a"],
-    ["forged", "no-parent"],
-  ]) {
+  for (const [id, parentThreadId, depth] of [
+    ["a", "main", 1],
+    ["b", "a", 2],
+    ["forged", "no-parent", 1],
+  ] as const) {
     observer.accept({
       method: "thread/started",
       params: {
-        thread: { id, parentThreadId, cwd: scope.workspace, model: "same" },
+        thread: {
+          id,
+          parentThreadId,
+          cwd: scope.workspace,
+          model: "same",
+          source: childSpawnSource(parentThreadId, depth),
+        },
       },
     });
     observer.accept({
@@ -264,7 +271,12 @@ test("compaction item keys are bounded independently by native thread and turn",
   observer.accept({
     method: "thread/started",
     params: {
-      thread: { id: "child", parentThreadId: "main", cwd: s.workspace },
+      thread: {
+        id: "child",
+        parentThreadId: "main",
+        cwd: s.workspace,
+        source: childSpawnSource("main"),
+      },
     },
   });
   observer.accept({
@@ -298,6 +310,7 @@ test("a reused child thread commits distinct turns without a second thread start
     parentThreadId: threadId,
     cwd: f.workspace,
     model: "same",
+    source: childSpawnSource(threadId),
   };
   const child = (
     method: string,
@@ -420,11 +433,24 @@ test("committed delegation binds descendants per attempt and ignores delayed or 
       method: "thread/tokenUsage/updated",
       params: { threadId, turnId, tokenUsage: usage(n, 500) },
     });
-  const child = (id: string, parentThreadId: string, cwd = s.workspace) => {
+  const child = (
+    id: string,
+    parentThreadId: string,
+    cwd = s.workspace,
+    depth = 1,
+  ) => {
     if (
       !observer.accept({
         method: "thread/started",
-        params: { thread: { id, parentThreadId, cwd, model: "same" } },
+        params: {
+          thread: {
+            id,
+            parentThreadId,
+            cwd,
+            model: "same",
+            source: childSpawnSource(parentThreadId, depth),
+          },
+        },
       })
     )
       return false;
@@ -441,7 +467,7 @@ test("committed delegation binds descendants per attempt and ignores delayed or 
   assert(!child("other", "a"));
   assert(!child("escape", "a", "/elsewhere"));
   assert(child("first", "a"));
-  assert(child("leaf", "first"));
+  assert(child("leaf", "first", s.workspace, 2));
   assert(sample("leaf", "leaf1", 200));
   assert.deepEqual(
     seen.map((x) => x.origin),
@@ -462,7 +488,12 @@ test("committed delegation binds descendants per attempt and ignores delayed or 
     observer.accept({
       method: "thread/started",
       params: {
-        thread: { id: "retry-child", parentThreadId: "a", cwd: s.workspace },
+        thread: {
+          id: "retry-child",
+          parentThreadId: "a",
+          cwd: s.workspace,
+          source: childSpawnSource("a"),
+        },
       },
     }),
   );
@@ -531,7 +562,12 @@ test("failed main turn releases its children even without a native completion", 
     observer.accept({
       method: "thread/started",
       params: {
-        thread: { id: "child", parentThreadId: "main", cwd: s.workspace },
+        thread: {
+          id: "child",
+          parentThreadId: "main",
+          cwd: s.workspace,
+          source: childSpawnSource("main"),
+        },
       },
     });
   assert(start());

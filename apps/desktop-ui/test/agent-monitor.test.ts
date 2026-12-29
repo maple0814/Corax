@@ -315,6 +315,8 @@ test("only current, active instances with a known window can raise a context ale
   assert(contextAlert(item, true, 80));
   assert(contextAlert({ ...item, state: "stopping" }, true, 80));
   assert(!contextAlert(item, true, 81));
+  for (const threshold of [Number.NaN, Number.POSITIVE_INFINITY, -1, 101])
+    assert(!contextAlert(item, true, threshold));
   assert(!contextAlert(item, false, 80));
   for (const patch of [
     { state: "completed", end: item.updated },

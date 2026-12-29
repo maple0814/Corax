@@ -112,17 +112,31 @@ export async function verifyMessageSearch(
     }),
   );
   if (document.activeElement !== hit()) throw Error("lookup_focus");
+  if (hit()!.disabled) throw Error("lookup_selected_hit_disabled");
   hit()!.click();
   await wait(
     "lookup_opened",
     () =>
-      !input.value && !hit() && host.querySelector("#earlier-current-thread"),
+      !input.value &&
+      !hit() &&
+      runner.requests
+        .slice(prior)
+        .some(
+          (request) =>
+            request.type === "session.open" &&
+            request.sessionId === "local-000",
+        ) &&
+      host.querySelector("#earlier-current-thread"),
   );
-  const last = runner.requests.at(-1);
+  const opened = runner.requests
+    .slice(prior)
+    .find(
+      (request) =>
+        request.type === "session.open" && request.sessionId === "local-000",
+    );
   if (
-    last?.type !== "session.open" ||
-    last.sessionId !== "local-000" ||
-    last.historySource !== "corax" ||
+    opened?.type !== "session.open" ||
+    opened.historySource !== "corax" ||
     host.querySelectorAll(".thread-item").length !== 5
   )
     throw Error("lookup_open_scope");

@@ -383,7 +383,10 @@ export async function runF1(mode: "real" | "synthetic") {
     assert.deepEqual(disk(b, bGroup, ["completed"]), foreign);
     assert(
       final.h.bindings.length === 3 &&
-        final.h.bindings.every((x) => x.persistence === "temporary"),
+        foreign.h.bindings.length === 1 &&
+        [...final.h.bindings, ...foreign.h.bindings].every(
+          (x) => x.persistence === "persistent",
+        ),
     );
     assert.equal(
       final.log.filter((e) => e.payload.reason === "runner_restart").length,

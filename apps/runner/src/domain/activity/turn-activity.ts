@@ -2,7 +2,7 @@ import { MAX_ACTIVITY_OUTPUT_BYTES, type ActivityItem } from "@corax/protocol";
 import { activityText, previewBytes } from "../../security/activity-text.js";
 import { sensitivePrefix } from "../../security/redaction.js";
 
-type Tool = Extract<ActivityItem, { kind: "command" | "file" }>;
+type Tool = Exclude<ActivityItem, { kind: "output" | "diagnostic" }>;
 export type ActivityInput =
   | { itemId: string; delta: string }
   | { itemId: string; tool: Tool; commandKey?: string; aggregate?: string };
@@ -43,7 +43,8 @@ export class TurnActivity {
       tool.kind === "command" ? (input.commandKey ?? tool.command) : undefined;
     if (
       entry &&
-      (entry.kind !== tool.kind ||
+      ((entry.kind !== tool.kind &&
+        !(entry.kind === "mcp_tool" && tool.kind === "computer_use")) ||
         entry.commandKey !== commandKey ||
         tool.status === "running")
     )
@@ -73,7 +74,7 @@ export class TurnActivity {
         this.push(itemId, entry, aggregate);
       const incomplete =
         !!aggregate && entry.received < Buffer.byteLength(aggregate);
-      this.flush(itemId, entry, true, incomplete);
+      if (tool.kind === "command") this.flush(itemId, entry, true, incomplete);
       entry.finished = true;
     }
   }

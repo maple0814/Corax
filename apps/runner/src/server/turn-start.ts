@@ -9,6 +9,7 @@ import type { Session, SessionEventSink } from "./session-state.js";
 import type { StartOutcome } from "@corax/protocol";
 import { CompactStart } from "./compact-start.js";
 import type { CodexNotification } from "../codex/rpc.js";
+import type { ContextReferences } from "../context/turn-input.js";
 
 export function uncertainStart(
   emit: SessionEventSink,
@@ -139,6 +140,7 @@ export class NativeChatStarts {
     selection: ModelSelection | undefined,
     confirm: (turnId: string) => void,
     describe: (error: unknown) => string,
+    references?: ContextReferences,
   ): Promise<Record<string, unknown>> {
     this.pending.add(session);
     const previousTerminalTurnId = session.lastTerminalTurnId;
@@ -153,6 +155,7 @@ export class NativeChatStarts {
               prompt,
               selection,
               mode,
+              references,
             );
     } catch (error) {
       const unavailable = commandUnavailable(

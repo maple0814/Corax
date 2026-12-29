@@ -361,6 +361,12 @@ export class CoraxRunnerClient {
         type: command.type,
         sessionId,
         localClose,
+        ...(command.type === "agent.auth"
+          ? { authAction: command.action }
+          : {}),
+        ...(command.type === "provider.manage"
+          ? { providerAction: command.action }
+          : {}),
         threadId:
           sessionId && this.stream?.sessionId === sessionId
             ? this.stream.threadId

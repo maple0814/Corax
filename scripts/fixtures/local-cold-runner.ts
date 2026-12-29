@@ -65,7 +65,7 @@ if (mode !== "real")
   );
 class ProbeCodex extends CodexAppServer {
   override async startTurn(...args: Parameters<CodexAppServer["startTurn"]>) {
-    observer.input(args[0], args[1], args[2]?.id);
+    observer.input(args[0], args[1], args[2]?.id, args[4]);
     const result = await super.startTurn(...args);
     observer.accept(args[0], result.id);
     return result;

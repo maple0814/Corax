@@ -91,20 +91,24 @@ async function run() {
         ? "codex:" + "f1".repeat(16)
         : super.resolveDomain();
     }
-    override async startThread(cwd: string, temporary?: boolean) {
+    override async startThread(
+      ...args: Parameters<CodexAppServer["startThread"]>
+    ) {
+      const [cwd, temporary, threadSource] = args;
       assert(
         !failure &&
           cwd === workspace &&
           temporary === false &&
+          threadSource === "user" &&
           !this.history &&
           this.identity?.version === "0.177.4",
       );
       if (leg === "reopen") console.log("CORAX_F1_START");
-      return super.startThread(cwd, temporary);
+      return super.startThread(...args);
     }
     override async startTurn(...args: Parameters<CodexAppServer["startTurn"]>) {
       assert(!failure && !args[3]);
-      observer.input(args[0], args[1], args[2]?.id);
+      observer.input(args[0], args[1], args[2]?.id, args[4]);
       const turn = await super.startTurn(...args);
       observer.accept(args[0], turn.id);
       return turn;

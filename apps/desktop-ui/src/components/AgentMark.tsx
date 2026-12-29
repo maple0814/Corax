@@ -37,6 +37,47 @@ export function AgentMark({
           <rect x="1" y="1" width="22" height="22" rx="7" />
           <path d="M17.2 8.1A6 6 0 1 0 18 14h-5v-3h8v2a9 9 0 1 1-2-6.1" />
         </>
+      ) : kind === "openai" ? (
+        <>
+          <circle cx="12" cy="12" r="10" />
+          <path d="M8.2 9.1 12 7l3.8 2.1v4.3L12 15.5l-3.8-2.1zM8.2 9.1 12 11l3.8-1.9M12 11v4.5" />
+        </>
+      ) : kind === "qwen" ? (
+        <>
+          <path d="M5 16.5a7 7 0 1 1 13.4-3.2c0 3.2-2.1 5.2-5.2 5.2H9" />
+          <path d="M9 18.5h7.2M9 14h4.5" />
+        </>
+      ) : kind === "gemini" ? (
+        <>
+          <path d="M12 2.5c.5 4.8 2.7 7 7.5 9.5-4.8 2.5-7 4.7-7.5 9.5-.5-4.8-2.7-7-7.5-9.5 4.8-2.5 7-4.7 7.5-9.5Z" />
+        </>
+      ) : kind === "mistral" ? (
+        <>
+          <path d="M4 7h16v10H4zM7 4h4v3M13 4h4v3M7 17v3m5-3v3m5-3v3" />
+          <path d="M8 11h8" />
+        </>
+      ) : kind === "grok" ? (
+        <>
+          <path d="m6 5 12 14M18 5 6 19" />
+          <circle cx="12" cy="12" r="10" />
+        </>
+      ) : kind === "kimi" ? (
+        <>
+          <path d="M5 5v14m0-7 10-7m-10 7 10 7M15 5l4 3m-4 11 4-3" />
+        </>
+      ) : kind === "doubao" ? (
+        <>
+          <path d="M6 5h8a5 5 0 0 1 0 10H6z" />
+          <path d="M10 9h6a3 3 0 0 1 0 6h-2" />
+        </>
+      ) : kind === "llama" ? (
+        <>
+          <path d="M8 5v8a4 4 0 0 0 8 0V5M8 8H5m14 0h-3M9 19h6" />
+        </>
+      ) : kind === "minimax" ? (
+        <>
+          <path d="M4 17V7l8 6 8-6v10M4 7h16" />
+        </>
       ) : kind === "api" ? (
         <>
           <rect x="2" y="4" width="20" height="16" rx="5" />

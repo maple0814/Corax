@@ -1,3 +1,4 @@
+import { referencePrompt } from "../../src/context/turn-input.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import {
@@ -98,7 +99,9 @@ class LocalAgent extends FakeCodex {
     }
     return { id: this.carrier, raw: {} };
   }
-  override async startTurn(threadId: string, text?: string) {
+  override async startTurn(...args: Parameters<FakeCodex["startTurn"]>) {
+    const [threadId, request] = args;
+    const text = referencePrompt(request ?? "", args[4] ?? {});
     assert.equal(threadId, this.carrier);
     assert(!text?.includes(this.other.marker));
     if (this.source === "native" && this.own.turns.length)

@@ -277,3 +277,54 @@ test("turn work does not absorb progress or tools outside the recorded turn", ()
   const work = rows[1];
   assert.equal(work?.kind === "turnWork" ? work.details.length : -1, 0);
 });
+
+test("terminal work hides completed details when detail rows are hidden", () => {
+  const timing: ConversationTurnTiming = {
+    turnId: "turn-1",
+    firstSeq: 2,
+    terminalSeq: 5,
+    startedAt: "2026-12-28T02:00:00.000Z",
+    endedAt: "2026-12-28T02:00:12.000Z",
+    outcome: "completed",
+  };
+  const rows = conversationTimeline(
+    [{ ...message("user", "user"), firstSeq: 1 }],
+    [command("tool", "turn-1", "item-1", 3)],
+    [],
+    [timing],
+    true,
+  );
+
+  const work = rows.find((row) => row.kind === "turnWork");
+  assert.equal(work?.kind, "turnWork");
+  assert.deepEqual(work?.kind === "turnWork" ? work.details : [], []);
+});
+
+test("terminal work hides only completed details and keeps unresolved details visible", () => {
+  for (const outcome of ["failed", "interrupted", undefined] as const) {
+    const timing: ConversationTurnTiming = {
+      turnId: `turn-${outcome ?? "unknown"}`,
+      firstSeq: 2,
+      terminalSeq: 5,
+      startedAt: "2026-12-28T02:00:00.000Z",
+      ...(outcome === undefined ? {} : { outcome }),
+    };
+    const rows = conversationTimeline(
+      [{ ...message("user", "user"), firstSeq: 1 }],
+      [command("tool", timing.turnId, "item-1", 3)],
+      [],
+      [timing],
+      true,
+    );
+    const work = rows.find((row) => row.kind === "turnWork");
+
+    assert.equal(work?.kind, "turnWork", `expected work row for ${outcome}`);
+    assert.deepEqual(
+      work?.kind === "turnWork"
+        ? work.details.map((detail) => detail.kind)
+        : [],
+      ["activityGroup"],
+      `expected details to remain visible for ${outcome}`,
+    );
+  }
+});

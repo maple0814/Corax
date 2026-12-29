@@ -39,6 +39,8 @@ export async function startProviderServer(
   const execute = async (
     command: CoraxCommand,
   ): Promise<Record<string, unknown>> => {
+    if (command.type === "agent.auth")
+      return { ok: true, agentAuth: { agent: "codex", state: "unavailable" } };
     if (command.type !== "provider.manage")
       return {
         ok: false,

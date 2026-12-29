@@ -477,6 +477,11 @@ export class SessionService {
         "sessionId" in command ? command.sessionId : "native-import",
         () => this.continuity.command(command),
       );
+    if (command.type === "agent.auth")
+      return resultError(
+        "capability_unavailable",
+        "Agent authentication is unavailable",
+      );
     if (command.type === "provider.manage") {
       if (command.action === "roles" && !this.models.length)
         await this.listModels();

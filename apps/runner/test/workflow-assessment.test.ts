@@ -8,7 +8,10 @@ import {
 } from "@corax/protocol";
 import { FakeCodex } from "./fixtures/runner-server.js";
 import { revise } from "../src/domain/plan/admission.js";
-import { Assessments } from "../src/orchestration/assessment.js";
+import {
+  Assessments,
+  decodeAssessment,
+} from "../src/orchestration/assessment.js";
 import { compareRuns } from "../src/persistence/workflow-diff.js";
 const plan = revise(
   {
@@ -133,6 +136,27 @@ test("invalid planner assessment does not change the workflow or disclose the wo
   assert.equal(result.result, "unavailable");
   assert.equal(result.summary, null);
   assert.deepEqual(graph, saved);
+});
+
+test("only completed workflows can retain an evidence-only assessment", () => {
+  const raw = JSON.stringify({
+    result: "evidence_only",
+    summary: "The recorded evidence is internally consistent.",
+  });
+
+  for (const status of [
+    "completed",
+    "failed",
+    "cancelled",
+    "interrupted",
+  ] as const) {
+    const assessment = decodeAssessment(raw, plan, { ...graph, status });
+    assert.equal(
+      assessment.result,
+      status === "completed" ? "evidence_only" : "needs_review",
+      `${status} workflows must not be presented as fully verified`,
+    );
+  }
 });
 
 test("a failed store can release assessments without a late write or another request", async () => {

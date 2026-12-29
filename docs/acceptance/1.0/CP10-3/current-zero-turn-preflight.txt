@@ -1,0 +1,7 @@
+2026-12-29 11:38 +0800 · macOS arm64 · Node 24.14.1 · Corax 0.9.0 · 未冻结工作树
+
+执行 `node --import tsx scripts/codex-create-preflight.ts`，退出 0。该命令仅使用安全过滤后的本机 Codex 环境启动 app-server、核对版本 0.177.4、读取模型目录并创建/关闭一个零轮临时载体；输出 `listed=true, carrierMatches=false, turns=0, history=0, cleanup=true`。无 `turn/start`、Provider 请求或原生 History 读取。目标矩阵模型在当前模型目录中，默认 carrier 与目标模型不一致；正式矩阵必须显式携带所选模型及 effort，不能假定默认值。没有读取或输出密钥。
+
+同批针对性合同测试：Codex 持久 carrier、本地对话续接、只读 handoff、九种策略本地矩阵、执行与文件边界、活动投影/观测恢复、审批投影、工作流评估及协议验证共 **165/165**。测试使用固定 fixture，不构成真实第二运行时交接、F2/F3 贯穿或 CP10-3 18 场景实测。
+
+此记录只证明当前 Codex app-server 与目标模型目录的零轮可达性及本地合同通过。Codex 客户端 History UI 仍需客户端人工观察；CP10-3 的真实九格受审新建矩阵和第二真实运行时往返仍未关闭。

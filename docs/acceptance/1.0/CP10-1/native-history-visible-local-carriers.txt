@@ -14,4 +14,11 @@
 - 同轮 `npm test` 未通过。6 项失败位于 `local-cold-probe.test.ts` 的 late-tool 场景、`native-restart-probe.test.ts` 的两个冷重启场景与一个 after-recover 中断场景，以及 `native-write-receipt.test.ts` 的 wrong-scope false/true 两个场景。完整输出分别报告 `native_failure` / `native_restart_failed` 与退出码、写入状态不符；这些失败尚未在本记录范围内修复或证明与本次变更无关，因此全仓测试不能记为通过。
 - 全仓测试涉及 `.corax/dev` 隔离夹具。`.corax/` 在本轮开始前已是未跟踪目录，无法可靠区分现有数据与失败测试留下的 `dev-*` 资产，因此保留目录内容，没有执行清理。
 - Corax 对话在真实 Codex 客户端会话历史中的实际可见性仍为 `not_run`。协议夹具和本地 History 测试不能替代此项；需要在支持版本记录 CLI/客户端版本、隔离 workspace、Codex 历史列表观察与 Corax 对话对应关系后，才可关闭 0141 的客户端可见性门禁。
+- 2026-12-29 重新尝试本机客户端观察时，桌面 Computer Use 明确拒绝访问 `com.openai.codex`（`Computer Use is not allowed to use the app`）。本次没有读取或改变客户端状态，因此仍记为 `not_run`，不能用该拒绝结果代替可见性验证。
 - API-only 回合不创建 Codex carrier；Runner 重启或切换模型后同一 Corax 逻辑对话可能对应多个 Codex 历史项。Corax 普通打开和续聊仍只依赖本地 History，不查询或恢复 Codex 原生历史。
+
+2026-12-29 用户人工观察补充
+
+用户确认观察端为 Codex 桌面 App，本机 Codex CLI 版本为 0.177.4。用户从 Corax 发送 `CORAX_HISTORY_CHECK_20261229` 后，在 Codex 桌面 App 中找到了该会话，并粘贴了对应用户消息。由此记录本机客户端历史可见性为用户实测可见，取代前述“尚未观察”的当前状态；自动化访问被拒的历史记录仍保留。按用户确认，以 Codex CLI 0.177.4 作为本机数据链路的验收版本，不要求另记桌面 App 版本。本记录不扩大为其它 CLI 版本或平台已通过。
+
+该消息同时包含 `Corax reference data ...` 前缀、agents/standards/workspace 的 JSON 和 `Current user request:` 后的标记。代码核对确认当前 assembler 将参考上下文与用户请求拼接成同一个 turn/start 文本输入。此项独立记录为原生 History 用户消息包含上下文包装的待修问题；“会话可见”不代表“用户原文与参考上下文分离”已通过。本次仅更新人工证据，没有修改发送逻辑、原生历史或执行新模型请求。

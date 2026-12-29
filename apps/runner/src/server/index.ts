@@ -194,6 +194,17 @@ export async function startRunnerServer(options: {
     token,
     clients,
     sessions,
+    execute: async (command) => {
+      if (command.type !== "agent.auth") return sessions.execute(command);
+      return (
+        (desktop &&
+          codex.account &&
+          (await codex.account.execute(command))) || {
+          ok: true,
+          agentAuth: { agent: "codex", state: "unavailable" },
+        }
+      );
+    },
     workspace: options.workspace,
     instanceId: options.instance.manifest.instanceId,
     codexVersion: codex.identity?.version ?? "unknown",
@@ -274,6 +285,7 @@ export async function startRunnerServer(options: {
     if (closePromise) return closePromise;
     closePromise = (async (): Promise<void> => {
       phase = "settling";
+      codex.account?.close();
       if (!persistenceFailed) {
         try {
           await sessions.drain(1250);

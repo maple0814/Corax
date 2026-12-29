@@ -61,6 +61,20 @@
     const { verifyLocalClose } = await import("/test/local-close-window.ts");
     const { verifyApiReceipts } = await import("/test/api-response-window.ts");
     const committed = () => updates.dispatchEvent(new Event("change"));
+    if (window.__coraxLocalHistoryOnly === true) {
+      const { verifyLocalHistory } =
+        await import("/test/local-history-window.ts");
+      await stage("first");
+      for (const language of ["zh-CN", "en-US"]) {
+        document.documentElement.lang = language;
+        for (const width of [320, 768, 1440]) {
+          await stage("width" + width);
+          await verifyLocalHistory(wait, committed, language);
+        }
+      }
+      location.hash = "passed";
+      return;
+    }
     await verifyReportFollowup(wait);
     await verifyInterventionSelection();
     await verifyApprovalCards(wait);

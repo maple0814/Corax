@@ -1,0 +1,35 @@
+# CP10-1 · 原生用户消息与参考上下文分离
+
+日期：2026-12-29
+
+## 范围
+
+本项验证 Corax 原生 Codex 回合将当前用户请求放入 `turn/start.input`，将项目规则、工作区状态、History、Memory 和技能资料放入 CLI 0.177.4 的 `additionalContext`。普通 Corax History 仍是续聊来源。按用户确认，记录 Codex CLI 0.177.4，不要求桌面 App 版本。
+
+## 实测命令
+
+```text
+npm run format:check
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run security:secrets
+npm run security:audit
+npm run rust:check
+node --import tsx --test apps/runner/test/native-additional-context.test.ts apps/runner/test/live-workflow-continuation.test.ts apps/runner/test/local-cold-probe.test.ts apps/runner/test/planning-budget.test.ts apps/runner/test/provider-handoff.test.ts apps/runner/test/native-command-routing.test.ts apps/runner/test/local-tool-wire.test.ts
+```
+
+## 结果
+
+- `npm test` 1383/1383 通过。
+- 原生上下文定向测试 29/29 通过。
+- Formatter、lint、Runner/Desktop TypeScript、Vite build、Rust check 和敏感信息扫描通过。当前 `npm run security:audit` 被 npm 审计端点以 `400 Invalid package tree` 拒绝，属于本地依赖树与审计接口的环境阻塞，不能记为本轮通过。
+- 定向测试核对了当前用户请求保持原文，参考资料独立传输，空 map 清除旧资料，中文和非 BMP 字符按 4000 UTF-8 字节切分，模型切换、原生 Plan、跨 workspace 隔离和冷恢复仍保持原合同。
+- Codex CLI 0.177.4 的实验 schema 已用本地生成结果核对，真实 RPC 曾返回 `additional context name must match [a-z][a-z0-9_]{0,63}`，修正为 `corax_*` 后未取得可复查的完整模型回执证据。真实 Provider 门禁保持 `blocked`，不以合成测试替代。
+
+## 人工复核结果
+
+用户使用本机 Codex CLI 0.177.4 的第三方 API 配置发送新标记，并在 Codex 桌面 App 对应会话中确认新用户消息只显示当前请求，不再显示 Corax reference envelope、JSON、History 或 workspace 信息。该项人工可见性复核通过。旧的已保存消息不会被回写修正。桌面 App 版本按用户要求不记录。
+
+真实 Provider 回执仍未形成完整可复查证据，因此真实运行时门禁继续保持 blocked。

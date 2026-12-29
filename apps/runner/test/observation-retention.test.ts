@@ -8,6 +8,7 @@ import {
   startFixture,
   waitForMessage,
 } from "./fixtures/runner-server.js";
+import { childSpawnSource } from "./fixtures/child-spawn.js";
 
 test("reopening an interrupted parent and child twice preserves observations without reviving either turn", async (t) => {
   let store!: SqliteStore;
@@ -40,6 +41,7 @@ test("reopening an interrupted parent and child twice preserves observations wit
       parentThreadId: threadId,
       cwd: f.workspace,
       model: "same",
+      source: childSpawnSource(threadId),
     },
   });
   f.codex.emitNotification("turn/started", child);
@@ -151,7 +153,12 @@ test("a long native turn keeps its usage watermark and compaction IDs across 513
   compact(main, "first-boundary");
   sample(main, 200);
   emit("thread/started", {
-    thread: { id: "worker", parentThreadId: threadId, cwd: f.workspace },
+    thread: {
+      id: "worker",
+      parentThreadId: threadId,
+      cwd: f.workspace,
+      source: childSpawnSource(threadId),
+    },
   });
   for (let i = 1; i <= 513; i++) {
     const scope = { threadId: "worker", turnId: `turn-${i}` };

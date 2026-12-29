@@ -10,6 +10,7 @@ import {
 import type { SqliteStore } from "../../src/persistence/sqlite-store.js";
 import { openFixture, waitForMessage } from "./runner-server.js";
 import { client } from "./cold-processes.js";
+import { referencePrompt } from "../../src/context/turn-input.js";
 
 // Deliberately absent input: the real checksum executor fails before reading a file.
 const draft = {
@@ -46,9 +47,9 @@ export async function liveRun(
   const send = client(socket);
   const prompts: string[] = [];
   const original = codex.startTurn.bind(codex);
-  codex.startTurn = async (id, text, selection) => {
-    prompts.push(text!);
-    return original(id, text, selection);
+  codex.startTurn = async (...args) => {
+    prompts.push(referencePrompt(args[1]!, args[4] ?? {}));
+    return original(...args);
   };
   Object.assign(codex, {
     providerInstanceId: "codex:" + "ab".repeat(16),

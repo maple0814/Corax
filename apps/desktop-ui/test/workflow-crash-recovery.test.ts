@@ -1,3 +1,4 @@
+import { referencePrompt } from "../../runner/src/context/turn-input.js";
 import assert from "node:assert/strict";
 import {
   mkdirSync,
@@ -124,10 +125,10 @@ async function switchModel(
   const send = client(f.socket);
   const prompts: string[] = [];
   f.codex.startThread = async () => ({ id: "fresh-thread", raw: {} });
-  f.codex.startTurn = async (id, text, selection) => {
+  f.codex.startTurn = async (id, text, selection, _mode, references) => {
     assert.equal(id, "fresh-thread");
     assert.equal(selection?.id, "other");
-    prompts.push(text!);
+    prompts.push(referencePrompt(text!, references ?? {}));
     return { id: "fresh-turn", raw: {} };
   };
   assert((await send({ type: "models.list" })).ok);

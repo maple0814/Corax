@@ -1,3 +1,4 @@
+import { referenceInput } from "./native-context.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 
@@ -40,7 +41,7 @@ function approvedInput(prompt) {
 let next = 0;
 export function followupTurn(params, reply, output) {
   const { threadId, input, model } = params;
-  const prompt = input?.[0]?.text;
+  const prompt = referenceInput(params);
   if (
     threadId !== "local-return" ||
     input?.length !== 1 ||

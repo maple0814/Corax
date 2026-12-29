@@ -1,3 +1,4 @@
+import { referencePrompt } from "../apps/runner/src/context/turn-input.js";
 // Only used by the debug desktop-reconnect scenario. No real provider or user home.
 import assert from "node:assert/strict";
 import { basename, dirname, join } from "node:path";
@@ -95,11 +96,11 @@ async function main() {
       try {
         assert(leg !== "reopen" && !args[3] && args[2]?.id === expectedModel);
         assert.equal(
-          standaloneRequest(args[1]),
+          standaloneRequest(referencePrompt(args[1], args[4] ?? {})),
           leg === "seed" || leg === "tool" ? firstRequest : followRequest,
         );
         assert(!args[1].includes("unsent-reconnect-draft"));
-        historicalReference(args[1]);
+        historicalReference(referencePrompt(args[1], args[4] ?? {}));
         return await super.startTurn(...args);
       } catch (error) {
         if (toolReconnect) {

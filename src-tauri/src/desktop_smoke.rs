@@ -396,6 +396,9 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
                 view.eval("window.__coraxReconnect = Object.freeze({tool:true});").unwrap();
                 include_str!("../../scripts/desktop-tool-reconnect-window.js")
             } else if scenario == "local-history" {
+                if std::env::var("CORAX_LOCAL_HISTORY_ONLY").as_deref() == Ok("1") {
+                    view.eval("window.__coraxLocalHistoryOnly = true;").unwrap();
+                }
                 include_str!("../../scripts/local-history-window.js")
             } else if scenario == "history" {
                 include_str!("../../scripts/native-history-window.js")

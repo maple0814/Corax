@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { referenceInput } from "./native-context.mjs";
 // Deterministic, synthetic stdio notifications, no credentials, tools or network.
 import { createHash } from "node:crypto";
 import { createInterface } from "node:readline";
@@ -280,7 +281,7 @@ input.on("line", (line) => {
       params.input.length === 1 &&
       params.input[0]?.type === "text" &&
       typeof params.input[0].text === "string" &&
-      createHash("sha256").update(params.input[0].text).digest("hex") ===
+      createHash("sha256").update(referenceInput(params)).digest("hex") ===
         process.env.CORAX_PAIR_PROMPT
     ) {
       step++;
@@ -436,7 +437,7 @@ input.on("line", (line) => {
     method === "turn/start" &&
     params.threadId === "main" &&
     params.collaborationMode === undefined &&
-    params.input?.[0]?.text?.includes("重复回调不得重复记账")
+    referenceInput(params)?.includes("重复回调不得重复记账")
   ) {
     step = 4;
     reply({ turn: { id: "t-third" } });

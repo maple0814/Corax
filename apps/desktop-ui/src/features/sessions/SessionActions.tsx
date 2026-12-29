@@ -4,6 +4,7 @@ import { Form } from "@base-ui/react/form";
 import { Input } from "@base-ui/react/input";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { normalizeSessionTitle } from "@corax/protocol";
+import { Icon } from "../../components/Icon.js";
 import { Modal } from "../../components/ui/Modal.js";
 import type { Localized } from "../../app/workbench.js";
 import "./session-actions.css";
@@ -49,34 +50,52 @@ export function SessionActions({
     }
   }
 
-  const row = enabled ? (
-    <ContextMenu.Root>
-      <ContextMenu.Trigger render={<div className="thread-row" />}>
-        {children}
-      </ContextMenu.Trigger>
-      <ContextMenu.Portal>
-        <ContextMenu.Positioner collisionPadding={8}>
-          <ContextMenu.Popup
-            className="session-context-menu"
-            aria-label={t("conversationActions")}
-          >
-            <ContextMenu.Item
-              className="session-context-item"
-              onClick={() => {
-                setDraft(title);
-                setError(false);
-                setEditing(true);
-              }}
-            >
-              {t("renameConversation")}
-            </ContextMenu.Item>
-          </ContextMenu.Popup>
-        </ContextMenu.Positioner>
-      </ContextMenu.Portal>
-    </ContextMenu.Root>
-  ) : (
-    <div className="thread-row">{children}</div>
+  function startRename() {
+    setDraft(title);
+    setError(false);
+    setEditing(true);
+  }
+
+  const trigger = (
+    <>
+      {children}
+      {enabled && (
+        <Button
+          className="thread-actions-trigger"
+          aria-label={t("renameConversation")}
+          title={t("renameConversation")}
+          onClick={startRename}
+        >
+          <Icon name="compose" size={15} />
+        </Button>
+      )}
+    </>
   );
+  const row =
+    enabled && !editing ? (
+      <ContextMenu.Root>
+        <ContextMenu.Trigger render={<div className="thread-row" />}>
+          {trigger}
+        </ContextMenu.Trigger>
+        <ContextMenu.Portal>
+          <ContextMenu.Positioner collisionPadding={8}>
+            <ContextMenu.Popup
+              className="session-context-menu"
+              aria-label={t("conversationActions")}
+            >
+              <ContextMenu.Item
+                className="session-context-item"
+                onClick={startRename}
+              >
+                {t("renameConversation")}
+              </ContextMenu.Item>
+            </ContextMenu.Popup>
+          </ContextMenu.Positioner>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    ) : (
+      <div className="thread-row">{trigger}</div>
+    );
 
   return (
     <>

@@ -328,8 +328,16 @@ function App(): ReactElement {
                     runnerReady || providerRunnerReady
                       ? conversationApi.manageProvider
                       : undefined,
+                  probeProvider:
+                    runnerReady || providerRunnerReady
+                      ? conversationApi.probeProvider
+                      : undefined,
                   providerError: conversationApi.providerError,
                   providerBusy: conversationApi.providerBusy,
+                  agentAuth: runnerReady
+                    ? conversationApi.requestAgentAuth
+                    : undefined,
+                  agentAuthScope: conversationApi.historyRunnerId,
                   workspaceFailure,
                   apiEnabled: conversationApi.apiEnabled,
                   extension: runnerReady

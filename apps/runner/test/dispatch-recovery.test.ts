@@ -9,6 +9,7 @@ import {
 } from "./fixtures/runner-server.js";
 import type { SqliteStore } from "../src/persistence/sqlite-store.js";
 import { Scheduler } from "../src/orchestration/scheduler.js";
+import { childSpawnSource } from "./fixtures/child-spawn.js";
 const step: PlanStep = {
   stepId: "a",
   title: "check",
@@ -57,7 +58,6 @@ for (const mode of ["stop", "retry", "unknown"])
     const f = await openFixture((s) => {
       store = s;
     });
-    t.after(() => f.close());
     f.codex.models = [
       { id: "mock", isDefault: true, name: "test", efforts: [] },
     ];
@@ -67,6 +67,10 @@ for (const mode of ["stop", "retry", "unknown"])
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
+    });
+    t.after(() => {
+      release();
+      return f.close();
     });
     f.codex.generateCandidate = async (prompt, _model, signal, bound) => {
       const a = prompt.includes('"stepId":"a"');
@@ -134,9 +138,15 @@ for (const mode of ["stop", "retry", "unknown"])
     assert((await sendCommand(f, "start", { ...base, type: "run.start" })).ok);
     await both;
     const runId = facts()[0].runId;
-    const observe = (id: string, parentThreadId: string) => {
+    const observe = (id: string, parentThreadId: string, depth: number) => {
       f.codex.emitNotification("thread/started", {
-        thread: { id, parentThreadId, cwd: f.workspace, model: "mock" },
+        thread: {
+          id,
+          parentThreadId,
+          cwd: f.workspace,
+          model: "mock",
+          source: childSpawnSource(parentThreadId, depth),
+        },
       });
       f.codex.emitNotification("turn/started", {
         threadId: id,
@@ -160,8 +170,8 @@ for (const mode of ["stop", "retry", "unknown"])
         m.event.payload.kind === "usage" &&
         m.event.payload.nativeThread === "leaf",
     );
-    observe("child", "a1");
-    observe("leaf", "child");
+    observe("child", "a1", 1);
+    observe("leaf", "child", 2);
     const { event } = await seen;
     assert(isCoraxEvent(event) && !event.turnId && event.threadId === threadId);
     assert.deepEqual(event.payload.origin, {

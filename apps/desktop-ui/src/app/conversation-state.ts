@@ -10,6 +10,7 @@ import type {
 import type { RecordedContext } from "../features/workbench/recorded-context.js";
 import type { RecentRun } from "../features/workbench/recent-run.js";
 import type { TranslationKey } from "../i18n/index.js";
+import type { ConversationTurnUsage } from "../features/conversation/turn-usage.js";
 
 export type TurnUiStatus =
   | "idle"
@@ -57,7 +58,7 @@ export type ConversationActivity = {
     itemId: string;
     firstSeq: number;
     statusSeq: number;
-    tool: Extract<ActivityItem, { kind: "command" | "file" }>;
+    tool: Exclude<ActivityItem, { kind: "output" | "diagnostic" }>;
     output: string;
     truncated: boolean;
   };
@@ -146,6 +147,7 @@ export type ConversationUiState = {
   turnId?: string;
   turnStatus: TurnUiStatus;
   turnTimings: ConversationTurnTiming[];
+  turnUsages: ConversationTurnUsage[];
   sessionCreationUnknown: boolean;
   confirmedMessageId?: string;
   pendingLocalSend?: { id: string; starting: boolean };
@@ -235,6 +237,7 @@ export const initialConversationState: ConversationUiState = {
   runs: [],
   turnStatus: "idle",
   turnTimings: [],
+  turnUsages: [],
   sessionCreationUnknown: false,
   messages: [],
   transcriptComplete: false,

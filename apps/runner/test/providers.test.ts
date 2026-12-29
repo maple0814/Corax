@@ -176,6 +176,47 @@ test("provider command and URL boundaries refuse ambiguous credentials, remote H
   );
 });
 
+test("provider probe reads a model catalog without persisting settings or credentials", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "corax-provider-probe-"));
+  const vaultState = memoryVault();
+  let requests = 0;
+  const key = randomUUID();
+  const providers = new Providers(
+    join(root, "history.sqlite"),
+    vaultState.vault,
+    async (url, init) => {
+      requests++;
+      assert.equal(String(url), "https://probe.example/v1/models");
+      assert.equal(
+        new Headers(init?.headers).get("authorization"),
+        `Bearer ${key}`,
+      );
+      return catalog("gpt-5", "claude-4");
+    },
+  );
+  t.after(() => {
+    providers.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const result = await providers.command(
+    {
+      type,
+      action: "probe",
+      mode: "models",
+      baseUrl: "https://probe.example/v1",
+      key,
+    },
+    () => false,
+  );
+  assert.deepEqual(result, {
+    ok: true,
+    providerProbe: { models: ["claude-4", "gpt-5"] },
+  });
+  assert.equal(requests, 1);
+  assert.equal(vaultState.entries.size, 0);
+  assert.deepEqual(readdirSync(root), []);
+});
+
 test("catalog errors and credential echo are rejected, rotation and removal survive cleanup failure and reopen", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "corax-provider-"));
   const history = join(root, "history.sqlite");

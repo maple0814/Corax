@@ -113,6 +113,13 @@ export class HistoryClient extends CoraxRunnerClient {
         ok: false,
         error: { code: "invalid_command_envelope", message: "fixture" },
       };
+    if (command.type === "session.transcript")
+      return {
+        ...reply,
+        sessionId: command.sessionId,
+        threadId: command.threadId,
+        transcript: { messages: [], throughSeq: 0, complete: true },
+      };
     if (command.type === "session.open")
       return {
         ...reply,

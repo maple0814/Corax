@@ -267,9 +267,11 @@ textarea::placeholder {
   color: var(--color-ink);
 }
 .thread-row {
+  width: 100%;
   margin: 1px 0;
 }
 .thread-item {
+  width: 0;
   padding-inline: 21px 10px;
   color: var(--color-ink-soft);
   gap: 9px;
@@ -282,6 +284,76 @@ textarea::placeholder {
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
   flex: none;
+  min-width: 0;
+  overflow: hidden;
+  transition:
+    opacity 120ms ease,
+    width 120ms ease;
+}
+.thread-row:is(:hover, :focus-within) .thread-item time {
+  width: 0;
+  opacity: 0;
+}
+.thread-actions-trigger {
+  display: grid;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 120ms ease,
+    color 120ms ease,
+    background-color 120ms ease;
+}
+.thread-row:is(:hover, :focus-within) .thread-actions-trigger,
+.thread-actions-trigger:focus {
+  opacity: 1;
+  pointer-events: auto;
+}
+.thread-actions-trigger:hover {
+  background: var(--hover);
+  color: var(--color-ink);
+}
+.thread-actions-trigger:focus-visible {
+  border-color: var(--color-focus);
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+  color: var(--color-ink);
+}
+.thread-notice {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (hover: none), (pointer: coarse) {
+  .thread-actions-trigger {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .thread-item time {
+    width: 0;
+    opacity: 0;
+  }
+}
+@media (max-width: 899px) {
+  .thread-item {
+    padding-inline: 12px 5px;
+    gap: 7px;
+  }
+  .thread-notice {
+    max-width: 76px;
+  }
 }
 .thread-status {
   flex: none;

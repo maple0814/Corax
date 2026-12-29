@@ -141,6 +141,29 @@ export class Providers {
       return error("provider_busy");
     this.pending = true;
     try {
+      if (cmd.action === "probe") {
+        const baseUrl = providerUrl(cmd.baseUrl);
+        if (
+          !baseUrl ||
+          redactSensitiveText(baseUrl) !== baseUrl ||
+          (cmd.key.length >= 6 && baseUrl.includes(cmd.key))
+        )
+          throw new ProviderFailure("provider_invalid");
+        let models: string[];
+        try {
+          models = await catalog(
+            baseUrl,
+            cmd.key,
+            this.control.signal,
+            this.request,
+          );
+        } catch (e) {
+          if (e instanceof ProviderFailure || e instanceof Retryable) throw e;
+          throw new ProviderFailure("provider_network");
+        }
+        this.control.signal.throwIfAborted();
+        return { ok: true, providerProbe: { models } };
+      }
       const store = this.store();
       const state = store.read();
       if (cmd.action === "cleanup") store.cleanup();

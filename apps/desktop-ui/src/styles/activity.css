@@ -69,6 +69,14 @@
   padding-inline-start: 12px;
   border-inline-start: 1px solid var(--color-border);
 }
+.conversation-activity-rows {
+  display: grid;
+  gap: 1px;
+  max-width: 100%;
+  margin: 8px 0 10px 3px;
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--color-border);
+}
 .conversation-work-group {
   max-width: 100%;
   margin: 8px 0 10px 3px;
@@ -130,6 +138,10 @@
   color: var(--color-accent);
 }
 .conversation-work-group[data-status="failed"]
+  > .conversation-work-disclosure
+  > summary
+  > strong,
+.conversation-work-group[data-status="declined"]
   > .conversation-work-disclosure
   > summary
   > strong,
@@ -239,6 +251,9 @@
 .activity-entry-conversation[data-status="failed"] .activity-entry-dot,
 .activity-entry-conversation[data-status="unknown"] .activity-entry-dot {
   background: var(--color-danger);
+}
+.activity-entry-conversation[data-status="declined"] .activity-entry-dot {
+  background: var(--color-warning);
 }
 .activity-entry-conversation .execution-preview {
   min-width: 0;

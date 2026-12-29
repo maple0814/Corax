@@ -82,6 +82,31 @@ test("activity replay merges per turn and item, ignores wrong routes and keeps u
   assert.doesNotMatch(historySummary(state), /private-/);
 });
 
+test("native MCP completion updates its running row with Computer Use status", () => {
+  const state = replay([
+    event(1, {}, { type: "turn.started" }),
+    event(2, { kind: "mcp_tool", status: "running" }),
+    event(3, {
+      kind: "computer_use",
+      status: "completed",
+      appName: "Editor",
+    }),
+    event(4, {
+      kind: "computer_use",
+      status: "completed",
+      appName: "Editor",
+    }),
+  ]);
+  const rows = state.activities.filter((row) => row.execution);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]?.label, "computerUseActivity");
+  assert.equal(rows[0]?.execution?.tool.kind, "computer_use");
+  assert.doesNotMatch(
+    JSON.stringify(rows),
+    /argument|result|screenshot|metadata/,
+  );
+});
+
 test("a flood of generic notifications preserves active command output in a bounded drawer", () => {
   const state = replay([
     event(1, {}, { type: "turn.started" }),

@@ -1,0 +1,9 @@
+check_id: CP10-1-F1-real-persistent-carrier-corrected
+requirement: 真实桌面 F1 使用通过 Codex app-server 明确创建的持久用户线程，并完成同组续聊、停止、换模、workspace 隔离、Corax History 恢复、工具断线回放及进程清理。
+environment_and_version: macOS 27.0.1 arm64; Corax 0.9.0; Codex 0.177.4; 本机第三方 Provider；仓库根 .env 未注入 Runner。
+command_or_manual_steps: `npm run desktop:smoke -- --f1-window --real`
+expected_result: Codex 线程创建 RPC 带 ephemeral=false 和 threadSource=user；返回的独立线程 cwd 与当前 workspace 一致且非 ephemeral；首窗口发出 `CORAX_F1_RPC first 3`、`second 1`、`return 0`，reopen 窗口发出 `CORAX_F1_RPC reopen 1`；唯一只读工具 start/complete 配对；两个窗口及 Runner、Codex、端口和实例目录清理均通过；普通续聊不调用原生 History API。
+observed_result: 命令退出 0。F1 wrapper 将完整 startThread 参数交给 app-server，并验证持久用户线程。首窗口完成三轮、停止后追问、独立 workspace 往返、Runner 重启和本地 History 恢复；reopen 窗口完成唯一 `sleep 2` 工具并收到匹配的 start/complete；RPC 检查点 first 3、second 1、return 0、reopen 1 均出现。事件 117 条、eventCount 122、turns 5、carriers 3、nativeHistory 0、realCodex true。两个窗口均 exit 0、gone true、portsClosed true、removed true。
+evidence_path_or_hash: `/tmp/corax-quality-followup.iLZQUS2R/desktop-real.log` SHA-256 `c2e793ea110f0fa4c2fea3e8b7f8db4125f838b95ca4503b2d0f41659fece2b5`
+status: pass
+notes: 此记录修正先前 F1 wrapper 在 super.startThread 调用中漏传 threadSource 的问题。先前通过记录可证明相应桌面对话流程和清理结果，但不能证明载体创建请求显式使用 threadSource=user；此处用新运行替代持久载体验收结论。官方 Codex 客户端历史可见性是独立必验项，本批没有人工检查客户端历史 UI，仍待验。

@@ -1,0 +1,5 @@
+2026-12-29 11:38 +0800 · macOS arm64 · Node 24.14.1 · Corax 0.9.0 · 未冻结工作树
+
+执行 `node --disable-warning=ExperimentalWarning --import tsx scripts/provider-tool-smoke.ts --live`，退出 0。使用当前本机已登记的真实 HTTPS Provider，目录 GET 1 次、Chat Completions POST 2 次，均 HTTP 200，无重试。真实服务完成受限 `read_summary_v1` 单函数调用及第二包终答；Corax 产生 16 条事件、1 个工具项、2 份响应回执，完整回放匹配。Runner 正常关闭，隔离实例移除，用户 History 库仍可读取并保留。
+
+原生 Codex 侧使用 `FakeCodex`；因此真实 HTTP/API 工具往返通过，但没有真实 Codex 往返，也没有 Codex 客户端 UI、桌面人工确认、拒绝/停止/冷重开全矩阵或 Windows 实测。没有记录密钥或响应正文。此证据只关闭 macOS 上本次真实 Provider 只读交接分项，不关闭 CP10-2 真实双运行时、第二运行时跨平台门禁、F2/F3 或 1.0 阶段。

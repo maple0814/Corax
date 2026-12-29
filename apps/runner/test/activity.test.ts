@@ -70,6 +70,110 @@ test("only exact native shell invocations produce Node test receipts before reda
   assert.equal(receipts.incomplete, true);
 });
 
+test("MCP activities upgrade the same item only from exact completed Computer Use metadata", () => {
+  const start = decodeActivity(
+    {
+      method: "item/started",
+      params: {
+        item: {
+          type: "mcpToolCall",
+          id: "mcp-1",
+          server: "computer",
+          tool: "click",
+          status: "inProgress",
+          arguments: { token: "do-not-forward" },
+        },
+      },
+    },
+    "/workspace",
+  );
+  const complete = decodeActivity(
+    {
+      method: "item/completed",
+      params: {
+        item: {
+          type: "mcpToolCall",
+          id: "mcp-1",
+          server: "computer",
+          tool: "click",
+          status: "completed",
+          arguments: { screenshot: "secret://screenshot" },
+          appContext: {
+            appName: "  Editor  ",
+            resourceUri: "secret://resource",
+          },
+          result: {
+            content: [{ text: "private response" }],
+            _meta: { "codex/toolSurface": { kind: "computerUse" } },
+          },
+        },
+      },
+    },
+    "/workspace",
+  );
+  assert(start && "tool" in start && start.tool.kind === "mcp_tool");
+  assert(
+    complete &&
+      "tool" in complete &&
+      complete.tool.kind === "computer_use" &&
+      complete.tool.appName === "Editor",
+  );
+  const items: ActivityItem[] = [];
+  const turn = new TurnActivity((id, item) => {
+    assert.equal(id, "mcp-1");
+    items.push(item);
+  });
+  turn.accept(start);
+  turn.accept(complete);
+  turn.accept(complete);
+  assert.deepEqual(items, [start.tool, complete.tool]);
+  assert.doesNotMatch(JSON.stringify(items), /secret|private|click|screenshot/);
+});
+
+test("Computer Use labeling fails closed for similar names, app context and malformed metadata", () => {
+  const decode = (overrides: Record<string, unknown>) =>
+    decodeActivity(
+      {
+        method: "item/completed",
+        params: {
+          item: {
+            type: "mcpToolCall",
+            id: "mcp-2",
+            server: "computer-use",
+            tool: "computer_use",
+            status: "completed",
+            appContext: { appName: "Normal app" },
+            ...overrides,
+          },
+        },
+      },
+      "/workspace",
+    );
+  const generic = [
+    decode({}),
+    decode({
+      result: { _meta: { "codex/toolSurface": { kind: "computer" } } },
+    }),
+    decode({ result: { _meta: { "codex/toolSurface": "computerUse" } } }),
+  ];
+  assert.ok(
+    generic.every(
+      (activity) =>
+        activity && "tool" in activity && activity.tool.kind === "mcp_tool",
+    ),
+  );
+  const unsafeName = decode({
+    result: { _meta: { "codex/toolSurface": { kind: "computerUse" } } },
+    appContext: { appName: "Bad\nName" },
+  });
+  assert(
+    unsafeName &&
+      "tool" in unsafeName &&
+      unsafeName.tool.kind === "computer_use" &&
+      unsafeName.tool.appName === null,
+  );
+});
+
 test("tool activities bind before broadcast, redact split secrets and replay only the filtered projection", async () => {
   const fixture = await openFixture();
   try {
