@@ -3,7 +3,6 @@ use std::collections::BTreeSet;
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-#[cfg(any(not(debug_assertions), test))]
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
@@ -35,7 +34,6 @@ pub struct UninstallResult {
     pub retained: Vec<String>,
 }
 
-#[cfg(any(not(debug_assertions), test))]
 fn now() -> String {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -48,7 +46,6 @@ fn is_real_directory(path: &Path) -> bool {
         .is_ok_and(|info| info.is_dir() && !info.file_type().is_symlink())
 }
 
-#[cfg(any(not(debug_assertions), test))]
 fn root_manifest(version: &str) -> RootManifest {
     RootManifest {
         schema_version: SCHEMA_VERSION,
@@ -59,6 +56,35 @@ fn root_manifest(version: &str) -> RootManifest {
         managed_paths: vec!["instances".to_string(), "data".to_string()],
         managed_file_pattern: "*.launch.json".to_string(),
     }
+}
+
+/// Return the per-user Corax root used by development and packaged builds.
+/// Development intentionally starts with a fresh root contract and does not
+/// migrate the old repository-local `.corax` directory.
+#[cfg(debug_assertions)]
+pub fn ensure_user_root(app: &AppHandle, version: &str) -> Result<PathBuf, String> {
+    let home = app.path().home_dir().map_err(|_| FAILURE)?;
+    validate_home(&home)?;
+    let root = home.join(ROOT_NAME);
+    if root.symlink_metadata().is_ok() {
+        if !is_real_directory(&root) {
+            return Err("corax_root_invalid".into());
+        }
+        if manifest_path(&root).symlink_metadata().is_ok() {
+            read_manifest(&root)?;
+        } else if fs::read_dir(&root).map_err(|_| FAILURE)?.next().is_some() {
+            return Err("corax_root_manifest_missing".into());
+        } else {
+            write_manifest(&root, &root_manifest(version))?;
+        }
+        return Ok(root);
+    }
+    fs::create_dir(&root).map_err(|_| FAILURE)?;
+    if !is_real_directory(&root) {
+        return Err("corax_root_invalid".into());
+    }
+    write_manifest(&root, &root_manifest(version))?;
+    Ok(root)
 }
 
 fn manifest_path(root: &Path) -> PathBuf {

@@ -39,7 +39,7 @@ const messages = {
     uninstallCorax: "卸载 Corax",
     uninstallCoraxTitle: "卸载 Corax",
     uninstallCoraxHint:
-      "卸载会停止 Corax 的本地运行时。项目文件、workspace 内的 .corax、Codex 登录和外部配置会保留。",
+      "卸载会停止 Corax 的本地运行时。项目文件、用户目录下的 Corax 数据、Codex 登录和外部配置会保留。",
     uninstallCoraxDataRoot: "Corax 数据目录：~/.corax",
     uninstallCoraxPlan:
       "请先选择是否清理 Corax 在本机保存的运行数据。这个选择只影响已登记的 Corax 数据。",
@@ -645,6 +645,11 @@ const messages = {
     turnWorkedDuration: "工作了 {duration}",
     turnEndedAt: "结束于 {time}",
     turnThinking: "正在思考",
+    turnStopping: "正在停止",
+    turnRunningCommand: "正在运行",
+    turnEditingFiles: "正在更改文件",
+    turnUsingTool: "正在调用工具",
+    turnUsingComputer: "正在操作电脑",
     turnWorkFailed: "本轮执行失败",
     turnWorkInterrupted: "本轮已中断",
     turnWorkDetails: "本轮过程记录",
@@ -796,7 +801,7 @@ const messages = {
     uninstallCorax: "Uninstall Corax",
     uninstallCoraxTitle: "Uninstall Corax",
     uninstallCoraxHint:
-      "This stops Corax's local runtime. Project files, workspace .corax data, Codex sign-in and external configuration are kept.",
+      "This stops Corax's local runtime. Project files, Corax data in the user directory, Codex sign-in and external configuration are kept.",
     uninstallCoraxDataRoot: "Corax data directory: ~/.corax",
     uninstallCoraxPlan:
       "Choose whether to remove Corax data saved on this device. The choice only covers registered Corax-owned data.",
@@ -1458,6 +1463,11 @@ const messages = {
     turnWorkedDuration: "Worked for {duration}",
     turnEndedAt: "Ended {time}",
     turnThinking: "Thinking",
+    turnStopping: "Stopping",
+    turnRunningCommand: "Running",
+    turnEditingFiles: "Editing files",
+    turnUsingTool: "Using a tool",
+    turnUsingComputer: "Using the computer",
     turnWorkFailed: "Turn failed",
     turnWorkInterrupted: "Turn interrupted",
     turnWorkDetails: "Turn activity details",

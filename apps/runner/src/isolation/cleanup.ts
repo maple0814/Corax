@@ -95,10 +95,7 @@ export function cleanupDevInstance(instance: DevInstance): {
   removed: boolean;
   retained: string[];
 } {
-  const coraxDir = managedCoraxDir(
-    instance.projectRoot,
-    instance.manifest.mode,
-  );
+  const coraxDir = managedCoraxDir(instance.projectRoot);
   const expectedDir = join(
     coraxDir,
     instance.manifest.mode === "desktop" ? "instances" : "dev",

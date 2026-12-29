@@ -72,17 +72,20 @@ export async function openRunnerHistory(options: {
       cleanupPolicy: "retain_until_user_data_delete_with_wal_and_shm",
     });
     let migrationAsset = 0;
-    if (!options.persistence)
-      migrateWorkspaceHistory(
-        legacyWorkspaceDatabasePath(projectRoot, workspace),
-        databasePath,
-        (locator) =>
-          assets.registerUserDataAsset({
-            assetId: `${instanceId}:history-migration:${migrationAsset++}`,
-            assetType: "sqlite_migration",
-            locator,
-            cleanupPolicy: "retain_until_user_data_delete",
-          }),
+    const legacyPath = legacyWorkspaceDatabasePath(projectRoot, workspace);
+    // The current user-root layout is already the latest location. Its
+    // legacy path resolves to the same file, so opening a new Runner must not
+    // inspect or migrate a workspace-local `.corax` directory. Packaged
+    // compatibility still uses the guarded snapshot path when the locations
+    // differ.
+    if (!options.persistence && legacyPath !== databasePath)
+      migrateWorkspaceHistory(legacyPath, databasePath, (locator) =>
+        assets.registerUserDataAsset({
+          assetId: `${instanceId}:history-migration:${migrationAsset++}`,
+          assetType: "sqlite_migration",
+          locator,
+          cleanupPolicy: "retain_until_user_data_delete",
+        }),
       );
     store = options.persistence ?? new SqliteStore(databasePath);
   } catch (error) {

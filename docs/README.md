@@ -8,7 +8,7 @@ Corax 是面向 macOS 和 Windows 的桌面工作台。当前工作树在 `0.9.0
 
 ## 在同一对话中工作
 
-Corax 将每组对话和事件保存在项目 workspace 的 `.corax/data/workspace-…/history.sqlite`。重开项目后直接从本地记录继续，在发送旁选择这次使用的模型。原生执行使用受管临时线程，Corax 对话不会因此出现在 Codex 的历史列表中。停止、换模型和重启均保留原组，只有主动新建或导入才增加对话组。参见[本地续聊与模型选择](decisions/0027-corax-conversation-and-model-selection.md)。
+Corax 将每组对话和事件保存在用户目录下的 `.corax/data/workspace-…/history.sqlite`。重开项目后直接从本地记录继续，在发送旁选择这次使用的模型。原生执行使用受管临时线程，Corax 对话不会因此出现在 Codex 的历史列表中。停止、换模型和重启均保留原组，只有主动新建或导入才增加对话组。参见[本地续聊与模型选择](decisions/0027-corax-conversation-and-model-selection.md)和[用户数据根决策](decisions/0154-user-root-for-development-data.md)。
 
 [回复中断后](acceptance/1.0/CP10-1/local-stop-project-crash.txt)，已收到的内容仍保存在原对话里。回复上方会标明「已停止」或「生成失败」。看到「重启前未收到回复完成确认」时，表示 Corax 不能确认那一轮是否完成。可以在原对话继续提问；重开不会自动重发，复制只包含回复正文。
 
@@ -295,7 +295,7 @@ npm run tauri:dev
 
 Tauri 开发窗口由 Rust shell 启动并监督本次 Runner；关闭桌面应用时会向 Runner 发出终止信号并等待其清理 Codex app-server。桌面 UI 的 Vite 服务器只服务 Tauri 开发窗口，不构成独立 Web 产品。Runner 默认监听 `127.0.0.1:4310`，启动时生成随机会话 token，只接受固定 UI/Tauri origin，并仅绑定 loopback。
 
-开发版和打包版 Runner 都把新对话历史存放在所选 workspace 的 `.corax/data/workspace-<sha256-prefix>/history.sqlite`。旧版应用数据目录中的历史按完整性和资产规则迁移，原库保留。正常退出保留这些用户数据及其资产清单。`npm run tauri:build` 生成 macOS `src-tauri/target/release/bundle/macos/Corax.app` 或 Windows 便携目录，内含 Node 和 Runner，Codex CLI 由用户管理。在设置中创建备份，退出后可替换应用包并保留本地数据，禁止用旧版直接打开更高版本数据库。用 `npm run desktop:runtime` 验收包内运行时，Windows 需在 `--` 后指定便携包 runtime 目录。
+开发版和打包版 Runner 都把新对话历史存放在用户目录下的 `.corax/data/workspace-<sha256-prefix>/history.sqlite`，Provider 设置存放在 `.corax/data/providers/settings.sqlite`。开发版不读取、迁移或删除项目目录中的旧 `.corax`，由用户自行处理。发行版仍按已有版本兼容合同处理旧应用数据目录。正常退出保留这些用户数据及其资产清单。`npm run tauri:build` 生成 macOS `src-tauri/target/release/bundle/macos/Corax.app` 或 Windows 便携目录，内含 Node 和 Runner，Codex CLI 由用户管理。在设置中创建备份，退出后可替换应用包并保留本地数据，禁止用旧版直接打开更高版本数据库。用 `npm run desktop:runtime` 验收包内运行时，Windows 需在 `--` 后指定便携包 runtime 目录。
 
 ## 检查
 

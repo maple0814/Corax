@@ -2,9 +2,21 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { ConversationTurnTiming } from "../src/app/conversation-state.js";
+import type {
+  ConversationTurnTiming,
+  ConversationUiState,
+} from "../src/app/conversation-state.js";
 import { ConversationTurnContext } from "../src/features/conversation/ConversationTurnContext.js";
 import { ConversationTurnWork } from "../src/features/conversation/ConversationTurnWork.js";
+import {
+  turnLiveActivity,
+  type TurnLiveActivity,
+} from "../src/features/conversation/turn-live-activity.js";
+import { conversationTimeline } from "../src/features/conversation/timeline.js";
+import {
+  conversationReducer,
+  initialConversationState,
+} from "../src/app/conversation-reducer.js";
 import {
   projectTurnUsage,
   type ConversationTurnUsage,
@@ -22,14 +34,22 @@ const timing: ConversationTurnTiming = {
   outcome: "completed",
 };
 
-function renderWork(active = false) {
+const started = {
+  turnId: timing.turnId,
+  firstSeq: 1,
+  startedAt: timing.startedAt,
+};
+
+function renderWork(live?: TurnLiveActivity, withDetails = false) {
   return renderToStaticMarkup(
     React.createElement(ConversationTurnWork, {
-      timing,
-      active,
+      timing: live ? started : timing,
+      live,
       language: "en-US",
       t: (key) => translate("en-US", key),
-      children: React.createElement("span", null, "details"),
+      children: withDetails
+        ? [React.createElement("span", { key: "detail" }, "details")]
+        : [],
     }),
   );
 }
@@ -137,9 +157,192 @@ test("distinguishes pending active usage from unavailable completed usage", () =
 
 test("keeps the turn usage summary outside the expandable turn activity", () => {
   assert.match(renderWork(), /Worked for/);
-  assert.match(renderWork(true), /Thinking/);
+  assert.match(renderWork({ kind: "thinking" }), /Thinking/);
+  assert.doesNotMatch(renderWork(), /<summary|<details/);
+  assert.doesNotMatch(renderWork({ kind: "answer" }), /Thinking|<summary/);
   assert.doesNotMatch(renderWork(), /Turn usage/);
   assert.match(renderContext(undefined), /conversation-context-footer/);
+});
+
+test("live work follows public deltas, parallel commands, and the reply without exposing output", () => {
+  let state: ConversationUiState = {
+    ...initialConversationState,
+    sessionId: "session-1",
+    threadId: "thread-1",
+  };
+  let seq = 0;
+  function send(
+    type: CoraxEvent["type"],
+    itemId: string,
+    payload: Record<string, unknown>,
+  ) {
+    seq++;
+    state = conversationReducer(state, {
+      type: "runner_event",
+      event: {
+        ...event(payload),
+        type,
+        itemId,
+        seq,
+        eventId: `event-${seq}`,
+      },
+    });
+    const row = conversationTimeline(
+      state.messages,
+      state.activities,
+      state.progress,
+      state.turnTimings,
+      true,
+    ).find((candidate) => candidate.kind === "turnWork");
+    assert.ok(row && row.kind === "turnWork");
+    return turnLiveActivity(row.timing, row.details, state);
+  }
+  const command = (command: string, status: string) => ({
+    kind: "command",
+    status,
+    command,
+    exitCode: null,
+    truncated: false,
+  });
+  assert.equal(send("turn.started", "start", {})?.kind, "thinking");
+  const progress = send("message.delta", "note", {
+    publicProgress: true,
+    delta: "Checking tests",
+  });
+  assert.match(renderWork(progress, true), /Checking tests/);
+  send("activity.updated", "one", command("npm test", "running"));
+  const parallel = send(
+    "activity.updated",
+    "two",
+    command("npm run build", "running"),
+  );
+  assert.match(renderWork(parallel, true), /npm run build.*2 running/);
+  const remaining = send(
+    "activity.updated",
+    "two",
+    command("npm run build", "completed"),
+  );
+  assert.match(renderWork(remaining, true), /Running.*npm test/);
+  assert.doesNotMatch(renderWork(remaining, true), /2 running|Thinking/);
+  const failed = send("activity.updated", "one", command("npm test", "failed"));
+  assert.match(renderWork(failed, true), /Failed.*npm test/);
+  const continued = send("message.delta", "note", {
+    publicProgress: true,
+    delta: " again",
+  });
+  assert.match(renderWork(continued, true), /Checking tests again/);
+  const reply = send("message.delta", "reply", { delta: "Final response" });
+  assert.equal(reply?.kind, "answer");
+  assert.doesNotMatch(
+    renderWork(reply, true),
+    /Thinking|Checking tests|Final response/,
+  );
+  assert.equal(send("turn.completed", "end", {}), undefined);
+});
+
+test("the activity line stays with its turn and prioritizes pending decisions and stopping", () => {
+  const state = {
+    ...initialConversationState,
+    turnId: timing.turnId,
+    turnStatus: "running" as const,
+    userInputs: [
+      {
+        turnId: "other",
+        inputId: "question",
+        itemId: "one",
+        questions: [],
+        status: "pending" as const,
+      },
+    ],
+    approvals: [
+      {
+        turnId: "other",
+        approvalId: "approval",
+        kind: "command" as const,
+        status: "requested" as const,
+        canAccept: true,
+        responseState: "idle" as const,
+        occurredAt: timing.startedAt,
+        expiresAt: timing.startedAt,
+      },
+    ],
+  };
+  const live = () => turnLiveActivity(started, [], state);
+  assert.equal(live()?.kind, "thinking");
+  state.userInputs[0]!.turnId = timing.turnId;
+  assert.equal(live()?.kind, "input");
+  state.approvals[0]!.turnId = timing.turnId;
+  assert.match(renderWork(live()), /Approval required/);
+  assert.equal(
+    turnLiveActivity(started, [], {
+      ...state,
+      turnStatus: "interrupt_requested",
+    })?.kind,
+    "stopping",
+  );
+  assert.equal(turnLiveActivity(timing, [], state), undefined);
+  assert.equal(
+    turnLiveActivity({ ...started, turnId: "other" }, [], state),
+    undefined,
+  );
+});
+
+test("unconfirmed file activity never counts as running or borrows another turn's progress", () => {
+  const live = turnLiveActivity(
+    started,
+    [
+      {
+        kind: "activityGroup",
+        key: "files",
+        turnId: timing.turnId,
+        activities: [
+          {
+            id: "edit",
+            label: "activityFiles",
+            detail: "turnStateUnknown",
+            occurredAt: timing.startedAt,
+            execution: {
+              turnId: timing.turnId,
+              itemId: "edit",
+              firstSeq: 2,
+              statusSeq: 2,
+              output: "not a label",
+              truncated: false,
+              tool: {
+                kind: "file",
+                status: "running",
+                truncated: false,
+                changes: [{ operation: "update", path: "src/main.ts" }],
+              },
+            },
+          },
+        ],
+      },
+      {
+        kind: "progress",
+        key: "other",
+        progress: {
+          turnId: "other",
+          itemId: "note",
+          id: "note",
+          firstSeq: 3,
+          lastSeq: 4,
+          text: "Other turn",
+        },
+      },
+    ],
+    {
+      ...initialConversationState,
+      turnId: timing.turnId,
+      turnStatus: "running",
+    },
+  );
+  const markup = renderWork(live, true);
+  assert.match(markup, /Status needs confirmation.*src\/main.ts/);
+  assert.doesNotMatch(
+    markup,
+    /running tools|Editing files|not a label|Other turn/,
+  );
 });
 
 test("does not project child or late usage into the root turn", () => {

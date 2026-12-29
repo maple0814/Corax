@@ -1,5 +1,9 @@
 # Corax 1.0 实现与验收差距
 
+## 当前数据根合同
+
+开发和发行均使用用户目录下的 `.corax`。History 位于 `.corax/data/workspace-<sha256-prefix>/history.sqlite`，Provider 设置位于 `.corax/data/providers/settings.sqlite`。开发启动不再在仓库或所选 workspace 创建数据目录，也不自动迁移或删除旧项目 `.corax`。本轮代码与定向路径测试已覆盖该合同，真实 `pnpm run tauri:dev` 文件系统复验仍需单独记录。该路径变更不改变下方历史验收证据的原始状态。
+
 2026-12-28 · CP10-1 [F1 低频诊断复验](CP10-1/desktop-f1-diagnostic-followup.txt)：新增脱敏诊断后的最新真实运行在第一窗口 `timeout_before_ready`，observer 没有 thread/turn，工具阶段未开始；smoke exit 1，shutdown 检查仍报告 `gone=false`。命令退出后只读进程与端口检查通过，但不覆盖运行中的 shutdown 回执缺失。此前另一批已走到 reopen，但缺少 `CORAX_F1_RPC reopen 1`。真实整场仍 `blocked`，先定位 WebView/Runner readiness 和结束握手；不需要用户登录 Codex，也不继续频繁调用真实模型。
 
 随后 synthetic F1 退出 0，两个窗口、reopen RPC/工具回放和清理均通过。这确认合成桌面路径正常，不说明真实 Provider 模式的 ready 超时原因。

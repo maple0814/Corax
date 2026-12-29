@@ -139,17 +139,21 @@
   max-width: 100%;
 }
 .conversation-turn-work {
+  min-width: 0;
   margin: 0 0 14px;
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
-.conversation-turn-work-disclosure > summary {
+.conversation-turn-work-trigger {
   display: flex;
   min-width: 0;
   align-items: center;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 8px;
+  padding-top: 7px;
+}
+.conversation-turn-work-disclosure > summary {
   list-style: none;
   cursor: pointer;
 }
@@ -163,6 +167,8 @@
 }
 .conversation-turn-work-summary {
   color: var(--color-muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
 }
 .conversation-turn-work-chevron {
   display: inline-flex;
@@ -178,17 +184,43 @@
   flex-basis: 100%;
   align-items: center;
   gap: 8px;
-  margin-top: 5px;
-  padding: 8px 0 0 2px;
+  padding: 10px 0 0 2px;
   border-top: 1px solid var(--color-border);
   color: var(--color-muted);
+  overflow-wrap: anywhere;
 }
 .conversation-turn-work-status > svg {
   flex: 0 0 auto;
-  color: var(--color-muted);
+}
+.conversation-turn-work-status .turn-action,
+.conversation-turn-work-status .turn-parallel {
+  flex: 0 1 auto;
+}
+.conversation-turn-work-status .turn-target {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+.conversation-turn-work-status .turn-parallel {
+  margin-left: auto;
+  font-size: 12px;
+}
+.conversation-turn-work-status:is(
+  [data-activity="failed"],
+  [data-activity="declined"],
+  [data-activity="unknown"],
+  [role="status"]
+) {
+  color: var(--color-warning);
 }
 .conversation-turn-work-details {
-  padding: 8px 0 0 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 8px 0 0 2px;
 }
 .conversation-turn-work-details > .conversation-progress {
   margin-top: 3px;
@@ -310,7 +342,6 @@
   display: flex;
   min-width: 0;
   align-items: flex-start;
-  flex-wrap: wrap;
   gap: 8px;
   margin: 2px 0 8px;
   padding: 2px 0;
@@ -322,11 +353,6 @@
   flex: 0 0 auto;
   margin-top: 2px;
   color: var(--color-muted);
-}
-.conversation-progress > span {
-  flex: 0 0 auto;
-  color: var(--color-muted);
-  font-size: 13px;
 }
 .conversation-progress-text {
   min-width: 0;

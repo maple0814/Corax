@@ -186,7 +186,7 @@ function reclaim(root: string, dir: string, id: string): boolean {
   return true;
 }
 export function reconcileDesktop(root: string): number {
-  const coraxDir = managedCoraxDir(root, "desktop");
+  const coraxDir = managedCoraxDir(root);
   const base = join(coraxDir, "instances");
   let retained = 0;
   for (const name of readdirSync(root)) {

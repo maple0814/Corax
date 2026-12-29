@@ -1,5 +1,7 @@
 # Corax 1.0 验收计划与证据索引
 
+当前开发与发行数据根统一为用户目录下的 `.corax`。workspace 仍是对话、Context、Memory 和工作区副作用的隔离身份，History 按 workspace hash 写入 `.corax/data/workspace-<hash>/history.sqlite`。开发模式不读取、迁移或删除旧项目目录中的 `.corax`。以下历史证据中的旧路径只按其产生时的夹具和版本解释，不能替代当前路径合同的真实 `tauri:dev` 复验。
+
 2026-12-29 · CP10-1 [原生用户消息与参考上下文分离](CP10-1/native-context-separation.txt)：CLI 0.177.4 的 input/additionalContext 分离、空 map 清除、UTF-8 分片、续聊和隔离定向测试通过。用户已在 Codex 桌面 App 中确认新消息只显示当前请求，人工可见性复核通过。真实 Provider 回执未形成可复查完整证据，保持 blocked。按用户确认不要求记录桌面 App 版本。
 
 2026-12-29 · CP10-1 [Codex 桌面 App 人工可见性观察](CP10-1/native-history-visible-local-carriers.txt)：用户确认本机 CLI 为 0.177.4，Corax 发送的唯一标记在 Codex 桌面 App 对应会话中可见。按用户确认，仅记录 CLI 0.177.4，不要求另记桌面 App 版本，不扩展为其它 CLI 版本或平台通过。该次历史观察曾发现原生用户消息包含 Corax 上下文 JSON 包装，后续已由 input/additionalContext 分离修复并完成人工复核；本次没有新模型请求或原生历史修改。

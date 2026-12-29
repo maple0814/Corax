@@ -100,6 +100,16 @@ fn project_root() -> PathBuf {
         .to_path_buf()
 }
 
+#[cfg(all(debug_assertions, feature = "desktop-smoke"))]
+fn debug_data_root(_app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(project_root())
+}
+
+#[cfg(all(debug_assertions, not(feature = "desktop-smoke")))]
+fn debug_data_root(app: &AppHandle) -> Result<PathBuf, String> {
+    corax_root::ensure_user_root(app, env!("CARGO_PKG_VERSION"))
+}
+
 #[cfg(not(debug_assertions))]
 fn start_runner(
     app: &AppHandle,
@@ -157,6 +167,7 @@ fn start_runner(
     provider_only: bool,
 ) -> Result<String, String> {
     let root = project_root();
+    let data_root = debug_data_root(app)?;
     let mut command = Command::new("node");
     #[cfg(feature = "desktop-smoke")]
     let measuring = matches!(
@@ -212,6 +223,8 @@ fn start_runner(
         .arg(root.join(entry))
         .args(["--serve", "--supervised", "--workspace"])
         .arg(&workspace)
+        .args(["--project-root"])
+        .arg(&data_root)
         .current_dir(&root)
         .env("CORAX_MODE", "dev-isolated")
         .stdin(Stdio::piped())
@@ -295,7 +308,7 @@ fn open_workspace(
 
 #[cfg(debug_assertions)]
 fn provider_runner_root(_app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(project_root())
+    debug_data_root(_app)
 }
 
 #[cfg(not(debug_assertions))]

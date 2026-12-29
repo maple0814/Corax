@@ -417,7 +417,7 @@ Workspace → Conversation → Turn（用户的一轮）
 
 [本地历史开发证据](acceptance/1.0/CP10-1/local-history.txt)已归档。四次独立 Runner 进程的同组冷续、零原生历史 RPC、145 条分页与精确打开、迁移快照故障及 macOS 双语三宽窗口通过。该轮原生端和窗口客户端为替身，普通对话的真实模型跨进程证据见上文，完整真实场景仍待验。
 
-按 [0027](decisions/0027-corax-conversation-and-model-selection.md) 与 [0141](decisions/0141-codex-history-visible-local-carriers.md) 实施。Corax 逻辑对话和完整事件保存在当前 workspace 的 `.corax/data/`。选用 Codex 时，Corax 经 app-server 创建 `ephemeral: false`、`threadSource: "user"` 的持久原生载体，使 Codex 可将其列入自己的会话历史；API-only 回合不创建 Codex 项。打开、重开与普通续聊不调用原生 `thread/list`、`thread/read` 或 `thread/resume`。停止、重连、重启和换模型均保留同一 Corax 对话组，旧任务、工具及审批不自动重放。Runner 重启或换模后可以新建 Codex 历史项，不把多个原生项误当成多个 Corax 对话组。
+按 [0027](decisions/0027-corax-conversation-and-model-selection.md)、[0141](decisions/0141-codex-history-visible-local-carriers.md) 与 [0154](decisions/0154-user-root-for-development-data.md) 实施。Corax 逻辑对话和完整事件保存在用户目录下 `.corax/data/workspace-<hash>/`。选用 Codex 时，Corax 经 app-server 创建 `ephemeral: false`、`threadSource: "user"` 的持久原生载体，使 Codex 可将其列入自己的会话历史；API-only 回合不创建 Codex 项。打开、重开与普通续聊不调用原生 `thread/list`、`thread/read` 或 `thread/resume`。停止、重连、重启和换模型均保留同一 Corax 对话组，旧任务、工具及审批不自动重放。Runner 重启或换模后可以新建 Codex 历史项，不把多个原生项误当成多个 Corax 对话组。开发模式不迁移项目目录中的旧 `.corax`。
 
 [0055](decisions/0055-message-created-history-order.md) 补齐用户消息持久化后的最近列表顺序：`message.created` 即刻更新本地会话时间并触发桌面列表刷新，不等待原生回合启动，不改变当前回合状态。
 

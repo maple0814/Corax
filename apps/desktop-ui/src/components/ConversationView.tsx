@@ -63,6 +63,7 @@ import type {
   ConversationTimelineRow,
 } from "../features/conversation/timeline.js";
 import { ConversationTurnWork } from "../features/conversation/ConversationTurnWork.js";
+import { turnLiveActivity } from "../features/conversation/turn-live-activity.js";
 import { ConversationTurnContext } from "../features/conversation/ConversationTurnContext.js";
 import { ConversationWorkGroup } from "../features/conversation/ConversationWorkGroup.js";
 import { visibleUserInput } from "../features/conversation/user-input-projection.js";
@@ -231,7 +232,6 @@ export function ConversationView({
         aria-label={t("agentProgress")}
       >
         <Icon name="brain" size={15} />
-        <span>{t("agentProgress")}</span>
         <div className="conversation-progress-text message-content">
           <MessageContent
             text={row.progress.text}
@@ -245,15 +245,11 @@ export function ConversationView({
     );
   const renderTimelineRow = (row: ConversationTimelineRow): ReactElement => {
     if (row.kind === "turnWork") {
-      const active =
-        row.timing.turnId === conversation.turnId &&
-        (conversation.turnStatus === "running" ||
-          conversation.turnStatus === "interrupt_requested");
       return (
         <ConversationTurnWork
           key={row.key}
           timing={row.timing}
-          active={active}
+          live={turnLiveActivity(row.timing, row.details, conversation)}
           t={t}
           language={language}
         >

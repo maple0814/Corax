@@ -34,7 +34,15 @@ export function parseRunnerConfig(
     throw new Error(`unsupported Corax mode: ${mode}`);
   }
 
-  const root = projectRoot();
+  const rootArg = argumentValue(argv, "--project-root");
+  const root = rootArg
+    ? isAbsolute(rootArg)
+      ? resolve(rootArg)
+      : resolve(projectRoot(), rootArg)
+    : projectRoot();
+  if (!existsSync(root) || !statSync(root).isDirectory()) {
+    throw new Error(`project root is not an existing directory: ${root}`);
+  }
   const workspaceArg = argumentValue(argv, "--workspace");
   if (!workspaceArg) {
     throw new Error(
