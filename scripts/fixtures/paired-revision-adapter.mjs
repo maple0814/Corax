@@ -108,8 +108,10 @@ export function revisionAdapter(output, notify) {
       method === "turn/start" &&
       params.threadId === threadId &&
       params.model === "fixture" &&
-      params.sandboxPolicy === undefined &&
-      params.approvalPolicy === undefined &&
+      params.sandboxPolicy?.type === "readOnly" &&
+      params.sandboxPolicy.networkAccess === false &&
+      params.approvalsReviewer === "user" &&
+      params.approvalPolicy === "on-request" &&
       params.collaborationMode === undefined &&
       Array.isArray(params.input) &&
       params.input.length === 1 &&

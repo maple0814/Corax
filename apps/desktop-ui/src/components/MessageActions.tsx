@@ -1,5 +1,5 @@
 import { Button } from "@base-ui/react/button";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { Localized } from "../app/workbench.js";
 import { Icon } from "./Icon.js";
 
@@ -17,13 +17,18 @@ export function MessageActions({
     "copyMessage" | "copiedMessage" | "summaryCopyFailed"
   >("copyMessage");
 
+  useEffect(() => {
+    if (copy === "copyMessage") return;
+    const timer = window.setTimeout(
+      () => setCopy("copyMessage"),
+      copy === "copiedMessage" ? 1500 : 4000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [copy]);
   if (!onEdit && !copyable) return null;
 
   return (
-    <div
-      className="message-actions"
-      onMouseLeave={() => setCopy("copyMessage")}
-    >
+    <div className="message-actions">
       {onEdit && (
         <Button
           type="button"
@@ -52,6 +57,14 @@ export function MessageActions({
         >
           <Icon name={copy === "copiedMessage" ? "check" : "copy"} size={14} />
         </Button>
+      )}
+      {copy !== "copyMessage" && (
+        <span
+          role="status"
+          className={copy === "copiedMessage" ? "sr-only" : "copy-error"}
+        >
+          {t(copy)}
+        </span>
       )}
     </div>
   );

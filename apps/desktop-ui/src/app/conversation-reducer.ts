@@ -558,6 +558,16 @@ function applyEvent(
               event.turnId,
               event.seq,
               event.occurredAt,
+              typeof event.payload.nativeThread === "string"
+                ? event.payload.nativeThread
+                : undefined,
+              typeof event.payload.retryOf === "string" &&
+                typeof event.payload.messageId === "string"
+                ? event.payload.messageId
+                : undefined,
+              typeof event.payload.messageId === "string"
+                ? event.payload.messageId
+                : undefined,
             )
           : tracked.turnTimings,
         sessionCreationUnknown: false,
@@ -789,6 +799,13 @@ function applyEvent(
           event.seq,
           event.occurredAt,
           "failed",
+          {
+            retry: live ? actionRetry(event.payload) : undefined,
+            failure:
+              event.payload.code === "compact_unconfirmed"
+                ? "compactUnknown"
+                : failureKey(event.payload.code),
+          },
         ),
         messages: finishStreaming(tracked.messages, tracked, event),
         error: state.historyReadOnly
@@ -1197,4 +1214,13 @@ export function conversationReducer(
       i === index ? { ...last, delivery } : message,
     ),
   };
+}
+
+function actionRetry(payload: Record<string, unknown>) {
+  if (
+    typeof payload.retryMessageId === "string" &&
+    mainRef(payload.main) &&
+    payload.main !== "codex"
+  )
+    return { messageId: payload.retryMessageId, main: payload.main };
 }

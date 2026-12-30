@@ -15,11 +15,32 @@ button.startup-splash {
   );
   cursor: default;
   outline-offset: -4px;
+  animation: startup-dismiss 1.8s ease-in both;
 }
 
-.startup-splash canvas {
-  display: block;
-  width: min(100vw, 60vw + 220px, 118vh, 940px);
+.startup-splash .brand-mark {
+  width: clamp(112px, 24vmin, 212px);
   height: auto;
-  pointer-events: none;
+  animation: startup-reveal 650ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+@keyframes startup-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes startup-dismiss {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }

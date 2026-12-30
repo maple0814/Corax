@@ -504,6 +504,8 @@ async function runWindow(
       line === "CORAX_WINDOW_START waiting_for_app"
     )
       console.log(scenario, "waiting_for_app");
+    if (timings && /^CORAX_VISIBLE (99|199|299|399)$/.test(line))
+      console.log(scenario, "visible", Number(line.split(" ")[1]) + 1, "/ 400");
     const reason = /^CORAX_WINDOW_REASON (.+)$/.exec(line)?.[1];
     if (reason) console.log(scenario, "reason", reason);
     const stage =

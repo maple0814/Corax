@@ -80,6 +80,11 @@ export type ConversationTurnTiming = {
   firstSeq: number;
   startedAt: string;
   terminalSeq?: number;
+  failure?: TranslationKey;
+  nativeThread?: string;
+  retry?: { messageId: string; main: string };
+  retryMessageId?: string;
+  requestMessageId?: string;
   endedAt?: string;
   outcome?: "completed" | "interrupted" | "failed";
 };

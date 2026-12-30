@@ -1,6 +1,6 @@
-.corax-commands {
+.floating-menu.corax-commands {
   width: min(780px, calc(var(--anchor-width) - 24px));
-  max-height: min(56vh, 560px);
+  max-height: min(56vh, 560px, var(--available-height));
   overflow: auto;
   padding: 8px;
   border-radius: 16px;
@@ -140,9 +140,9 @@
 }
 
 @media (max-width: 560px) {
-  .corax-commands {
+  .floating-menu.corax-commands {
     width: min(540px, calc(var(--anchor-width) - 20px));
-    max-height: 52vh;
+    max-height: min(52vh, var(--available-height));
   }
 
   .corax-commands > .command-groups > .command-option,

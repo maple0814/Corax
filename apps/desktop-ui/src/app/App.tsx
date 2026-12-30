@@ -522,6 +522,7 @@ function Workbench({
                 commandDialog={commandDialog}
                 canCompact={conversationApi.canCompact}
                 onExecutorChange={conversationApi.onExecutorChange}
+                chatPermission={conversationApi.chatPermission}
                 main={conversationApi.mainAgent.selected}
                 policy={conversationApi.policy}
                 profile={conversationApi.profile}
@@ -548,6 +549,7 @@ function Workbench({
                   canStop,
                   draft,
                   setDraft,
+                  retryTurn: conversationApi.retryTurn,
                   sendTurn: async (
                     text,
                     selection,

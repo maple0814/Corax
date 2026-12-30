@@ -310,6 +310,15 @@ export class Continuity {
       executor,
       command.main,
       command.handoff,
+      ...(command.permission
+        ? [
+            {
+              permission: command.permission.mode,
+              instanceId: command.permission.instanceId,
+            },
+          ]
+        : []),
+      ...(command.retryOf ? [{ retryOf: command.retryOf }] : []),
       ...(command.handoffTool ? [command.handoffTool] : []),
       ...(command.secondExecutor ? [command.secondExecutor] : []),
       ...(command.historySource ? [command.historySource] : []),
@@ -350,6 +359,15 @@ export class Continuity {
       return error(route);
     const { sessionId } = command;
     const original = this.sessions.get(sessionId);
+    if (
+      command.retryOf &&
+      (!original ||
+        original.historySource !== "corax" ||
+        original.status !== "failed" ||
+        original.lastTerminalTurnId !== command.retryOf ||
+        !original.retrySource)
+    )
+      return error("binding_changed");
     let current = original;
     if (current?.detachedBinding) return error("turn_active");
     if (

@@ -384,3 +384,81 @@ test("after a native Plan only that thread resets, and even a rejected reset can
     [a.id, b.id, "worker", a.id, a.id, a.id],
   );
 });
+
+test(
+  "explicit permission applies to a single Codex turn, never its next implicit candidate",
+  { skip: process.platform !== "darwin" },
+  async (t) => {
+    const { server, main, log } = await fixture(t, "models");
+    const thread = await main();
+    const send = (mode: import("@corax/protocol").ChatPermissionMode) =>
+      server.startTurn(
+        thread.id,
+        "hello",
+        undefined,
+        undefined,
+        undefined,
+        mode,
+      );
+    await send("read-only");
+    await send("on-request");
+    await send("full-access");
+    await assert.rejects(
+      server.startCompact(thread.id),
+      /capability_unavailable/,
+    );
+    await assert.rejects(
+      server.startTurn(
+        thread.id,
+        "plan",
+        undefined,
+        "plan",
+        undefined,
+        "full-access",
+      ),
+      /capability_unavailable/,
+    );
+    await assert.rejects(
+      server.startTurn(
+        thread.id,
+        "refused",
+        { id: "refused" },
+        undefined,
+        undefined,
+        "read-only",
+      ),
+      /codex_rpc_rejected/,
+    );
+    await server.generateInThread(
+      thread.id,
+      "main",
+      "chosen",
+      AbortSignal.timeout(2500),
+    );
+    const turns = readFileSync(log, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line))
+      .filter((x) => x.method === "turn/start")
+      .map((x) => x.params);
+    assert.deepEqual(
+      turns.map((x) => [
+        x.approvalPolicy,
+        x.sandboxPolicy?.type,
+        x.approvalsReviewer,
+      ]),
+      [
+        ["never", "readOnly", "user"],
+        ["on-request", "readOnly", "user"],
+        ["on-request", "dangerFullAccess", "user"],
+        ["never", "readOnly", "user"],
+        ["never", "readOnly", "user"],
+      ],
+    );
+    assert(
+      turns
+        .filter((x) => x.sandboxPolicy.type === "readOnly")
+        .every((x) => x.sandboxPolicy.networkAccess === false),
+    );
+  },
+);

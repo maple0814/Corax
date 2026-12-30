@@ -255,12 +255,6 @@
 .provider-confirm button.provider-danger:not(.ui-select) {
   border-color: var(--color-danger);
 }
-:root:not([data-theme="light"])
-  .provider-mark:has(:is(.agent-mark-glm, .agent-mark-kimi, .agent-mark-grok)) {
-  background: #fff;
-  border-radius: 5px;
-  box-shadow: 0 0 0 2px #fff;
-}
 .provider-mark {
   display: inline-flex;
   flex: none;

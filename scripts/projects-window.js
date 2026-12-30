@@ -6,10 +6,15 @@
     all(".message-user .message-body, .message-assistant .message-body").map(
       (el) => el.textContent,
     );
+  const activeProjectGroup = () => one('.project-group[data-active="true"]');
+  const projectThreadRows = () => [
+    ...(activeProjectGroup()?.querySelectorAll(".thread-item") ?? []),
+  ];
   const ready = () =>
     one(".connection-state.is-ready") &&
-    one(".workspace-picker-button:enabled");
-  const path = () => one(".project-row[title]")?.title;
+    activeProjectGroup()?.querySelector(".project-row[title]");
+  const path = () =>
+    activeProjectGroup()?.querySelector(".project-row[title]")?.title;
   const sockets = new Map();
   const original = WebSocket.prototype.send;
   const instances = new Set();
@@ -132,7 +137,7 @@
             e.sessionId === starts[0].sessionId &&
             !/^(plan|run|approval)\./.test(e.type),
         ) &&
-        all(".thread-item").length === 1 &&
+        projectThreadRows().length === 1 &&
         all(".message-user").length === count &&
         all(".message-assistant").length === count,
       "chat_scope",
@@ -197,7 +202,11 @@
     return { log, head: verifyChat(log, 3), chat: transcript() };
   }
   async function switchProject(previous) {
-    one(".workspace-picker-button:enabled").click();
+    const openProject = all('.project-group[data-active="false"]').find(
+      (group) => group.querySelector(".project-row[title]")?.title !== previous,
+    );
+    if (openProject) openProject.querySelector(".project-row").click();
+    else one(".workspace-picker-button:enabled").click();
     await wait("switch", () => ready() && path() && path() !== previous);
     return bootstrap();
   }
@@ -247,7 +256,7 @@
           ),
         ) &&
         canonical(transcript()) === canonical(a.chat) &&
-        all(".thread-item").length === 5 &&
+        projectThreadRows().length === 5 &&
         !one('.thread-item[aria-current="page"]') &&
         one("#earlier-current-thread") &&
         one(".send-button[type=submit]:enabled"),
@@ -345,7 +354,7 @@
         closed.threadId === close.threadId &&
         !log.cmds("session.create").length &&
         !log.events.length &&
-        all(".thread-item").length === 5,
+        projectThreadRows().length === 5,
       "close_scope",
     );
     await wait("reopened", restored);
@@ -392,9 +401,9 @@
     await wait(
       "promoted",
       () =>
-        one('.thread-item[aria-current="page"]') === one(".thread-item") &&
+        one('.thread-item[aria-current="page"]') === projectThreadRows()[0] &&
         !one("#earlier-current-thread") &&
-        one(".thread-item strong")?.title === title &&
+        projectThreadRows()[0]?.querySelector("strong")?.title === title &&
         log.replies("session.list").at(-1)?.sessions?.[0]?.id ===
           a.head.sessionId,
     );
@@ -421,7 +430,7 @@
             e.threadId === a.head.threadId &&
             !/^(plan|run|approval)\.|^turn\.(failed|interrupted)$/.test(e.type),
         ) &&
-        all(".thread-item").length === 5 &&
+        projectThreadRows().length === 5 &&
         canonical(transcript()) === canonical([...previous, question, answer]),
       returning ? "fifth_turn" : "fourth_turn",
     );
@@ -477,7 +486,8 @@
     const b = leg(2);
     check(
       second !== root &&
-        !one(".thread-item") &&
+        !projectThreadRows().length &&
+        all('.project-group[data-active="false"] .thread-item').length > 0 &&
         one("textarea:enabled")?.value === "" &&
         !transcript().length &&
         b.replies("session.list")[0]?.sessions?.length === 0,
@@ -496,6 +506,29 @@
     await lookup(b);
     await stage("second");
     check((await switchProject(second)) === root, "wrong_return");
+    const bPreview = all(
+      '.project-group[data-active="false"] .thread-item',
+    ).find((row) => row.querySelector("strong")?.title.includes(markerB));
+    check(!!bPreview, "inactive_project_history_preview");
+    bPreview.click();
+    await wait(
+      "open_inactive_project_history",
+      () =>
+        path() === second &&
+        projectThreadRows().some(
+          (row) =>
+            row.getAttribute("aria-current") === "page" &&
+            row.querySelector("strong")?.title.includes(markerB),
+        ) &&
+        canonical(transcript()) ===
+          canonical(["CORAX_PROJECT_B_" + markerB, "独立项目 " + markerB]),
+    );
+    const aProject = all('.project-group[data-active="false"]').find(
+      (group) => group.querySelector(".project-row[title]")?.title === root,
+    );
+    check(!!aProject, "return_project_group");
+    aProject.querySelector(".project-row").click();
+    await wait("return_project_active", () => path() === root && ready());
     const back = leg(3);
     await reopen(back, a, draft, sidebar);
     await verifyProjectMonitor(wait, "reopened");

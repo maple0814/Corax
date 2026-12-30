@@ -304,7 +304,7 @@ test("turn work does not absorb progress or tools outside the recorded turn", ()
   assert.equal(work?.kind === "turnWork" ? work.details.length : -1, 0);
 });
 
-test("terminal completed turns hide work rows and keep conversation messages", () => {
+test("terminal completed turns hide work details and keep the clock and messages", () => {
   const timing: ConversationTurnTiming = {
     turnId: "turn-1",
     firstSeq: 2,
@@ -335,7 +335,7 @@ test("terminal completed turns hide work rows and keep conversation messages", (
 
   assert.deepEqual(
     rows.map((row) => (row.kind === "message" ? row.message.id : row.kind)),
-    ["user", "answer"],
+    ["user", "turnWork", "answer"],
   );
 });
 
@@ -372,8 +372,8 @@ test("failed, interrupted and ended turns hide work and keep their messages", ()
     );
     assert.deepEqual(
       rows.map((row) => (row.kind === "message" ? row.message.id : row.kind)),
-      ["user", "answer"],
-      `expected only conversation messages for ${outcome}`,
+      ["user", "turnWork", "answer"],
+      `expected messages and a frozen clock for ${outcome}`,
     );
   }
 });

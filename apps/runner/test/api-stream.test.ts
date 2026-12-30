@@ -401,3 +401,54 @@ for (const first of [true, false])
     await failure;
     assert.equal(s.cancelled(), 1);
   });
+
+test("explicit API retry binds the failed request and concurrent attempts execute only once", async (t) => {
+  const requests: string[] = [];
+  const f = await apiFixture(t, {
+    chat(init) {
+      requests.push(String(init?.body));
+      return new Response(
+        requests.length === 1 ? part("partial") : part("answer", "stop") + tail,
+        { headers },
+      );
+    },
+  });
+  const original = {
+    type: "turn.send",
+    historySource: "corax",
+    sessionId: f.sessionId,
+    main: f.main,
+    messageId: "original",
+    text: "question",
+  } as const;
+  const sent = await f.r.send(original);
+  assert(sent.turnId);
+  await settled(f, "failed");
+  const events = () => f.r.store.listEvents(f.sessionId, 0).events;
+  const failed = events().find((e) => e.type === "turn.failed");
+  assert.equal(failed?.payload.retryMessageId, "original");
+  const retry = { ...original, messageId: "second", retryOf: sent.turnId };
+  assert.equal(
+    (await f.r.send({ ...retry, messageId: "edited", text: "other" })).ok,
+    false,
+  );
+  const [a, b] = await Promise.all([
+    f.r.send(retry),
+    f.r.send({ ...retry, messageId: "double" }),
+  ]);
+  assert(a.ok && a.turnId && a.turnId !== sent.turnId);
+  assert(!b.ok);
+  await settled(f);
+  assert.equal(
+    events().filter(
+      (e) => e.type === "turn.started" && e.payload.retryOf === sent.turnId,
+    ).length,
+    1,
+  );
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0], requests[1]);
+  f.restart();
+  assert.equal((await f.r.send(retry)).turnId, a.turnId);
+  assert(!(await f.r.send({ ...retry, messageId: "different" })).ok);
+  assert.equal(f.calls(), 2);
+});

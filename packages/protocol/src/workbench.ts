@@ -9,6 +9,7 @@ export const workbenchCapabilities = [
   "compact",
   "readOnly",
   "workspaceWrite",
+  "chatPermissions",
   "stream",
   "queue",
   "steer",

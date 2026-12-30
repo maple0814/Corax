@@ -176,10 +176,13 @@ export async function verifyLargeLayout({
     field.focus();
     keydown(field, "Enter", "composing");
     await click("panel", ".panel-toggle");
-    await control(
-      "initial_agents",
-      '.surface-options [data-panel="agents"][aria-pressed="true"]',
+    await click("open_picker", ".desk-picker");
+    const selected = await control(
+      "initial_panel",
+      '.surface-options [data-panel][aria-pressed="true"]',
     );
+    if (selected.dataset.panel !== find(".desk-panel-intro")?.dataset.panel)
+      throw Error("layout_panel_mismatch");
     for (const id of [
       "agents",
       "plans",
@@ -191,13 +194,18 @@ export async function verifyLargeLayout({
       "activity",
     ]) {
       const selector = `.surface-options button[data-panel="${id}"]`;
-      await click(id, selector);
-      await control(id + "_active", selector + '[aria-pressed="true"]');
+      if (id !== "agents") await click("picker_" + id, ".desk-picker");
       const label = await control(id + "_label", selector + " .surface-label");
+      const overflow =
+        find(".surface-options")!.scrollWidth >
+        find(".surface-options")!.clientWidth + 1;
+      await click(id, selector);
+      await control(id + "_closed", '.desk-picker[aria-expanded="false"]');
+      if (!find(selector + '[aria-pressed="true"]'))
+        throw Error("picker_selection");
       await control(id + "_intro", `.desk-panel-intro[data-panel="${id}"]`);
       if (
-        find(".surface-options")!.scrollWidth >
-          find(".surface-options")!.clientWidth + 1 ||
+        overflow ||
         getComputedStyle(label).display === "none" ||
         !find(`.desk-panel-intro[data-panel="${id}"] h2`)?.textContent ||
         !find(`.desk-panel-intro[data-panel="${id}"] p`)?.textContent ||

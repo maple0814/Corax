@@ -1,52 +1,30 @@
+/* The six accents are independent from the workspace surfaces. */
 [data-palette="indigo"] {
-  --swatch-light: #eef0fc;
-  --swatch-dark: #202340;
-  --swatch-accent: #4d5ed3;
-  --swatch-bright: #a9b5ff;
+  --swatch-accent: #4854bc;
+  --swatch-bright: #a4b5ff;
 }
 [data-palette="ocean"] {
-  --swatch-light: #e3f2fa;
-  --swatch-dark: #112735;
-  --swatch-accent: #03689e;
-  --swatch-bright: #78cafb;
+  --swatch-accent: #076599;
+  --swatch-bright: #72cbf9;
 }
 [data-palette="forest"] {
-  --swatch-light: #e4f3e9;
-  --swatch-dark: #102a22;
-  --swatch-accent: #13764e;
-  --swatch-bright: #79dba6;
+  --swatch-accent: #126a4d;
+  --swatch-bright: #77d8b2;
 }
 [data-palette="sunset"] {
-  --swatch-light: #fff0df;
-  --swatch-dark: #322019;
-  --swatch-accent: #b34d19;
+  --swatch-accent: #a04714;
   --swatch-bright: #ffb179;
 }
 [data-palette="rose"] {
-  --swatch-light: #fce8ef;
-  --swatch-dark: #341d2a;
-  --swatch-accent: #b13669;
-  --swatch-bright: #ff99c1;
+  --swatch-accent: #ab3263;
+  --swatch-bright: #ff9fbe;
 }
 [data-palette="iris"] {
-  --swatch-light: #eee6fa;
-  --swatch-dark: #261e39;
-  --swatch-accent: #7841ba;
-  --swatch-bright: #c3a2ff;
+  --swatch-accent: #7643b0;
+  --swatch-bright: #c9abff;
 }
 :root[data-palette] {
-  --color-accent: var(--swatch-bright);
-  --color-accent-strong: color-mix(
-    in srgb,
-    var(--color-accent),
-    var(--color-ink) 18%
-  );
-  --color-focus: var(--color-accent);
-  --color-surface-active: color-mix(
-    in srgb,
-    var(--color-accent) 13%,
-    var(--color-surface)
-  );
+  --color-text-primary: var(--color-ink);
   --color-text: var(--color-ink);
   --color-text-muted: var(--color-muted);
   --system-font:
@@ -64,34 +42,8 @@
   --chat-max-width: 880px;
   --chat-size: 1rem;
 }
-:root[data-palette][data-theme="light"] {
-  --color-accent: var(--swatch-accent);
-}
-:root[data-palette]:not([data-palette="indigo"]) {
-  --color-canvas: color-mix(in srgb, var(--swatch-dark) 50%, #08090c);
-  --color-surface: color-mix(in srgb, var(--swatch-dark) 76%, #111214);
-  --color-surface-raised: color-mix(in srgb, var(--swatch-dark) 65%, #29292d);
-  --color-ink-soft: color-mix(in srgb, var(--swatch-light) 92%, #777);
-  --color-muted: color-mix(
-    in srgb,
-    var(--swatch-light) 67%,
-    var(--swatch-dark)
-  );
-  --bubble: color-mix(in srgb, var(--color-accent) 13%, var(--color-canvas));
-}
-:root[data-theme="light"][data-palette]:not([data-palette="indigo"]) {
-  --color-canvas: color-mix(in srgb, var(--swatch-light) 26%, white);
-  --color-surface: color-mix(in srgb, var(--swatch-light) 79%, white);
-  --color-surface-raised: #fff;
-  --color-ink: var(--swatch-dark);
-  --color-ink-soft: color-mix(in srgb, var(--swatch-dark) 84%, #69696b);
-  --color-muted: color-mix(
-    in srgb,
-    var(--swatch-dark) 67%,
-    var(--swatch-light)
-  );
-}
-:root[data-theme][data-palette][data-contrast="high"] {
+:root[data-contrast="high"],
+:root[data-contrast="high"] .theme-sample {
   --color-ink-soft: var(--color-ink);
   --color-muted: color-mix(in srgb, var(--color-ink) 85%, var(--color-canvas));
   --color-faint: var(--color-muted);
@@ -172,9 +124,6 @@
 }
 :root[data-glass="solid"] .settings-workspace {
   background: var(--color-canvas);
-}
-:root[data-palette] .composer-footer .composer-send:not(.is-stop) {
-  color: var(--color-accent-ink);
 }
 :root[data-palette] .navigation-slot {
   transition-duration: var(--panel-duration);

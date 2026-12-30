@@ -89,19 +89,23 @@ export function Icon({ name, size = 17 }: { name: IconName; size?: number }) {
   );
 }
 
-export function BrandMark() {
+export function BrandMark({
+  size = 24,
+  onError,
+}: {
+  size?: number;
+  onError?: () => void;
+}) {
   return (
-    <svg
+    <img
       className="brand-mark"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
+      src="/brand/corax.webp"
+      width={size}
+      height={size}
+      alt=""
       aria-hidden="true"
-    >
-      <rect width="24" height="24" rx="6" fill="#111114" />
-      <path fill="#fff" d="m12 4 6.6 3.8v3.4L12 7.4l-4 2.3v4.1l-2.7 1.6V7.8Z" />
-      <path fill="#bfc2d1" d="m5.3 15.4 2.7-1.6 4 2.3v3.3Z" />
-      <path fill="#f2f3fa" d="M12 9v2.3l6.7 3.9-2.8 1.6-6.7-3.9v-2.3Z" />
-    </svg>
+      draggable={false}
+      onError={onError}
+    />
   );
 }

@@ -2,20 +2,24 @@
 type Wait = (name: string, predicate: () => unknown) => Promise<void>;
 const button = (selector: string) =>
   document.querySelector<HTMLButtonElement>(selector);
+const activeGroup = () =>
+  document.querySelector<HTMLElement>('.project-group[data-active="true"]');
 const rows = () => [
-  ...document.querySelectorAll<HTMLButtonElement>(".thread-item"),
+  ...(activeGroup()?.querySelectorAll<HTMLButtonElement>(".thread-item") ?? []),
 ];
 const names = () => rows().map((el) => el.querySelector("strong")?.title);
 const selected = () =>
   rows().findIndex((el) => el.getAttribute("aria-current") === "page");
-const more = () => button(".history-pagination button:enabled");
+const more = () =>
+  activeGroup()?.querySelector<HTMLButtonElement>(
+    ".history-pagination button:enabled",
+  );
 const empty = () =>
   !!button(".connection-state.is-ready") &&
   document.querySelector<HTMLTextAreaElement>("textarea:enabled")?.value ===
     "" &&
-  !document.querySelector(
-    ".message-user, .message-assistant, .thread-item[aria-current]",
-  );
+  !document.querySelector(".message-user, .message-assistant") &&
+  !activeGroup()?.querySelector('.thread-item[aria-current="page"]');
 
 export function projectHistory(wait: Wait, readChat: () => string[]) {
   if (!import.meta.env.DEV || import.meta.env.VITE_CORAX_WINDOW_TEST !== "1")
@@ -32,7 +36,9 @@ export function projectHistory(wait: Wait, readChat: () => string[]) {
       "model_choice",
       () =>
         !button(option) &&
-        button(".model-picker-button span")?.textContent === title,
+        button(
+          ".model-picker-button > span:not(.agent-mark):not(.effort-label):not(.model-speed-label)",
+        )?.textContent === title,
     );
   }
   async function edit(value: string) {
@@ -100,7 +106,8 @@ export function projectHistory(wait: Wait, readChat: () => string[]) {
     );
   }
   async function findOldest(lookup: () => Promise<void>) {
-    const earlier = () => document.querySelector("#earlier-current-thread");
+    const earlier = () =>
+      activeGroup()?.querySelector("#earlier-current-thread");
     const old = button(".workspace-titlebar strong[title]")?.title;
     const five = names();
     if (
@@ -121,7 +128,8 @@ export function projectHistory(wait: Wait, readChat: () => string[]) {
       "page_loaded",
       () =>
         more() &&
-        document.querySelectorAll(".history-pagination button").length === 1,
+        activeGroup()?.querySelectorAll(".history-pagination button").length ===
+          1,
     );
     if (names().join() !== [...five, old].join()) throw Error("off_page_order");
     const filter = document.querySelector<HTMLInputElement>(".history-filter")!;
@@ -183,7 +191,10 @@ export function projectHistory(wait: Wait, readChat: () => string[]) {
   async function returnToLatest() {
     const latest = names()[0];
     const history = JSON.stringify(readChat());
-    const model = () => button(".model-picker-button span")?.textContent;
+    const model = () =>
+      button(
+        ".model-picker-button > span:not(.agent-mark):not(.effort-label):not(.model-speed-label)",
+      )?.textContent;
     if (!latest || selected() !== 0 || model() !== "Codex · fixture-next")
       throw Error("fourth_model");
     // Release the live carrier before visiting another group. No scratch send.

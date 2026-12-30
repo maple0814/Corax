@@ -9,7 +9,7 @@
   border: 1px solid var(--color-border-strong);
   border-radius: 4px;
   background: var(--color-surface-raised);
-  color: white;
+  color: var(--color-accent-ink);
   cursor: pointer;
 }
 .ui-check[data-checked] {

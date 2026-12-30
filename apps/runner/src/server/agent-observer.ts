@@ -37,6 +37,7 @@ type Owner = {
   };
   model?: string | null;
   rootTurn?: string;
+  detachedRoot?: { session: Session; nativeId: string };
 };
 function readingKey(thread: string, owner: Owner) {
   return JSON.stringify([
@@ -147,9 +148,25 @@ export class AgentObserver {
       ["turn.completed", "turn.failed", "turn.interrupted"].includes(type) &&
       ids?.turnId
     ) {
-      for (const [key, row] of this.workers)
-        if (row.session.id === session.id && row.rootTurn === ids.turnId)
-          this.workers.delete(key);
+      const current = this.sessions.get(session.id);
+      for (const [key, row] of this.workers) {
+        if (row.session.id !== session.id || row.rootTurn !== ids.turnId)
+          continue;
+        // Keep only already started children. A detached root can receive
+        // public child results, never new children or another child turn.
+        if (
+          type === "turn.completed" &&
+          current &&
+          current.threadId === session.threadId &&
+          row.child &&
+          row.turn
+        ) {
+          row.detachedRoot = {
+            session: current,
+            nativeId: current.nativeId ?? current.threadId,
+          };
+        } else this.workers.delete(key);
+      }
       return;
     }
     if (
@@ -208,7 +225,13 @@ export class AgentObserver {
       if (
         !session ||
         session.threadId !== worker.session.threadId ||
-        (worker.rootTurn && session.activeTurnId !== worker.rootTurn) ||
+        (worker.detachedRoot
+          ? worker.detachedRoot.session !== session ||
+            worker.detachedRoot.nativeId !==
+              (session.nativeId ?? session.threadId) ||
+            !worker.child ||
+            !worker.turn
+          : worker.rootTurn && session.activeTurnId !== worker.rootTurn) ||
         this.reserved(id, worker.session.id)
       )
         return;
@@ -261,6 +284,7 @@ export class AgentObserver {
     const owner = this.owner(parent);
     if (
       !owner ||
+      owner.detachedRoot ||
       !owner.turn ||
       (!owner.rootTurn && !owner.origin) ||
       (owner.rootTurn && this.sessions.get(owner.session.id)?.compaction) ||
@@ -303,7 +327,8 @@ export class AgentObserver {
         this.workers.delete(key);
     }
     owner.turn = "";
-    if (!this.parentActive(owner)) this.workers.delete(id);
+    if (owner.detachedRoot || !this.parentActive(owner))
+      this.workers.delete(id);
     else if (owner.child) owner.child.idle = true;
   }
   private observeChild(
@@ -490,7 +515,7 @@ export class AgentObserver {
         p.turn,
         method === "turn/started",
       );
-    if (owner.turn !== turn) return false;
+    if (owner.turn !== turn || owner.detachedRoot) return false;
     const compact = method === "thread/compacted" || !!item;
     if (!compact && method !== "thread/tokenUsage/updated") return false;
     const key = readingKey(id, owner);

@@ -1,6 +1,16 @@
-# Corax 1.1 · Provider 模型与 Agent 分类验收
+# Corax 1.1 · 验收索引
+
+[Corax 桌面标志](desktop-brand.md)：启动、侧栏与关于页的渲染、macOS 应用包和 Windows 图标格式核验。
+
+[云笺与夜航](desktop-themes.md)：主题与强调色、键盘切换、偏好恢复及开发窗口检查；原生窗口单独记录。
+
+[工作台对话与任务验收](workbench-conversation.md)：本轮已记录 macOS 受控回归、真实 Codex 流式检查及未通过项，以下 Provider 切片结果不适用于此项。
 
 对话底栏计量独立验收：[WP11-15 · 实际回执、回放与本地分词](live-conversation-meter.md)。
+
+[对话权限 · 三档映射和验证范围](chat-permission.md)。
+
+## Provider 模型与 Agent 分类验收
 
 状态：开发切片完成；正式发行未声明。CP11-PA 的本机目录兼容性回归见 [local-codex-discovery.txt](local-codex-discovery.txt)，联合配置发现按 [0156](../../decisions/0156-local-agent-config-discovery.md) 实施。
 

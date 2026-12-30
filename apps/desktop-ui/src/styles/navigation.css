@@ -123,7 +123,7 @@ textarea::placeholder {
 }
 .project-tools {
   justify-content: space-between;
-  margin: 0 3px 6px 9px;
+  margin: 0 3px 7px 9px;
   color: var(--color-muted);
   font-size: 0.85rem;
 }
@@ -174,15 +174,24 @@ textarea::placeholder {
   align-items: center;
   gap: 4px;
 }
+.project-actions .icon-button.project-add {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+}
 .project-add {
   padding: 5px 7px;
   border-radius: 6px;
   color: var(--color-ink);
   font-size: inherit;
 }
-.project-add:hover,
-.project-row[aria-current="true"] {
+.project-add:hover {
   background: var(--hover);
+}
+.project-row[aria-current="true"] {
+  color: var(--color-ink);
+  background: transparent;
 }
 .project-inactive {
   color: var(--color-muted);
@@ -190,6 +199,12 @@ textarea::placeholder {
 .project-row .thread-status {
   margin-inline-start: auto;
   flex: none;
+}
+.project-group {
+  margin-bottom: 14px;
+}
+.project-group:last-child {
+  margin-bottom: 0;
 }
 .project-heading:is(:hover, :focus-within) .project-gear {
   opacity: 1;
@@ -216,9 +231,10 @@ textarea::placeholder {
 }
 .thread-item {
   width: 0;
-  padding-inline: 21px 10px;
+  padding-inline: 31px 10px;
   color: var(--color-ink-soft);
   gap: 9px;
+  border-radius: 9px;
 }
 .thread-item strong {
   font-weight: 420;
@@ -237,6 +253,9 @@ textarea::placeholder {
 .thread-row:is(:hover, :focus-within) .thread-item time {
   width: 0;
   opacity: 0;
+}
+.thread-item .thread-status {
+  margin-inline-start: 2px;
 }
 .thread-actions-trigger {
   display: grid;
@@ -392,7 +411,7 @@ textarea::placeholder {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 6px 12px 10px 30px;
+  padding: 6px 12px 10px 31px;
 }
 .history-pagination button {
   padding: 5px 8px;

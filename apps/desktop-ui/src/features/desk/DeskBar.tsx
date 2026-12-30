@@ -2,7 +2,7 @@ import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { Popover } from "@base-ui/react/popover";
 import { FloatingPanel } from "../../components/ui/FloatingPanel.js";
 import { Button } from "@base-ui/react/button";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { Localized, WorkPanel } from "../../app/workbench.js";
 import { Icon } from "../../components/Icon.js";
 import { composingKey } from "../preferences/keyboard.js";
@@ -149,6 +149,30 @@ export function DeskBar({
   setPanel,
 }: Localized & { panel: WorkPanel; setPanel: (v?: WorkPanel) => void }) {
   const desk = useDesk();
+  const [choosing, setChoosing] = useState(false);
+  const pickerId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const options = useRef<HTMLDivElement>(null);
+  const dismiss = () => {
+    setChoosing(false);
+    trigger.current?.focus({ preventScroll: true });
+  };
+  useLayoutEffect(() => {
+    if (!choosing) return;
+    options.current
+      ?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
+      ?.focus({ preventScroll: true });
+    const outside = (e: PointerEvent) => {
+      if (
+        e.target instanceof Node &&
+        !trigger.current?.contains(e.target) &&
+        !options.current?.contains(e.target)
+      )
+        setChoosing(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [choosing]);
   const wide = desk?.state.wide;
   const zoom = t(wide ? "deskRestore" : "deskMax");
   return (
@@ -167,6 +191,18 @@ export function DeskBar({
           </Button>
         )}
         <strong data-tauri-drag-region="">{t("deskTitle")}</strong>
+        <Button
+          type="button"
+          className="icon-button desk-picker"
+          ref={trigger}
+          aria-expanded={choosing}
+          aria-controls={pickerId}
+          aria-label={t("deskViews")}
+          title={t("deskViews")}
+          onClick={() => setChoosing((open) => !open)}
+        >
+          <Icon name={choosing ? "close" : "plus"} size={17} />
+        </Button>
         {desk && (
           <>
             <TabMenu desk={desk} t={t} />
@@ -193,7 +229,21 @@ export function DeskBar({
           <Icon name="close" />
         </Button>
       </div>
-      <div className="surface-options" role="group" aria-label={t("deskViews")}>
+      <div
+        className="surface-options"
+        ref={options}
+        hidden={!choosing}
+        id={pickerId}
+        role="group"
+        aria-label={t("deskViews")}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            event.preventDefault();
+            dismiss();
+          }
+        }}
+      >
         {(Object.keys(panels) as WorkPanel[]).map((id) => {
           const [icon, key, short] = panels[id];
           return (
@@ -204,7 +254,10 @@ export function DeskBar({
               aria-pressed={panel === id}
               title={t(key)}
               aria-label={t(key)}
-              onClick={() => setPanel(id)}
+              onClick={() => {
+                dismiss();
+                setPanel(id);
+              }}
             >
               <Icon name={icon} size={16} />
               <span className="surface-label">{t(short)}</span>

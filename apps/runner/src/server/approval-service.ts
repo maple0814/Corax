@@ -86,6 +86,7 @@ export class ApprovalService {
       session.status === "running" &&
       session.nativeApprovalEligible === true &&
       session.turnAgent?.main === "codex" &&
+      session.turnAgent.chatPermission !== "read-only" &&
       !session.turnAgent.nativeMode &&
       codexProfile(this.codex).capabilities.includes("approvals")
     );

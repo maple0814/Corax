@@ -36,7 +36,10 @@ function diff(value: number | undefined, previous: number | undefined) {
   if (value !== undefined && previous !== undefined && value >= previous)
     return value - previous;
 }
-function currentUsage(usage: Usage, baseline?: Usage): Usage | undefined {
+export function currentUsage(
+  usage: Usage,
+  baseline?: Usage,
+): Usage | undefined {
   if (!baseline) return usage;
   const total = diff(usage.total, baseline.total);
   if (total === undefined) return;

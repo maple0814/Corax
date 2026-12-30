@@ -180,6 +180,47 @@ test("an altered decision set cannot close a card, but a reordered set can", () 
   assert.equal(resolve(["decline", "accept"]).approvals[0].status, "responded");
 });
 
+test("accepted commands leave the stack only on receipt and stay out of replay", () => {
+  const payload = {
+    approvalId: "cmd",
+    kind: "command",
+    status: "requested",
+    canAccept: true,
+    occurredAt: now,
+    expiresAt: now,
+  };
+  const request = apply(running, "cmd", "requested", { payload });
+  const sending = conversationReducer(request, {
+    type: "approval_response_requested",
+    approvalId: "cmd",
+    decision: "accept",
+  });
+  const uncertain = conversationReducer(sending, {
+    type: "approval_response_transport_failed",
+    approvalId: "cmd",
+    message: "approvalResponseUnknown",
+  });
+  const resolve = (state: ConversationUiState) =>
+    apply(state, "cmd", "responded", {
+      payload: { ...payload, status: "responded", decision: "accept" },
+    });
+  for (const state of [request, sending, uncertain]) {
+    assert.equal(visibleApprovals(state).length, 1);
+    const done = resolve(state);
+    assert.equal(done.approvals[0].decision, "accept");
+    assert.equal(done.turnStatus, "running");
+    assert.deepEqual(visibleApprovals(done), []);
+    assert.deepEqual(
+      visibleApprovals({ ...done, historyReadOnly: true, turnId: "next" }),
+      [],
+    );
+  }
+  assert.deepEqual(
+    visibleApprovals(resolve(apply(sending, "other"))).map((a) => a.approvalId),
+    ["other"],
+  );
+});
+
 test("a cancellation receipt closes only the approval and never fabricates an interrupted turn", () => {
   const state = conversationReducer(apply(running, "a"), {
     type: "approval_response_requested",

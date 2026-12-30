@@ -51,7 +51,11 @@ export class StopRunner extends CoraxRunnerClient {
     const g = this.generation;
     return () => g === this.generation;
   }
-  post(type: CoraxEvent["type"], payload: CoraxEvent["payload"]) {
+  post(
+    type: CoraxEvent["type"],
+    payload: CoraxEvent["payload"],
+    ids: Pick<CoraxEvent, "turnId" | "itemId"> = {},
+  ) {
     const seq = ++this.seq;
     this.emit?.(
       {
@@ -61,6 +65,7 @@ export class StopRunner extends CoraxRunnerClient {
         seq,
         eventId: "event" + seq,
         ...scope,
+        ...ids,
         occurredAt: now,
       },
       false,
@@ -91,12 +96,19 @@ export class StopRunner extends CoraxRunnerClient {
             },
           ],
         };
+      case "session.transcript":
+        return {
+          ...reply,
+          ...scope,
+          transcript: { messages: [], throughSeq: this.seq, complete: true },
+        };
       case "session.open":
-        return { ...reply, ...scope, readOnly: false, continuation: "live" };
+        return { ...reply, ...scope, readOnly: false, continuation: "local" };
       case "policy.get":
         return { ...reply, policy: defaultPolicy };
       case "session.status":
         return { ...reply, ...scope };
+      case "channel.manage":
       case "models.list":
       case "agent.profile":
       case "provider.manage":

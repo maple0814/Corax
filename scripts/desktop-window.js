@@ -194,7 +194,7 @@
       check(
         bounds.width === innerWidth &&
           bounds.height === innerHeight &&
-          splash.querySelector("canvas") &&
+          splash.querySelector('img.brand-mark[src="/brand/corax.webp"]') &&
           splash.getAttribute("aria-label"),
         "startup_splash_incomplete",
       );
@@ -411,6 +411,24 @@
       }
     };
     await wait(() => ready);
+    const chooseAsk = async () => {
+      const trigger = select(".permission-control .composer-mode");
+      if (
+        !trigger?.dataset.permission ||
+        trigger.dataset.permission === "on-request"
+      )
+        return;
+      trigger.click();
+      const choice =
+        '.permission-choices button[data-mode="on-request"]:enabled';
+      await wait(() => select(choice));
+      select(choice).click();
+      await wait(
+        () =>
+          trigger.dataset.permission === "on-request" &&
+          !select(".permission-menu"),
+      );
+    };
     const send = async (text) => {
       const box = select("textarea:enabled");
       Object.getOwnPropertyDescriptor(
@@ -424,11 +442,14 @@
     const ofType = (type) => events.filter((event) => event.type === type);
     observe = () =>
       `_ws${socket.readyState}_start${ofType("turn.started").length}_done${ofType("turn.completed").length}_fail${ofType("turn.failed").length}_stop${ofType("turn.interrupted").length}_ask${ofType("approval.requested").length}_ans${ofType("approval.resolved").length}_ui${Number(!!select("textarea:enabled"))}`;
-    const requestFile = () =>
-      send(
+    const requestFile = async () => {
+      await chooseAsk();
+      return send(
         "Use apply_patch once to create corax-approval-ui-smoke.txt in the current workspace with exactly CORAX_APPROVAL_UI_SMOKE. If approval is declined, cancelled or expires, do not retry. Stop after this one attempt. Do not run commands or read outside this workspace.",
       );
+    };
     if (window.__coraxPaymentAction) {
+      await chooseAsk();
       await window.__coraxNativePayment({
         send,
         wait,
@@ -489,6 +510,7 @@
       return;
     }
     if (window.__coraxApprovalSmoke) {
+      await chooseAsk();
       checkpoint = "file_send";
       await send(
         "Use apply_patch once to replace the single line before in the existing target.txt with approved, keeping the trailing newline. Do not create, delete, or change any other file, run shell commands, read any other file, or use orchestration. If not approved, stop without retrying.",
@@ -1047,6 +1069,9 @@
       ]) {
         checkpoint = `panel_${name}`;
         select(".panel-toggle").click();
+        await wait(() => select(".desk-picker")?.offsetWidth);
+        if (select(".desk-picker").getAttribute("aria-expanded") === "false")
+          select(".desk-picker").click();
         await wait(() => select(".surface-options")?.offsetWidth);
         select(`.surface-options button[data-panel="${name}"]`).click();
         await wait(() => select(selector)?.offsetWidth);
@@ -1295,7 +1320,7 @@
           "默认只读",
         ) &&
           select(".permission-control .composer-mode")?.title.includes(
-            "单独请求",
+            "不能修改",
           ),
         "permission_context_missing",
       );

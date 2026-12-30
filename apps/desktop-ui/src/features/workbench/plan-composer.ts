@@ -8,10 +8,19 @@ import {
 } from "@corax/protocol";
 
 export function latestUserRequest(
-  messages: readonly { role: string; text: string }[],
+  messages: readonly {
+    role: string;
+    text: string;
+    imported?: boolean;
+    delivery?: string;
+  }[],
 ) {
-  return [...messages].reverse().find((message) => message.role === "user")
-    ?.text;
+  return [...messages]
+    .reverse()
+    .find(
+      (message) =>
+        message.role === "user" && !message.imported && !message.delivery,
+    )?.text;
 }
 
 export function planRevisionDraft(request: string | undefined) {

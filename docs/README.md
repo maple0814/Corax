@@ -1,4 +1,4 @@
-# Corax 桌面工作台
+# <img src="assets/logodemo.png" alt="" width="40" height="40" /> Corax 桌面工作台
 
 Corax 是面向 macOS 和 Windows 的桌面工作台。当前工作树在 `0.9.0` 基线上开发 1.0，仍使用协议 v1 和 SQLite v3，尚未正式发行。原生工作、Corax 编排、原生审批分别处理。能力与验证范围见[兼容矩阵](COMPATIBILITY.md)。
 
@@ -28,7 +28,7 @@ Corax 将每组对话和事件保存在用户目录下的 `.corax/data/workspace
 
 显示“发送状态待确认”时请等待回执。确认原消息已经启动并完成或中断后，输入框只撤回自动填入的原文；你重新编辑过的文字仍会保留。失败时可检查接收方、修改草稿后再发送。
 
-**只想讨论方案时**，在输入框点「Plan」或输入 `/plan 任务`。再次点击可在发送前退出。它只作用于本轮 Codex 对话，下一轮恢复 Default；计划作为回复留在原对话，不产生 Corax 执行卡。需要分工时另用「编排」。当前仅在 macOS 的 Codex 0.177.4 同时报告两种模式时提供 Plan；权限仍是只读。`/review` 暂未接入，输入框会提示不支持。真实临时线程与模拟恢复验证见[原生模式记录](acceptance/1.0/CP10-2/02-macos.md)。
+**只想讨论方案时**，在输入框输入 `/plan 任务`。发送前删掉 `/plan` 即可退出。它只作用于本轮 Codex 对话，下一轮恢复 Default；计划作为回复留在原对话，不产生 Corax 执行卡。需要分工时另用「编排」。当前仅在 macOS 的 Codex 0.177.4 同时报告两种模式时提供 Plan；权限仍是只读。`/review` 暂未接入，输入框会提示不支持。真实临时线程与模拟恢复验证见[原生模式记录](acceptance/1.0/CP10-2/02-macos.md)。
 
 **只想讨论一条指令时**，可以写「请解释 /resume」或输入 `> /resume`。直接以 `/resume`、`/model` 等未接入的指令开头，Corax 会保留草稿并提示，既不恢复线程，也不交给另一个 Agent。`/tmp/report.md` 这样的路径可直接发送；单独讨论 `/tmp` 时也请加上引用符。
 
@@ -190,7 +190,7 @@ Corax 将每组对话和事件保存在用户目录下的 `.corax/data/workspace
 
 - [通用](assets/corax-settings-general.png)：切换中英文和时间格式。可改用 `⌘ / Ctrl + Enter` 发送，或开启停止运行前的二次确认。会话列表固定按更新时间倒序。
 - 「运行监控」：可让右侧「运行 Agent」在编排启动或本轮首次出现原生子 Agent 时自动展开，默认关闭。窄窗口、正在查看其他面板或回放时不展开。已结束实例和原生子 Agent 默认显示，可分别关闭。右侧的临时筛选只影响当前列表。从工作流的执行尝试或实现图的创建回执点击实例，会临时显示被隐藏的目标，并把键盘焦点移到详情开头。滚回列表后，新消息不会把你拉回详情。「上下文」仍可选择全部保留的实例。上下文提醒阈值在「Agent 编排」按项目设置。
-- [外观](assets/corax-settings-appearance.png)：选择系统、浅色或深色模式，搭配六套主题。可从本机字体中分别选择界面、输入框和代码字体。推荐 Fira Code、JetBrains Mono、Source Code Pro，未安装时仅提示，不自动安装。可调整字号，修改对话宽度和正文字号、推理强度显示、对比度、浮层透明度、代码换行和面板动效。设为 100% 不透明时关闭背景模糊。
+- [外观](assets/corax-settings-appearance.png)：默认跟随系统，也可以固定使用「云笺」浅色或「夜航」深色主题。六种强调色独立可选，缩略图随选择更新。可从本机字体中分别选择界面、输入框和代码字体。推荐 Fira Code、JetBrains Mono、Source Code Pro，未安装时仅提示，不自动安装。可调整字号，修改对话宽度和正文字号、推理强度显示、对比度、浮层透明度、代码换行和面板动效。设为 100% 不透明时关闭背景模糊。
 
 修改即时生效并保存在本机，适用于所有项目。无法保存时设置页会提示。点击「恢复外观默认值」只重置外观，保留通用偏好、模型提供方、Plan / Exec 分配和项目数据。详见 [桌面偏好决策](decisions/0023-desktop-preferences-and-settings.md)。
 
@@ -248,41 +248,43 @@ UI 内部按 `app/`、`components/`、`i18n/`、`runner/`、`styles/` 组织。R
 
 ## 文档索引
 
-| 文档                                                                           | 用途                                                                 |
-| ------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| [工程规范](./ENGINEERING_STANDARDS.md)                                         | 模块职责、依赖方向、编码约束和质量门禁                               |
-| [严格规范](./spec/SPEC.md)                                                     | 安装、探针、插件、资产和卸载约束                                     |
-| [阶段路线](./PHASE_PLAN.md)                                                    | 各版本边界、依赖和交付定义                                           |
-| [完整开发计划](./DEVELOPMENT_PLAN.md)                                          | 1.0 产品方向、0.x 架构基线与跨阶段门禁                               |
-| [1.0 开发计划](PLAN_1.0.md)                                                    | 原生对话续接、可选编排、上下文、运行侧栏与实现核验                   |
-| [对话活动分组与回合摘要](decisions/0169-conversation-activity-grouping.md)     | 工具活动的时间线顺序、默认折叠摘要与终态展示                         |
-| [按模型能力选择推理强度](decisions/0166-model-specific-reasoning-selection.md) | 原生与 API 模型的推理档位声明、选择、校验和发送                      |
-| [1.0 验收计划](acceptance/1.0/README.md)                                       | 贯穿场景、逐项通过条件与证据归档                                     |
-| [1.1 工作台 UI 草案](PLAN_1.1-workbench-ui.md)                                 | 资源标签、计划文档、子 Agent 对话、Trajectory 与活动可见性（未批准） |
-| [1.0 工作台决策](decisions/0024-native-agent-workbench.md)                     | 原生及编排授权边界、版本适用范围                                     |
-| [界面字体角色决策](decisions/0137-ui-font-role-spacing.md)                     | 界面文字与代码字体的选择和回退规则                                   |
-| [Provider 应用范围决策](decisions/0138-global-corax-provider-configuration.md) | Provider、模型目录和角色配置属于 Corax 应用范围                      |
-| [只读委派工作区历史决策](decisions/0089-delegation-workspace-history.md)       | 隔离委派历史、备份回执与恢复副本的资产边界                           |
-| [0.1 实施计划](./PLAN_0.1.md)                                                  | 第一版桌面对话闭环和验收                                             |
-| [0.2 开发计划](./PLAN_0.2.md)                                                  | 工具活动、审批和安全边界                                             |
-| [0.3 开发计划](./PLAN_0.3.md)                                                  | 本地 SQLite 持久化、事件回放和恢复                                   |
-| [0.1 验收记录](./acceptance/0.1/README.md)                                     | 0.1 验收矩阵状态与可复现证据索引                                     |
-| [0.2 验收记录](./acceptance/0.2/README.md)                                     | 0.2 审批、安全和平台门禁状态                                         |
-| [0.3 验收记录](./acceptance/0.3/README.md)                                     | 0.3 持久化切片和恢复门禁状态                                         |
-| [Codex 传输决策](./decisions/0001-codex-transport.md)                          | 已验证的 stdio 接入方式                                              |
-| [桌面目录决策](./decisions/0002-desktop-project-structure.md)                  | 桌面产品边界和文档归档规则                                           |
-| [首版 Codex 范围决策](./decisions/0003-first-codex-version-scope.md)           | 单一 Codex Harness 基线和后续 Planner/Executor 拆分选项              |
-| [共享协议包决策](./decisions/0004-shared-protocol-package.md)                  | command/event 契约由 UI 和 Runner 共用单一类型定义                   |
-| [requestId 幂等决策](./decisions/0005-runner-request-idempotency.md)           | Runner 对重放 command 的去重窗口和冲突处理                           |
-| [Codex 审批决策](./decisions/0010-codex-approval-contract.md)                  | 审批绑定、有效期和单次响应                                           |
-| [本地历史决策](./decisions/0011-local-sqlite-runtime.md)                       | SQLite、数据归属、审批发送意图及恢复                                 |
-| [Runner 迟到响应决策](./decisions/0012-runner-late-results.md)                 | 进程退出、正常关窗和写入失败期间的回合状态与启动回滚                 |
-| [执行活动投影](./decisions/0013-activity-projection.md)                        | 命令、文件与增量输出的归属、脱敏、截断和历史兼容                     |
-| [上下文预算与逐轮来源](./decisions/0014-context-budget.md)                     | 历史配对、JSON 字节预算和逐轮审计                                    |
+| 文档                                                                           | 用途                                                    |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| [工程规范](./ENGINEERING_STANDARDS.md)                                         | 模块职责、依赖方向、编码约束和质量门禁                  |
+| [严格规范](./spec/SPEC.md)                                                     | 安装、探针、插件、资产和卸载约束                        |
+| [阶段路线](./PHASE_PLAN.md)                                                    | 各版本边界、依赖和交付定义                              |
+| [完整开发计划](./DEVELOPMENT_PLAN.md)                                          | 1.0 产品方向、0.x 架构基线与跨阶段门禁                  |
+| [1.0 开发计划](PLAN_1.0.md)                                                    | 原生对话续接、可选编排、上下文、运行侧栏与实现核验      |
+| [对话活动分组与回合摘要](decisions/0169-conversation-activity-grouping.md)     | 工具活动的时间线顺序、默认折叠摘要与终态展示            |
+| [按模型能力选择推理强度](decisions/0166-model-specific-reasoning-selection.md) | 原生与 API 模型的推理档位声明、选择、校验和发送         |
+| [1.0 验收计划](acceptance/1.0/README.md)                                       | 贯穿场景、逐项通过条件与证据归档                        |
+| [1.1 工作台改造计划](PLAN_1.1-workbench-ui.md)                                 | 对话摘要、双侧复制、失败恢复、任务条与按需工具标签      |
+| [回合摘要与恢复决策](decisions/0170-workbench-turn-outcomes.md)                | 终态、用量与重试边界                                    |
+| [工作台场景验收](acceptance/1.1/workbench-conversation.md)                     | 操作、预期结果和分层证据                                |
+| [1.0 工作台决策](decisions/0024-native-agent-workbench.md)                     | 原生及编排授权边界、版本适用范围                        |
+| [界面字体角色决策](decisions/0137-ui-font-role-spacing.md)                     | 界面文字与代码字体的选择和回退规则                      |
+| [Provider 应用范围决策](decisions/0138-global-corax-provider-configuration.md) | Provider、模型目录和角色配置属于 Corax 应用范围         |
+| [只读委派工作区历史决策](decisions/0089-delegation-workspace-history.md)       | 隔离委派历史、备份回执与恢复副本的资产边界              |
+| [0.1 实施计划](./PLAN_0.1.md)                                                  | 第一版桌面对话闭环和验收                                |
+| [0.2 开发计划](./PLAN_0.2.md)                                                  | 工具活动、审批和安全边界                                |
+| [0.3 开发计划](./PLAN_0.3.md)                                                  | 本地 SQLite 持久化、事件回放和恢复                      |
+| [0.1 验收记录](./acceptance/0.1/README.md)                                     | 0.1 验收矩阵状态与可复现证据索引                        |
+| [0.2 验收记录](./acceptance/0.2/README.md)                                     | 0.2 审批、安全和平台门禁状态                            |
+| [0.3 验收记录](./acceptance/0.3/README.md)                                     | 0.3 持久化切片和恢复门禁状态                            |
+| [Codex 传输决策](./decisions/0001-codex-transport.md)                          | 已验证的 stdio 接入方式                                 |
+| [桌面目录决策](./decisions/0002-desktop-project-structure.md)                  | 桌面产品边界和文档归档规则                              |
+| [首版 Codex 范围决策](./decisions/0003-first-codex-version-scope.md)           | 单一 Codex Harness 基线和后续 Planner/Executor 拆分选项 |
+| [共享协议包决策](./decisions/0004-shared-protocol-package.md)                  | command/event 契约由 UI 和 Runner 共用单一类型定义      |
+| [requestId 幂等决策](./decisions/0005-runner-request-idempotency.md)           | Runner 对重放 command 的去重窗口和冲突处理              |
+| [Codex 审批决策](./decisions/0010-codex-approval-contract.md)                  | 审批绑定、有效期和单次响应                              |
+| [本地历史决策](./decisions/0011-local-sqlite-runtime.md)                       | SQLite、数据归属、审批发送意图及恢复                    |
+| [Runner 迟到响应决策](./decisions/0012-runner-late-results.md)                 | 进程退出、正常关窗和写入失败期间的回合状态与启动回滚    |
+| [执行活动投影](./decisions/0013-activity-projection.md)                        | 命令、文件与增量输出的归属、脱敏、截断和历史兼容        |
+| [上下文预算与逐轮来源](./decisions/0014-context-budget.md)                     | 历史配对、JSON 字节预算和逐轮审计                       |
 
 ## 启动桌面工作台
 
-启动时，银白粒子先写出 Corax，紫色粒子再画出下方的弧线。点击窗口或按 Esc 可跳过。开启「设置 → 外观 → 减少界面动效」或系统的减少动态效果选项后，启动时直接进入工作台。
+启动时，银色 Corax 标志在深色背景上渐显。点击窗口或按 Esc 可跳过。开启「设置 → 外观 → 减少界面动效」或系统的减少动态效果选项后，启动时直接进入工作台。侧栏、关于和桌面应用图标使用[同一份品牌图形](decisions/0173-desktop-brand-assets.md)。
 
 以下命令均在项目根目录执行。
 

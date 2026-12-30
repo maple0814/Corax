@@ -137,6 +137,7 @@ export function CoraxCommands({
             label={t("commandTitle")}
             side="top"
             align="center"
+            fixedSide
             keepEditorFocus={draftMenuQuery !== undefined}
           >
             <header>
@@ -269,6 +270,11 @@ export function CoraxCommands({
                   {t("stop")}
                 </Button>
               ))}
+            {showStop && runStop && (
+              <p role="status" className="command-group-hint">
+                {t(`runStop_${runStop}`)}
+              </p>
+            )}
           </FloatingPanel>
         )}
       </Popover.Root>

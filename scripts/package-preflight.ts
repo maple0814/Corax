@@ -13,6 +13,7 @@ const MACOS_PRE_SIGN_ASSET = "Contents/MacOS/corax-desktop";
 export const MACOS_PACKAGE_ASSETS = [
   "Contents/Info.plist",
   MACOS_PRE_SIGN_ASSET,
+  "Contents/Resources/icon.icns",
   "Contents/Resources/runtime/runner.mjs",
   "Contents/Resources/runtime/keyring.node",
   "Contents/Resources/runtime/KEYRING-LICENSE.txt",

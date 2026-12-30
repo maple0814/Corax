@@ -26,7 +26,7 @@
   display: block;
   width: 16px;
   height: 16px;
-  background: white;
+  background: var(--color-surface-raised);
   border-radius: 50%;
   box-shadow: 0 1px 2px rgb(0 0 0 / 18%);
   transition: transform 0.15s;
@@ -35,6 +35,7 @@
   background: var(--color-accent);
 }
 .pref-switch[aria-checked="true"] span {
+  background: var(--color-accent-ink);
   transform: translateX(14px);
 }
 .pref-range {
@@ -65,7 +66,7 @@
 .message-content pre {
   padding: 12px;
   border-radius: 8px;
-  background: var(--color-surface);
+  background: var(--color-code);
   margin: 10px 0 0;
 }
 .preference-save-warning {
@@ -75,7 +76,8 @@
   background: color-mix(in srgb, var(--color-accent) 12%, transparent);
   border-radius: 9px;
 }
-.settings-theme-options {
+.settings-theme-options,
+.palette-options {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
@@ -83,150 +85,146 @@
 .theme-option,
 .palette-option {
   display: flex;
+  align-items: center;
   min-width: 0;
-  gap: 8px;
+  gap: 9px;
   padding: 8px;
-  background: var(--color-surface-raised);
-  color: var(--color-muted);
   border: 1px solid var(--color-border);
   border-radius: 12px;
-  font-size: 0.86rem;
+  background: var(--color-surface-raised);
+  color: var(--color-ink-soft);
+  box-shadow: var(--panel-shadow);
+  font-size: 0.95rem;
   font-weight: 500;
+  overflow-wrap: anywhere;
+  text-align: start;
   transition:
-    background 0.15s,
-    border-color 0.15s;
+    border-color 0.15s,
+    background-color 0.15s;
 }
 .theme-option {
   flex-direction: column;
 }
 .theme-option:hover,
 .palette-option:hover {
-  border-color: var(--color-border-strong);
-  background: var(--hover);
+  border-color: var(--color-faint);
 }
 .theme-option[aria-pressed="true"],
 .palette-option[aria-pressed="true"] {
-  border-color: transparent;
-  box-shadow: inset 0 0 0 2px var(--color-focus);
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
   color: var(--color-ink);
-  background: color-mix(in srgb, var(--color-accent) 6%, var(--color-canvas));
+  background: color-mix(
+    in srgb,
+    var(--color-accent) 6%,
+    var(--color-surface-raised)
+  );
 }
 .theme-preview {
-  height: clamp(66px, 10vw, 120px);
-  border-radius: 6px;
-  overflow: hidden;
-  border: 1px solid rgb(128 128 128 / 18%);
-  display: flex;
-  background: #fbfbfc;
-  color: #26272c;
-}
-.preview-dark {
-  background: #202125;
-  color: #fff;
-}
-.preview-system {
-  background: linear-gradient(112deg, #fbfbfc 50%, #202125 50%);
-}
-.mini-sidebar,
-.mini-chat {
-  display: flex;
-  flex-direction: column;
-  gap: 8%;
-  padding: 6% 5%;
-}
-.mini-sidebar {
-  width: 29%;
-  background: rgb(128 128 128 / 13%);
-  border-right: 1px solid rgb(128 128 128 / 13%);
-}
-.mini-chat {
-  flex: 1;
-}
-.theme-preview i {
+  position: relative;
   width: 100%;
-  height: 7%;
-  border-radius: 4px;
-  background: currentColor;
-  opacity: 0.18;
+  aspect-ratio: 240 / 124;
+  overflow: hidden;
+  border-radius: 6px;
 }
-.mini-sidebar i:first-child {
-  opacity: 0.5;
-  width: 70%;
-  margin-bottom: 20%;
+.theme-preview::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--color-border);
+  border-radius: inherit;
 }
-.mini-sidebar i:last-child {
-  width: 75%;
+.theme-sample {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--color-canvas);
 }
-.mini-chat i:first-child {
-  align-self: flex-end;
-  height: 20%;
-  width: 53%;
-  background: var(--color-accent);
-  opacity: 0.8;
+.preview-system .theme-sample[data-mode="dark"] {
+  clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%);
 }
-.mini-chat i:nth-child(2) {
-  margin-top: 4%;
-  width: 84%;
+.theme-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px 3px;
+  width: 100%;
+  line-height: 1.4;
 }
-.mini-chat i:nth-child(3) {
-  width: 60%;
+.theme-label small {
+  color: var(--color-muted);
+  font-size: 0.86rem;
+  font-weight: 400;
+  margin-inline-start: 2px;
 }
-.mini-chat i:last-child {
-  margin-top: auto;
-  height: 21%;
-  opacity: 0.11;
-}
-.preview-system .mini-chat i:not(:first-child) {
-  background: #888;
-  opacity: 0.45;
+.theme-label svg {
+  color: var(--color-accent);
+  stroke-width: 2.5;
 }
 .palette-options {
-  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
 }
 .palette-option {
-  align-items: center;
-  padding: 12px 14px;
-  color: var(--color-ink-soft);
-  font-size: 0.95rem;
-  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
 }
-.palette-option svg {
-  margin-left: auto;
-  color: var(--color-accent);
-}
-.palette-circles {
-  display: flex;
-  padding-left: 5px;
-}
-.palette-circles i {
-  border-radius: 50%;
-  margin-left: -5px;
+.palette-swatch {
+  flex: none;
+  display: grid;
+  place-items: center;
   width: 19px;
   height: 19px;
-  border: 1px solid var(--color-surface-raised);
-  background: var(--swatch-light);
+  color: var(--color-accent-ink);
+  background: var(--swatch-bright);
+  border-radius: 50%;
 }
-.palette-circles i:nth-child(2) {
-  background: var(--swatch-dark);
+.palette-swatch svg {
+  stroke-width: 2.6;
 }
-.palette-circles i:last-child {
+:root[data-theme="light"] .palette-swatch {
   background: var(--swatch-accent);
 }
-@container (max-width: 410px) {
+@container (max-width: 50rem) {
+  .palette-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (max-width: 39rem) {
   .settings-theme-options {
-    gap: 5px;
+    gap: 8px;
   }
   .theme-option {
-    padding: 5px 3px;
-    font-size: 0.78rem;
+    padding: 6px;
+    gap: 6px;
+  }
+  .theme-label {
+    padding-inline: 2px;
+  }
+}
+@container (max-width: 26rem) {
+  .settings-theme-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .theme-option {
+    flex-direction: row;
+    gap: 10px;
   }
   .theme-preview {
-    height: 50px;
+    flex: 0 0 min(38%, 112px);
+    width: auto;
   }
-  .mini-chat,
-  .mini-sidebar {
-    padding-block: 7px;
+  .theme-label small {
+    display: block;
+    margin: 0;
+  }
+  .palette-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .palette-option {
+    gap: 7px;
+    padding-inline: 8px;
   }
 }

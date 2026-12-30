@@ -156,6 +156,7 @@ export class NativeChatStarts {
               selection,
               mode,
               references,
+              session.turnAgent?.chatPermission,
             );
     } catch (error) {
       const unavailable = commandUnavailable(

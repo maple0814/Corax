@@ -328,3 +328,47 @@ test("only current, active instances with a known window can raise a context ale
   ] as const)
     assert(!contextAlert({ ...item, ...patch }, true, 80));
 });
+
+test("a bound native child survives its parent's answer and settles only on its own receipt", () => {
+  let state = initialConversationState;
+  const emit = (type: CoraxEvent["type"], payload: CoraxEvent["payload"]) => {
+    const seq = state.lastSequence + 1;
+    state = conversationReducer(state, {
+      type: "runner_event",
+      event: {
+        type,
+        payload,
+        version: 1,
+        turnId: "parent",
+        threadId: "main",
+        sessionId: "s",
+        eventId: "e" + seq,
+        seq,
+        occurredAt: new Date(seq * 1000).toISOString(),
+      },
+    });
+  };
+  const child = {
+    version: 1,
+    kind: "child",
+    nativeThread: "worker",
+    nativeTurn: "job",
+    model: "same",
+    parent: "main",
+    source: "native_subagent",
+    status: "running",
+  };
+  emit("turn.started", { source: "native", nativeThread: "main" });
+  emit("agent.observed", child);
+  emit("turn.completed", {});
+  const task = () => state.instances?.find((x) => x.role === "child");
+  assert.equal(task()?.state, "running");
+  assert.equal(task()?.end, undefined);
+  emit("agent.observed", { ...child, nativeTurn: "unknown" });
+  assert.equal(state.instances?.length, 2);
+  emit("agent.observed", { ...child, status: "completed" });
+  assert.equal(task()?.state, "completed");
+  assert(task()?.end);
+  emit("agent.observed", child);
+  assert.equal(task()?.state, "completed");
+});

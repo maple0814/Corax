@@ -72,7 +72,15 @@ export function visibleApprovals({ approvals, turnId }: ConversationUiState) {
   const pending = approvals.filter((item) => current(item, turnId));
   return pending.concat(
     approvals
-      .filter((item) => !current(item, turnId))
+      .filter(
+        (item) =>
+          !current(item, turnId) &&
+          !(
+            item.kind === "command" &&
+            item.status === "responded" &&
+            item.decision === "accept"
+          ),
+      )
       .slice(0, Math.max(0, 4 - pending.length)),
   );
 }

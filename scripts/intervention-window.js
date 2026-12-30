@@ -90,7 +90,11 @@
           ?.includes(chosenName),
     );
     const draft = "/corax orchestrate CORAX_TWO_CHECKS";
-    const field = one("textarea:enabled");
+    const composer = () => one(".composer-surface textarea");
+    const locked = () =>
+      composer()?.readOnly &&
+      !one(".composer-surface .send-button[type=submit]:enabled");
+    const field = composer();
     Object.getOwnPropertyDescriptor(
       HTMLTextAreaElement.prototype,
       "value",
@@ -128,6 +132,7 @@
         !cmds("run.start").length,
       "plan_scope",
     );
+    check(locked(), "review_unlocked");
     planButton("批准计划").click();
     await wait(
       "approval",
@@ -143,8 +148,10 @@
         !cmds("run.start").length,
       "review_scope",
     );
+    check(locked(), "approved_unlocked");
     planButton("开始执行").click();
     await wait("concurrent", () => bindings().length === 2);
+    check(locked(), "run_unlocked");
     const chips = () => all(".composer-dock .task-chip");
     await wait(
       "tasks",
@@ -165,8 +172,14 @@
     );
     const panel = (name) =>
       one(`.surface-options button[data-panel="${name}"]`);
-    await wait("drawer", () => panel("agents"));
-    panel("agents").click();
+    const choosePanel = async (name) => {
+      await wait("drawer", () => one(".desk-picker")?.offsetWidth);
+      if (one(".desk-picker").getAttribute("aria-expanded") === "false")
+        one(".desk-picker").click();
+      await wait("panel_visible", () => panel(name)?.offsetWidth);
+      panel(name).click();
+    };
+    await choosePanel("agents");
     const entry = (step, n) =>
       all(".instance-entry").find((b) =>
         b.textContent.includes(` · ${step} · 第 ${n} 次尝试 · `),
@@ -314,18 +327,35 @@
         rows("workflow.assessed")[0].result === "evidence_only",
       "result_scope",
     );
+    await wait(
+      "composer_restored",
+      () => !!composer() && !composer().readOnly && !composer().disabled,
+    );
     await stage("second");
     entry("guard", 2).click();
     await wait("new_identity", () =>
       detail().includes(`${bound("guard-2").nativeThread} guard-2`),
     );
     check(!one(".steering-receipt"), "stale_steer");
-    panel("workflow").click();
+    await choosePanel("workflow");
+    const workflow = '.work-panel-content[data-panel="workflow"] .workflow';
+    await wait("workflow_panel", () => one(workflow));
     await wait(
-      "graph",
-      () =>
-        all(".workflow-node").length === 2 &&
-        one(".workflow")?.textContent?.includes("已核对两项记录"),
+      "graph_nodes",
+      () => all(`${workflow} .workflow-node`).length === 2,
+    );
+    const [graph] = rows("workflow.graph");
+    check(
+      graph.nodes.every(({ stepId }) =>
+        all(`${workflow} .workflow-node`).some(
+          (node) => node.id === `${graph.runId}-${stepId}`,
+        ),
+      ),
+      "graph_node_scope",
+    );
+    check(
+      one(workflow).textContent.includes("已核对两项记录"),
+      "graph_summary",
     );
     check(
       cmds("session.create").length === 1 &&

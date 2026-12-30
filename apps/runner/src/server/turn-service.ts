@@ -82,12 +82,17 @@ export class TurnService {
     return this.starts.bufferCompact(session, notification);
   }
 
-  private confirmStarted(session: Session, turnId: string): void {
+  private confirmStarted(
+    session: Session,
+    turnId: string,
+    retryOf?: string,
+  ): void {
     this.emit(
       "turn.started",
       session,
       {
         status: "running",
+        ...(retryOf ? { retryOf } : {}),
         ...(session.pendingMessageId
           ? { messageId: session.pendingMessageId }
           : {}),
@@ -145,6 +150,7 @@ export class TurnService {
     context: AssembledContext | undefined,
     selection?: ModelSelection,
     planApi?: RemoteTurn,
+    retryOf?: string,
   ): Promise<Record<string, unknown>> {
     if (session.status === "start_unknown") {
       return resultError(
@@ -185,7 +191,7 @@ export class TurnService {
       const turnId = randomUUID();
       const control = new AbortController();
       this.remote.set(session, control);
-      this.confirmStarted(session, turnId);
+      this.confirmStarted(session, turnId, retryOf);
       void this.runApi(session, turnId, control, context.prompt, planApi).catch(
         () => this.release(session),
       );
@@ -546,6 +552,19 @@ export class TurnService {
         : outcome === "interrupted"
           ? "interrupted"
           : "failed";
+    if (
+      outcome !== "failed" ||
+      !failureCode ||
+      ![
+        "provider_response",
+        "provider_network",
+        "provider_idle_timeout",
+        "provider_first_timeout",
+        "provider_deadline",
+        "provider_timeout",
+      ].includes(failureCode)
+    )
+      session.retrySource = undefined;
     const sessionTitle = this.initialSessionTitle(session, turn, outcome);
     this.emit(
       outcome === "completed"
@@ -569,6 +588,9 @@ export class TurnService {
                 ))
               : undefined,
         status: status ?? "missing",
+        ...(session.retrySource
+          ? { retryMessageId: session.retrySource.messageId }
+          : {}),
         ...session.turnAgent,
       },
       {
@@ -586,7 +608,9 @@ export class TurnService {
       );
     session.lastTerminalTurnId = turnId;
     session.compactAfter =
-      session.ordinaryNativeTurn && outcome === "completed"
+      session.ordinaryNativeTurn &&
+      session.turnAgent?.chatPermission !== "full-access" &&
+      outcome === "completed"
         ? turnId
         : undefined;
     session.activeTurnId = undefined;

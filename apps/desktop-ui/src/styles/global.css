@@ -29,6 +29,15 @@ body {
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 24%, var(--color-canvas));
+  color: var(--color-ink);
+}
+textarea::placeholder,
+input::placeholder {
+  color: var(--color-faint);
+  opacity: 1;
+}
 button,
 textarea,
 input {
@@ -83,6 +92,24 @@ body {
 }
 svg {
   flex: none;
+}
+.brand-mark {
+  display: block;
+  flex: none;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+.sidebar-topbar .brand-mark,
+.about-brand .brand-mark {
+  background: #141822;
+  border-radius: 24%;
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+.about-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 button {
   background: none;

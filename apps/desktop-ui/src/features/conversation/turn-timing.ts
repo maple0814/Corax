@@ -8,9 +8,22 @@ export function recordTurnStart(
   turnId: string,
   firstSeq: number,
   startedAt: string,
+  nativeThread?: string,
+  retryMessageId?: string,
+  requestMessageId?: string,
 ): ConversationTurnTiming[] {
   if (timings.some((timing) => timing.turnId === turnId)) return [...timings];
-  return [...timings, { turnId, firstSeq, startedAt }].slice(-turnTimingLimit);
+  return [
+    ...timings,
+    {
+      turnId,
+      firstSeq,
+      startedAt,
+      ...(requestMessageId ? { requestMessageId } : {}),
+      ...(retryMessageId ? { retryMessageId } : {}),
+      ...(nativeThread ? { nativeThread } : {}),
+    },
+  ].slice(-turnTimingLimit);
 }
 
 export function recordTurnTerminal(
@@ -19,11 +32,12 @@ export function recordTurnTerminal(
   terminalSeq: number,
   endedAt: string,
   outcome: NonNullable<ConversationTurnTiming["outcome"]>,
+  detail?: Pick<ConversationTurnTiming, "failure" | "retry">,
 ): ConversationTurnTiming[] {
   if (!turnId) return [...timings];
   return timings.map((timing) =>
-    timing.turnId === turnId
-      ? { ...timing, terminalSeq, endedAt, outcome }
+    timing.turnId === turnId && timing.terminalSeq === undefined
+      ? { ...timing, terminalSeq, endedAt, outcome, ...detail }
       : timing,
   );
 }
@@ -70,6 +84,7 @@ export function turnDurationMilliseconds(
   const start = Date.parse(timing.startedAt);
   const end = timing.endedAt ? Date.parse(timing.endedAt) : now;
   if (!Number.isFinite(start) || !Number.isFinite(end)) return;
+  if (timing.endedAt && end < start) return;
   return Math.max(0, end - start);
 }
 

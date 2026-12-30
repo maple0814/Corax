@@ -1,22 +1,67 @@
-:root {
+/* Nightfall is the fallback before the desktop preference is resolved.
+   The miniature workspaces in Appearance use these same surface roles. */
+:root,
+.theme-sample {
   color-scheme: dark;
-  --color-canvas: #0b0b0c;
-  --color-surface: #111113;
-  --color-surface-raised: #171719;
-  --color-surface-active: #29292c;
-  --color-border: rgba(238, 238, 239, 0.09);
-  --color-border-strong: rgba(238, 238, 239, 0.16);
-  --color-ink: #f5f5f6;
-  --color-ink-soft: #e1e1e4;
-  --color-muted: #aaaab0;
-  --color-faint: #8e8e94;
-  --color-accent: #8c9efe;
-  --color-accent-strong: #abb8ff;
-  --color-accent-ink: #0b0b0c;
-  --color-success: #8fcf9a;
-  --color-warning: #e2b86b;
-  --color-danger: #ef7d6b;
-  --color-focus: #8c9efe;
+  --color-canvas: #171b24;
+  --color-surface: #11151d;
+  --color-surface-raised: #202633;
+  --color-code: #10141c;
+  --color-border: rgb(206 220 248 / 11%);
+  --color-border-strong: rgb(206 220 248 / 22%);
+  --color-ink: #edf1fa;
+  --color-ink-soft: #d3dae7;
+  --color-muted: #a7b2c6;
+  --color-faint: #919db3;
+  --color-accent: var(--swatch-bright, #a4b5ff);
+  --color-accent-ink: #101626;
+  --color-success: #74d6ae;
+  --color-warning: #f2bf75;
+  --color-danger: #ff918c;
+  --color-focus: var(--color-accent);
+  --color-accent-strong: color-mix(
+    in srgb,
+    var(--color-accent),
+    var(--color-ink) 18%
+  );
+  --color-surface-active: color-mix(
+    in srgb,
+    var(--color-accent) 16%,
+    var(--color-surface)
+  );
+  --hover: color-mix(in srgb, var(--color-ink) 6%, transparent);
+  --bubble: color-mix(in srgb, var(--color-accent) 14%, var(--color-canvas));
+  --panel-shadow: 0 1px 3px rgb(3 6 14 / 18%);
+  --menu-shadow: 0 12px 36px rgb(3 6 14 / 38%), 0 2px 6px rgb(3 6 14 / 18%);
+}
+:root[data-theme="light"],
+.theme-sample[data-mode="light"] {
+  color-scheme: light;
+  --color-canvas: #fcfbf8;
+  --color-surface: #f2f1ed;
+  --color-surface-raised: #ffffff;
+  --color-code: #f1f2f5;
+  --color-border: rgb(47 46 41 / 10%);
+  --color-border-strong: rgb(47 46 41 / 20%);
+  --color-ink: #21242b;
+  --color-ink-soft: #383b43;
+  --color-muted: #595f6a;
+  --color-faint: #686d77;
+  --color-accent: var(--swatch-accent, #4854bc);
+  --color-accent-ink: #fff;
+  --color-success: #176844;
+  --color-warning: #885206;
+  --color-danger: #b4343d;
+  --color-surface-active: color-mix(
+    in srgb,
+    var(--color-accent) 10%,
+    var(--color-surface)
+  );
+  --bubble: color-mix(in srgb, var(--color-accent) 9%, var(--color-canvas));
+  --panel-shadow: 0 1px 2px rgb(40 37 29 / 5%);
+  --menu-shadow: 0 10px 32px rgb(40 37 29 / 11%), 0 2px 5px rgb(40 37 29 / 5%);
+}
+:root {
   --font-ui:
     -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", system-ui,
     sans-serif;
@@ -32,31 +77,7 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
-  --hover: color-mix(in srgb, var(--color-ink) 5%, transparent);
-  --bubble: color-mix(in srgb, var(--color-ink) 5.5%, var(--color-canvas));
-  --panel-shadow: 0 1px 2px rgb(0 0 0 / 4%);
-  --menu-shadow: 0 8px 30px rgb(0 0 0 / 10%), 0 1px 3px rgb(0 0 0 / 6%);
   --sidebar-width: 264px;
   --chat-max-width: 1280px;
   --header-height: 48px;
-}
-:root[data-theme="light"] {
-  color-scheme: light;
-  --color-canvas: #fbfbfd;
-  --color-surface: #f2f2f4;
-  --color-surface-raised: #ffffff;
-  --color-surface-active: rgba(27, 27, 27, 0.1);
-  --color-border: rgba(27, 27, 27, 0.075);
-  --color-border-strong: rgba(27, 27, 27, 0.14);
-  --color-ink: #1b1b1b;
-  --color-ink-soft: #3a3732;
-  --color-muted: rgba(27, 27, 27, 0.65);
-  --color-faint: rgba(27, 27, 27, 0.48);
-  --color-accent: #1e50d7;
-  --color-accent-strong: #143cae;
-  --color-accent-ink: #ffffff;
-  --color-success: #2f7a3e;
-  --color-warning: #8a5a00;
-  --color-danger: #bf3a2b;
-  --color-focus: #1e50d7;
 }

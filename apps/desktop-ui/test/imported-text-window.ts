@@ -31,8 +31,8 @@ export async function verifyImportedText(
   const body = one(".message-user .message-body")!.textContent;
   if (!body?.includes("核对重复回调") || body.includes("从 Codex 历史导入"))
     throw new Error("history_body_label");
-  if (one('.message-user button[aria-label="复制消息"]'))
-    throw new Error("user_copy_action_present");
+  if (!one('.message-user button[aria-label="复制消息"]'))
+    throw new Error("user_copy_action_missing");
   one('.message-user button[aria-label="在输入框中编辑"]')!.click();
   const draft = one<HTMLTextAreaElement>(".conversation-pane textarea")!;
   await wait("history_edit_text", () => draft.value === body);

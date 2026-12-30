@@ -1,3 +1,4 @@
+import { MessageActions } from "../../components/MessageActions.js";
 import { AttemptSteering, type SendSteering } from "./AttemptSteering.js";
 import { CheckboxControl } from "../../components/ui/CheckboxControl.js";
 import { Button } from "@base-ui/react/button";
@@ -333,7 +334,7 @@ export function AgentMonitor({
               )}
             </small>
           )}
-          <small>
+          <small className="instance-identity">
             {item.thread} {item.turn}
           </small>
           {!contextOnly && (
@@ -401,6 +402,7 @@ export function AgentMonitor({
             <div className="instance-observation">
               <strong>{t("agentResult")}</strong>
               <pre>{item.result}</pre>
+              <MessageActions text={item.result} t={t} copyable />
             </div>
           )}
           {item.fact?.state === "started" && (
@@ -464,7 +466,14 @@ export function AgentMonitor({
           )}
           {!contextOnly && (
             <>
-              {item.output && <pre>{item.output}</pre>}
+              {item.output && (
+                <div className="instance-observation">
+                  <pre>{item.output}</pre>
+                  {item.end && item.role !== "main" && (
+                    <MessageActions text={item.output} t={t} copyable />
+                  )}
+                </div>
+              )}
               {item.files?.length ? (
                 <InstanceFiles
                   conversation={c}

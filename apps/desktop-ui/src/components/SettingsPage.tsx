@@ -27,7 +27,7 @@ import type {
   Workspace,
   SettingsSection,
 } from "../app/workbench.js";
-import { Icon } from "./Icon.js";
+import { BrandMark, Icon } from "./Icon.js";
 import { StorageSettingsPanel } from "../features/preferences/StorageSettingsPanel.js";
 import type { StorageApi } from "../runner/storage.js";
 import { GeneralSettingsPanel } from "../features/preferences/GeneralSettingsPanel.js";
@@ -417,7 +417,10 @@ export function SettingsPage({
                     <h2>{t("aboutApp")}</h2>
                     <div className="setting-card">
                       <div className="settings-row">
-                        <strong>Corax</strong>
+                        <strong className="about-brand">
+                          <BrandMark size={36} />
+                          Corax
+                        </strong>
                         <span>{CORAX_VERSION}</span>
                       </div>
                       <div className="settings-row">

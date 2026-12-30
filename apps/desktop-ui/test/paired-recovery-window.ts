@@ -39,6 +39,14 @@ async function revise(
   fill("textarea:enabled", text);
   const send = () => one(".send-button[type=submit]:enabled");
   await wait("revision_entry", send);
+  one(".permission-control .composer-mode")!.click();
+  const askMode = () =>
+    one('.permission-choices button[data-mode="on-request"]:enabled');
+  await wait("revision_ask_mode", askMode);
+  askMode()!.click();
+  await wait("revision_permission", () =>
+    one('.composer-mode[data-permission="on-request"]'),
+  );
   send()!.click();
   const allow = () =>
     one(".approval-card.is-pending .approval-action-allow:enabled");

@@ -80,6 +80,12 @@ export async function verifyApprovalCards(
   const attempts: string[] = [];
   try {
     for (const language of ["zh-CN", "en-US"] as const) {
+      const accepted: ConversationApproval = {
+        ...item,
+        status: "responded",
+        decision: "accept",
+        command: "echo fixture",
+      };
       const examples = [
         "current",
         "offline",
@@ -100,6 +106,22 @@ export async function verifyApprovalCards(
       ];
       root.render(
         createElement("div", { lang: language }, [
+          createElement(ApprovalStack, {
+            key: "accepted",
+            language,
+            t: (k) => translate(language, k),
+            runnerReady: true,
+            profile,
+            conversation: {
+              ...initialConversationState,
+              turnId: "current",
+              turnStatus: "running",
+              approvals: [accepted],
+            },
+            onDecision: async () => {
+              throw new Error("resolved_action");
+            },
+          }),
           ...examples.map((key) =>
             createElement(ApprovalStack, {
               key,
@@ -177,6 +199,7 @@ export async function verifyApprovalCards(
       );
       const cards = host.querySelectorAll(".approval-card");
       if (
+        host.querySelectorAll(".approval-stack").length !== examples.length ||
         cards.length !== examples.length ||
         host.querySelectorAll(".approval-action-allow:enabled").length !== 3 ||
         cards[0].querySelector(".approval-action-allow:disabled") ||

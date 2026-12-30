@@ -108,10 +108,18 @@
   border-color: var(--color-accent);
 }
 .approval-action-allow {
-  border-color: color-mix(in srgb, #2f9e69 45%, var(--color-border));
+  border-color: color-mix(
+    in srgb,
+    var(--color-success) 45%,
+    var(--color-border)
+  );
 }
 .approval-action-decline {
-  border-color: color-mix(in srgb, #d97706 45%, var(--color-border));
+  border-color: color-mix(
+    in srgb,
+    var(--color-warning) 45%,
+    var(--color-border)
+  );
 }
 .approval-action-cancel {
   color: var(--color-text-muted);

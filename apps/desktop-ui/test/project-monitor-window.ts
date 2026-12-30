@@ -5,7 +5,7 @@ const one = (selector: string) => document.querySelector<HTMLElement>(selector);
 const entries = () => [
   ...document.querySelectorAll<HTMLElement>(".agent-monitor .instance-entry"),
 ];
-const detail = () => one(".instance-detail > small")?.textContent;
+const detail = () => one(".instance-detail > .instance-identity")?.textContent;
 
 async function inspectChild(wait: Wait, previous: boolean) {
   const turn = previous ? "old-task" : "new-task";
@@ -51,7 +51,10 @@ export async function verifyProjectMonitor(wait: Wait, phase: Phase) {
   const toggle = one(".panel-toggle")!;
   if (toggle.getAttribute("aria-expanded") !== "true") toggle.click();
   const agents = '.surface-options button[data-panel="agents"]';
-  await wait("project_panel_menu", () => one(agents));
+  await wait("project_picker", () => one(".desk-picker")?.offsetWidth);
+  if (one(".desk-picker")?.getAttribute("aria-expanded") === "false")
+    one(".desk-picker")!.click();
+  await wait("project_panel_menu", () => one(agents)?.offsetWidth);
   one(agents)!.click();
   await wait("project_filters", () => one(".instance-filters .ui-check"));
   for (const check of document.querySelectorAll<HTMLElement>(

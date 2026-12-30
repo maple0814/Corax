@@ -1,3 +1,4 @@
+import { MessageActions } from "../../components/MessageActions.js";
 import { Button } from "@base-ui/react/button";
 import { useState } from "react";
 import type { Implementation } from "@corax/protocol";
@@ -70,10 +71,20 @@ function AgentRecord({
       ) : null}
       {item.role === "child" && <p>{t("deskNoChat")}</p>}
       {item.activityLimited && <p role="status">{t("activityLimit")}</p>}
+      {!contextOnly && item.result && (
+        <>
+          <strong>{t("agentResult")}</strong>
+          <pre>{item.result}</pre>
+          <MessageActions text={item.result} t={t} copyable />
+        </>
+      )}
       {item.output && !contextOnly && (
         <>
           <strong>{t("deskOutput")}</strong>
           <pre>{item.output}</pre>
+          {item.end && item.role !== "main" && (
+            <MessageActions text={item.output} t={t} copyable />
+          )}
         </>
       )}
       <ResourceLink

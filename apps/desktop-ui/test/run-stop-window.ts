@@ -195,11 +195,8 @@ async function exercise(wait: Wait, language: Language, accepted: boolean) {
     }
     openCommand();
     if (
-      !menu
-        .querySelector("p")
-        ?.textContent?.includes(
-          t(accepted ? "runStop_accepted" : "runStop_unknown"),
-        )
+      menu.querySelector('p[role="status"]')?.textContent !==
+      t(accepted ? "runStop_accepted" : "runStop_unknown")
     )
       throw Error("stop_menu_receipt");
     await api.stopTurn();

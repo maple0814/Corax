@@ -25,8 +25,17 @@
 .activity-drawer-heading button:disabled {
   opacity: 0.35;
 }
+.activity-drawer-body .surface-options[hidden] {
+  display: none;
+}
+.activity-drawer-body .desk-picker[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--color-accent);
+}
 .activity-drawer-body .surface-options {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow-y: auto;
+  max-height: 45vh;
   gap: 5px;
   padding: 5px 12px 10px;
 }
@@ -49,16 +58,16 @@
 }
 @container inspector (min-width:52rem) {
   .activity-drawer-body .surface-options {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
   }
   .activity-drawer-body .surface-options button span {
     display: inline;
   }
 }
-@container inspector (max-width:24rem) {
+@container inspector (max-width:19rem) {
   .activity-drawer-body .surface-options {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .activity-drawer-body .surface-options button[aria-pressed="true"] {

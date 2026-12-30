@@ -122,7 +122,8 @@ export function projectAdapter(leg, notify) {
     const returning = leg === "return" && state === "fourth";
     if (
       (state !== "new" && !another && !returning) ||
-      params.ephemeral !== true ||
+      params.ephemeral !== false ||
+      params.threadSource !== "user" ||
       params.approvalPolicy !== "on-request" ||
       params.sandbox !== "read-only" ||
       params.cwd !== process.cwd()
@@ -136,7 +137,7 @@ export function projectAdapter(leg, notify) {
         id: threadId,
         cwd: process.cwd(),
         source: "vscode",
-        ephemeral: true,
+        ephemeral: false,
         turns: [],
       },
       model: "fixture",

@@ -146,6 +146,8 @@ async function execute(
         "-p",
         "--output-format",
         "json",
+        "--permission-mode",
+        "dontAsk",
         "--tools",
         "",
         "--no-session-persistence",

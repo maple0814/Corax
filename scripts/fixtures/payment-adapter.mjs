@@ -111,8 +111,10 @@ export function paymentAdapter(notify, leg) {
       params.model === (turns === 0 ? "fixture" : "fixture-next") &&
       Array.isArray(params.input) &&
       params.input?.length === 1 &&
-      params.sandboxPolicy === undefined &&
-      params.approvalPolicy === undefined &&
+      params.sandboxPolicy?.type === "readOnly" &&
+      params.sandboxPolicy.networkAccess === false &&
+      params.approvalsReviewer === "user" &&
+      params.approvalPolicy === "never" &&
       params.collaborationMode === undefined
     ) {
       if (

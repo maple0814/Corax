@@ -143,7 +143,8 @@ export function verifySidebarNavigation(conversation: ConversationUiState) {
         !host.querySelector('nav.app-sidebar[aria-hidden="true"]') ||
         !detail() ||
         document.activeElement !== detail() ||
-        detail()?.querySelector("small")?.textContent !== "child c2"
+        detail()?.querySelector(".instance-identity")?.textContent !==
+          "child c2"
       )
         throw Error("sidebar_child_focus");
       const panelIds = Object.keys(panels) as (keyof typeof panels)[];
@@ -153,7 +154,12 @@ export function verifySidebarNavigation(conversation: ConversationUiState) {
         );
       if (panelButtons().length !== panelIds.length)
         throw Error("workbench_panel_count");
+      const picker = () =>
+        host.querySelector<HTMLButtonElement>(".desk-picker")!;
       for (const id of panelIds) {
+        if (picker().getAttribute("aria-expanded") !== "false")
+          throw Error("picker_not_closed");
+        flushSync(() => picker().click());
         const button = host.querySelector<HTMLButtonElement>(
           `.surface-options [data-panel="${id}"]`,
         );
@@ -167,6 +173,8 @@ export function verifySidebarNavigation(conversation: ConversationUiState) {
         )
           throw Error(`workbench_panel_label_${id}`);
         flushSync(() => button.click());
+        if (picker().getAttribute("aria-expanded") !== "false")
+          throw Error("picker_still_open");
         const intro = host.querySelector<HTMLElement>(".desk-panel-intro");
         if (
           button.getAttribute("aria-pressed") !== "true" ||

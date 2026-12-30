@@ -1,3 +1,6 @@
+import { Disclosure, DisclosureTitle } from "../../components/ui/Disclosure.js";
+import { MessageActions } from "../../components/MessageActions.js";
+import { Button } from "@base-ui/react/button";
 import { useEffect, useState } from "react";
 import type { ConversationTurnTiming } from "../../app/conversation-state.js";
 import type { LocalizedView } from "../../app/workbench.js";
@@ -7,13 +10,18 @@ import { TurnActivityLine } from "./TurnActivityLine.js";
 
 export function ConversationTurnWork({
   timing,
+  retryTurn,
+  original,
   live,
   t,
   language,
 }: LocalizedView & {
   timing: ConversationTurnTiming;
+  original?: string;
+  retryTurn?: (turnId: string) => Promise<void>;
   live?: TurnLiveActivity;
 }) {
+  const [pending, setPending] = useState(false);
   const active = live !== undefined;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -47,7 +55,7 @@ export function ConversationTurnWork({
       )
     : t("turnStateUnknown");
   const statusLabel = failed
-    ? t("turnWorkFailed")
+    ? t(timing.failure ?? "turnWorkFailed")
     : interrupted
       ? t("turnWorkInterrupted")
       : undefined;
@@ -71,6 +79,41 @@ export function ConversationTurnWork({
   return (
     <section className="conversation-turn-work" data-status={status}>
       <div className="conversation-turn-work-row">{heading}</div>
+      {failed && (
+        <div className="answer-recovery">
+          <Button
+            type="button"
+            disabled={!retryTurn || pending}
+            onClick={async () => {
+              if (!retryTurn || pending) return;
+              setPending(true);
+              try {
+                await retryTurn(timing.turnId);
+              } finally {
+                setPending(false);
+              }
+            }}
+          >
+            {t("run_retry")}
+          </Button>
+          {!retryTurn && (
+            <small>
+              {t(
+                timing.nativeThread
+                  ? "nativeReplayUnavailable"
+                  : "retryUnavailable",
+              )}
+            </small>
+          )}
+          {!retryTurn && original && (
+            <Disclosure className="answer-request">
+              <DisclosureTitle>{t("reviewOriginalRequest")}</DisclosureTitle>
+              <pre>{original}</pre>
+              <MessageActions t={t} text={original} copyable />
+            </Disclosure>
+          )}
+        </div>
+      )}
     </section>
   );
 }

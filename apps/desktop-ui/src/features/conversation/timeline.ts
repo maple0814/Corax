@@ -52,6 +52,7 @@ export function conversationTimeline(
   progress: readonly ConversationProgress[] = [],
   turnTimings: readonly ConversationTurnTiming[] = [],
   hideTerminalWork = false,
+  messagesOnly = false,
 ): ConversationTimelineRow[] {
   const activityRows = activities
     .filter((activity) => activity.execution)
@@ -87,18 +88,23 @@ export function conversationTimeline(
       ),
     );
   }
-  const messageRows = messages.map((message, index) => ({
-    kind: "message" as const,
-    key: message.id,
-    message,
-    seq:
-      message.firstSeq ??
-      (message.role === "assistant" && message.replyTurnId
-        ? (lastWorkSeqByTurn.get(message.replyTurnId) ??
-            Number.MAX_SAFE_INTEGER) + 0.5
-        : -1 + index / Math.max(1, messages.length)),
-    order: index + 1,
-  }));
+  const retryIds = new Set(
+    turnTimings.flatMap((t) => (t.retryMessageId ? [t.retryMessageId] : [])),
+  );
+  const messageRows = messages
+    .filter((m) => m.imported || m.role !== "user" || !retryIds.has(m.id))
+    .map((message, index) => ({
+      kind: "message" as const,
+      key: message.id,
+      message,
+      seq:
+        message.firstSeq ??
+        (message.role === "assistant" && message.replyTurnId
+          ? (lastWorkSeqByTurn.get(message.replyTurnId) ??
+              Number.MAX_SAFE_INTEGER) + 0.5
+          : -1 + index / Math.max(1, messages.length)),
+      order: index + 1,
+    }));
   const ordered = [...messageRows, ...activityRows, ...progressRows]
     .sort((a, b) => a.seq - b.seq || a.order - b.order)
     .map((row) => {
@@ -192,8 +198,15 @@ export function conversationTimeline(
     visibleRows.push(row);
   }
 
+  if (messagesOnly) return visibleRows;
   for (const timing of turnTimings) {
-    if (collapsedTurns.has(timing.turnId)) continue;
+    // Preserve the clock, but don't insert unrelated previous pages' clocks.
+    if (
+      collapsedTurns.has(timing.turnId) &&
+      timing.terminalSeq !== undefined &&
+      timing.terminalSeq < (messageRows[0]?.seq ?? 0)
+    )
+      continue;
     visibleRows.push({
       kind: "turnWork",
       key: `turn-work:${timing.turnId}:${timing.firstSeq}`,

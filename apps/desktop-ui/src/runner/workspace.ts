@@ -38,3 +38,37 @@ export function decodeProject(input: unknown): OpenProject {
   if (!/^(?:\/|[a-z]:\\|\\\\)/i.test(path)) throw Error("workspace_invalid");
   return { key: input.key, path };
 }
+
+// One slot per directory, and one directory per slot. Keep existing object
+// identity on a repeat selection so that its connected controller survives.
+export function mergeProjects(
+  current: readonly OpenProject[],
+  descriptors: unknown,
+  primary?: string,
+) {
+  if (!Array.isArray(descriptors) || descriptors.length > 7)
+    throw Error("workspace_invalid");
+  const result = [...current];
+  const seen = new Set<string>();
+  for (const descriptor of descriptors) {
+    const slot = decodeProject(descriptor);
+    if (
+      slot.key === "main" ||
+      seen.has(slot.key) ||
+      (primary && sameProject(primary, slot.path))
+    )
+      throw Error("workspace_invalid");
+    seen.add(slot.key);
+    const prior = result.find(
+      (p) => p.key === slot.key || sameProject(p.path, slot.path),
+    );
+    if (prior) {
+      if (prior.key !== slot.key || !sameProject(prior.path, slot.path))
+        throw Error("workspace_invalid");
+      continue;
+    }
+    if (result.length === 7) throw Error("project_limit");
+    result.push(slot);
+  }
+  return result;
+}

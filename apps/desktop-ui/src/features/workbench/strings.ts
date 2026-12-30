@@ -82,6 +82,11 @@ export const zhWorkbench = {
   compactUnknown: "未能确认压缩完成。",
   nativeChildren: "子任务通知",
   readOnlyDefault: "默认只读",
+  permissionReadHint: "默认只读。允许查看项目，不能修改文件或申请额外权限。",
+  permissionAsk: "按需询问",
+  permissionFull: "完全权限",
+  permissionFullHint:
+    "允许执行命令、联网及读写项目外的文件。普通操作不再逐项询问。",
   nativeApprovalDetail:
     "Codex 默认只读。修改文件或执行需要额外权限的命令前，会单独请求你的允许。",
   nativeApprovalOptions:
@@ -274,7 +279,7 @@ export const zhWorkbench = {
   textOnly: "默认仅文本",
   textPermission: "无工作区访问权限",
   textPermissionDetail:
-    "此 Agent 不能直接读取或修改工作区文件，也不能运行命令。交接时可单独允许它读取已确认的节选。",
+    "当前通过 API 对话，未运行本机 Agent。模型不能直接读取或修改工作区文件，也不能运行命令。交接时可单独允许它读取已确认的节选。",
   messageTextAgent: "给文本 Agent 发消息",
   textPlaceholder: "输入消息或继续追问…",
   assistantReply: "助手回复",
@@ -448,6 +453,12 @@ export const enWorkbench: Record<keyof typeof zhWorkbench, string> = {
   compactUnknown: "Context compaction could not be confirmed.",
   nativeChildren: "Child task notices",
   readOnlyDefault: "Read-only by default",
+  permissionReadHint:
+    "Codex is read-only by default. It cannot edit files or request additional access.",
+  permissionAsk: "Ask as needed",
+  permissionFull: "Full access",
+  permissionFullHint:
+    "Allow commands, network access and changes outside this project without routine prompts.",
   nativeApprovalDetail:
     "Codex is read-only by default. It asks before editing files or running commands that require additional access.",
   nativeApprovalOptions:
@@ -668,7 +679,7 @@ export const enWorkbench: Record<keyof typeof zhWorkbench, string> = {
   textOnly: "Text only by default",
   textPermission: "No workspace access",
   textPermissionDetail:
-    "This agent cannot directly read or edit workspace files or run commands. You can separately allow it to read a confirmed excerpt at handoff.",
+    "This API chat does not run a local agent. The model cannot directly read or edit workspace files or run commands. You can separately allow it to read a confirmed excerpt at handoff.",
   messageTextAgent: "Message the text agent",
   textPlaceholder: "Write a message or follow up…",
   assistantReply: "Assistant reply",

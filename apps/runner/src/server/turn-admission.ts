@@ -1,4 +1,5 @@
 import {
+  sameBinding,
   detachedChatGuard,
   dispatchGuard,
   nativeSelection,
@@ -6,9 +7,11 @@ import {
 import { prepareLocalCarrier } from "./local-conversation.js";
 import { AnalysisProposal } from "../codex/analysis-proposal.js";
 import { compactRequest, compactSelection } from "./native-compact.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   defaultPolicy,
+  canChooseChatPermission,
+  isChatPermission,
   allowsHandoffTool,
   nativePlanTask,
   routePrompt,
@@ -70,6 +73,21 @@ export async function startRequest(
   let current = guard(deps.codex, session, deps.store?.bindings);
   if (!current())
     return resultError("binding_changed", "Native binding changed");
+  const requested = command.permission;
+  const profile = codexProfile(deps.codex);
+  if (
+    requested &&
+    (!isChatPermission(requested) ||
+      !canChooseChatPermission(profile) ||
+      requested.instanceId !== profile.instanceId ||
+      command.main !== "codex" ||
+      session.historySource !== "corax" ||
+      command.historySource !== "corax" ||
+      !command.messageId ||
+      routePrompt(command.text) !== "native" ||
+      /^\s*\/skill(?:\s|$)/.test(command.text))
+  )
+    return resultError("capability_unavailable", "Chat permission unavailable");
   if (routePrompt(command.text) === "compact") {
     if (session.status === "start_unknown")
       return resultError("turn_state_unknown", "Unconfirmed turn");
@@ -83,6 +101,7 @@ export async function startRequest(
       );
     reserve?.();
     deps.planner.release(session.id);
+    session.retrySource = undefined;
     session.reportMode = undefined;
     session.nativeApprovalEligible = false;
     session.turnAgent = {
@@ -120,6 +139,8 @@ export async function startRequest(
   if (choice === "invalid")
     return resultError("model_not_available", "Unknown or conflicting target");
   const planning = intent !== "native";
+  if (requested && planning)
+    return resultError("capability_unavailable", "Not an ordinary native turn");
   if (
     session.detachedBinding &&
     (planning || nativePlan || !command.main || command.main === "codex")
@@ -148,7 +169,26 @@ export async function startRequest(
       : undefined;
   if (command.main && command.main !== "codex" && !remote)
     return resultError("model_not_available", "Agent unavailable");
-  const selection = command.selection;
+  const retry = command.retryOf ? session.retrySource : undefined;
+  if (
+    command.retryOf &&
+    (!retry ||
+      !remote ||
+      retry.main !== remote.ref ||
+      session.status !== "failed" ||
+      session.lastTerminalTurnId !== command.retryOf ||
+      planning ||
+      nativePlan ||
+      command.handoff ||
+      command.handoffTool ||
+      command.executor ||
+      command.secondExecutor ||
+      command.selection ||
+      !command.messageId ||
+      command.historySource !== "corax")
+  )
+    return resultError("binding_changed", "Retry source unavailable");
+  const selection = retry?.selection ?? command.selection;
   if (selection && nativeTarget && !selectableModel(deps.models(), selection))
     return resultError(
       "model_not_available",
@@ -226,7 +266,12 @@ export async function startRequest(
       "Turn in progress",
     );
   const main = remote?.ref ?? "codex";
-  const { transfer, failure } = checkHandoff(deps.store, session, command);
+  // A failed request now appears in History. Rebuilding a handoff from that
+  // history would feed the model its own partial response. Only retry a pure
+  // API request with the same verified prompt, never a transfer or tool call.
+  const { transfer, failure } = retry
+    ? { transfer: undefined, failure: undefined }
+    : checkHandoff(deps.store, session, command);
   if (failure) return resultError(failure, "Handoff not confirmed");
   if (!remote && session.historySource === "corax") {
     const failure = await prepareLocalCarrier(session, deps.codex, deps.store);
@@ -281,9 +326,73 @@ export async function startRequest(
   if (stopped) return stopped;
   if (!current())
     return resultError("binding_changed", "Native binding changed");
+  const eligibleRetry =
+    remote &&
+    !planning &&
+    !transfer &&
+    !command.handoff &&
+    !command.handoffTool &&
+    !command.executor &&
+    !command.secondExecutor &&
+    command.messageId &&
+    session.historySource === "corax" &&
+    command.historySource === "corax" &&
+    deps.store?.bindings &&
+    context.request === command.text;
+  const retrySource =
+    eligibleRetry && command.messageId && remote
+      ? {
+          messageId: command.messageId,
+          main: remote.ref,
+          selection,
+          binding: deps.store?.bindings?.latest(session.id),
+          requestDigest: createHash("sha256")
+            .update(
+              JSON.stringify([
+                session.workspace,
+                session.threadId,
+                session.id,
+                remote.ref,
+                remote.provider.baseUrl,
+                context.request,
+                context.prompt,
+                selection?.effort,
+              ]),
+            )
+            .digest("hex"),
+        }
+      : undefined;
+  if (
+    retry &&
+    (!retrySource ||
+      retrySource.requestDigest !== retry.requestDigest ||
+      (retry.binding
+        ? !sameBinding(retrySource.binding, retry.binding)
+        : !!retrySource.binding))
+  )
+    return resultError("binding_changed", "Retry no longer matches");
+  if (
+    requested &&
+    (skill ||
+      requested.instanceId !== deps.codex.providerInstanceId ||
+      !canChooseChatPermission(codexProfile(deps.codex)) ||
+      session.localCarrier?.instanceId !== requested.instanceId)
+  )
+    return resultError(
+      "capability_unavailable",
+      "Chat permission binding changed",
+    );
+  const chatPermission =
+    !remote && canChooseChatPermission(profile)
+      ? planning || nativePlan || skill
+        ? "read-only"
+        : (requested?.mode ??
+          (session.historySource === "corax" ? "read-only" : "on-request"))
+      : undefined;
   session.reportMode = policy.report;
   session.turnAgent = {
     main,
+    ...(chatPermission ? { chatPermission } : {}),
     ...(nativePlan ? { nativeMode: "plan" } : {}),
     model: remote?.model ?? selection?.id ?? deps.defaultModel(),
     ...(!remote && (selection || deps.defaultModel())
@@ -354,8 +463,10 @@ export async function startRequest(
         command.secondExecutor,
       );
   reserve?.();
+  session.retrySource = retrySource;
   session.ordinaryNativeTurn = !planning && !nativePlan && !remote;
-  session.nativeApprovalEligible = session.ordinaryNativeTurn && !skill;
+  session.nativeApprovalEligible =
+    session.ordinaryNativeTurn && !skill && chatPermission !== "read-only";
   const result = await deps.turns.start(
     session,
     command.messageId ?? randomUUID(),
@@ -372,6 +483,7 @@ export async function startRequest(
           selection: selection?.id === remote.ref ? selection : undefined,
         })
       : undefined,
+    command.retryOf,
   );
   if (
     !result.ok &&

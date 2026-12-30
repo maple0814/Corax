@@ -19,7 +19,10 @@ export function useSidebarNavigation(settingsOpen: boolean) {
 
   useEffect(() => {
     const query = window.matchMedia("(max-width: 899px)");
+    let previousWidth = -1;
     const resize = () => {
+      if (window.innerWidth === previousWidth) return;
+      previousWidth = window.innerWidth;
       const compact = compactNavigation();
       setIsCompact(compact);
       if (compact) closeSidebar();

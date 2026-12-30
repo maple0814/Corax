@@ -177,7 +177,10 @@ export function useMainAgent(
       else clear(choice);
     }
     if (refused || conversation.turnStatus === "failed") {
-      if (send.unchanged()) setDraft((previous) => previous || send.text);
+      const hasRetry =
+        conversation.turnTimings.at(-1)?.retry?.messageId === send.messageId;
+      if (!hasRetry && send.unchanged())
+        setDraft((previous) => previous || send.text);
       if (
         !keepTarget &&
         target !== bound &&

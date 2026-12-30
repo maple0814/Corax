@@ -1,3 +1,4 @@
+import { codexTurnPermission } from "./turn-permission.js";
 import { CodexAccount } from "./account.js";
 import {
   additionalContext,
@@ -71,6 +72,7 @@ export class CodexAppServer extends EventEmitter {
   private readonly ownership = new ThreadOwnership();
   private readonly analysisThreads = new Set<string>();
   private readonly modes = new NativeModes();
+  private readonly elevated = new Set<string>();
   private modesAvailable = false;
   get nativePlan() {
     return this.initialized && this.modesAvailable;
@@ -382,7 +384,8 @@ export class CodexAppServer extends EventEmitter {
     if (
       process.platform !== "darwin" ||
       this.spawned?.version !== "0.177.4" ||
-      !this.nativeCompact
+      !this.nativeCompact ||
+      this.elevated.has(threadId)
     )
       throw new NativeFailure("capability_unavailable");
     this.ownership.assertMain(threadId);
@@ -407,8 +410,21 @@ export class CodexAppServer extends EventEmitter {
     selection?: ModelSelection,
     mode?: "plan",
     references?: ContextReferences,
+    permission?: import("@corax/protocol").ChatPermissionMode,
   ): Promise<Started> {
     this.assertReady();
+    // Arm before stdio. A rejected or lost reply is not proof of a reset.
+    const effective =
+      permission ?? (this.elevated.has(threadId) ? "read-only" : undefined);
+    if (effective !== undefined) {
+      this.ownership.assertMain(threadId);
+      if (mode && effective !== "read-only")
+        throw new NativeFailure("capability_unavailable");
+    }
+    const access =
+      effective === undefined
+        ? undefined
+        : codexTurnPermission(effective, this.spawned?.version);
     if (selection?.serviceTier && this.spawned?.version !== "0.177.4")
       throw new NativeFailure("capability_unavailable");
     this.ownership.beforeTurn(threadId);
@@ -420,7 +436,9 @@ export class CodexAppServer extends EventEmitter {
       mode,
     );
     const separateContext = supportsAdditionalContext(this.spawned?.version);
+    if (effective === "full-access") this.elevated.add(threadId);
     const turn = await this.startEntity("turn", {
+      ...access,
       threadId,
       input: [
         {
@@ -446,6 +464,7 @@ export class CodexAppServer extends EventEmitter {
       selection?.id,
       selection?.effort,
     );
+    if (effective !== "full-access") this.elevated.delete(threadId);
     operation?.accepted();
     return turn;
   }

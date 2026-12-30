@@ -45,15 +45,18 @@ export function AgentMark({
   if (asset?.mode === "mask")
     return (
       <span
-        className={`agent-mark agent-mark-${kind} agent-mark-mask`}
-        style={{
-          width: size,
-          height: size,
-          maskImage: `url("${asset.source}")`,
-          WebkitMaskImage: `url("${asset.source}")`,
-        }}
+        className={`agent-mark agent-mark-${kind}`}
+        style={{ width: size, height: size }}
         aria-hidden="true"
-      />
+      >
+        <span
+          className="agent-mark-mask"
+          style={{
+            maskImage: `url("${asset.source}")`,
+            WebkitMaskImage: `url("${asset.source}")`,
+          }}
+        />
+      </span>
     );
   return (
     <svg

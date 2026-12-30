@@ -7,6 +7,7 @@ import React, {
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Text } from "../app/workbench.js";
+import { MessageActions } from "./MessageActions.js";
 import { ChatMermaidDiagram } from "../features/conversation/ChatMermaidDiagram.js";
 
 const markdownComponents: Components = {
@@ -70,7 +71,17 @@ function markdownComponentsFor(
             />
           );
       }
-      return <pre>{children}</pre>;
+      const code = isValidElement<CodeBlockProps>(child)
+        ? textContent(child.props.children)
+        : "";
+      return code && !streaming ? (
+        <div className="answer-code">
+          <MessageActions t={t} text={code} copyable />
+          <pre>{children}</pre>
+        </div>
+      ) : (
+        <pre>{children}</pre>
+      );
     },
   };
 }

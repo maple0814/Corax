@@ -34,6 +34,37 @@
       await frame();
     }
   }
+  // Wake on either the UI commit or the independent socket receipt. Polling
+  // once per frame here would spend a third paint opportunity before confirm.
+  async function waitForSample(name, predicate, diagnostic) {
+    phase = name;
+    if (predicate()) return;
+    await new Promise((resolve, reject) => {
+      const observer = new MutationObserver(checkSample);
+      const timer = setTimeout(() => {
+        cleanup();
+        reject(new Error("timeout_" + name + (diagnostic?.() ?? "")));
+      }, 4000);
+      function cleanup() {
+        clearTimeout(timer);
+        observer.disconnect();
+        socket.removeEventListener("message", checkSample);
+      }
+      function checkSample() {
+        if (predicate()) {
+          cleanup();
+          resolve();
+        }
+      }
+      observer.observe(one(".agent-monitor"), {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+      });
+      socket.addEventListener("message", checkSample);
+    });
+  }
   function visibilityFailure(node) {
     if (document.hidden) return "hidden";
     if (!document.hasFocus()) return "blurred";
@@ -47,11 +78,12 @@
   }
   async function confirm(node, matches) {
     node.scrollIntoView({ block: "center", behavior: "instant" });
-    await frame(true);
-    await frame(true);
-    const reason = visibilityFailure(node);
-    if (reason) throw new Error(`not_visible_${phase}_${reason}`);
-    check(matches(), "changed_" + phase);
+    for (let i = 0; i < 2; i++) {
+      await frame(true);
+      const reason = visibilityFailure(node);
+      if (reason) throw new Error(`not_visible_${phase}_${reason}`);
+      check(matches(), "changed_" + phase);
+    }
     location.hash = "sample-" + index++;
   }
   try {
@@ -90,9 +122,11 @@
       }
     };
     await wait("ws", () => ready);
+    one(".startup-splash")?.click();
+    await wait("workbench", () => !one(".startup-splash"));
     const box = one("textarea:enabled");
     location.hash = "foreground";
-    await wait("focus_ack", () => location.hash === "#focused");
+    await wait("focus_ack", () => location.hash === "#focused", 12000);
     box.focus();
     await wait(
       "foreground",
@@ -113,6 +147,9 @@
     one(".send-button").click();
     await wait("turn", () => events.some((e) => e.type === "turn.started"));
     one(".panel-toggle").click();
+    await wait("picker", () => one(".desk-picker")?.offsetWidth);
+    if (one(".desk-picker").getAttribute("aria-expanded") === "false")
+      one(".desk-picker").click();
     await wait("menu", () => one(".surface-options")?.offsetWidth);
     one('.surface-options button[data-panel="agents"]').click();
     const cards = () => all(".agent-monitor .instance-entry");
@@ -167,10 +204,9 @@
           values().join() === expected.join() &&
           one(".usage-inspector meter")?.value ===
             Math.floor((expected[0] * 100) / expected[1]);
-        await wait(
+        await waitForSample(
           "usage",
           () => observations[cursor] && match(),
-          4000,
           () => {
             const sample = observations[cursor];
             const code = (x) =>
@@ -197,9 +233,12 @@
         ["running", "运行中"],
         ["completed", "已完成"],
       ]) {
-        const match = () =>
-          card(id)?.querySelector("small").textContent.includes(label);
-        await wait("status", () => observations[cursor] && match());
+        const statusNode = () => card(id)?.querySelector("small");
+        await waitForSample(
+          "status",
+          () =>
+            observations[cursor] && statusNode()?.textContent.includes(label),
+        );
         const sample = observations[cursor++];
         check(
           sample.kind === "child" &&
@@ -208,7 +247,11 @@
             sample.parent === "main",
           "status_event",
         );
-        await confirm(card(id).querySelector("small"), match);
+        const node = statusNode();
+        await confirm(
+          node,
+          () => node === statusNode() && node.textContent.includes(label),
+        );
       }
     }
     await wait(

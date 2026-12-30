@@ -4,6 +4,7 @@ import type { Localized } from "../../app/workbench.js";
 import { Icon } from "../../components/Icon.js";
 import { Choice, Row, Range, Switch } from "./Controls.js";
 import { modes, palettes, type AppearancePreferences } from "./model.js";
+import { ThemePreview } from "./ThemePreview.js";
 
 type Props = Localized & {
   preferences: AppearancePreferences;
@@ -26,23 +27,20 @@ function ThemeSettings({ t, preferences: p, update }: Props) {
             key={value}
             onClick={() => update({ theme: value })}
           >
-            <span
-              className={`theme-preview preview-${value}`}
-              aria-hidden="true"
-            >
-              <span className="mini-sidebar">
-                <i />
-                <i />
-                <i />
+            <ThemePreview mode={value} />
+            <span className="theme-label">
+              <span>
+                {value === "system" ? (
+                  t(value)
+                ) : (
+                  <>
+                    {t(value === "light" ? "themePaper" : "themeNightfall")}{" "}
+                    <small>{t(value)}</small>
+                  </>
+                )}
               </span>
-              <span className="mini-chat">
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
+              {value === p.theme && <Icon name="check" size={16} />}
             </span>
-            {t(value)}
           </Button>
         ))}
       </div>
@@ -61,13 +59,10 @@ function ThemeSettings({ t, preferences: p, update }: Props) {
             aria-pressed={p.palette === value}
             onClick={() => update({ palette: value })}
           >
-            <span className="palette-circles" aria-hidden="true">
-              <i />
-              <i />
-              <i />
+            <span className="palette-swatch" aria-hidden="true">
+              {p.palette === value && <Icon name="check" size={14} />}
             </span>
             {t(`palette_${value}`)}
-            {p.palette === value && <Icon name="check" size={16} />}
           </Button>
         ))}
       </div>

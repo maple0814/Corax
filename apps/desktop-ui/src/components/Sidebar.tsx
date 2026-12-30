@@ -54,6 +54,17 @@ type SidebarProps = LocalizedView &
     replaying?: boolean;
     busy: boolean;
   };
+type SidebarProject = Pick<
+  ProjectNavigation["rows"][number],
+  | "key"
+  | "path"
+  | "busy"
+  | "dirty"
+  | "ready"
+  | "sessions"
+  | "sessionPage"
+  | "sessionTitlesSupported"
+>;
 
 const statusKeys = {
   idle: "sessionIdle",
@@ -161,75 +172,288 @@ export function Sidebar({
     search.current?.focus();
   };
   const [expanded, setExpanded] = useState(true);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const showList = !searching && (expanded || !!query);
-  const rows = sessions
-    .map((session) => ({
+  const [moreOpenByProject, setMoreOpenByProject] = useState<
+    Record<string, boolean>
+  >({});
+  const fallbackProject: SidebarProject | undefined = workspace
+    ? {
+        key: "main",
+        path: workspace.path,
+        busy,
+        dirty: false,
+        ready: connection.tone === "ready",
+        sessions,
+        sessionPage: sessionPage ?? {
+          more: false,
+          busy: false,
+          failed: false,
+          firstPageOnly: true,
+        },
+        sessionTitlesSupported,
+      }
+    : undefined;
+  const projectRows: SidebarProject[] = projects?.rows.length
+    ? projects.rows
+    : fallbackProject
+      ? [fallbackProject]
+      : [];
+  const renderProjectGroup = (row: SidebarProject) => {
+    const key = row.key;
+    const active = !!workspace && key === (projects?.active ?? "main");
+    const projectName = active
+      ? (workspace?.name ?? workspaceInfo(row.path).name)
+      : workspaceInfo(row.path).name;
+    const projectBusy = active ? busy : row.busy;
+    const page = row.sessionPage;
+    const moreOpen = moreOpenByProject[key] ?? false;
+    const projectRows = row.sessions
+      .map((session) => ({
+        session,
+        title: sessionLabel(session, t),
+        attention: attention(session, conversation),
+      }))
+      .sort((a, b) => newestFirst(a.session, b.session))
+      .filter(({ title, session, attention: notice }) =>
+        matches(session.number, () =>
+          [
+            projectName,
+            title,
+            t(statusKeys[session.status]),
+            session.status === "closed" ? t("doneThreads") : "",
+            new Date(session.updatedAt).toLocaleDateString(language),
+            notice && t(notice),
+          ].join(" "),
+        ),
+      );
+    const selectedSession = active ? conversation.sessionId : undefined;
+    const { visibleRows, hiddenActivity, hiddenCurrent, hasOverflow } =
+      visibleSessions(projectRows, selectedSession, moreOpen);
+    const showProjectSessions = !searching && (!active || expanded || !!query);
+    const renameSession = active
+      ? onRenameSession
+      : projects
+        ? (sessionId: string, title: string) =>
+            projects.renameSession(key, sessionId, title)
+        : undefined;
+    const renderThread = ({
       session,
-      title: sessionLabel(session, t),
-      attention: attention(session, conversation),
-    }))
-    .sort((a, b) => newestFirst(a.session, b.session))
-    .filter(({ title, session, attention: notice }) =>
-      matches(session.number, () =>
-        [
-          workspace?.name,
-          title,
-          t(statusKeys[session.status]),
-          session.status === "closed" ? t("doneThreads") : "",
-          new Date(session.updatedAt).toLocaleDateString(language),
-          notice && t(notice),
-        ].join(" "),
-      ),
-    );
-  const renderThread = ({
-    session,
-    title,
-    attention: notice,
-  }: (typeof rows)[number]) => {
-    const selected = conversation.sessionId === session.id;
-    return (
-      <SessionActions
-        key={session.id}
-        enabled={!!onRenameSession && sessionTitlesSupported === true}
-        title={session.title ?? title}
-        onRename={(nextTitle) =>
-          onRenameSession?.(session.id, nextTitle) ?? Promise.resolve(false)
-        }
-        t={t}
-      >
-        <Button
-          className="thread-item"
-          type="button"
-          disabled={busy || selected}
-          aria-current={selected ? "page" : undefined}
-          onClick={() => onSelectSession(session.id)}
+      title,
+      attention: notice,
+    }: (typeof projectRows)[number]) => {
+      const selected = active && conversation.sessionId === session.id;
+      return (
+        <SessionActions
+          key={session.id}
+          enabled={
+            !!renameSession && row.sessionTitlesSupported === true && row.ready
+          }
+          title={session.title ?? title}
+          onRename={(nextTitle) =>
+            renameSession?.(session.id, nextTitle) ?? Promise.resolve(false)
+          }
+          t={t}
         >
-          <span
-            className="thread-status"
-            data-state={session.status}
-            title={t(statusKeys[session.status])}
+          <Button
+            className="thread-item"
+            type="button"
+            disabled={
+              projects?.pending ||
+              projectBusy ||
+              (!active && !row.ready) ||
+              selected
+            }
+            aria-current={selected ? "page" : undefined}
+            onClick={() =>
+              active
+                ? onSelectSession(session.id)
+                : projects?.selectSession(key, session.id)
+            }
           >
-            <span className="sr-only">{t(statusKeys[session.status])}</span>
-          </span>
-          <strong title={title}>{title}</strong>
-          {notice ? (
+            <strong title={title}>{title}</strong>
+            {notice ? (
+              <span
+                className="thread-notice"
+                data-urgent={notice !== "sessionRunning"}
+                title={t(notice)}
+              >
+                {t(notice)}
+              </span>
+            ) : (
+              <ThreadAge t={t} date={session.updatedAt} language={language} />
+            )}
             <span
-              className="thread-notice"
-              data-urgent={notice !== "sessionRunning"}
-              title={t(notice)}
+              className="thread-status"
+              data-state={session.status}
+              title={t(statusKeys[session.status])}
             >
-              {t(notice)}
+              <span className="sr-only">{t(statusKeys[session.status])}</span>
             </span>
-          ) : (
-            <ThreadAge t={t} date={session.updatedAt} language={language} />
+          </Button>
+        </SessionActions>
+      );
+    };
+    return (
+      <div
+        className="project-group"
+        data-project-key={key}
+        data-active={active ? "true" : "false"}
+        key={key}
+      >
+        <div className="project-heading">
+          <Button
+            className={`project-row${active ? "" : " project-inactive"}`}
+            aria-current={active ? "true" : undefined}
+            type="button"
+            title={row.path}
+            aria-expanded={active ? expanded || !!query : undefined}
+            disabled={active ? !!query : projects?.pending}
+            onClick={() =>
+              active ? setExpanded(!expanded) : projects?.activate(key)
+            }
+          >
+            <Icon name="folder" size={16} />
+            <span>{projectName}</span>
+            {row.busy && (
+              <span
+                className="thread-status"
+                data-state="running"
+                aria-label={t("working")}
+              />
+            )}
+          </Button>
+          {projects && active && key !== "main" && (
+            <Button
+              type="button"
+              className="icon-button project-gear"
+              disabled={projects.pending || row.busy || row.dirty}
+              title={t(row.busy || row.dirty ? "projectInUse" : "closeProject")}
+              aria-label={`${t("closeProject")}: ${projectName}`}
+              onClick={() => void projects.close(key)}
+            >
+              <Icon name="close" size={14} />
+            </Button>
           )}
-        </Button>
-      </SessionActions>
+          {projects && !active && key !== "main" && (
+            <Button
+              type="button"
+              className="icon-button project-gear"
+              disabled={projects.pending || row.busy || row.dirty}
+              aria-label={`${t("closeProject")}: ${row.path}`}
+              title={t(row.busy || row.dirty ? "projectInUse" : "closeProject")}
+              onClick={() => void projects.close(key)}
+            >
+              <Icon name="close" size={14} />
+            </Button>
+          )}
+          {active && (
+            <Button
+              className="icon-button project-gear"
+              type="button"
+              onClick={onProjectSettings}
+              aria-label={t("projectSettings")}
+              title={t("projectSettings")}
+            >
+              <Icon name="settings" size={15} />
+            </Button>
+          )}
+        </div>
+        {active && query && onSearchMessages && (
+          <MessageLookup
+            t={t}
+            lookup={lookup}
+            selected={conversation.sessionId}
+            disabled={busy}
+            onBack={() => {
+              lookup.clear();
+              search.current?.focus();
+            }}
+            onChoose={(id, thread) => {
+              clearFilter();
+              setExpanded(true);
+              onSelectSession(id, thread);
+            }}
+          />
+        )}
+        {showProjectSessions && visibleRows.map(renderThread)}
+        {showProjectSessions && (hasOverflow || page.more) && (
+          <div className="history-pagination" data-project-key={key}>
+            {(!moreOpen || page.more) && (
+              <Button
+                type="button"
+                disabled={projects?.pending || projectBusy || page.busy}
+                aria-expanded={moreOpen}
+                aria-describedby={
+                  hiddenCurrent
+                    ? active
+                      ? "earlier-current-thread"
+                      : `earlier-current-thread-${key}`
+                    : undefined
+                }
+                onClick={(event) => {
+                  remember(event.currentTarget);
+                  setMoreOpenByProject((previous) => ({
+                    ...previous,
+                    [key]: true,
+                  }));
+                  if (
+                    page.more &&
+                    (moreOpen || !hasOverflow || page.firstPageOnly)
+                  ) {
+                    if (active) void onMoreSessions?.();
+                    else projects?.loadMoreSessions(key);
+                  }
+                }}
+              >
+                {t(page.busy ? "loadingSessions" : "showMoreSessions")}
+              </Button>
+            )}
+            {hiddenActivity > 0 && (
+              <small role="status">
+                {t("deskHiddenActivity").replace(
+                  "{count}",
+                  String(hiddenActivity),
+                )}
+              </small>
+            )}
+            {hiddenCurrent && (
+              <small
+                id={
+                  active
+                    ? "earlier-current-thread"
+                    : `earlier-current-thread-${key}`
+                }
+                role="status"
+              >
+                {t("deskHiddenCurrent")}
+              </small>
+            )}
+            {moreOpen && (
+              <Button
+                type="button"
+                disabled={page.busy}
+                onClick={(event) => {
+                  remember(event.currentTarget);
+                  setMoreOpenByProject((previous) => ({
+                    ...previous,
+                    [key]: false,
+                  }));
+                }}
+              >
+                {t("collapseSessions")}
+              </Button>
+            )}
+            {page.failed && <p role="alert">{t("loadSessionsFailed")}</p>}
+          </div>
+        )}
+        {!searching && query && active && !projectRows.length && (
+          <p className="sidebar-empty-history" role="status">
+            {t(page.more ? "noLoadedMatches" : "noMatchingSessions")}
+          </p>
+        )}
+      </div>
     );
   };
-  const { visibleRows, hiddenActivity, hiddenCurrent, hasOverflow } =
-    visibleSessions(rows, conversation.sessionId, moreOpen);
+  const projectGroups = projectRows.map(renderProjectGroup);
   return (
     <nav
       onKeyDown={navigate}
@@ -318,7 +542,7 @@ export function Sidebar({
             <Button
               className={
                 workspace
-                  ? "project-add"
+                  ? "icon-button project-add"
                   : "workspace-picker-button project-add"
               }
               type="button"
@@ -328,187 +552,11 @@ export function Sidebar({
               aria-label={t("addProject")}
             >
               <Icon name="plus" size={15} />
-              {t("addProject")}
+              {!workspace && t("addProject")}
             </Button>
           </div>
         </div>
-        {projects?.rows
-          .filter((row) => row.key !== projects.active)
-          .map((row) => (
-            <div className="project-heading" key={row.key}>
-              <Button
-                type="button"
-                className="project-row project-inactive"
-                aria-expanded={false}
-                disabled={projects.pending}
-                title={row.path}
-                onClick={() => projects.activate(row.key)}
-              >
-                <Icon name="right" size={13} />
-                <Icon name="folder" size={16} />
-                <span>{workspaceInfo(row.path).name}</span>
-                {row.busy && (
-                  <span
-                    className="thread-status"
-                    data-state="running"
-                    aria-label={t("working")}
-                  />
-                )}
-              </Button>
-              {row.key !== "main" && (
-                <Button
-                  type="button"
-                  className="icon-button project-gear"
-                  disabled={projects.pending || row.busy || row.dirty}
-                  aria-label={`${t("closeProject")}: ${row.path}`}
-                  title={t(
-                    row.busy || row.dirty ? "projectInUse" : "closeProject",
-                  )}
-                  onClick={() => void projects.close(row.key)}
-                >
-                  <Icon name="close" size={14} />
-                </Button>
-              )}
-            </div>
-          ))}
-        {workspace && (
-          <div className="project-group">
-            <div className="project-heading">
-              <Button
-                className="project-row"
-                aria-current="true"
-                type="button"
-                title={workspace.path}
-                aria-expanded={expanded || !!query}
-                disabled={!!query}
-                onClick={() => setExpanded(!expanded)}
-              >
-                <Icon
-                  name={expanded || query ? "chevron" : "right"}
-                  size={13}
-                />
-                <Icon name="folder" size={16} />
-                <span>{workspace.name}</span>
-              </Button>
-              {projects && projects.active !== "main" && (
-                <Button
-                  type="button"
-                  className="icon-button project-gear"
-                  disabled={
-                    projects.pending ||
-                    busy ||
-                    projects.rows.some(
-                      (row) => row.key === projects.active && row.dirty,
-                    )
-                  }
-                  title={t(
-                    busy ||
-                      projects.rows.some(
-                        (row) => row.key === projects.active && row.dirty,
-                      )
-                      ? "projectInUse"
-                      : "closeProject",
-                  )}
-                  aria-label={t("closeProject")}
-                  onClick={() => void projects.close(projects.active)}
-                >
-                  <Icon name="close" size={14} />
-                </Button>
-              )}
-              <Button
-                className="icon-button project-gear"
-                type="button"
-                onClick={onProjectSettings}
-                aria-label={t("projectSettings")}
-                title={t("projectSettings")}
-              >
-                <Icon name="settings" size={15} />
-              </Button>
-            </div>
-            {query && onSearchMessages && (
-              <MessageLookup
-                t={t}
-                lookup={lookup}
-                selected={conversation.sessionId}
-                disabled={busy}
-                onBack={() => {
-                  lookup.clear();
-                  search.current?.focus();
-                }}
-                onChoose={(id, thread) => {
-                  clearFilter();
-                  setExpanded(true);
-                  onSelectSession(id, thread);
-                }}
-              />
-            )}
-            {showList && visibleRows.map(renderThread)}
-            {showList && (hasOverflow || sessionPage?.more) && (
-              <div className="history-pagination">
-                {(!moreOpen || sessionPage?.more) && (
-                  <Button
-                    type="button"
-                    disabled={busy || sessionPage?.busy}
-                    aria-expanded={moreOpen}
-                    aria-describedby={
-                      hiddenCurrent ? "earlier-current-thread" : undefined
-                    }
-                    onClick={(event) => {
-                      remember(event.currentTarget);
-                      setMoreOpen(true);
-                      if (
-                        sessionPage?.more &&
-                        (moreOpen || !hasOverflow || sessionPage.firstPageOnly)
-                      )
-                        void onMoreSessions?.();
-                    }}
-                  >
-                    {t(
-                      sessionPage?.busy
-                        ? "loadingSessions"
-                        : "showMoreSessions",
-                    )}
-                  </Button>
-                )}
-                {hiddenActivity > 0 && (
-                  <small role="status">
-                    {t("deskHiddenActivity").replace(
-                      "{count}",
-                      String(hiddenActivity),
-                    )}
-                  </small>
-                )}
-                {hiddenCurrent && (
-                  <small id="earlier-current-thread" role="status">
-                    {t("deskHiddenCurrent")}
-                  </small>
-                )}
-                {moreOpen && (
-                  <Button
-                    type="button"
-                    disabled={sessionPage?.busy}
-                    onClick={(event) => {
-                      remember(event.currentTarget);
-                      setMoreOpen(false);
-                    }}
-                  >
-                    {t("collapseSessions")}
-                  </Button>
-                )}
-                {sessionPage?.failed && (
-                  <p role="alert">{t("loadSessionsFailed")}</p>
-                )}
-              </div>
-            )}
-            {!searching && query && !rows.length && (
-              <p className="sidebar-empty-history" role="status">
-                {t(
-                  sessionPage?.more ? "noLoadedMatches" : "noMatchingSessions",
-                )}
-              </p>
-            )}
-          </div>
-        )}
+        {projectGroups}
       </div>
       <div className="sidebar-bottom">
         <Button

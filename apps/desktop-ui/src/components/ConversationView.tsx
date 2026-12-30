@@ -69,13 +69,13 @@ import { ConversationWorkGroup } from "../features/conversation/ConversationWork
 import { visibleUserInput } from "../features/conversation/user-input-projection.js";
 import { UserInputComposerCard } from "../features/conversation/UserInputComposerCard.js";
 import {
-  completedTurnEndedAt,
-  finalAssistantMessageIds,
-} from "../features/conversation/message-copy.js";
-import { useTimestamp } from "../features/preferences/runtime.js";
-
+  answerSummaries,
+  type AnswerSummary,
+} from "../features/conversation/answer-summary.js";
+import { AnswerMeta } from "../features/conversation/AnswerMeta.js";
 import { TaskStrip, type OpenAgent } from "./TaskStrip.js";
 type CommandProps = {
+  chatPermission?: import("../features/workbench/use-chat-permission.js").ChatPermissionControl;
   onOpenAgent?: OpenAgent;
   commandDialog?: React.RefObject<ModalHandle | null>;
   onCommandPanel?: (panel: import("../app/workbench.js").WorkPanel) => void;
@@ -97,6 +97,7 @@ type Props = LocalizedView &
     canStop: boolean;
     draft: string;
     setDraft: (value: string) => void;
+    retryTurn?: (turnId: string) => Promise<void>;
     sendTurn: (
       text: string,
       selection?: ModelSelection,
@@ -132,6 +133,7 @@ type Props = LocalizedView &
   };
 
 export function ConversationView({
+  chatPermission,
   commandDialog,
   onCommandPanel,
   onOpenAgent,
@@ -152,6 +154,7 @@ export function ConversationView({
   canStop,
   draft,
   setDraft,
+  retryTurn,
   sendTurn,
   providers,
   onManageProviders,
@@ -205,9 +208,7 @@ export function ConversationView({
   const empty = conversation.messages.length === 0;
   const query = searchQuery.trim();
   const normalizedQuery = query.toLocaleLowerCase(language);
-  const copyableAssistantIds = query
-    ? new Set<string>()
-    : finalAssistantMessageIds(conversation.messages, conversation.turnTimings);
+  const { summaries, withoutAnswer, requests } = answerSummaries(conversation);
   const visibleMessages = query
     ? conversation.messages.filter((message) =>
         message.text.toLocaleLowerCase(language).includes(normalizedQuery),
@@ -217,8 +218,9 @@ export function ConversationView({
     visibleMessages,
     query ? [] : conversation.activities,
     query ? [] : conversation.progress,
-    query ? [] : conversation.turnTimings,
+    conversation.turnTimings,
     !query,
+    !!query,
   );
   const renderDetailRow = (row: ConversationTimelineDetailRow): ReactElement =>
     row.kind === "activityGroup" ? (
@@ -251,13 +253,44 @@ export function ConversationView({
   const renderTimelineRow = (row: ConversationTimelineRow): ReactElement => {
     if (row.kind === "turnWork") {
       return (
-        <ConversationTurnWork
-          key={row.key}
-          timing={row.timing}
-          live={turnLiveActivity(row.timing, row.details, conversation)}
-          t={t}
-          language={language}
-        />
+        <div key={row.key} className="turn-heading">
+          <ConversationTurnWork
+            timing={row.timing}
+            original={
+              row.timing.requestMessageId
+                ? requests.get(row.timing.requestMessageId)
+                : undefined
+            }
+            retryTurn={
+              observationsReady &&
+              !busy &&
+              conversation.turnStatus === "failed" &&
+              !conversation.historyReadOnly &&
+              !planLocksComposer(
+                conversation.plans?.at(-1),
+                conversation.workflows,
+                conversation.workflowIssues,
+                conversation.facts,
+              ) &&
+              conversation.turnTimings.at(-1) === row.timing &&
+              row.timing.retry &&
+              row.timing.requestMessageId === row.timing.retry.messageId &&
+              requests.has(row.timing.retry.messageId)
+                ? retryTurn
+                : undefined
+            }
+            live={turnLiveActivity(row.timing, row.details, conversation)}
+            t={t}
+            language={language}
+          />
+          {withoutAnswer.has(row.timing.turnId) && (
+            <AnswerMeta
+              summary={withoutAnswer.get(row.timing.turnId)!}
+              t={t}
+              language={language}
+            />
+          )}
+        </div>
       );
     }
     if (row.kind !== "message") return renderDetailRow(row);
@@ -270,8 +303,7 @@ export function ConversationView({
         language={language}
         query={query}
         observationsReady={observationsReady}
-        copyable={copyableAssistantIds.has(row.message.id)}
-        endedAt={completedTurnEndedAt(row.message, conversation.turnTimings)}
+        summary={summaries.get(transcriptKey(row.message))}
         busy={busy}
         runnerReady={runnerReady}
         draft={draft}
@@ -285,6 +317,7 @@ export function ConversationView({
       commandDialog={commandDialog}
       onCommandPanel={onCommandPanel}
       onOpenAgent={onOpenAgent}
+      chatPermission={chatPermission}
       onExecutorChange={onExecutorChange}
       canCompact={canCompact}
       main={main}
@@ -373,7 +406,7 @@ export function ConversationView({
             pageRevision={conversation.transcriptPageCount}
             onLoadOlder={onLoadOlder}
           >
-            {query && visibleMessages.length === 0 ? (
+            {query && transcriptRows.length === 0 ? (
               <div className="no-search-results">
                 <Icon name="search" size={20} />
                 <p>{t("noMatches")}</p>
@@ -421,8 +454,7 @@ function MessageBlock({
   language,
   query,
   observationsReady,
-  copyable,
-  endedAt,
+  summary,
   busy,
   runnerReady,
   draft,
@@ -433,15 +465,13 @@ function MessageBlock({
   run?: Parameters<typeof TurnDetails>[0]["run"];
   query: string;
   observationsReady: boolean;
-  copyable: boolean;
-  endedAt?: string;
+  summary?: AnswerSummary;
   busy: boolean;
   runnerReady: boolean;
   draft: string;
   setDraft: (value: string) => void;
   focusComposer: () => void;
 }): ReactElement {
-  const timestamp = useTimestamp();
   const key = transcriptKey(message);
   const canEdit = message.role === "user" && !busy && runnerReady && !draft;
   const onEdit = canEdit
@@ -505,29 +535,21 @@ function MessageBlock({
           <span className="cursor-block" aria-label={t("working")} />
         )}
       </div>
-      {message.text && !message.streaming && (copyable || onEdit) && (
+      {message.text && !message.streaming && (summary || onEdit) && (
         <div
           className="message-footer"
-          data-final-output={copyable ? "true" : undefined}
+          data-final-output={
+            summary && message.role === "assistant" ? "true" : undefined
+          }
         >
           <MessageActions
             t={t}
-            text={message.text}
-            copyable={copyable}
+            text={summary?.text ?? message.text}
+            copyable={!!summary}
             onEdit={onEdit}
           />
-          {copyable && endedAt && (
-            <time
-              className="message-ended-at"
-              dateTime={endedAt}
-              title={timestamp(endedAt, true)}
-              aria-label={t("turnEndedAt").replace(
-                "{time}",
-                timestamp(endedAt, true),
-              )}
-            >
-              {timestamp(endedAt)}
-            </time>
+          {summary?.timing && (
+            <AnswerMeta t={t} language={language} summary={summary} />
           )}
         </div>
       )}
@@ -616,6 +638,7 @@ type ComposerProps = LocalizedView &
 const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
   function Composer(
     {
+      chatPermission,
       commandDialog,
       onCommandPanel,
       onOpenAgent,
@@ -963,7 +986,14 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
             <div className="composer-leading">
               {!picker.unassigned && (
                 <ComposerPermissions
-                  key={main}
+                  key={`${main}:${conversation.sessionId}:${profile?.instanceId}`}
+                  control={chatPermission}
+                  disabled={
+                    busy ||
+                    planLocked ||
+                    !metricsReady ||
+                    !!conversation.historyReadOnly
+                  }
                   t={t}
                   textOnly={textOnly}
                   ordinaryNative={ordinaryNative}

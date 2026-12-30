@@ -33,6 +33,7 @@
     releaseRepair,
     invalid,
     disconnected;
+  let sendId, sendProblem;
   let sends = 0,
     nativeHistory = 0,
     creates = 0,
@@ -152,6 +153,8 @@
         const original = this.onmessage;
         this.onmessage = function (message) {
           const msg = JSON.parse(message.data);
+          if (msg.kind === "result" && msg.requestId === sendId)
+            sendProblem = msg.error?.code || "received";
           const e = msg.event;
           if (
             msg.kind === "event" &&
@@ -171,7 +174,10 @@
           return original.call(this, message);
         };
       }
-      if (cmd?.type === "turn.send") sends++;
+      if (cmd?.type === "turn.send") {
+        sends++;
+        sendId = request.requestId;
+      }
       if (
         cmd?.type === "session.replay" &&
         dropped &&
@@ -373,13 +379,16 @@
     await wait("create", () => creates === 1);
     await wait("sent", () => sends === 1);
     one(".panel-toggle").click();
-    await wait("gap_menu", () =>
-      one('.surface-options button[data-panel="agents"]'),
-    );
+    await wait("gap_menu_picker", () => one(".desk-picker")?.offsetWidth);
+    if (one(".desk-picker").getAttribute("aria-expanded") === "false")
+      one(".desk-picker").click();
+    await wait("gap_menu", () => one(".surface-options")?.offsetWidth);
     one('.surface-options button[data-panel="agents"]').click();
-    await wait("gap_live", () =>
-      one(".instance-entry small")?.textContent.startsWith("运行中"),
-    );
+    await wait("gap_live", () => {
+      if (sendProblem && sendProblem !== "received")
+        throw Error("send_" + sendProblem);
+      return one(".instance-entry small")?.textContent.startsWith("运行中");
+    });
     await wait("delta", () => of("message.delta").length >= 2);
     await wait("dropped", () => dropped);
     await wait("repair", () => repairs === 1);
@@ -499,6 +508,20 @@
       await wait("next_submit", () => one(".send-button[type=submit]:enabled"));
       one(".send-button[type=submit]").click();
     }
+    async function choosePermission(mode) {
+      one(".permission-control .composer-mode").click();
+      const choice = `.permission-choices button[data-mode="${mode}"]:enabled`;
+      await wait("permission_menu", () => one(choice));
+      check(all(".permission-choices button").length === 3, "permission_count");
+      one(choice).click();
+      await wait(
+        "permission_changed",
+        () =>
+          !one(".permission-menu") &&
+          one(".composer-mode")?.dataset.permission === mode,
+      );
+    }
+    await choosePermission("on-request");
     await followUp("CORAX_STOP_F1");
     await wait(
       "second_stream",
@@ -542,6 +565,7 @@
         one("textarea:enabled") &&
         one(".connection-state.is-ready"),
     );
+    await choosePermission("read-only");
     await followUp("重复回调不得重复记账");
     await wait(
       "third_done",
@@ -561,6 +585,8 @@
         of("session.started").length === 1 &&
         of("message.created").length === 3 &&
         starts.length === 3 &&
+        starts.map((e) => e.payload.chatPermission).join() ===
+          "read-only,on-request,read-only" &&
         starts.slice(1).every((e) => e.payload.nativeMode === undefined) &&
         !events.some((e) => /^(plan|run|approval)\./.test(e.type)) &&
         new Set(starts.map((e) => e.turnId)).size === 3 &&
@@ -584,7 +610,72 @@
       all(".message-user .message-body, .message-assistant .message-body").map(
         (el) => el.textContent,
       );
+    const summaries = () => ({
+      clocks: all(".conversation-turn-work").map((row) => [
+        row.dataset.status,
+        row.querySelector(".conversation-turn-work-summary")?.textContent,
+      ]),
+      ended: all(".message-assistant .answer-meta time").map(
+        (el) => el.dateTime,
+      ),
+    });
+    const snapshot = summaries();
+    check(
+      snapshot.clocks.map(([status]) => status).join() ===
+        "completed,interrupted,completed" &&
+        snapshot.clocks.every(([, label]) => /\d/.test(label)) &&
+        snapshot.ended.length === 3 &&
+        snapshot.ended.every((time, i) => time === ends[i].occurredAt),
+      "answer_summary",
+    );
     const beforeReopen = transcript();
+    const originalClipboard = Object.getOwnPropertyDescriptor(
+      navigator,
+      "clipboard",
+    );
+    const writes = [];
+    try {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          async writeText(value) {
+            if (writes.length === 3) throw Error("denied");
+            writes.push(value);
+          },
+        },
+      });
+      const messages = all(".message-user, .message-assistant");
+      for (const index of [0, 1, 3, 5]) {
+        const buttons = messages[index].querySelectorAll(
+          '.message-footer button[aria-label="复制消息"]',
+        );
+        check(buttons.length === 1, "single_copy");
+        buttons[0].click();
+        if (index === 5) {
+          await wait("copy_denied", () =>
+            messages[index].querySelector(".copy-error[role=status]"),
+          );
+          check(
+            !messages[index].querySelector('button[aria-label="已复制"]'),
+            "false_success",
+          );
+        } else {
+          await wait(
+            "copy_success",
+            () => buttons[0].getAttribute("aria-label") === "已复制",
+          );
+          check(writes.at(-1) === beforeReopen[index], "copy_source");
+        }
+      }
+      check(
+        !one("textarea:enabled").value && sends === 3,
+        "copy_changed_draft",
+      );
+    } finally {
+      if (originalClipboard)
+        Object.defineProperty(navigator, "clipboard", originalClipboard);
+      else delete navigator.clipboard;
+    }
     const draft = "保留草稿";
     const composer = one("textarea:enabled");
     Object.getOwnPropertyDescriptor(
@@ -687,9 +778,10 @@
       "monitor_draft_changed",
     );
     one(".panel-toggle").click();
-    await wait("workflow_menu", () =>
-      one('.surface-options button[data-panel="workflow"]'),
-    );
+    await wait("workflow_menu_picker", () => one(".desk-picker")?.offsetWidth);
+    if (one(".desk-picker").getAttribute("aria-expanded") === "false")
+      one(".desk-picker").click();
+    await wait("workflow_menu", () => one(".surface-options")?.offsetWidth);
     one('.surface-options button[data-panel="workflow"]').click();
     await wait(
       "native_runs",
@@ -827,6 +919,7 @@
     check(local(), "reopened_storage");
     check(
       beforeReopen.length === 6 &&
+        JSON.stringify(summaries()) === JSON.stringify(snapshot) &&
         JSON.stringify(transcript()) === JSON.stringify(beforeReopen) &&
         !one(".error-banner") &&
         all(".thread-item").length === 1 &&

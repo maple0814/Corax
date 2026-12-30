@@ -27,6 +27,7 @@ export type Session = {
     main: string;
     model?: string;
     nativeSelection?: import("@corax/protocol").ModelSelection;
+    chatPermission?: import("@corax/protocol").ChatPermissionMode;
     nativeMode?: "plan" | "compact";
     handoff?: string;
     handoffTool?: typeof import("@corax/protocol").handoffTool;
@@ -47,6 +48,14 @@ export type Session = {
   status: SessionStatus;
   createdAt?: string;
   updatedAt?: string;
+  // Only the current ordinary, tool-free API attempt is eligible, in this Runner.
+  retrySource?: {
+    messageId: string;
+    main: string;
+    requestDigest: string;
+    selection?: import("@corax/protocol").ModelSelection;
+    binding?: AgentBinding;
+  };
   pendingMessageId?: string;
   activeTurnId?: string;
   lastTerminalTurnId?: string;

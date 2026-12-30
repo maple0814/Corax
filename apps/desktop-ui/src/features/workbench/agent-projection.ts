@@ -197,7 +197,12 @@ export function projectAgents(
       ...(p.firstResponse ? { sampled: now } : {}),
     });
   }
-  if (type === "message.delta" && turnId && typeof p.delta === "string") {
+  if (
+    type === "message.delta" &&
+    turnId &&
+    p.publicProgress !== true &&
+    typeof p.delta === "string"
+  ) {
     const main = rows.find((x) => x.key === primary(turnId));
     if (main && !main.end)
       return put({
@@ -213,7 +218,14 @@ export function projectAgents(
     turnId
   )
     return rows.map((x) =>
-      x.root === primary(turnId) && !x.end
+      x.root === primary(turnId) &&
+      !x.end &&
+      !(
+        type === "turn.completed" &&
+        x.role === "child" &&
+        x.source === "native_subagent" &&
+        x.parentKey
+      )
         ? {
             ...x,
             end: now,
@@ -268,10 +280,28 @@ export function projectAgents(
         ? primary(turnId)
         : undefined;
     const owner = rows.find((x) => x.key === root);
+    // A parent answering is not a terminal observation for a bound child.
+    // After that boundary only reconcile an existing, uniquely pinned child.
+    const knownChild =
+      owner?.end &&
+      !origin &&
+      p.kind === "child" &&
+      p.source === "native_subagent" &&
+      rows.some(
+        (x) =>
+          x.root === root &&
+          x.role === "child" &&
+          x.source === "native_subagent" &&
+          x.parentKey &&
+          !x.end &&
+          x.thread === p.nativeThread &&
+          x.turn === p.nativeTurn &&
+          x.parent === p.parent,
+      );
     if (
       root &&
       (!owner ||
-        owner.end ||
+        (owner.end && !knownChild) ||
         (origin &&
           (owner.role !== "delegated" ||
             owner.api ||
@@ -318,7 +348,7 @@ export function projectAgents(
         firstSeq: old?.firstSeq ?? event.seq,
         observationSeq: event.seq,
         role: "child",
-        source: p.source ?? "legacy_unknown",
+        source: old?.source ?? p.source ?? "legacy_unknown",
         root,
         thread: p.nativeThread,
         turn: p.nativeTurn,

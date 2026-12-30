@@ -112,6 +112,8 @@ export async function verifyLongTranscript(wait: Wait) {
       () => one(".jump-latest") && Math.abs(offset() + 10) <= 2,
     );
   }
+  // Markdown consumes the last line break; check every rendered line instead.
+  const tail = () => one('[data-message-id="tail"] .message-body')?.textContent;
   const stayed = () =>
     count() === 257 && one(".jump-latest") && Math.abs(offset() + 10) <= 2;
   try {
@@ -123,9 +125,7 @@ export async function verifyLongTranscript(wait: Wait) {
     render(48);
     await wait(
       "history_stream",
-      () =>
-        one(".message:last-child .message-body")?.textContent?.split("\n")
-          .length === 49 && stayed(),
+      () => tail() === "streaming tail\n".repeat(48).trimEnd() && stayed(),
       3000,
     );
     render(48, "absent_callback_example");
@@ -170,9 +170,7 @@ export async function verifyLongTranscript(wait: Wait) {
     render(64);
     await wait(
       "history_follow",
-      () =>
-        one(".message:last-child .message-body")?.textContent?.split("\n")
-          .length === 65 && pinned(),
+      () => tail() === "streaming tail\n".repeat(64).trimEnd() && pinned(),
     );
     await readMiddle();
     const first = viewport();

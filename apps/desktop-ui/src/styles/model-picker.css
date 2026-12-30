@@ -275,14 +275,6 @@
   margin-left: auto;
 }
 
-:root:not([data-theme="light"])
-  .model-picker-menu
-  :is(.agent-mark-glm, .agent-mark-kimi, .agent-mark-grok) {
-  background: #fff;
-  border-radius: 4px;
-  box-shadow: 0 0 0 2px #fff;
-}
-
 @media (max-width: 640px) {
   .floating-menu.model-picker-menu {
     flex-direction: column;

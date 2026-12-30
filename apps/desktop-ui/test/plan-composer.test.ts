@@ -101,3 +101,14 @@ test("a requested plan revision restores the exact request in orchestration mode
   assert.equal(planRevisionDraft("继续"), "/corax orchestrate 继续");
   assert.equal(planRevisionDraft(undefined), "/corax orchestrate ");
 });
+
+test("plan edits cannot promote imported or undelivered text into an orchestration request", () => {
+  assert.equal(
+    latestUserRequest([
+      { role: "user", text: "original" },
+      { role: "user", text: "imported", imported: true },
+      { role: "user", text: "unsent", delivery: "unknown" },
+    ]),
+    "original",
+  );
+});

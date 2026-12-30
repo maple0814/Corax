@@ -581,6 +581,8 @@ fn payment_report(name: &str) -> bool {
 fn measure(view: &tauri::Webview<Wry>, start: Instant) -> bool {
     let mut next = 0;
     let mut requested_focus = false;
+    let mut foreground_since = None;
+    let mut acknowledged = false;
     while start.elapsed() < Duration::from_secs(130) {
         thread::sleep(Duration::from_millis(8));
         let Ok(url) = view.url() else { return false };
@@ -595,18 +597,26 @@ fn measure(view: &tauri::Webview<Wry>, start: Instant) -> bool {
             continue;
         }
         if next == 0 && stage == "foreground" {
-            // Only once, after the WebView is ready and before the fixture starts.
+            // Initial activation, after the WebView is ready and before the fixture starts.
             if !requested_focus {
                 requested_focus = true;
-                if view.window().set_focus().is_err()
-                    || view.eval("location.hash = 'focused'").is_err()
-                {
+                if view.window().set_focus().is_err() || view.set_focus().is_err() {
+                    println!("CORAX_WINDOW_REASON focus_request_failed");
                     return false;
                 }
             }
-            continue;
-        }
-        if next == 0 && requested_focus && stage == "focused" {
+            // set_focus queues a request; it is not proof that the OS granted it.
+            if !view.window().is_focused().unwrap_or(false) {
+                foreground_since = None;
+            } else if !acknowledged
+                && foreground_since.get_or_insert_with(Instant::now).elapsed()
+                    >= Duration::from_millis(500)
+            {
+                if view.eval("location.hash = 'focused'").is_err() {
+                    return false;
+                }
+                acknowledged = true;
+            }
             continue;
         }
         if let Some(reason) = stage.strip_prefix("failed:") {
@@ -622,14 +632,24 @@ fn measure(view: &tauri::Webview<Wry>, start: Instant) -> bool {
         if stage == "passed" {
             return next == 400;
         }
-        if !view.window().is_focused().unwrap_or(false) {
-            println!("CORAX_WINDOW_REASON lost_focus");
-            return false;
+        if next == 0 && acknowledged && stage == "focused" {
+            continue;
+        }
+        match view.window().is_focused() {
+            Ok(true) => {}
+            Ok(false) => {
+                println!("CORAX_WINDOW_REASON lost_focus_native_{next}");
+                return false;
+            }
+            Err(_) => {
+                println!("CORAX_WINDOW_REASON focus_query_failed_{next}");
+                return false;
+            }
         }
         if next > 0 && stage == format!("sample-{}", next - 1) {
             continue;
         }
-        if next >= 400 || stage != format!("sample-{next}") {
+        if !acknowledged || next >= 400 || stage != format!("sample-{next}") {
             println!("CORAX_WINDOW_REASON missing_sample_{next}");
             return false;
         }

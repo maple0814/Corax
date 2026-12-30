@@ -66,7 +66,7 @@ function pool() {
       reject = false;
     }
   }
-  return { rows, register, turn, report, observer };
+  return { rows, register, turn, report, observer, session };
 }
 
 test("a standalone reporter only accepts samples from its own root", () => {
@@ -130,5 +130,28 @@ test("reporter admission at capacity releases only a finished slot and only afte
     ["job17", "two", "running"],
     ["job17", "two", "completed"],
     ["reporter", "report", "bound"],
+  ]);
+});
+
+test("an already running child may finish after the root, without acquiring a new child turn", () => {
+  const { rows, register, turn, observer, session } = pool();
+  assert(register("child"));
+  assert(register("idle"));
+  assert(turn("child", "job"));
+  observer.publish(
+    "turn.completed",
+    session,
+    { status: "completed" },
+    { turnId: "root" },
+  );
+  session.activeTurnId = "next";
+  turn("idle", "late");
+  turn("child", "replacement");
+  turn("child", "replacement", true);
+  assert(turn("child", "job", true));
+  turn("child", "job", true);
+  assert.deepEqual(rows, [
+    ["child", "job", "running"],
+    ["child", "job", "completed"],
   ]);
 });

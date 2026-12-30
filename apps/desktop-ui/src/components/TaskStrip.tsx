@@ -51,6 +51,8 @@ export function TaskStrip({
           [t(`instance_${agent.role}`), agent.model]
             .filter(Boolean)
             .join(" · ");
+        const identity =
+          agent.firstSeq === undefined ? "" : ` · #${agent.firstSeq}`;
         const description = `${instanceLabel(agent, false, t, instances)} · ${status}`;
         return (
           <Button
@@ -58,7 +60,7 @@ export function TaskStrip({
             className="task-chip"
             key={JSON.stringify([agent.key, agent.firstSeq])}
             title={`${title} · ${instanceModel(agent, instances)} · ${status}`}
-            aria-label={`${t("openAgentMonitor")}: ${description}`}
+            aria-label={`${t("openAgentMonitor")}: ${description}${identity}`}
             disabled={!onOpen || !agent.firstSeq}
             onClick={() => onOpen?.(agent)}
           >
@@ -67,7 +69,10 @@ export function TaskStrip({
               className="task-state"
               data-state={connected ? agent.state : "unknown"}
             />
-            <strong>{title}</strong>
+            <strong>
+              {title}
+              {identity}
+            </strong>
             <small>{status}</small>
           </Button>
         );

@@ -277,7 +277,7 @@
 }
 .composer-footer .composer-send {
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-accent-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -359,6 +359,31 @@
 .permission-menu {
   width: min(340px, var(--available-width));
   padding: 12px 14px;
+}
+.permission-choices button {
+  width: 100%;
+  display: block;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  text-align: start;
+  color: var(--color-ink);
+  background: transparent;
+}
+.permission-choices button:hover,
+.permission-choices button[aria-pressed="true"] {
+  background: var(--hover);
+}
+.permission-choices button span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-muted);
+  white-space: normal;
+}
+.composer-mode[data-permission="full-access"] {
+  color: var(--color-danger);
 }
 .permission-menu strong {
   font-size: 14px;

@@ -2,6 +2,8 @@ import { createElement as h } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { AttemptCommand } from "@corax/protocol";
+import { TaskStrip } from "../src/components/TaskStrip.js";
+import { planLocksComposer } from "../src/features/workbench/plan-composer.js";
 import { useRunStop } from "../src/app/use-run-stop.js";
 import { conversationReducer } from "../src/app/conversation-reducer.js";
 import { ActivityDrawer } from "../src/components/ActivityDrawer.js";
@@ -52,6 +54,15 @@ async function check(language: Language, retry: boolean) {
     return h(
       PreferencesContext.Provider,
       { value: prefs },
+      h(TaskStrip, {
+        t: (key) => translate(language, key),
+        instances: controls.view.instances,
+        connected,
+        plans: controls.view.plans,
+        onOpen: () => {
+          throw Error("intervention_open");
+        },
+      }),
       h(ActivityDrawer, {
         workspace: runner.workspace,
         conversation: controls.view,
@@ -165,6 +176,15 @@ async function check(language: Language, retry: boolean) {
         state.runGaps?.length
       )
         throw Error(`intervention_drift_${index}`);
+    }
+    if (!retry) {
+      const active = host.querySelectorAll(".task-chip");
+      if (
+        active.length !== 1 ||
+        !active[0].getAttribute("aria-label")?.includes(" · b · ") ||
+        !planLocksComposer(state.plans?.at(-1), [], [], state.facts)
+      )
+        throw Error("intervention_sibling_hidden");
     }
     select("b", 1);
     if (

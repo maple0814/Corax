@@ -33,6 +33,10 @@ export function codexProfile(port: CodexAppServerPort): AgentProfile {
             "stream",
             "interrupt",
             "approvals",
+            ...(process.platform === "darwin" &&
+            /^codex:[a-f0-9]{32}$/.test(instanceId)
+              ? (["chatPermissions"] as const)
+              : []),
             "usage",
             "compression",
             ...(process.platform === "darwin" &&

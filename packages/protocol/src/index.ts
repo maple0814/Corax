@@ -64,6 +64,12 @@ import {
 } from "./workbench.js";
 export * from "./workbench.js";
 import {
+  isChatPermission,
+  isChatPermissionMode,
+  type ChatPermission,
+} from "./chat-permission.js";
+export * from "./chat-permission.js";
+import {
   isContinuityCommand,
   isImportedHistory,
   isRebuiltHistory,
@@ -328,6 +334,8 @@ export type CoraxCommand =
       type: "turn.send";
       sessionId: string;
       messageId?: string;
+      retryOf?: string;
+      permission?: ChatPermission;
       text: string;
       historySource?: "corax";
       selection?: ModelSelection;
@@ -570,6 +578,26 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
     return (
       isIdentifier(value.sessionId) &&
       (value.messageId === undefined || isIdentifier(value.messageId)) &&
+      (value.permission === undefined ||
+        (isChatPermission(value.permission) &&
+          value.main === "codex" &&
+          value.historySource === "corax" &&
+          isIdentifier(value.messageId) &&
+          typeof value.text === "string" &&
+          routePrompt(value.text) === "native" &&
+          !/^\s*\/skill(?:\s|$)/.test(value.text))) &&
+      (value.retryOf === undefined ||
+        (isIdentifier(value.retryOf) &&
+          isIdentifier(value.messageId) &&
+          value.historySource === "corax" &&
+          isRemoteRef(value.main) &&
+          value.handoff === undefined &&
+          value.handoffTool === undefined &&
+          value.executor === undefined &&
+          value.secondExecutor === undefined &&
+          value.selection === undefined &&
+          typeof value.text === "string" &&
+          routePrompt(value.text) === "native")) &&
       typeof value.text === "string" &&
       value.text.trim().length > 0 &&
       (value.historySource === undefined || value.historySource === "corax") &&
@@ -599,6 +627,8 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
           key === "type" ||
           key === "sessionId" ||
           key === "messageId" ||
+          key === "retryOf" ||
+          key === "permission" ||
           key === "text" ||
           key === "historySource" ||
           key === "executor" ||
@@ -725,6 +755,21 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
       isContextMemoryScopes(value.payload.memoryScopes, value.payload.context)
     );
   if (
+    value.payload.chatPermission !== undefined &&
+    (![
+      "turn.started",
+      "turn.completed",
+      "turn.failed",
+      "turn.interrupted",
+    ].includes(value.type) ||
+      !isChatPermissionMode(value.payload.chatPermission) ||
+      value.payload.main !== "codex" ||
+      (value.type === "turn.started" && value.payload.source !== "native") ||
+      (value.payload.nativeMode !== undefined &&
+        value.payload.chatPermission !== "read-only"))
+  )
+    return false;
+  if (
     value.type === "turn.started" &&
     value.payload.nativeSelection !== undefined &&
     (!isModelSelection(value.payload.nativeSelection) ||
@@ -771,6 +816,23 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
       !value.itemId &&
       isStartOutcome(value.payload)
     );
+  if (
+    value.payload.retryOf !== undefined &&
+    (value.type !== "turn.started" ||
+      !isIdentifier(value.payload.retryOf) ||
+      !isIdentifier(value.payload.messageId) ||
+      value.payload.source !== "api" ||
+      !isRemoteRef(value.payload.main))
+  )
+    return false;
+  if (
+    value.payload.retryMessageId !== undefined &&
+    (value.type !== "turn.failed" ||
+      !value.turnId ||
+      !isIdentifier(value.payload.retryMessageId) ||
+      !isRemoteRef(value.payload.main))
+  )
+    return false;
   if (value.type === "turn.started" && value.payload.messageId !== undefined)
     return (
       !!value.threadId &&

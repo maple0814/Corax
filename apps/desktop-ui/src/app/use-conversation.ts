@@ -18,6 +18,7 @@ import {
   composerAgent,
 } from "../features/workbench/composer-agent.js";
 import { useProviders } from "./use-providers.js";
+import { useChatPermission } from "../features/workbench/use-chat-permission.js";
 import { useMainAgent } from "../features/workbench/use-main-agent.js";
 import type { AgentPolicy } from "@corax/protocol";
 import { selectedWorkspace } from "../runner/workspace.js";
@@ -218,6 +219,12 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       providerBusy,
       busy: isBusy,
     },
+  );
+  const permission = useChatPermission(
+    scope,
+    mainAgent.selected,
+    profile,
+    mainAgent.invalidateHandoff,
   );
   const connect = useCallback(
     async (selected?: string, reconnect = false) => {
@@ -601,6 +608,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
         sendInFlightRef.current
       )
         return;
+      const requestedPermission = permission.forSend(agent.ordinaryNative);
       sendInFlightRef.current = true;
       const connected = runner.connectionGuard();
       const current = () =>
@@ -652,6 +660,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
           : scope;
         if (created && target.main === "codex" && selection)
           setModelSelection(selection, active);
+        permission.bind(active, agent.ordinaryNative);
         mainAgent.sending(active, messageId, text, unchanged, selection);
         const result = await invokeCommand("turn.send", {
           type: "turn.send",
@@ -660,6 +669,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
           messageId,
           text: cleanText,
           ...target,
+          ...(requestedPermission ? { permission: requestedPermission } : {}),
           ...(executor ? { executor } : {}),
           ...(secondExecutor ? { secondExecutor } : {}),
           ...(target.main === "codex" && selection ? { selection } : {}),
@@ -682,6 +692,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       refill,
       watchEdits,
       canCompact,
+      permission,
       mainAgent,
       policy,
       profile,
@@ -1003,6 +1014,8 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
             })
           ).ok;
         const connected = runner.connectionGuard();
+        const unchanged = watchEdits();
+        const request = latestUserRequest(conversationRef.current.messages);
         const result = await runner.command({
           type: "plan.review",
           sessionId,
@@ -1017,9 +1030,17 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
           restoring.current
         )
           return false;
-        if (result.ok && decision === "revision_requested") {
-          const request = latestUserRequest(conversationRef.current.messages);
-          setDraft(planRevisionDraft(request));
+        const latest = conversationRef.current.plans?.at(-1);
+        if (
+          result.ok &&
+          decision === "revision_requested" &&
+          !draft &&
+          unchanged() &&
+          latest?.revision.revisionId === view.revision.revisionId &&
+          latest.revision.hash === view.revision.hash &&
+          (!latest.review || latest.review.decision === decision)
+        ) {
+          setDraft((before) => before || planRevisionDraft(request));
         }
         return result.ok;
       } catch {
@@ -1102,6 +1123,64 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     draft,
     setDraft: edit,
     onExecutorChange: mainAgent.invalidateHandoff,
+    chatPermission: permission.control,
+    retryTurn: async (failedId: string) => {
+      const current = conversationRef.current;
+      const last = current.turnTimings.at(-1);
+      const source = last?.retry;
+      const original = current.messages.find(
+        (m) => m.role === "user" && !m.imported && m.id === source?.messageId,
+      );
+      if (
+        !source ||
+        !original ||
+        !sessionId ||
+        sessionId !== current.sessionId ||
+        last?.turnId !== failedId ||
+        original.delivery ||
+        replaying ||
+        planLocksComposer(
+          current.plans?.at(-1),
+          current.workflows,
+          current.workflowIssues,
+          current.facts,
+        ) ||
+        last.requestMessageId !== source.messageId ||
+        current.turnStatus !== "failed" ||
+        current.historyReadOnly ||
+        isBusy ||
+        runnerState !== "ready" ||
+        restoring.current ||
+        workspaceSelectionInFlight.current ||
+        closing.current ||
+        sendInFlightRef.current
+      )
+        return;
+      sendInFlightRef.current = true;
+      const connected = runner.connectionGuard();
+      try {
+        const result = await runner.command({
+          type: "turn.send",
+          historySource: "corax",
+          sessionId,
+          main: source.main,
+          messageId: crypto.randomUUID(),
+          text: original.text,
+          retryOf: failedId,
+        });
+        if (
+          !result.ok &&
+          connected() &&
+          sessionId === conversationRef.current.sessionId
+        )
+          setFailure(failureKey(result.error?.code));
+      } catch {
+        if (connected() && sessionId === conversationRef.current.sessionId)
+          setFailure("sendUnknown");
+      } finally {
+        sendInFlightRef.current = false;
+      }
+    },
     sendTurn,
     openSession,
     loadTranscriptOlder,

@@ -167,11 +167,11 @@ export function ActivityDrawer({
       // Explicit keyboard navigation may move focus, monitor notices must not.
       if (
         activeElement?.matches(
-          ".panel-toggle, .activity-drawer-toggle, .composer-context, .desk-link",
+          ".panel-toggle, .activity-drawer-toggle, .composer-context, .desk-link, .task-chip",
         )
       )
         container
-          .querySelector<HTMLElement>('.surface-options [aria-pressed="true"]')
+          .querySelector<HTMLElement>(".desk-picker")
           ?.focus({ preventScroll: true });
     } else if (!panel && previous.current) {
       if (
@@ -328,7 +328,9 @@ export function ActivityDrawer({
         aria-label={t(title)}
         aria-hidden={!open}
       >
-        {panel && <DeskBar t={t} panel={panel} setPanel={setPanel} />}
+        {panel && (
+          <DeskBar key={scope} t={t} panel={panel} setPanel={setPanel} />
+        )}
         {panel && api.connected && api.replaying && (
           <p role="status" className="observation-sync">
             {t("observationSync")}

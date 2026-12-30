@@ -191,6 +191,15 @@ function commandFingerprint(command: CoraxCommand): string {
         command.executor,
         command.main,
         command.handoff,
+        ...(command.permission
+          ? [
+              {
+                permission: command.permission.mode,
+                instanceId: command.permission.instanceId,
+              },
+            ]
+          : []),
+        ...(command.retryOf ? [{ retryOf: command.retryOf }] : []),
         ...(command.handoffTool ? [command.handoffTool] : []),
         ...(command.secondExecutor ? [command.secondExecutor] : []),
         ...(command.historySource ? [command.historySource] : []),

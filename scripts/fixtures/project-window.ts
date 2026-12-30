@@ -50,7 +50,7 @@ export function verifyProjectHistory(workspace: string, project: "A" | "B") {
     assert.equal(count("agent_binding"), carriers);
     assert.equal(
       value(
-        "SELECT count(DISTINCT native_id) FROM agent_binding WHERE persistence='temporary'",
+        "SELECT count(DISTINCT native_id) FROM agent_binding WHERE persistence='persistent'",
       ),
       carriers,
     );

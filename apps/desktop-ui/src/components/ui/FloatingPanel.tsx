@@ -9,6 +9,7 @@ export function FloatingPanel({
   align = "end",
   onClick,
   keepEditorFocus,
+  fixedSide,
   testId,
 }: {
   label: string;
@@ -18,6 +19,7 @@ export function FloatingPanel({
   side?: "top" | "bottom";
   align?: "start" | "center" | "end";
   keepEditorFocus?: boolean;
+  fixedSide?: boolean;
   onClick?: () => void;
   testId?: string;
 }) {
@@ -29,6 +31,7 @@ export function FloatingPanel({
         sideOffset={5}
         align={align}
         collisionPadding={8}
+        collisionAvoidance={fixedSide ? { side: "none" } : undefined}
       >
         <Popover.Popup
           className={"floating-menu " + className}

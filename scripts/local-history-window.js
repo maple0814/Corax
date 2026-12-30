@@ -40,6 +40,9 @@
       () => !document.querySelector(".startup-splash"),
     );
     await stage("ready");
+    const { verifyLiveProjects } =
+      await import("/test/live-projects-window.ts");
+    await verifyLiveProjects(wait);
     const { verifyDraftBinding } =
       await import("/test/draft-binding-window.ts");
     const { verifyApprovalCards } = await import("/test/approval-window.ts");
@@ -61,6 +64,8 @@
     const { verifyLocalClose } = await import("/test/local-close-window.ts");
     const { verifyApiReceipts } = await import("/test/api-response-window.ts");
     const committed = () => updates.dispatchEvent(new Event("change"));
+    await verifyInterventionSelection();
+    await verifyApprovalCards(wait);
     if (window.__coraxLocalHistoryOnly === true) {
       const { verifyLocalHistory } =
         await import("/test/local-history-window.ts");
@@ -76,8 +81,6 @@
       return;
     }
     await verifyReportFollowup(wait);
-    await verifyInterventionSelection();
-    await verifyApprovalCards(wait);
     await verifyFollowModel(wait, committed);
     await verifyOffPageImport(wait, committed);
     await verifyLocalModelRecovery(wait, committed);

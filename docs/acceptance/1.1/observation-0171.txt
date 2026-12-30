@@ -1,0 +1,14 @@
+macOS arm64 · Corax 0.9.0 工作树 · Tauri 调试窗口 + 真实 Runner + 受控 Codex 0.177.4 协议替身
+npm run desktop:smoke -- --observation (exit 0)
+判据：一次运行 400 次连续确认，前台、双帧、可见命中和同一实例读数均通过，各组 P95 ≤ 1000 ms。
+observation visible 100 / 400
+observation visible 200 / 400
+observation visible 300 / 400
+observation visible 400 / 400
+observation passed
+observation { exit: 0, gone: true, portsClosed: true, removed: true }
+observation samples 400 400
+observation ms main { n: 100, p50: 31.092334, p95: 44.60575, max: 147.245625 }
+observation ms alpha { n: 100, p50: 29.1, p95: 39.927208, max: 71.20825 }
+observation ms beta { n: 100, p50: 29.626584, p95: 41.277584, max: 74.778209 }
+observation ms status { n: 100, p50: 31.851792, p95: 48.448, max: 81.813792 }
