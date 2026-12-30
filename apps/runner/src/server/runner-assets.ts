@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { cleanupDevInstance } from "../isolation/cleanup.js";
 import {
   registerAsset,
@@ -9,6 +10,13 @@ export type AssetManifestWriter = typeof updateAsset;
 
 export type RunnerAssetRegistry = {
   readonly instance: DevInstance;
+  planClaudeAsset(
+    kind: "process" | "directory" | "loopback_listener",
+    locator: string,
+  ): (
+    status: "created" | "removed" | "failed",
+    identity?: Record<string, string | number | null>,
+  ) => void;
   markTokenCreated(): void;
   markProcessCreated(identity: Record<string, string | number | null>): void;
   markListenerCreated(port: number): void;
@@ -110,6 +118,29 @@ export function createRunnerAssetRegistry(
   return {
     get instance(): DevInstance {
       return current;
+    },
+    planClaudeAsset(kind, locator) {
+      const assetId = `${instanceId}:claude:${randomUUID()}`;
+      current = registerAsset(current, {
+        assetId,
+        assetType: kind,
+        scope: "app",
+        locator,
+        createdBy: `corax/${coraxVersion}`,
+        createdAt: new Date().toISOString(),
+        owner: "corax_owned",
+        creationIntentId: assetId,
+        dependencies: [`${instanceId}:instance-dir`],
+        cleanupPolicy: "close_before_instance_cleanup",
+        userData: false,
+        secretBearing: true,
+        status: "planned",
+      });
+      return (status, expectedIdentity) =>
+        update(assetId, {
+          status,
+          ...(expectedIdentity ? { expectedIdentity } : {}),
+        });
     },
     markTokenCreated: () => update(tokenAssetId, { status: "created" }),
     markProcessCreated: (identity) =>

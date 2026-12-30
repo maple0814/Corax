@@ -155,6 +155,7 @@ export type ConversationUiState = {
   orchestrationPending?: boolean;
   orchestrationTurnIds: string[];
   turnId?: string;
+  claudeSupervised?: boolean;
   turnStatus: TurnUiStatus;
   turnCount: number;
   turnElapsedMilliseconds: number;

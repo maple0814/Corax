@@ -12,36 +12,39 @@ type Input = {
   providerBusy: boolean;
 };
 
-// Only the unbound composer follows the project. Remember what it displayed
-// before typing, including an unresolved recipient. A restored scratch draft
-// has no trusted recipient after leaving its scope and requires a fresh pick.
-export function useDefaultRecipient({
-  scope,
-  existing,
-  creating,
-  draft,
-  choice,
-  nativeModel,
-  providers,
-  providerBusy,
-}: Input) {
-  const [anchor, setAnchor] = useState<{ scope: string; target: string }>();
+export type Recipient = { main: string; nativeModel?: string };
+
+// The default is a pair. Preserve both parts while typing, even if the
+// global default changes or the provider list is temporarily unavailable.
+export function draftRecipient(
+  {
+    choice,
+    nativeModel,
+    draft,
+    creating,
+    providers,
+    providerBusy,
+  }: Omit<Input, "existing" | "scope">,
+  prior?: Recipient,
+): Recipient {
+  if (choice !== undefined || nativeModel) return { main: choice ?? "codex" };
+  // A restored draft has no trusted recipient until the user picks one.
+  if (draft || creating) return prior ?? { main: "" };
+  if (!providers || providerBusy) return { main: "" };
+  return {
+    main: providers.main ?? "codex",
+    nativeModel: providers.nativeModel,
+  };
+}
+export function useDefaultRecipient(input: Input) {
+  const { scope, existing } = input;
+  const [anchor, setAnchor] = useState<Recipient & { scope: string }>();
   const prior = anchor?.scope === scope ? anchor : undefined;
-  const configured =
-    providers && !providerBusy ? (providers.main ?? "codex") : "";
-  const target =
-    choice ??
-    (nativeModel
-      ? "codex"
-      : draft || creating
-        ? (prior?.target ?? "")
-        : configured);
+  const { main, nativeModel } = draftRecipient(input, prior);
   useLayoutEffect(() => {
-    if (existing) {
-      setAnchor(undefined);
-    } else if (!prior || prior.target !== target) {
-      setAnchor({ scope, target });
-    }
-  }, [scope, existing, prior, target]);
-  return target;
+    if (existing) setAnchor(undefined);
+    else if (prior?.main !== main || prior.nativeModel !== nativeModel)
+      setAnchor({ scope, main, nativeModel });
+  }, [scope, existing, prior, main, nativeModel]);
+  return { main, nativeModel };
 }

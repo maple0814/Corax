@@ -1,7 +1,10 @@
+import { useContext } from "react";
+import { PreferencesContext } from "../features/preferences/runtime.js";
 import { uncertainSend } from "./conversation-state.js";
 import { supports } from "@corax/protocol";
 import {
   composerSelection,
+  composerModels,
   composerBinding,
 } from "../features/workbench/composer-models.js";
 import { remoteModelSelection } from "../features/workbench/model-selection.js";
@@ -20,6 +23,7 @@ import {
 import { useProviders } from "./use-providers.js";
 import { useChatPermission } from "../features/workbench/use-chat-permission.js";
 import { useMainAgent } from "../features/workbench/use-main-agent.js";
+import { sessionReplyPreview } from "../features/sessions/session-preview.js";
 import type { AgentPolicy } from "@corax/protocol";
 import { selectedWorkspace } from "../runner/workspace.js";
 import { WindowSelection } from "./window-selection.js";
@@ -89,6 +93,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     gitBranch,
     policy,
     setPolicy,
+    claudeProfile,
     receivedProfile,
     models,
     apiEnabled,
@@ -188,9 +193,13 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     probeProvider,
     resetProviders,
   } = useProviders(runner);
+  const catalog = useMemo(
+    () => composerModels(models, providerBusy ? undefined : providers),
+    [models, providers, providerBusy],
+  );
   const {
     threadModel,
-    modelSelection,
+    modelSelection: draftModel,
     setModelSelection,
     accepted,
     compactReady,
@@ -212,7 +221,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     {
       models,
       setModelSelection,
-      modelSelection,
+      modelSelection: draftModel,
       threadModel,
       policy,
       providers,
@@ -220,11 +229,20 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       busy: isBusy,
     },
   );
+  const { modelSelection } = mainAgent;
+  const {
+    general: { defaultPermission },
+  } = useContext(PreferencesContext);
   const permission = useChatPermission(
     scope,
+    sessionId,
+    defaultPermission,
+    () => setFailure("permissionSaveError"),
     mainAgent.selected,
     profile,
     mainAgent.invalidateHandoff,
+    claudeProfile,
+    conversation.claudeSupervised,
   );
   const connect = useCallback(
     async (selected?: string, reconnect = false) => {
@@ -312,6 +330,35 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       page: result.transcript,
     });
   }, [runner, runnerState, dispatch]);
+
+  const previewSession = useCallback(
+    async (targetSessionId: string, targetThreadId: string) => {
+      if (runnerState !== "ready" || workspaceSelectionInFlight.current)
+        return undefined;
+      const guard = runner.connectionGuard();
+      const runnerIdAtStart = runner.instanceId;
+      try {
+        const result = await runner.command({
+          type: "session.transcript",
+          sessionId: targetSessionId,
+          threadId: targetThreadId,
+        });
+        if (
+          !guard() ||
+          runner.instanceId !== runnerIdAtStart ||
+          !result.ok ||
+          result.sessionId !== targetSessionId ||
+          result.threadId !== targetThreadId ||
+          !result.transcript
+        )
+          return undefined;
+        return sessionReplyPreview(result.transcript);
+      } catch {
+        return undefined;
+      }
+    },
+    [runner, runnerState],
+  );
 
   useEffect(() => {
     runner.onEvent((event, historical, direct) => {
@@ -587,12 +634,14 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
         providerBusy ? undefined : providers,
         policy,
         canCompact && !selection,
+        permission.claude,
       );
       const remoteSelection =
         mainAgent.selected && mainAgent.selected !== "codex"
-          ? remoteModelSelection(models, mainAgent.selected, choice)
+          ? remoteModelSelection(catalog, mainAgent.selected, choice)
           : undefined;
       if (
+        (agent.ordinaryNative && permission.blocked) ||
         !text.trim() ||
         (draft && draft !== text) ||
         !mainAgent.selected ||
@@ -608,7 +657,9 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
         sendInFlightRef.current
       )
         return;
-      const requestedPermission = permission.forSend(agent.ordinaryNative);
+      const requestedPermission = permission.forSend(
+        agent.ordinaryNative || (permission.claude && agent.route === "plan"),
+      );
       sendInFlightRef.current = true;
       const connected = runner.connectionGuard();
       const current = () =>
@@ -625,7 +676,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       const unchanged = watchEdits();
       let target;
       try {
-        target = await mainAgent.authorize(selection);
+        target = await mainAgent.authorize(selection, permission.claude);
       } catch (e) {
         if (current()) {
           mainAgent.reset(selection);
@@ -660,7 +711,27 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
           : scope;
         if (created && target.main === "codex" && selection)
           setModelSelection(selection, active);
-        permission.bind(active, agent.ordinaryNative);
+        if (
+          (created || requestedPermission) &&
+          !permission.bind(activeSessionId, active)
+        ) {
+          dispatch({
+            type: "command_result",
+            commandType: "turn.send",
+            result: {
+              version: 1,
+              kind: "result",
+              requestId: messageId,
+              ok: false,
+              error: {
+                code: "capability_unavailable",
+                message: "permission unavailable",
+              },
+            },
+          });
+          if (unchanged()) refill(text, created);
+          return;
+        }
         mainAgent.sending(active, messageId, text, unchanged, selection);
         const result = await invokeCommand("turn.send", {
           type: "turn.send",
@@ -705,6 +776,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       runnerId,
       setModelSelection,
       models,
+      catalog,
       modelSelection,
       runnerState,
       runner,
@@ -1094,13 +1166,14 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     workspace,
     gitBranch,
     models,
+    catalog,
     threadModel,
     modelSelection,
     setModelSelection: (next?: ModelSelection) => {
       const change = composerBinding({
         conversation,
         providers: providerBusy ? undefined : providers,
-        models,
+        models: catalog,
         main: mainAgent.selected,
         threadModel,
         choice: modelSelection,
@@ -1114,6 +1187,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     sessions,
     sessionPage,
     loadMoreSessions,
+    previewSession,
     searchMessages,
     renameSession,
     sessionTitlesSupported,

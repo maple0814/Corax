@@ -6,6 +6,8 @@ Corax 是面向 macOS 和 Windows 的桌面工作台。当前工作树在 `0.9.0
 
 [设置 → 渠道](PLAN_1.1-channels.md)：飞书、Lark、钉钉和 Telegram 的接入范围、授权与[验收记录](acceptance/1.1/channels-0167.md)。
 
+**产品研究：** [T3 Code 与 Alma 全局对照](research/t3-alma-product-analysis.md) · 20 项借鉴建议、工作台布局、优先级与源码索引（讨论稿）。
+
 工作台预览（示例对话）：[浅色](assets/corax-workbench-light.png) · [深色](assets/corax-workbench-dark.png)
 
 ## 在同一对话中工作

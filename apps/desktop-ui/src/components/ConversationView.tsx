@@ -1,3 +1,4 @@
+import { ConnectionPrompt } from "../features/onboarding/ConnectionPrompt.js";
 import { Field } from "@base-ui/react/field";
 import type { ModalHandle } from "../components/ui/Modal.js";
 import { Button } from "@base-ui/react/button";
@@ -20,10 +21,7 @@ import { ComposerPermissions } from "../features/workbench/ComposerPermissions.j
 import { ComposerRouting } from "../features/workbench/ComposerRouting.js";
 import { useReturnDraft } from "../features/plan/use-return-draft.js";
 import { ComposerModel } from "./ComposerModel.js";
-import {
-  composerModels,
-  composerBinding,
-} from "../features/workbench/composer-models.js";
+import { composerBinding } from "../features/workbench/composer-models.js";
 import { MessageActions } from "./MessageActions.js";
 import { transcriptKey } from "../features/conversation/imported-messages.js";
 import { modelName } from "../features/providers/RolePicker.js";
@@ -106,6 +104,8 @@ type Props = LocalizedView &
     ) => Promise<void>;
     providers?: ProviderSettings;
     onManageProviders?: () => void;
+    onSetup?: () => void;
+    progressFailed?: boolean;
     routingError?: import("../i18n/index.js").TranslationKey;
     models: ModelOption[];
     threadModel?: ModelSelection;
@@ -158,6 +158,8 @@ export function ConversationView({
   sendTurn,
   providers,
   onManageProviders,
+  onSetup,
+  progressFailed,
   routingError,
   models,
   threadModel,
@@ -388,6 +390,16 @@ export function ConversationView({
             t={t}
             workspace={workspace}
             onWorkspace={onWorkspace}
+            prompt={
+              <ConnectionPrompt
+                t={t}
+                onSetup={onSetup}
+                providers={providers}
+                failed={progressFailed}
+                busy={busy}
+                workspace={!!workspace}
+              />
+            }
             busy={busy}
           />
           {approvalStack}
@@ -558,12 +570,14 @@ function MessageBlock({
 }
 
 function EmptyConversation({
+  prompt,
   t,
   workspace,
   onWorkspace,
   busy,
 }: Localized & {
   workspace?: Workspace;
+  prompt: ReactElement;
   onWorkspace: () => void;
   busy: boolean;
 }): ReactElement {
@@ -588,6 +602,7 @@ function EmptyConversation({
           t("startingPrompt")
         )}
       </h1>
+      {prompt}
       <Button
         type="button"
         className="empty-project"
@@ -719,6 +734,7 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
       providers,
       policy,
       canCompact,
+      chatPermission?.claude,
     );
     const planLocked = planLocksComposer(
       conversation.plans?.at(-1),
@@ -1005,7 +1021,7 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
               <ComposerModel
                 key={`${conversation.sessionId}:${main}`}
                 t={t}
-                models={composerModels(models, providers)}
+                models={models}
                 providers={providers}
                 onManageProviders={onManageProviders}
                 {...picker}

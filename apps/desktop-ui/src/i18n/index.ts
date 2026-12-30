@@ -1,3 +1,4 @@
+import { zhOnboarding, enOnboarding } from "../features/onboarding/strings.js";
 import { zhChannels, enChannels } from "../features/channels/strings.js";
 import { zhDesk, enDesk } from "../features/desk/strings.js";
 import { zhWorkbench, enWorkbench } from "../features/workbench/strings.js";
@@ -8,6 +9,7 @@ export const defaultLanguage: Language =
 
 const messages = {
   "zh-CN": {
+    ...zhOnboarding,
     ...zhWorkbench,
     ...zhDesk,
     ...zhChannels,
@@ -531,6 +533,8 @@ const messages = {
     renameConversation: "重命名",
     renameConversationDialog: "重命名对话",
     conversationTitleLabel: "对话标题",
+    sessionPreviewLoading: "正在读取最近回复…",
+    sessionPreviewEmpty: "暂无已完成的回复",
     renameConversationCancel: "取消",
     renameConversationSave: "保存",
     renameConversationSaving: "正在保存…",
@@ -810,7 +814,7 @@ const messages = {
     userInputDeliveryUnknown: "送达状态待确认；Corax 不会自动重发",
     userInputResponseFailed: "无法提交回答，请检查连接后再试",
     approvalRequested: "需要审批",
-    approvalNeedsDecision: "Codex 正在等待你的决定",
+    approvalNeedsDecision: "Agent 正在等待你的决定",
     approvalResolved: "审批已处理",
     approvalAccepted: "已允许这一次请求",
     approvalDeclined: "已拒绝这一次请求",
@@ -871,6 +875,7 @@ const messages = {
     invalidEvent: "收到无法识别的 Codex 事件",
   },
   "en-US": {
+    ...enOnboarding,
     ...enWorkbench,
     ...enDesk,
     ...enChannels,
@@ -1452,6 +1457,8 @@ const messages = {
     renameConversation: "Rename",
     renameConversationDialog: "Rename conversation",
     conversationTitleLabel: "Conversation title",
+    sessionPreviewLoading: "Loading the latest reply…",
+    sessionPreviewEmpty: "No completed reply yet",
     renameConversationCancel: "Cancel",
     renameConversationSave: "Save",
     renameConversationSaving: "Saving…",
@@ -1749,7 +1756,7 @@ const messages = {
     userInputResponseFailed:
       "Could not submit the answer. Check the connection and try again",
     approvalRequested: "Approval required",
-    approvalNeedsDecision: "Codex is waiting for your decision",
+    approvalNeedsDecision: "The agent is waiting for your decision",
     approvalResolved: "Approval handled",
     approvalAccepted: "Allowed for this request",
     approvalDeclined: "Declined for this request",

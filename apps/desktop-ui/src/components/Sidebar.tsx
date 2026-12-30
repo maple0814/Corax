@@ -15,13 +15,14 @@ import {
   type Workspace,
   type Localized,
 } from "../app/workbench.js";
-import { useTimestamp } from "../features/preferences/runtime.js";
 import { PaneDivider, type PaneWidth } from "./PaneDivider.js";
 import { composingKey } from "../features/preferences/keyboard.js";
 import { Icon, BrandMark } from "./Icon.js";
 import type { ProjectNavigation } from "../app/ProjectHost.js";
 import { workspaceInfo } from "../app/workbench.js";
 import { SessionActions } from "../features/sessions/SessionActions.js";
+import { SessionPreviewTooltip } from "../features/sessions/SessionPreviewTooltip.js";
+import { ThreadAge } from "../features/sessions/ThreadAge.js";
 import type { ProviderSettings } from "@corax/protocol";
 
 type SidebarProps = LocalizedView &
@@ -44,6 +45,10 @@ type SidebarProps = LocalizedView &
     onToggle: () => void;
     onNew: () => void;
     onSelectSession: (sessionId: string, threadId?: string) => void;
+    onPreviewSession?: (
+      sessionId: string,
+      threadId: string,
+    ) => Promise<string | undefined>;
     onRenameSession?: (sessionId: string, title: string) => Promise<boolean>;
     sessionTitlesSupported?: boolean;
     onSettings: () => void;
@@ -54,17 +59,21 @@ type SidebarProps = LocalizedView &
     replaying?: boolean;
     busy: boolean;
   };
-type SidebarProject = Pick<
-  ProjectNavigation["rows"][number],
-  | "key"
-  | "path"
-  | "busy"
-  | "dirty"
-  | "ready"
-  | "sessions"
-  | "sessionPage"
-  | "sessionTitlesSupported"
->;
+type SidebarProject = Omit<
+  Pick<
+    ProjectNavigation["rows"][number],
+    | "key"
+    | "path"
+    | "busy"
+    | "dirty"
+    | "ready"
+    | "sessions"
+    | "sessionPage"
+    | "sessionTitlesSupported"
+    | "previewSession"
+  >,
+  "previewSession"
+> & { previewSession?: ProjectNavigation["rows"][number]["previewSession"] };
 
 const statusKeys = {
   idle: "sessionIdle",
@@ -98,36 +107,6 @@ export function SidebarTitle({
   );
 }
 
-function ThreadAge({
-  date,
-  t,
-  language,
-}: {
-  date: string;
-  t: Localized["t"];
-  language: LocalizedView["language"];
-}) {
-  const delta = Math.max(0, (Date.now() - Date.parse(date)) / 60000);
-  const [amount, unit] =
-    delta < 60
-      ? [Math.floor(delta), "minute"]
-      : delta < 1440
-        ? [Math.floor(delta / 60), "hour"]
-        : [Math.floor(delta / 1440), "day"];
-  const timestamp = useTimestamp();
-  return (
-    <time dateTime={date} title={timestamp(date, true)}>
-      {delta < 1
-        ? t("justNow")
-        : new Intl.NumberFormat(language, {
-            style: "unit",
-            unit: String(unit),
-            unitDisplay: "narrow",
-          }).format(Number(amount))}
-    </time>
-  );
-}
-
 export function Sidebar({
   workspace,
   conversation,
@@ -141,6 +120,7 @@ export function Sidebar({
   onToggle,
   onNew,
   onSelectSession,
+  onPreviewSession,
   onRenameSession,
   sessionTitlesSupported,
   onSettings,
@@ -190,6 +170,7 @@ export function Sidebar({
           firstPageOnly: true,
         },
         sessionTitlesSupported,
+        previewSession: onPreviewSession,
       }
     : undefined;
   const projectRows: SidebarProject[] = projects?.rows.length
@@ -253,42 +234,52 @@ export function Sidebar({
           }
           t={t}
         >
-          <Button
-            className="thread-item"
-            type="button"
-            disabled={
-              projects?.pending ||
-              projectBusy ||
-              (!active && !row.ready) ||
-              selected
-            }
-            aria-current={selected ? "page" : undefined}
-            onClick={() =>
-              active
-                ? onSelectSession(session.id)
-                : projects?.selectSession(key, session.id)
-            }
+          <SessionPreviewTooltip
+            sessionId={session.id}
+            threadId={session.threadId}
+            title={title}
+            updatedAt={session.updatedAt}
+            loadPreview={row.previewSession}
+            t={t}
+            language={language}
           >
-            <strong title={title}>{title}</strong>
-            {notice ? (
-              <span
-                className="thread-notice"
-                data-urgent={notice !== "sessionRunning"}
-                title={t(notice)}
-              >
-                {t(notice)}
-              </span>
-            ) : (
-              <ThreadAge t={t} date={session.updatedAt} language={language} />
-            )}
-            <span
-              className="thread-status"
-              data-state={session.status}
-              title={t(statusKeys[session.status])}
+            <Button
+              className="thread-item"
+              type="button"
+              disabled={
+                projects?.pending ||
+                projectBusy ||
+                (!active && !row.ready) ||
+                selected
+              }
+              aria-current={selected ? "page" : undefined}
+              onClick={() =>
+                active
+                  ? onSelectSession(session.id)
+                  : projects?.selectSession(key, session.id)
+              }
             >
-              <span className="sr-only">{t(statusKeys[session.status])}</span>
-            </span>
-          </Button>
+              <strong>{title}</strong>
+              {notice ? (
+                <span
+                  className="thread-notice"
+                  data-urgent={notice !== "sessionRunning"}
+                  title={t(notice)}
+                >
+                  {t(notice)}
+                </span>
+              ) : (
+                <ThreadAge t={t} date={session.updatedAt} language={language} />
+              )}
+              <span
+                className="thread-status"
+                data-state={session.status}
+                title={t(statusKeys[session.status])}
+              >
+                <span className="sr-only">{t(statusKeys[session.status])}</span>
+              </span>
+            </Button>
+          </SessionPreviewTooltip>
         </SessionActions>
       );
     };

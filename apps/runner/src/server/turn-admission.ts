@@ -1,3 +1,4 @@
+import { claudeRuntime } from "../claude/runtime.js";
 import {
   sameBinding,
   detachedChatGuard,
@@ -41,6 +42,8 @@ import { remoteTurn } from "./remote-turn.js";
 import { loadTurnContext } from "../context/workspace-context.js";
 type Dependencies = {
   store?: PersistenceStore;
+  assets?: import("./runner-assets.js").RunnerAssetRegistry;
+  approvals: import("./approval-service.js").ApprovalService;
   turns: TurnService;
   planner: Planner;
   providers: Providers;
@@ -75,8 +78,28 @@ export async function startRequest(
     return resultError("binding_changed", "Native binding changed");
   const requested = command.permission;
   const profile = codexProfile(deps.codex);
+  const claude = requested?.instanceId.startsWith("claude:")
+    ? requested
+    : undefined;
+  if (
+    claude &&
+    (!isChatPermission(claude) ||
+      !command.main?.startsWith("remote:") ||
+      !command.messageId ||
+      command.historySource !== "corax" ||
+      session.historySource !== "corax" ||
+      command.retryOf ||
+      command.handoffTool ||
+      command.executor ||
+      command.secondExecutor ||
+      !["native", "plan"].includes(routePrompt(command.text)) ||
+      claudeRuntime()?.profile.instanceId !== claude.instanceId ||
+      !supports(profile, "approvals"))
+  )
+    return resultError("capability_unavailable", "Claude Code unavailable");
   if (
     requested &&
+    !claude &&
     (!isChatPermission(requested) ||
       !canChooseChatPermission(profile) ||
       requested.instanceId !== profile.instanceId ||
@@ -125,13 +148,14 @@ export async function startRequest(
   if (
     nativePlan &&
     (!task ||
-      (command.main && command.main !== "codex") ||
-      command.executor ||
-      !supports(codexProfile(deps.codex), "plan") ||
-      (session.historySource !== "corax" &&
-        !isNativeModel(
-          deps.codex.threadModel?.(session.nativeId ?? session.threadId),
-        )))
+      (!claude &&
+        ((command.main && command.main !== "codex") ||
+          command.executor ||
+          !supports(codexProfile(deps.codex), "plan") ||
+          (session.historySource !== "corax" &&
+            !isNativeModel(
+              deps.codex.threadModel?.(session.nativeId ?? session.threadId),
+            )))))
   )
     return resultError("capability_unavailable", "Native Plan unavailable");
   const intent = nativePlan ? "native" : delegationIntent(command.text, policy);
@@ -143,7 +167,10 @@ export async function startRequest(
     return resultError("capability_unavailable", "Not an ordinary native turn");
   if (
     session.detachedBinding &&
-    (planning || nativePlan || !command.main || command.main === "codex")
+    (planning ||
+      (nativePlan && !claude) ||
+      !command.main ||
+      command.main === "codex")
   )
     return resultError("binding_changed", "Not a detached text request");
   const nativeTarget = !command.main || command.main === "codex";
@@ -327,6 +354,7 @@ export async function startRequest(
   if (!current())
     return resultError("binding_changed", "Native binding changed");
   const eligibleRetry =
+    !claude &&
     remote &&
     !planning &&
     !transfer &&
@@ -373,6 +401,7 @@ export async function startRequest(
     return resultError("binding_changed", "Retry no longer matches");
   if (
     requested &&
+    !claude &&
     (skill ||
       requested.instanceId !== deps.codex.providerInstanceId ||
       !canChooseChatPermission(codexProfile(deps.codex)) ||
@@ -382,8 +411,11 @@ export async function startRequest(
       "capability_unavailable",
       "Chat permission binding changed",
     );
-  const chatPermission =
-    !remote && canChooseChatPermission(profile)
+  const chatPermission = claude
+    ? nativePlan
+      ? "read-only"
+      : claude.mode
+    : !remote && canChooseChatPermission(profile)
       ? planning || nativePlan || skill
         ? "read-only"
         : (requested?.mode ??
@@ -393,7 +425,11 @@ export async function startRequest(
   session.turnAgent = {
     main,
     ...(chatPermission ? { chatPermission } : {}),
-    ...(nativePlan ? { nativeMode: "plan" } : {}),
+    ...(claude
+      ? { runtime: "claude" as const }
+      : nativePlan
+        ? { nativeMode: "plan" }
+        : {}),
     model: remote?.model ?? selection?.id ?? deps.defaultModel(),
     ...(!remote && (selection || deps.defaultModel())
       ? {
@@ -466,23 +502,53 @@ export async function startRequest(
   session.retrySource = retrySource;
   session.ordinaryNativeTurn = !planning && !nativePlan && !remote;
   session.nativeApprovalEligible =
-    session.ordinaryNativeTurn && !skill && chatPermission !== "read-only";
+    (session.ordinaryNativeTurn || !!claude) &&
+    !skill &&
+    chatPermission !== "read-only";
   const result = await deps.turns.start(
     session,
     command.messageId ?? randomUUID(),
     prepared,
     selection,
-    remote
-      ? remoteTurn(deps.providers, remote.ref, context.request, {
-          current: () => deps.state() === "ready" && current(),
-          sessionId: session.id,
-          bindings: deps.store?.bindings,
-          transfer,
-          tool: !!command.handoffTool,
-          planning,
-          selection: selection?.id === remote.ref ? selection : undefined,
-        })
-      : undefined,
+    remote && claude
+      ? async (prompt, signal) => {
+          const id = session.activeTurnId;
+          if (!id) throw Error("binding_changed");
+          try {
+            return await deps.providers.claude(
+              remote.ref,
+              prompt,
+              signal,
+              {
+                assets: deps.assets,
+                instanceId: claude.instanceId,
+                workspace: session.workspace,
+                mode: claude.mode,
+                plan: nativePlan,
+                ask: (tool, summary, reply) =>
+                  deps.approvals.requestClaude(session, tool, summary, reply),
+                supervised: () => deps.turns.supervised(session, id),
+              },
+              () =>
+                deps.state() === "ready" &&
+                session.activeTurnId === id &&
+                current(),
+            );
+          } finally {
+            deps.approvals.settleTurn(session.id, id);
+          }
+        }
+      : remote
+        ? remoteTurn(deps.providers, remote.ref, context.request, {
+            current: () => deps.state() === "ready" && current(),
+            sessionId: session.id,
+            bindings: deps.store?.bindings,
+            transfer,
+            tool: !!command.handoffTool,
+            planning,
+            selection: selection?.id === remote.ref ? selection : undefined,
+          })
+        : undefined,
     command.retryOf,
   );
   if (

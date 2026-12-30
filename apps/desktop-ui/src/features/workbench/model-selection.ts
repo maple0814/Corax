@@ -1,5 +1,20 @@
-import type { ModelOption, ModelSelection } from "@corax/protocol";
+import type {
+  ModelOption,
+  ModelSelection,
+  ProviderSettings,
+} from "@corax/protocol";
 
+// Preserve a missing native ID so the existing unavailable guard blocks a silent fallback.
+export function newConversationModel(
+  settings: Pick<ProviderSettings, "main" | "nativeModel"> | undefined,
+  models: readonly ModelOption[],
+  sessionId?: string,
+) {
+  const id = settings?.nativeModel;
+  if (sessionId || settings?.main !== "codex" || !id) return;
+  const option = models.find((model) => model.id === id);
+  return option ? pickerSelection(option) : { id };
+}
 export function pickerSelection(
   model: ModelOption,
   displayed?: ModelSelection,

@@ -65,7 +65,7 @@ import {
 export * from "./workbench.js";
 import {
   isChatPermission,
-  isChatPermissionMode,
+  isTurnPermission,
   type ChatPermission,
 } from "./chat-permission.js";
 export * from "./chat-permission.js";
@@ -192,7 +192,8 @@ export const MAX_APPROVAL_TEXT_LENGTH = 8_192;
 export const MAX_REPLAY_EVENTS = 256;
 export const MAX_REPLAY_BYTES = 512 * 1024;
 
-export type ApprovalKind = "command" | "file_change";
+export type ApprovalKind =
+  "command" | "file_change" | "app_access" | "claude_tool";
 export type ApprovalDecision = "accept" | "decline" | "cancel";
 export type ApprovalStatus =
   "requested" | "responded" | "expired" | "cancelled" | "failed" | "unknown";
@@ -382,6 +383,7 @@ export type CoraxCommandResult = {
   ok: boolean;
   status?: SessionStatus;
   profile?: AgentProfile;
+  claudeProfile?: AgentProfile;
   policy?: AgentPolicy;
   handoff?: Handoff;
   handoffToolDigest?: string;
@@ -580,11 +582,19 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
       (value.messageId === undefined || isIdentifier(value.messageId)) &&
       (value.permission === undefined ||
         (isChatPermission(value.permission) &&
-          value.main === "codex" &&
+          (value.permission.instanceId.startsWith("claude:")
+            ? isRemoteRef(value.main) &&
+              !value.handoffTool &&
+              !value.retryOf &&
+              !value.executor &&
+              !value.secondExecutor
+            : value.main === "codex") &&
           value.historySource === "corax" &&
           isIdentifier(value.messageId) &&
           typeof value.text === "string" &&
-          routePrompt(value.text) === "native" &&
+          (routePrompt(value.text) === "native" ||
+            (value.permission.instanceId.startsWith("claude:") &&
+              routePrompt(value.text) === "plan")) &&
           !/^\s*\/skill(?:\s|$)/.test(value.text))) &&
       (value.retryOf === undefined ||
         (isIdentifier(value.retryOf) &&
@@ -762,9 +772,13 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
       "turn.failed",
       "turn.interrupted",
     ].includes(value.type) ||
-      !isChatPermissionMode(value.payload.chatPermission) ||
-      value.payload.main !== "codex" ||
-      (value.type === "turn.started" && value.payload.source !== "native") ||
+      !isTurnPermission(value.payload.chatPermission) ||
+      (value.payload.runtime === "claude"
+        ? !isRemoteRef(value.payload.main) ||
+          (value.type === "turn.started" && value.payload.source !== "api")
+        : value.payload.main !== "codex" ||
+          (value.type === "turn.started" &&
+            value.payload.source !== "native")) ||
       (value.payload.nativeMode !== undefined &&
         value.payload.chatPermission !== "read-only"))
   )
@@ -969,7 +983,10 @@ export function isApprovalEventPayload(
   if (
     !isRecord(value) ||
     !isIdentifier(value.approvalId) ||
-    (value.kind !== "command" && value.kind !== "file_change") ||
+    (value.kind !== "command" &&
+      value.kind !== "file_change" &&
+      value.kind !== "app_access" &&
+      value.kind !== "claude_tool") ||
     (value.status !== "requested" &&
       value.status !== "responded" &&
       value.status !== "unknown" &&
@@ -1069,6 +1086,13 @@ export function isCoraxCommandResultEnvelope(
     value.version !== CORAX_PROTOCOL_VERSION ||
     !isIdentifier(value.requestId) ||
     typeof value.ok !== "boolean"
+  )
+    return false;
+  if (
+    value.claudeProfile !== undefined &&
+    (!value.ok ||
+      !isAgentProfile(value.claudeProfile) ||
+      value.claudeProfile.runtime !== "claude")
   )
     return false;
   if (

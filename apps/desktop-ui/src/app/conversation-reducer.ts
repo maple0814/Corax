@@ -445,6 +445,13 @@ function applyEvent(
     );
   }
   if (event.type === "session.status") {
+    if (
+      event.payload.reason === "claude_supervised" &&
+      event.turnId &&
+      event.turnId === state.turnId &&
+      state.turnStatus === "running"
+    )
+      return { ...tracked, claudeSupervised: true };
     const status = event.payload.status;
     if (
       status === "interrupted" ||
@@ -550,6 +557,7 @@ function applyEvent(
       {
         ...tracked,
         context: state.activeContext,
+        claudeSupervised: false,
         turnStatus: "running",
         turnCount: tracked.turnCount + (existingTiming ? 0 : 1),
         turnTimings: event.turnId

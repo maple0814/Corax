@@ -132,6 +132,7 @@ export async function startRunnerServer(options: {
       ),
     options.providerSettingsPath ??
       providerDatabasePath(options.instance.projectRoot),
+    assets,
   );
   const onCodexEvent = (handle: () => void): void => {
     if (persistenceFailed) return;

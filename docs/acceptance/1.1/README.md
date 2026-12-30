@@ -8,9 +8,11 @@
 
 对话底栏计量独立验收：[WP11-15 · 实际回执、回放与本地分词](live-conversation-meter.md)。
 
-[对话权限 · 三档映射和验证范围](chat-permission.md)。
+[对话权限 · 当前四档、运行时与验证范围](runtime-permissions.md)；[历史三档记录](chat-permission.md)。
 
 ## Provider 模型与 Agent 分类验收
+
+[CP11-PA3 独立首次引导](provider-onboarding.md) 替代下表中旧版设置页首次引导的入口和验收结果。
 
 状态：开发切片完成；正式发行未声明。CP11-PA 的本机目录兼容性回归见 [local-codex-discovery.txt](local-codex-discovery.txt)，联合配置发现按 [0156](../../decisions/0156-local-agent-config-discovery.md) 实施。
 

@@ -83,10 +83,21 @@ export const zhWorkbench = {
   nativeChildren: "子任务通知",
   readOnlyDefault: "默认只读",
   permissionReadHint: "默认只读。允许查看项目，不能修改文件或申请额外权限。",
-  permissionAsk: "按需询问",
-  permissionFull: "完全权限",
-  permissionFullHint:
-    "允许执行命令、联网及读写项目外的文件。普通操作不再逐项询问。",
+  permissionDefault: "新对话默认权限",
+  approvalApp: "浏览器或应用授权",
+  approvalClaude: "Claude Code 工具请求",
+  claudeEnable: "使用本机 Claude Code（需要 Messages 接口）",
+  claudeDisable: "切换为纯文本 API",
+  permissionFallback: "当前环境已将 Claude Code 权限降为需要审批。",
+  permissionAsk: "请求批准",
+  permissionSupervisedHint: "修改文件或执行未受信任的命令前询问",
+  permissionEdits: "自动接受编辑",
+  permissionEditsHint: "自动接受工作区编辑，额外权限仍需批准",
+  permissionAuto: "自动审查",
+  permissionAutoHint: "允许编辑工作区，由 Agent 审查额外权限请求",
+  permissionSaveError: "无法保存对话权限，请重新选择后再发送。",
+  permissionFull: "完全访问权限",
+  permissionFullHint: "可访问互联网和电脑上的任何文件并执行命令",
   nativeApprovalDetail:
     "Codex 默认只读。修改文件或执行需要额外权限的命令前，会单独请求你的允许。",
   nativeApprovalOptions:
@@ -455,7 +466,23 @@ export const enWorkbench: Record<keyof typeof zhWorkbench, string> = {
   readOnlyDefault: "Read-only by default",
   permissionReadHint:
     "Codex is read-only by default. It cannot edit files or request additional access.",
-  permissionAsk: "Ask as needed",
+  permissionDefault: "Default permissions for new chats",
+  approvalApp: "Browser or app access",
+  approvalClaude: "Claude Code tool request",
+  claudeEnable: "Use local Claude Code (requires Messages API)",
+  claudeDisable: "Switch to text-only API",
+  permissionFallback:
+    "Claude Code is running in Supervised mode due to runtime restrictions.",
+  permissionAsk: "Supervised",
+  permissionSupervisedHint:
+    "Ask before editing files or running untrusted commands.",
+  permissionEdits: "Auto-accept edits",
+  permissionEditsHint: "Allow workspace edits and ask for extra permissions.",
+  permissionAuto: "Auto",
+  permissionAutoHint:
+    "Allow workspace edits and let the agent review requests for extra permissions.",
+  permissionSaveError:
+    "Could not save permissions. Select a mode again before sending.",
   permissionFull: "Full access",
   permissionFullHint:
     "Allow commands, network access and changes outside this project without routine prompts.",

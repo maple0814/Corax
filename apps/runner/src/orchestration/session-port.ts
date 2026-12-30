@@ -27,7 +27,8 @@ export type Session = {
     main: string;
     model?: string;
     nativeSelection?: import("@corax/protocol").ModelSelection;
-    chatPermission?: import("@corax/protocol").ChatPermissionMode;
+    runtime?: "claude";
+    chatPermission?: import("@corax/protocol").TurnPermission;
     nativeMode?: "plan" | "compact";
     handoff?: string;
     handoffTool?: typeof import("@corax/protocol").handoffTool;

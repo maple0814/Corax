@@ -16,6 +16,7 @@ export function composerAgent(
   providers?: ProviderSettings,
   policy?: AgentPolicy,
   compactReady = false,
+  claude = false,
 ) {
   const route = routePrompt(text);
   const input = orchestrationInput(text, policy);
@@ -25,14 +26,14 @@ export function composerAgent(
       ? providers?.exec || undefined
       : undefined;
   const textOnly = !!main && main !== "codex";
-  const plan = !textOnly && nativePlan;
+  const plan = claude || (!textOnly && nativePlan);
   const unsupported =
     unsupportedNativeCommand(
       route,
       plan,
       !textOnly && compactReady && text.trim() === "/compact",
     ) ||
-    (textOnly && isNativeSlashCommand(text));
+    (textOnly && !(claude && route === "plan") && isNativeSlashCommand(text));
   const missing =
     textOnly &&
     !providers?.providers.some((p) =>
@@ -44,7 +45,7 @@ export function composerAgent(
   return {
     route,
     ordinaryNative:
-      !textOnly &&
+      (!textOnly || claude) &&
       main !== "" &&
       route === "native" &&
       input.intent === "native" &&

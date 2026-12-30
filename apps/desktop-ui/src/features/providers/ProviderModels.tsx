@@ -55,6 +55,19 @@ export function ModelCount({ t, count }: Localized & { count: number }) {
   );
 }
 
+export function agentOptions(t: Localized["t"]) {
+  return [
+    { value: "codex", label: t("providerAgentCodex") },
+    { value: "claude-code", label: t("providerAgentClaude") },
+    { value: "deepseek", label: t("providerAgentDeepSeek") },
+    { value: "kimi", label: t("providerAgentKimi") },
+    { value: "glm", label: t("providerAgentGlm") },
+    { value: "gemini", label: t("providerAgentGemini") },
+    { value: "grok", label: t("providerAgentGrok") },
+    { value: "qwen", label: t("providerAgentQwen") },
+    { value: "unknown", label: t("providerAgentUnknown") },
+  ] as const;
+}
 const pageSize = 40;
 export function ProviderModels({
   t,
@@ -88,17 +101,7 @@ export function ProviderModels({
   const shown = term
     ? models.filter((id) => displayKey(id).includes(term))
     : models;
-  const options = [
-    { value: "codex", label: t("providerAgentCodex") },
-    { value: "claude-code", label: t("providerAgentClaude") },
-    { value: "deepseek", label: t("providerAgentDeepSeek") },
-    { value: "kimi", label: t("providerAgentKimi") },
-    { value: "glm", label: t("providerAgentGlm") },
-    { value: "gemini", label: t("providerAgentGemini") },
-    { value: "grok", label: t("providerAgentGrok") },
-    { value: "qwen", label: t("providerAgentQwen") },
-    { value: "unknown", label: t("providerAgentUnknown") },
-  ] as const;
+  const options = agentOptions(t);
   return (
     <div className="provider-models">
       {(models.length > 5 || query) && (

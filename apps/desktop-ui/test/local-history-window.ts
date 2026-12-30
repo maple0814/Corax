@@ -30,6 +30,7 @@ export async function verifyLocalHistory(
   let clearSelection!: () => void;
   let opened: string | undefined;
   let failure = false;
+  const previewSession = async () => "已提交代码。分支：feat/session-preview";
   const t = (key: Parameters<typeof translate>[1]) => translate(language, key);
   function Form() {
     const [conversation, dispatch] = useReducer(
@@ -99,6 +100,7 @@ export async function verifyLocalHistory(
         opened = id;
         void api.restore({ sessionId: id, threadId: `thread-${id}` });
       },
+      onPreviewSession: previewSession,
       onSettings: () => {},
       onProjectSettings: () => {},
       onSelectWorkspace: () => {},
@@ -106,7 +108,7 @@ export async function verifyLocalHistory(
   }
   const rows = () => host.querySelectorAll<HTMLButtonElement>(".thread-item");
   const labels = () =>
-    Array.from(rows(), (row) => row.querySelector("strong")!.title);
+    Array.from(rows(), (row) => row.querySelector("strong")!.textContent ?? "");
   const button = (key: Parameters<typeof translate>[1]) =>
     [
       ...host.querySelectorAll<HTMLButtonElement>(".history-pagination button"),
@@ -138,6 +140,72 @@ export async function verifyLocalHistory(
       );
     }
   };
+  const verifySessionPreview = async () => {
+    const previewTarget = rows()[0]!;
+    const boundsBeforeHover = previewTarget.getBoundingClientRect();
+    expect(!previewTarget.disabled, "session_preview_trigger_disabled");
+    const bounds = previewTarget.getBoundingClientRect();
+    const point = {
+      clientX: bounds.left + bounds.width / 2,
+      clientY: bounds.top + bounds.height / 2,
+    };
+    previewTarget.dispatchEvent(
+      new PointerEvent("pointerenter", {
+        ...point,
+        pointerType: "mouse",
+      }),
+    );
+    previewTarget.dispatchEvent(
+      new PointerEvent("pointerover", {
+        ...point,
+        bubbles: true,
+        pointerType: "mouse",
+      }),
+    );
+    previewTarget.dispatchEvent(
+      new MouseEvent("mouseover", { ...point, bubbles: true }),
+    );
+    previewTarget.dispatchEvent(new MouseEvent("mouseenter", point));
+    previewTarget.dispatchEvent(
+      new MouseEvent("mousemove", { ...point, bubbles: true }),
+    );
+    previewTarget.dispatchEvent(
+      new PointerEvent("pointermove", {
+        ...point,
+        bubbles: true,
+        pointerType: "mouse",
+      }),
+    );
+    await wait("session_preview_hover", () =>
+      document.querySelector(".session-preview-card"),
+    );
+    await wait("session_preview_content", () =>
+      document
+        .querySelector(".session-preview-content")
+        ?.textContent?.includes("feat/session-preview"),
+    );
+    const previewCard = document.querySelector<HTMLElement>(
+      ".session-preview-card",
+    );
+    const boundsAfterHover = previewTarget.getBoundingClientRect();
+    const styleAfterHover = getComputedStyle(previewTarget);
+    expect(
+      previewCard?.textContent?.includes("feat/session-preview"),
+      "session_preview_missing_latest_reply",
+    );
+    expect(
+      !!previewTarget.querySelector("time") &&
+        previewTarget.querySelector("time")!.getBoundingClientRect().width > 0,
+      "session_preview_hid_row_time",
+    );
+    expect(
+      boundsAfterHover.width === boundsBeforeHover.width &&
+        boundsAfterHover.height === boundsBeforeHover.height &&
+        styleAfterHover.transform === "none" &&
+        styleAfterHover.transitionDuration === "0s",
+      "session_row_resized_on_hover",
+    );
+  };
   try {
     root.render(createElement(Form));
     await wait("local_mount", () => api);
@@ -145,6 +213,8 @@ export async function verifyLocalHistory(
     expect(!button("showMoreSessions"), "empty_history_more");
     await reset(5);
     expect(!button("showMoreSessions"), "five_history_more");
+    await verifySessionPreview();
+    await reset(0);
     await reset(2);
     api.setSessions((previous) => {
       const target = previous.find((session) => session.id === "local-000");
@@ -159,7 +229,7 @@ export async function verifyLocalHistory(
       "message_created_before",
       () =>
         api.sessions[1]?.id === "local-000" &&
-        rows()[1]?.querySelector("strong")?.title ===
+        rows()[1]?.querySelector("strong")?.textContent ===
           `Imported target · ${t("conversation")} 2`,
     );
     const beforeTitles = labels();
@@ -191,8 +261,8 @@ export async function verifyLocalHistory(
           beforeListRequests + 1,
     );
     expect(
-      rows()[0]?.querySelector("strong")?.title === beforeTitles[1] &&
-        rows()[1]?.querySelector("strong")?.title === beforeTitles[0],
+      rows()[0]?.querySelector("strong")?.textContent === beforeTitles[1] &&
+        rows()[1]?.querySelector("strong")?.textContent === beforeTitles[0],
       "message_created_reordered_history",
     );
     expect(
@@ -293,7 +363,8 @@ export async function verifyLocalHistory(
     expect(
       !empty() &&
         runner.requests.length === listed + 1 &&
-        rows()[0].querySelector("strong")?.title === `${t("conversation")} 6`,
+        rows()[0].querySelector("strong")?.textContent ===
+          `${t("conversation")} 6`,
       "history_filter_older_identity",
     );
     expect(
@@ -436,7 +507,7 @@ export async function verifyLocalHistory(
           (s, i) => s.id === `local-${String(11 - i).padStart(3, "0")}`,
         ) &&
         rows()[11].getAttribute("aria-current") === "page" &&
-        rows()[11].querySelector("strong")?.title === titles[5] &&
+        rows()[11].querySelector("strong")?.textContent === titles[5] &&
         runner.requests.length === before + 2,
       "history_gap_identity_or_order",
     );

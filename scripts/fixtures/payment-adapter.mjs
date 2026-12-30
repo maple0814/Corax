@@ -114,7 +114,7 @@ export function paymentAdapter(notify, leg) {
       params.sandboxPolicy?.type === "readOnly" &&
       params.sandboxPolicy.networkAccess === false &&
       params.approvalsReviewer === "user" &&
-      params.approvalPolicy === "never" &&
+      params.approvalPolicy === "untrusted" &&
       params.collaborationMode === undefined
     ) {
       if (

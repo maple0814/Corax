@@ -228,3 +228,48 @@ test("conversion, modal dialogs and already handled keys never reach the underly
   stacked.prompts = false;
   assert.equal(workbenchShortcut(base, stacked), "search");
 });
+
+import { conversationPermissions } from "../src/features/workbench/conversation-permissions.js";
+test("new defaults do not change existing conversations or elevate legacy and damaged choices", () => {
+  const rows = new Map<string, string>();
+  const store = {
+    getItem: (k: string) => rows.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      rows.set(k, v);
+    },
+  };
+  const a = conversationPermissions("A", store);
+  const b = conversationPermissions("B", store);
+  assert(a.save("auto-accept-edits"));
+  assert(a.runtime("A", "instance").set(true));
+  assert(
+    conversationPermissions("A", store).runtime("A", "instance").enabled(),
+  );
+  assert(!a.runtime("B", "instance").enabled());
+  assert(!a.runtime("A", "replacement").enabled());
+  assert(!b.runtime("A", "instance").enabled());
+  const prefs = decodePreferencesJson(
+    encodePreferences({
+      ...defaultPreferences,
+      general: {
+        ...defaultPreferences.general,
+        defaultPermission: "full-access",
+      },
+    }),
+  );
+  assert.equal(prefs.general.defaultPermission, "full-access");
+  assert.equal(b.read(), "approval-required");
+  assert(b.save(prefs.general.defaultPermission));
+  assert.equal(conversationPermissions("A", store).read(), "auto-accept-edits");
+  assert.equal(conversationPermissions("B", store).read(), "full-access");
+  for (const key of rows.keys()) rows.set(key, "bypassPermissions");
+  assert.equal(a.read(), "approval-required");
+  assert(
+    !conversationPermissions("C", {
+      ...store,
+      setItem: () => {
+        throw Error("quota");
+      },
+    }).save("auto"),
+  );
+});

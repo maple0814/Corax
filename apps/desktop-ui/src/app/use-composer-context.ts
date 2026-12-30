@@ -19,6 +19,7 @@ export function useComposerContext(runner: CoraxRunnerClient) {
   const refreshGeneration = useRef(0);
   const [gitBranch, setGitBranch] = useState<string>();
   const [policy, setPolicy] = useState<AgentPolicy>();
+  const [claudeProfile, setClaudeProfile] = useState<AgentProfile>();
   const [receivedProfile, setProfile] = useState<AgentProfile>();
   const [models, setModels] = useState<ModelOption[]>([]);
   const [apiEnabled, setApiEnabled] = useState(false);
@@ -26,6 +27,7 @@ export function useComposerContext(runner: CoraxRunnerClient) {
     setGitBranch(undefined);
     setPolicy(undefined);
     setProfile(undefined);
+    setClaudeProfile(undefined);
     setModels([]);
     setApiEnabled(false);
   }, []);
@@ -66,9 +68,10 @@ export function useComposerContext(runner: CoraxRunnerClient) {
       setApiEnabled(!!result.apiEnabled);
       setModels(result.models);
     });
-    void read("agent.profile", (result) =>
-      setProfile(currentCodexProfile(result.profile, runner.codexVersion)),
-    );
+    void read("agent.profile", (result) => {
+      setClaudeProfile(result.claudeProfile);
+      setProfile(currentCodexProfile(result.profile, runner.codexVersion));
+    });
     void read("policy.get", (result) =>
       setPolicy((saved) => saved ?? result.policy),
     );
@@ -77,6 +80,7 @@ export function useComposerContext(runner: CoraxRunnerClient) {
     gitBranch,
     policy,
     setPolicy,
+    claudeProfile,
     receivedProfile,
     models,
     apiEnabled,

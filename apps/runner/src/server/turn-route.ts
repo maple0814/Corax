@@ -16,6 +16,12 @@ export function turnRoute(
   command: Extract<CoraxCommand, { type: "turn.send" }>,
 ) {
   const route = routePrompt(command.text);
+  if (
+    route === "plan" &&
+    command.permission?.instanceId.startsWith("claude:") &&
+    nativePlanTask(command.text)
+  )
+    return route;
   const localSkill = /^\s*\/skill(?:\s|$)/.test(command.text);
   if (
     command.main &&

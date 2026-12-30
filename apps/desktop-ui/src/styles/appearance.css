@@ -116,7 +116,7 @@
   backdrop-filter: blur(24px) saturate(135%);
 }
 /* Dense controls remain opaque so transcript text cannot bleed through them. */
-:root[data-glass] :is(.composer-surface, .model-picker-menu) {
+:root[data-glass] :is(.composer-surface, .model-picker-menu, .permission-menu) {
   background: var(--color-surface-raised);
 }
 :root[data-glass="blur"] .settings-workspace {

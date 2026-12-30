@@ -18,7 +18,10 @@ import {
   markForModelRef,
   type AgentMarkKind,
 } from "../providers/agent-identity.js";
-import { remoteModelSelection } from "./model-selection.js";
+import {
+  newConversationModel,
+  remoteModelSelection,
+} from "./model-selection.js";
 
 export type ComposerModelSource = {
   id: string;
@@ -180,7 +183,17 @@ export function composerBinding({
   // An anchored Codex draft may have no model id, even after the project
   // default has moved to an API. Compare recipients, not just model ids.
   const target = main ?? "codex";
-  const overridden = (!remote && !!choice) || target !== follow;
+  const defaultNative = newConversationModel(
+    providers,
+    models,
+    conversation.sessionId,
+  );
+  const overridden =
+    target !== follow ||
+    (!remote &&
+      (choice?.id !== defaultNative?.id ||
+        choice?.effort !== defaultNative?.effort ||
+        choice?.serviceTier !== defaultNative?.serviceTier));
   const source = overridden
     ? ("modelNextTurn" as const)
     : conversation.sessionId
@@ -205,7 +218,7 @@ export function composerBinding({
         // Keep a nonempty scratch draft on the explicitly restored default.
         return {
           target: !conversation.sessionId && text ? follow : undefined,
-          native: undefined,
+          native: text && follow === "codex" ? defaultNative : undefined,
         };
       }
       return isRemoteRef(next.id)

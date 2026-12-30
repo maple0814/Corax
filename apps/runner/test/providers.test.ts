@@ -1457,3 +1457,82 @@ test("API reasoning is stored per model, preserved on refresh, and sent only whe
   assert.equal(bodies[0].reasoning_effort, "high");
   assert.equal(Object.hasOwn(bodies[1], "reasoning_effort"), false);
 });
+
+test("guided import validates the selected sources, persists only those and verifies the native default", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "corax-guided-"));
+  const path = join(root, "settings.sqlite");
+  const vault = memoryVault();
+  const codex = {
+    id: "codex" as const,
+    name: "Codex",
+    version: "0.177.4",
+    executable: "/bin/codex",
+    models: ["gpt-test"],
+  };
+  const claude = {
+    ...codex,
+    id: "claude-code" as const,
+    name: "Claude Code",
+    executable: "/bin/claude",
+    models: ["claude-test"],
+  };
+  let candidates: import("@corax/protocol").LocalProviderInfo[] = [
+    codex,
+    claude,
+  ];
+  const open = () =>
+    new Providers(undefined, vault.vault, fetch, path, async () => candidates);
+  let service = open();
+  t.after(() => {
+    service.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const run = (command: ProviderCommand) =>
+    service.command(command, () => true);
+  const preview = async () => {
+    const response = await run({ type, action: "discover-local" });
+    assert.ok("providerDiscovery" in response && response.providerDiscovery);
+    return {
+      type,
+      action: "import-local" as const,
+      discoveryId: response.providerDiscovery.discoveryId,
+    };
+  };
+  const first = await preview();
+  for (const sources of [[], ["unknown"], ["codex", "codex"], ["codex", 42]])
+    assert.equal(isProviderCommand({ ...first, sources }), false);
+  assert.ok(isProviderCommand({ ...first, sources: ["codex"] }));
+  assert.equal((await run({ ...first, sources: ["codex"] })).ok, true);
+  assert.deepEqual(service.settings().localProviders, [codex]);
+  const select = {
+    type,
+    action: "main" as const,
+    main: "codex",
+    nativeModel: "gpt-test",
+  };
+  assert.ok(isProviderCommand(select));
+  assert.equal(
+    isProviderCommand({
+      ...select,
+      main: remoteRef(randomUUID(), "remote-test"),
+    }),
+    false,
+  );
+  assert.equal((await run(select)).ok, true);
+  assert.equal(
+    (await run({ ...select, nativeModel: "claude-test" })).ok,
+    false,
+  );
+  service.close();
+  service = open();
+  assert.equal(service.settings().nativeModel, "gpt-test");
+  candidates = [claude];
+  const second = await preview();
+  assert.equal((await run({ ...second, sources: ["codex"] })).ok, false);
+  assert.deepEqual(service.settings().localProviders, [codex]);
+  assert.ok((await run({ ...second, sources: ["claude-code"] })).ok);
+  assert.deepEqual(service.settings().localProviders, [codex, claude]);
+  assert.ok((await run({ type, action: "main", main: "codex" })).ok);
+  assert.equal(service.settings().nativeModel, undefined);
+  assert.equal(vault.entries.size, 0);
+});

@@ -1,7 +1,12 @@
+import { claudeRuntime } from "../claude/runtime.js";
 import { dispatchGuard, nativeSelection } from "./resume-binding.js";
 import { compactNotification, compactSelection } from "./native-compact.js";
 import { Diagrams } from "./diagram-service.js";
-import { isDiagramCommand, type DiagramCommand } from "@corax/protocol";
+import {
+  classifyModelAgent,
+  isDiagramCommand,
+  type DiagramCommand,
+} from "@corax/protocol";
 import { AgentObserver } from "./agent-observer.js";
 import { matchesRootTurn } from "../codex/child-lineage.js";
 import { Continuity } from "./continuity.js";
@@ -241,6 +246,7 @@ export class SessionService {
     providers?: Providers,
     private readonly settingsHistoryPath?: string,
     private readonly providerSettingsPath?: string,
+    private readonly assets?: import("./runner-assets.js").RunnerAssetRegistry,
   ) {
     this.providers =
       providers ??
@@ -249,6 +255,23 @@ export class SessionService {
         undefined,
         undefined,
         providerSettingsPath,
+        async () => {
+          const identity = codex.identity;
+          if (!identity) return [];
+          const models = (await codex.listModels()).map((model) => model.id);
+          return [
+            {
+              id: "codex",
+              name: "Codex",
+              executable: identity.executable,
+              version: identity.version,
+              models,
+              modelAgents: Object.fromEntries(
+                models.map((id) => [id, classifyModelAgent(id)]),
+              ),
+            },
+          ];
+        },
       );
     this.extensions = new Extensions(settingsHistoryPath ?? store?.path);
     this.memories = new Memories(store, workspace, settingsHistoryPath);
@@ -441,7 +464,11 @@ export class SessionService {
     }
     if (isDiagramCommand(command)) return this.diagrams.command(command);
     if (command.type === "agent.profile")
-      return { ok: true, profile: codexProfile(this.codex) };
+      return {
+        ok: true,
+        profile: codexProfile(this.codex),
+        claudeProfile: claudeRuntime()?.profile,
+      };
     if (command.type === "policy.set" && command.policy.reporter) {
       if (!this.models.length) await this.listModels();
       const blocked = commandUnavailable(this.state(), command.type);
@@ -659,7 +686,11 @@ export class SessionService {
       session.detachedBinding &&
       command.type !== "turn.send" &&
       command.type !== "turn.interrupt" &&
-      command.type !== "session.status"
+      command.type !== "session.status" &&
+      !(
+        command.type === "approval.respond" &&
+        session.turnAgent?.runtime === "claude"
+      )
     )
       return resultError("turn_active", "Text turn in progress");
     if (command.type === "attempt.steer")
@@ -688,6 +719,8 @@ export class SessionService {
             defaultModel: () => this.defaultModel(session),
             knownExecutor: (model) => this.knownExecutor(model, session),
             memoryModel: (model) => this.memoryModel(model, session),
+            assets: this.assets,
+            approvals: this.approvals,
             turns: this.turns,
             planner: this.planner,
             extensions: this.extensions,
@@ -830,6 +863,10 @@ export class SessionService {
         !candidate.detachedBinding &&
         (candidate.nativeId ?? candidate.threadId) === threadId,
     );
+    if (session?.turnAgent?.runtime === "claude") {
+      this.codex.rejectServerRequest(request.id);
+      return;
+    }
     if (request.method === "item/tool/requestUserInput") {
       this.userInputs.handleRequest(session, request);
       return;
@@ -873,7 +910,8 @@ export class SessionService {
     if (
       session?.status === "starting" &&
       !session.activeTurnId &&
-      (request.method === "item/fileChange/requestApproval" ||
+      (request.method === "mcpServer/elicitation/request" ||
+        request.method === "item/fileChange/requestApproval" ||
         request.method === "item/commandExecution/requestApproval")
     ) {
       this.startingApprovals.defer(session.id, request);

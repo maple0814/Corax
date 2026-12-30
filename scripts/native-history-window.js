@@ -689,18 +689,15 @@
       "native_model_english",
     );
     one(".composer-mode").click();
-    await wait("profile_history", () => one(".native-capabilities"));
-    const capabilities = one(".native-capabilities").textContent;
+    await wait("profile_history", () => one(".permission-menu p"));
     check(
-      capabilities.includes("Codex · 0.177.4") &&
-        capabilities.includes("Native Plan") &&
-        capabilities.includes("Import Codex history") &&
-        !capabilities.includes("Attempt native thread resume") &&
-        !capabilities.includes("allow a request once") &&
-        one(".permission-control .composer-mode").title.includes(
+      !one(".native-capabilities, .permission-choices") &&
+        !one(".permission-menu").textContent.includes("0.177.4") &&
+        one(".permission-menu p").textContent ===
+          one(".permission-control .composer-mode").title &&
+        one(".permission-menu p").textContent.includes(
           "cannot edit workspace files",
         ) &&
-        !capabilities.includes("codex:") &&
         one("textarea").value === "/plan " + retained,
       "wrong_history_profile",
     );

@@ -391,7 +391,7 @@ test(
   async (t) => {
     const { server, main, log } = await fixture(t, "models");
     const thread = await main();
-    const send = (mode: import("@corax/protocol").ChatPermissionMode) =>
+    const send = (mode: import("@corax/protocol").TurnPermission) =>
       server.startTurn(
         thread.id,
         "hello",
@@ -401,7 +401,9 @@ test(
         mode,
       );
     await send("read-only");
-    await send("on-request");
+    await send("approval-required");
+    await send("auto-accept-edits");
+    await send("auto");
     await send("full-access");
     await assert.rejects(
       server.startCompact(thread.id),
@@ -449,8 +451,22 @@ test(
       ]),
       [
         ["never", "readOnly", "user"],
-        ["on-request", "readOnly", "user"],
-        ["on-request", "dangerFullAccess", "user"],
+        ["untrusted", "readOnly", "user"],
+        ["on-request", "workspaceWrite", "user"],
+        ["on-request", "workspaceWrite", "auto_review"],
+        [
+          {
+            granular: {
+              mcp_elicitations: true,
+              request_permissions: false,
+              rules: false,
+              sandbox_approval: false,
+              skill_approval: false,
+            },
+          },
+          "dangerFullAccess",
+          "user",
+        ],
         ["never", "readOnly", "user"],
         ["never", "readOnly", "user"],
       ],

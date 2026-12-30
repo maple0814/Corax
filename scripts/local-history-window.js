@@ -42,7 +42,7 @@
     await stage("ready");
     const { verifyLiveProjects } =
       await import("/test/live-projects-window.ts");
-    await verifyLiveProjects(wait);
+    if (window.__coraxLocalHistoryOnly !== true) await verifyLiveProjects(wait);
     const { verifyDraftBinding } =
       await import("/test/draft-binding-window.ts");
     const { verifyApprovalCards } = await import("/test/approval-window.ts");

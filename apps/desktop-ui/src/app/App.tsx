@@ -41,6 +41,7 @@ import {
   type SettingsSection,
 } from "./workbench.js";
 import { usePreferences } from "../features/preferences/use-preferences.js";
+import { OnboardingFlow } from "../features/onboarding/OnboardingFlow.js";
 import { StartupSplash } from "../features/startup/StartupSplash.js";
 import {
   composingKey,
@@ -62,19 +63,33 @@ function App(): ReactElement {
       <StartupSplash />
       <ProjectHost
         render={(api, projects, channels) => (
-          <Workbench
-            key={projects.active}
-            {...shared}
-            conversationApi={api}
-            projects={projects}
-            channels={channels}
-          />
+          <OnboardingFlow
+            api={api}
+            language={shared.preferences.general.language}
+            setLanguage={(language) => shared.updates.general({ language })}
+          >
+            {(setup, progressFailed, openSetup) => (
+              <Workbench
+                onSetup={setup}
+                openSetup={openSetup}
+                progressFailed={progressFailed}
+                key={projects.active}
+                {...shared}
+                conversationApi={api}
+                projects={projects}
+                channels={channels}
+              />
+            )}
+          </OnboardingFlow>
         )}
       />
     </PreferencesContext>
   );
 }
 function Workbench({
+  onSetup,
+  openSetup,
+  progressFailed,
   preferences,
   storageFailed,
   updates,
@@ -82,13 +97,15 @@ function Workbench({
   projects,
   channels,
 }: ReturnType<typeof usePreferences> & {
+  onSetup?: () => void;
+  openSetup: () => void;
+  progressFailed: boolean;
   conversationApi: ReturnType<typeof useConversation>;
   projects: ProjectNavigation;
   channels: ReturnType<typeof useConversation>["manageChannel"];
 }): ReactElement {
   const { language } = preferences.general;
   const [settings, setSettings] = useState<SettingsSection>();
-  const providerOnboardingShown = useRef(false);
   const settingsOpen = !!settings;
   const { isCompact, sidebarOpen, closeSidebar, toggleSidebar } =
     useSidebarNavigation(settingsOpen);
@@ -190,20 +207,6 @@ function Workbench({
   const runnerReady = runnerState === "ready" && Boolean(workspace);
   const providerRunnerReady =
     runnerState === "ready" && conversationApi.providerRunnerReady;
-  useEffect(() => {
-    if (
-      providerOnboardingShown.current ||
-      !providerRunnerReady ||
-      !conversationApi.providers ||
-      (conversationApi.providers.localProviders?.length ??
-        (conversationApi.providers.local ? 1 : 0)) > 0 ||
-      conversationApi.providers.pending ||
-      conversationApi.providers.providers.length > 0
-    )
-      return;
-    providerOnboardingShown.current = true;
-    setSettings("providers");
-  }, [providerRunnerReady, conversationApi.providers]);
   useMonitorNotice(
     conversation.monitorNotice,
     preferences.general,
@@ -335,6 +338,7 @@ function Workbench({
                   if (isCompact) closeSidebar();
                   void openSession(sessionId, threadId);
                 },
+                onPreviewSession: conversationApi.previewSession,
                 compact: isCompact,
                 onSettings: () => setSettings("general"),
                 onProjectSettings: showProject,
@@ -389,6 +393,7 @@ function Workbench({
                   busy: isBusy || workspaceSelecting,
                   models,
                   providers: conversationApi.providers,
+                  openSetup,
                   providerDiscovery: conversationApi.providerDiscovery,
                   manageProvider:
                     runnerReady || providerRunnerReady
@@ -518,6 +523,8 @@ function Workbench({
                 </div>
               )}
               <ConversationView
+                onSetup={onSetup}
+                progressFailed={progressFailed}
                 onOpenAgent={(item) => monitor.current?.open(item)}
                 commandDialog={commandDialog}
                 canCompact={conversationApi.canCompact}
@@ -566,7 +573,7 @@ function Workbench({
                     }
                     await sendTurn(text, selection, executor, secondExecutor);
                   },
-                  models,
+                  models: conversationApi.catalog,
                   threadModel: conversationApi.threadModel,
                   modelSelection,
                   setModelSelection,

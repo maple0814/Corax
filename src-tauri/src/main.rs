@@ -1,6 +1,8 @@
 mod corax_root;
 #[cfg(all(debug_assertions, feature = "desktop-smoke"))]
 mod desktop_smoke;
+#[cfg(target_os = "macos")]
+mod dock;
 mod fonts;
 #[cfg(windows)]
 mod job;
@@ -509,6 +511,8 @@ fn main() {
             runner_bootstrap,
             reconnect_runner,
             uninstall_corax,
+            #[cfg(target_os = "macos")]
+            dock::set_dock_palette,
             fonts::list_system_fonts
         ])
         .setup(|app| {

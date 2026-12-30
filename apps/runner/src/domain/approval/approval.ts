@@ -100,7 +100,8 @@ export function decodeApprovalRequest(
 ): ApprovalDecodeResult {
   const isFileChange = request.method === "item/fileChange/requestApproval";
   const isCommand = request.method === "item/commandExecution/requestApproval";
-  if (!isFileChange && !isCommand)
+  const app = request.method === "mcpServer/elicitation/request";
+  if (!isFileChange && !isCommand && !app)
     return { ok: false, code: "approval_unsupported_method" };
   if (
     (typeof request.id !== "number" && typeof request.id !== "string") ||
@@ -109,6 +110,49 @@ export function decodeApprovalRequest(
   )
     return { ok: false, code: "approval_invalid_id" };
   const params = request.params;
+  if (app) {
+    const schema = params.requestedSchema;
+    const message = boundedOptionalText(params.message, MAX_REASON_LENGTH);
+    const server = boundedOptionalText(params.serverName, 128);
+    if (
+      !expected.allowOnce ||
+      params.threadId !== expected.threadId ||
+      (params.turnId !== null && params.turnId !== expected.turnId) ||
+      !server ||
+      !message ||
+      /[\p{Cc}\p{Cf}]/u.test(server) ||
+      params.mode !== "form" ||
+      !isRecord(schema) ||
+      schema.type !== "object" ||
+      !isRecord(schema.properties) ||
+      Object.keys(schema.properties).length !== 0 ||
+      (schema.required !== undefined &&
+        (!Array.isArray(schema.required) || schema.required.length))
+    )
+      return { ok: false, code: "approval_invalid_params" };
+    const reason = redactSensitiveText(message, MAX_REASON_LENGTH);
+    if (reason !== message || redactSensitiveText(server, 128) !== server)
+      return { ok: false, code: "approval_invalid_params" };
+    const approvalId = createApprovalId();
+    return {
+      ok: true,
+      value: {
+        rpcId: request.id,
+        approvalId,
+        method: request.method,
+        kind: "app_access",
+        threadId: expected.threadId,
+        turnId: expected.turnId,
+        itemId: approvalId,
+        startedAtMs: now,
+        target: server,
+        reason,
+        canAccept: true,
+        availableDecisions: ["accept", "decline"],
+        expiresAt: now + APPROVAL_TTL_MS,
+      },
+    };
+  }
   if (
     !isRecord(params) ||
     !isIdentifier(params.threadId) ||

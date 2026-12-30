@@ -16,7 +16,7 @@ import { checksum, rootIdentity } from "../workspace/approved-files.js";
 import { migrateWorkspaceHistory } from "../persistence/workspace-migration.js";
 import { legacyWorkspaceDatabasePath } from "../persistence/session-repository.js";
 
-function projectionFor(event: CoraxEvent): EventProjection {
+export function projectionFor(event: CoraxEvent): EventProjection {
   if (event.type !== "approval.requested" && event.type !== "approval.resolved")
     return {};
   const { approvalId, status, decision, expiresAt } = event.payload;

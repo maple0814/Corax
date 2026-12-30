@@ -227,26 +227,26 @@
         one('.permission-menu[role="dialog"][aria-label]'),
       );
       const menu = one(".permission-menu");
-      const caps = menu.querySelector(".native-capabilities")?.textContent;
+      const choices = menu.querySelectorAll(".permission-choices button");
+      check(
+        !menu.querySelector(".native-capabilities") &&
+          !menu.textContent.includes("0.177.4"),
+        "permission_footer",
+      );
       if (online) {
+        const selected = menu.querySelector('button[aria-pressed="true"]');
         check(
-          caps?.includes("Codex · 0.177.4") &&
-            caps.includes("原生 Plan") &&
-            caps.includes("停止生成") &&
-            caps.includes("用量上报") &&
-            caps.includes("压缩通知") &&
-            caps.includes("主动压缩 /compact") &&
-            caps.includes("子任务通知") &&
-            trigger.title.includes("默认只读") &&
-            caps.includes("可允许一次") &&
-            caps.includes("每张审批卡") &&
-            !/导入|续接|codex:/.test(caps),
-          "capability_wrong_scope",
+          choices.length === 4 &&
+            selected?.dataset.mode === trigger.dataset.permission &&
+            selected.querySelector("svg") &&
+            [...choices].every(
+              (row) => row.querySelector("strong") && row.querySelector("span"),
+            ),
+          "permission_choices",
         );
       } else {
         check(
-          !caps &&
-            !trigger.title.includes("默认只读") &&
+          !choices.length &&
             menu
               .querySelector('[role="status"]')
               ?.textContent.includes("无法核实"),
@@ -512,7 +512,7 @@
       one(".permission-control .composer-mode").click();
       const choice = `.permission-choices button[data-mode="${mode}"]:enabled`;
       await wait("permission_menu", () => one(choice));
-      check(all(".permission-choices button").length === 3, "permission_count");
+      check(all(".permission-choices button").length === 4, "permission_count");
       one(choice).click();
       await wait(
         "permission_changed",
@@ -521,7 +521,7 @@
           one(".composer-mode")?.dataset.permission === mode,
       );
     }
-    await choosePermission("on-request");
+    await choosePermission("auto-accept-edits");
     await followUp("CORAX_STOP_F1");
     await wait(
       "second_stream",
@@ -565,7 +565,7 @@
         one("textarea:enabled") &&
         one(".connection-state.is-ready"),
     );
-    await choosePermission("read-only");
+    await choosePermission("approval-required");
     await followUp("重复回调不得重复记账");
     await wait(
       "third_done",
@@ -586,7 +586,7 @@
         of("message.created").length === 3 &&
         starts.length === 3 &&
         starts.map((e) => e.payload.chatPermission).join() ===
-          "read-only,on-request,read-only" &&
+          "read-only,auto-accept-edits,approval-required" &&
         starts.slice(1).every((e) => e.payload.nativeMode === undefined) &&
         !events.some((e) => /^(plan|run|approval)\./.test(e.type)) &&
         new Set(starts.map((e) => e.turnId)).size === 3 &&

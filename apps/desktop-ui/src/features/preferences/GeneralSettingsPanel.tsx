@@ -1,3 +1,8 @@
+import { chatPermissionModes } from "@corax/protocol";
+import {
+  permissionNames,
+  permissionHints,
+} from "../workbench/permission-labels.js";
 import { Button } from "@base-ui/react/button";
 import type { LocalizedView } from "../../app/workbench.js";
 import type { GeneralPreferences } from "./model.js";
@@ -71,6 +76,21 @@ export function GeneralSettingsPanel({
               ["mod-enter", t("sendWithModEnter")],
             ]}
             onChange={(sendShortcut) => update({ sendShortcut })}
+          />
+        </Row>
+        <Row
+          title={t("permissionDefault")}
+          hint={t(permissionHints[p.defaultPermission])}
+          id="pref-defaultPermission"
+        >
+          <Choice
+            label={t("permissionDefault")}
+            value={p.defaultPermission}
+            options={chatPermissionModes.map((mode) => [
+              mode,
+              t(permissionNames[mode]),
+            ])}
+            onChange={(defaultPermission) => update({ defaultPermission })}
           />
         </Row>
         <Row

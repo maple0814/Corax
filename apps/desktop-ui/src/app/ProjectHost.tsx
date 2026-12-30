@@ -43,6 +43,7 @@ type ProjectRuntime = Pick<
   | "openSession"
   | "loadMoreSessions"
   | "renameSession"
+  | "previewSession"
 > & {
   busy: boolean;
   dirty: boolean;
@@ -110,6 +111,7 @@ function ProjectController({
         openSession: api.openSession,
         loadMoreSessions: api.loadMoreSessions,
         renameSession: api.renameSession,
+        previewSession: api.previewSession,
       }),
     [
       slot.key,
@@ -124,6 +126,7 @@ function ProjectController({
       api.openSession,
       api.loadMoreSessions,
       api.renameSession,
+      api.previewSession,
       dirty,
       report,
     ],
@@ -186,6 +189,7 @@ export function ProjectHost({
             openSession: primary.openSession,
             loadMoreSessions: primary.loadMoreSessions,
             renameSession: primary.renameSession,
+            previewSession: primary.previewSession,
           },
         ]
       : []),
@@ -206,6 +210,7 @@ export function ProjectHost({
         openSession: async () => undefined,
         loadMoreSessions: async () => undefined,
         renameSession: async () => false,
+        previewSession: async () => undefined,
       }),
     })),
   ];

@@ -12,6 +12,7 @@ export type ProviderProps = Localized & {
   models?: ModelOption[];
   providers?: ProviderSettings;
   providerDiscovery?: ProviderDiscovery;
+  openSetup?: () => void;
   apiEnabled?: boolean;
   manageProvider?: (command: ProviderCommand) => Promise<boolean>;
   probeProvider?: (

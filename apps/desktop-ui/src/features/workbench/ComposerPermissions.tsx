@@ -1,3 +1,7 @@
+import {
+  permissionNames as names,
+  permissionHints as hints,
+} from "./permission-labels.js";
 import { Button } from "@base-ui/react/button";
 import { chatPermissionModes } from "@corax/protocol";
 import type { ChatPermissionControl } from "./use-chat-permission.js";
@@ -7,7 +11,6 @@ import { useRef, useState } from "react";
 import type { AgentProfile } from "@corax/protocol";
 import type { Localized } from "../../app/workbench.js";
 import { Icon } from "../../components/Icon.js";
-import { nativeCapabilities } from "./native-capabilities.js";
 
 export function ComposerPermissions({
   t,
@@ -29,30 +32,29 @@ export function ComposerPermissions({
     ordinaryNative &&
     profile?.runtime === "codex" &&
     profile.capabilities.includes("approvals");
-  const active = approvals && !textOnly ? control : undefined;
-  const names = {
-    "read-only": "readOnlyDefault",
-    "on-request": "permissionAsk",
-    "full-access": "permissionFull",
-  } as const;
-  const hints = {
-    "read-only": "permissionReadHint",
-    "on-request": "nativeApprovalDetail",
-    "full-access": "permissionFullHint",
-  } as const;
+  const active =
+    ordinaryNative && control?.claude
+      ? control
+      : approvals && !textOnly
+        ? control
+        : undefined;
+  const selected = active?.supervised ? "approval-required" : active?.mode;
   const label = active
-    ? t(names[active.mode])
+    ? (active.claude ? "Claude Code · " : "") +
+      t(names[active.supervised ? "approval-required" : active.mode])
     : t(
-        textOnly
+        textOnly && !control?.claude
           ? "textPermission"
           : approvals
             ? "readOnlyDefault"
             : "readOnly",
       );
   const detail = active
-    ? t(hints[active.mode])
+    ? active.supervised
+      ? t("permissionFallback")
+      : t(hints[active.mode])
     : t(
-        textOnly
+        textOnly && !control?.claude
           ? "textPermissionDetail"
           : approvals
             ? "nativeApprovalDetail"
@@ -64,12 +66,16 @@ export function ComposerPermissions({
         <Popover.Trigger
           type="button"
           className="composer-mode"
-          data-permission={active?.mode}
+          data-permission={selected}
           aria-label={`${t("permissionMode")}: ${label}`}
           title={detail}
         >
           <Icon
-            name={active?.mode === "full-access" ? "shield" : "lock"}
+            name={
+              !active?.supervised && active?.mode === "full-access"
+                ? "shield"
+                : "lock"
+            }
             size={15}
           />
           <span>{label}</span>
@@ -83,6 +89,22 @@ export function ComposerPermissions({
             side="top"
             align="start"
           >
+            {control?.toggle && (
+              <Button
+                disabled={disabled}
+                type="button"
+                className="composer-mode"
+                onClick={() => {
+                  control.toggle?.();
+                  setOpen(false);
+                }}
+              >
+                {t(control.claude ? "claudeDisable" : "claudeEnable")}
+              </Button>
+            )}
+            {active?.supervised && (
+              <p role="status">{t("permissionFallback")}</p>
+            )}
             {active ? (
               <div
                 className="permission-choices"
@@ -94,18 +116,16 @@ export function ComposerPermissions({
                     key={mode}
                     type="button"
                     data-mode={mode}
-                    aria-pressed={active.mode === mode}
+                    aria-pressed={selected === mode}
                     disabled={disabled}
                     onClick={() => {
                       active.choose(mode);
                       setOpen(false);
                     }}
                   >
-                    <strong>
-                      {t(names[mode])}
-                      {active.mode === mode && <Icon name="check" size={15} />}
-                    </strong>
+                    <strong>{t(names[mode])}</strong>
                     <span>{t(hints[mode])}</span>
+                    {selected === mode && <Icon name="check" size={16} />}
                   </Button>
                 ))}
               </div>
@@ -118,35 +138,12 @@ export function ComposerPermissions({
                 <p>{detail}</p>
               </>
             )}
-            {!textOnly && (
-              <NativeCapabilities
-                t={t}
-                profile={profile}
-                approvals={approvals}
-              />
+            {!textOnly && !profile && (
+              <p role="status">{t("nativeProfileMissing")}</p>
             )}
           </FloatingPanel>
         )}
       </Popover.Root>
     </div>
-  );
-}
-
-function NativeCapabilities({
-  t,
-  profile,
-  approvals,
-}: Localized & { profile?: AgentProfile; approvals: boolean }) {
-  if (!profile) return <p role="status">{t("nativeProfileMissing")}</p>;
-  const labels = nativeCapabilities(profile);
-  return (
-    <section className="native-capabilities">
-      <strong>Codex · {profile.runtimeVersion}</strong>
-      <p>
-        {labels.length ? labels.map(t).join(" · ") : t("nativeProfileMissing")}
-      </p>
-      {approvals && <p>{t("nativeApprovalOptions")}</p>}
-      <p>{t("nativeExtensionLimits")}</p>
-    </section>
   );
 }

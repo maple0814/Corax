@@ -1,3 +1,4 @@
+import { runClaude, type ClaudeTurn } from "../claude/runtime.js";
 import { randomUUID } from "node:crypto";
 import {
   classifyModelAgent,
@@ -149,6 +150,26 @@ export class Providers {
       includeUsage: provider.meters?.[model]?.includeUsage,
     };
   }
+  async claude(
+    ref: string,
+    prompt: string,
+    signal: AbortSignal,
+    turn: ClaudeTurn,
+    current: () => boolean,
+  ) {
+    const bound = this.chatBinding(ref, signal);
+    const check = () => {
+      bound.check();
+      if (!current()) throw new ProviderFailure("binding_changed");
+    };
+    const result = await runClaude(
+      { ...bound, check, request: this.request },
+      turn,
+      prompt,
+    );
+    check();
+    return result;
+  }
   async respond(
     ref: string,
     prompt: string,
@@ -272,7 +293,19 @@ export class Providers {
           discovery.expiresAt <= Date.now()
         )
           throw new ProviderFailure("provider_discovery_expired");
-        store.localProviders(discovery.candidates);
+        const sources = cmd.sources;
+        const chosen = sources
+          ? discovery.candidates.filter((item) => sources.includes(item.id))
+          : discovery.candidates;
+        if (sources && (!sources.length || chosen.length !== sources.length))
+          throw new ProviderFailure("provider_invalid");
+        // A partial import must not remove previously imported, unrelated sources.
+        const retained = sources
+          ? (state.localProviders ?? []).filter(
+              (item) => !sources.includes(item.id),
+            )
+          : [];
+        store.localProviders([...retained, ...chosen]);
         this.discovery = undefined;
         return { ok: true, providers: store.read() };
       }
@@ -283,7 +316,7 @@ export class Providers {
           if (!selected) throw new ProviderFailure("model_not_available");
           store.key(selected.provider);
         }
-        store.main(cmd.main);
+        store.main(cmd.main, cmd.nativeModel);
       }
       if (cmd.action === "window") {
         const provider = state.providers.find((p) => p.id === cmd.id);

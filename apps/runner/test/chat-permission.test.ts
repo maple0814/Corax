@@ -34,7 +34,7 @@ test(
       text: "hello",
       historySource: "corax",
       main: "codex",
-      permission: { mode: "read-only", instanceId },
+      permission: { mode: "auto", instanceId },
     } as const;
     const full = { mode: "full-access", instanceId } as const;
     assert.equal(
@@ -86,7 +86,7 @@ test(
     for (const [messageId, permission] of [
       ["one", cmd.permission],
       ["two", full],
-      ["three", { mode: "on-request", instanceId }],
+      ["three", { mode: "approval-required", instanceId }],
     ] as const) {
       const receipt = await r.send({ ...cmd, messageId, permission });
       assert(receipt.turnId, JSON.stringify(receipt));
@@ -95,10 +95,84 @@ test(
     assert(!(await r.send({ ...cmd, permission: full })).ok);
     assert.deepEqual(calls, [
       "read-only",
-      "read-only",
+      "auto",
       "full-access",
-      "on-request",
+      "approval-required",
     ]);
     assert.equal(f.agent.threadStarts, 1);
+  },
+);
+
+test(
+  "full access forwards a bound browser confirmation once and cancels unsupported data requests",
+  { skip: process.platform !== "darwin" },
+  async (t) => {
+    const f = setup();
+    t.after(f.cleanup);
+    const instanceId = "codex:" + "c".repeat(32);
+    f.agent.providerInstanceId = instanceId;
+    const replies = t.mock.method(f.agent, "respondToServerRequest");
+    const r = f.launch();
+    t.after(r.close);
+    const { sessionId } = await r.send({
+      type: "session.create",
+      historySource: "corax",
+    });
+    assert(sessionId);
+    const { turnId } = await r.send({
+      type: "turn.send",
+      sessionId,
+      historySource: "corax",
+      messageId: "m",
+      main: "codex",
+      text: "inspect",
+      permission: { mode: "full-access", instanceId },
+    });
+    assert(turnId);
+    const threadId = r.store.bindings.latest(sessionId)!.nativeId;
+    const params = {
+      threadId,
+      turnId,
+      serverName: "browser",
+      mode: "form",
+      message: "Allow access?",
+      requestedSchema: { type: "object", properties: {} },
+    };
+    const method = "mcpServer/elicitation/request";
+    r.request({ id: 31, method, params });
+    assert.equal(replies.mock.callCount(), 0);
+    const card = r.store
+      .listEvents(sessionId, 0)
+      .events.find((e) => e.type === "approval.requested");
+    assert.equal(card?.payload.kind, "app_access");
+    const answer = {
+      type: "approval.respond",
+      sessionId,
+      approvalId: String(card.payload.approvalId),
+      decision: "accept",
+    } as const;
+    assert((await r.send(answer)).ok);
+    assert(!(await r.send(answer)).ok);
+    assert.equal(replies.mock.callCount(), 1);
+    assert.deepEqual(replies.mock.calls[0].arguments, [
+      31,
+      { action: "accept", content: {}, _meta: null },
+    ]);
+    r.request({
+      id: 32,
+      method,
+      params: {
+        ...params,
+        requestedSchema: {
+          type: "object",
+          properties: { name: { type: "string" } },
+        },
+      },
+    });
+    assert.deepEqual(replies.mock.calls[1].arguments, [
+      32,
+      { action: "cancel", content: null, _meta: null },
+    ]);
+    r.finish(threadId, turnId);
   },
 );

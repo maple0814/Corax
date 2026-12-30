@@ -17,6 +17,7 @@ import {
 import type { Session, SessionEventSink } from "./session-state.js";
 
 type Entry = {
+  callback?: (decision: ApprovalDecision) => void;
   sessionId: string;
   streamThreadId: string;
   itemKey: string;
@@ -85,7 +86,8 @@ export class ApprovalService {
     return (
       session.status === "running" &&
       session.nativeApprovalEligible === true &&
-      session.turnAgent?.main === "codex" &&
+      (session.turnAgent?.main === "codex" ||
+        session.turnAgent?.runtime === "claude") &&
       session.turnAgent.chatPermission !== "read-only" &&
       !session.turnAgent.nativeMode &&
       codexProfile(this.codex).capabilities.includes("approvals")
@@ -144,6 +146,14 @@ export class ApprovalService {
       now,
     );
     if (!decoded.ok) {
+      if (request.method === "mcpServer/elicitation/request") {
+        this.codex.respondToServerRequest(request.id, {
+          action: "cancel",
+          content: null,
+          _meta: null,
+        });
+        return;
+      }
       this.reject(
         request.id,
         decoded.code === "approval_unsupported_method" ? -32601 : -32602,
@@ -151,6 +161,55 @@ export class ApprovalService {
       );
       return;
     }
+    this.register(session, decoded, now);
+  }
+  requestClaude(
+    session: Session,
+    tool: string,
+    summary: string,
+    callback: (decision: ApprovalDecision) => void,
+  ) {
+    if (
+      session.turnAgent?.runtime !== "claude" ||
+      !session.activeTurnId ||
+      !this.mayAllow(session) ||
+      this.pendingById.size >= MAX_PENDING_APPROVALS
+    )
+      throw Error("approval_binding_mismatch");
+    const now = this.options.now?.() ?? Date.now();
+    const id = randomUUID();
+    this.register(
+      session,
+      {
+        ok: true,
+        value: {
+          approvalId: id,
+          itemId: id,
+          rpcId: id,
+          method: "can_use_tool",
+          kind: "claude_tool",
+          threadId: session.nativeId ?? session.threadId,
+          turnId: session.activeTurnId,
+          startedAtMs: now,
+          expiresAt: now + 300000,
+          availableDecisions: ["accept", "decline"],
+          canAccept: true,
+          target: tool,
+          reason: summary,
+        },
+      },
+      now,
+      callback,
+    );
+    if (!this.entriesById.has(id)) throw Error("approval_capacity");
+  }
+  private register(
+    session: Session,
+    decoded: { ok: true; value: Entry["approval"] },
+    now: number,
+    callback?: Entry["callback"],
+  ) {
+    const request = { id: decoded.value.rpcId };
     const itemKey = JSON.stringify([
       session.id,
       decoded.value.turnId,
@@ -173,11 +232,13 @@ export class ApprovalService {
       return;
     }
     if (turn.keys.size >= MAX_TURN_APPROVALS) {
-      this.reject(request.id, -32000, "Approval capacity reached");
+      if (!callback)
+        this.reject(request.id, -32000, "Approval capacity reached");
       return;
     }
     const ttl = this.options.approvalTtlMs ?? decoded.value.expiresAt - now;
     const entry = {
+      callback,
       sessionId: session.id,
       streamThreadId: session.threadId,
       itemKey,
@@ -335,7 +396,12 @@ export class ApprovalService {
         sessionId: entry.sessionId,
       });
     } catch {
-      this.reject(entry.approval.rpcId, -32000, "Approval intent unavailable");
+      if (!entry.callback)
+        this.reject(
+          entry.approval.rpcId,
+          -32000,
+          "Approval intent unavailable",
+        );
       this.finish(entry, "failed");
       return errorResult(
         "approval_response_failed",
@@ -343,7 +409,18 @@ export class ApprovalService {
       );
     }
     try {
-      this.codex.respondToServerRequest(entry.approval.rpcId, { decision });
+      if (entry.callback) entry.callback(decision);
+      else
+        this.codex.respondToServerRequest(
+          entry.approval.rpcId,
+          entry.approval.kind === "app_access"
+            ? {
+                action: decision,
+                content: decision === "accept" ? {} : null,
+                _meta: null,
+              }
+            : { decision },
+        );
     } catch {
       this.finish(entry, "failed");
       return errorResult(
@@ -374,8 +451,9 @@ export class ApprovalService {
   ): void {
     if (entry.status !== "requested") return;
     clearTimeout(entry.timer);
-    if (status === "expired" && decision === undefined)
+    if (!entry.callback && status === "expired" && decision === undefined)
       this.codex.forgetServerRequest?.(entry.approval.rpcId);
+    entry.callback = undefined;
     entry.status = status;
     this.pendingById.delete(entry.approval.approvalId);
     this.pendingItemKeys.delete(entry.itemKey);

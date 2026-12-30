@@ -41,11 +41,11 @@ async function revise(
   await wait("revision_entry", send);
   one(".permission-control .composer-mode")!.click();
   const askMode = () =>
-    one('.permission-choices button[data-mode="on-request"]:enabled');
+    one('.permission-choices button[data-mode="approval-required"]:enabled');
   await wait("revision_ask_mode", askMode);
   askMode()!.click();
   await wait("revision_permission", () =>
-    one('.composer-mode[data-permission="on-request"]'),
+    one('.composer-mode[data-permission="approval-required"]'),
   );
   send()!.click();
   const allow = () =>

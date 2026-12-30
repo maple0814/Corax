@@ -46,9 +46,14 @@ export function ProviderPanel(
         <DefaultAgentPicker
           t={t}
           providers={providers}
-          change={(main) =>
+          change={(main, nativeModel) =>
             void run(
-              { type: "provider.manage", action: "main", main },
+              {
+                type: "provider.manage",
+                action: "main",
+                main,
+                ...(nativeModel ? { nativeModel } : {}),
+              },
               "mainSaved",
             )
           }
@@ -119,6 +124,15 @@ function Connections(
           <p>{t(empty ? "providerFirstRunHint" : "providerHint")}</p>
         </div>
         <div className="provider-actions">
+          {props.openSetup && (
+            <Button
+              type="button"
+              disabled={locked || props.agentAuthLocked}
+              onClick={props.openSetup}
+            >
+              {t("setupOpen")}
+            </Button>
+          )}
           <Button
             type="button"
             disabled={locked}

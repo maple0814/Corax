@@ -1,4 +1,4 @@
-import { codexTurnPermission } from "./turn-permission.js";
+import { codexTurnPermission, writablePermission } from "./turn-permission.js";
 import { CodexAccount } from "./account.js";
 import {
   additionalContext,
@@ -410,7 +410,7 @@ export class CodexAppServer extends EventEmitter {
     selection?: ModelSelection,
     mode?: "plan",
     references?: ContextReferences,
-    permission?: import("@corax/protocol").ChatPermissionMode,
+    permission?: import("@corax/protocol").TurnPermission,
   ): Promise<Started> {
     this.assertReady();
     // Arm before stdio. A rejected or lost reply is not proof of a reset.
@@ -436,7 +436,7 @@ export class CodexAppServer extends EventEmitter {
       mode,
     );
     const separateContext = supportsAdditionalContext(this.spawned?.version);
-    if (effective === "full-access") this.elevated.add(threadId);
+    if (writablePermission(effective)) this.elevated.add(threadId);
     const turn = await this.startEntity("turn", {
       ...access,
       threadId,
@@ -464,7 +464,7 @@ export class CodexAppServer extends EventEmitter {
       selection?.id,
       selection?.effort,
     );
-    if (effective !== "full-access") this.elevated.delete(threadId);
+    if (!writablePermission(effective)) this.elevated.delete(threadId);
     operation?.accepted();
     return turn;
   }

@@ -111,7 +111,7 @@ export function revisionAdapter(output, notify) {
       params.sandboxPolicy?.type === "readOnly" &&
       params.sandboxPolicy.networkAccess === false &&
       params.approvalsReviewer === "user" &&
-      params.approvalPolicy === "on-request" &&
+      params.approvalPolicy === "untrusted" &&
       params.collaborationMode === undefined &&
       Array.isArray(params.input) &&
       params.input.length === 1 &&

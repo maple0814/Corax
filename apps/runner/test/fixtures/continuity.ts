@@ -1,3 +1,4 @@
+import { projectionFor } from "../../src/server/runner-history.js";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -60,37 +61,42 @@ export function setup(
   );
   const path = join(workspace, "history.sqlite");
   const agent = new Agent();
-  function launch() {
+  function launch(
+    assets?: import("../../src/server/runner-assets.js").RunnerAssetRegistry,
+  ) {
     const store = new SqliteStore(path);
     store.recoverInterrupted();
     const server = new SessionService(
       agent,
       workspace,
-      (type, session, payload, ids) =>
-        store.appendEvent(
-          {
-            version: 1,
-            seq: store.latestSequence() + 1,
-            eventId: randomUUID(),
-            sessionId: session.id,
-            threadId: session.threadId,
-            turnId: ids?.turnId,
-            itemId: ids?.itemId,
-            occurredAt: new Date().toISOString(),
-            type,
-            payload,
-          },
-          {
-            sessionTitle: ids?.sessionTitle,
-            initialImport: ids?.initialImport,
-            importDigest: ids?.importDigest,
-            publicReceipt: ids?.publicReceipt,
-            resume: ids?.resume,
-          },
-        ),
+      (type, session, payload, ids) => {
+        const event = {
+          version: 1,
+          seq: store.latestSequence() + 1,
+          eventId: randomUUID(),
+          sessionId: session.id,
+          threadId: session.threadId,
+          turnId: ids?.turnId,
+          itemId: ids?.itemId,
+          occurredAt: new Date().toISOString(),
+          type,
+          payload,
+        } as const;
+        return store.appendEvent(event, {
+          ...projectionFor(event),
+          sessionTitle: ids?.sessionTitle,
+          initialImport: ids?.initialImport,
+          importDigest: ids?.importDigest,
+          publicReceipt: ids?.publicReceipt,
+          resume: ids?.resume,
+        });
+      },
       () => "ready",
       store,
       createProviders?.(path),
+      undefined,
+      undefined,
+      assets,
     );
     const send = (c: CoraxCommand) =>
       server.execute(c) as Promise<CoraxCommandResult>;

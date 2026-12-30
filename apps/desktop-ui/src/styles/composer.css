@@ -352,50 +352,55 @@
   max-height: 60px;
   overflow: auto;
 }
-.permission-menu {
-  max-height: min(380px, 55vh, var(--available-height));
+.floating-menu.permission-menu {
+  width: min(350px, var(--available-width));
+  max-height: min(55vh, var(--available-height));
+  padding: 5px;
+  border-radius: 13px;
   overflow: auto;
+  overscroll-behavior: contain;
 }
-.permission-menu {
-  width: min(340px, var(--available-width));
-  padding: 12px 14px;
-}
-.permission-choices button {
-  width: 100%;
-  display: block;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 8px;
-  text-align: start;
-  color: var(--color-ink);
-  background: transparent;
-}
-.permission-choices button:hover,
-.permission-choices button[aria-pressed="true"] {
-  background: var(--hover);
-}
-.permission-choices button span {
-  display: block;
-  margin-top: 3px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--color-muted);
+.permission-menu .permission-choices button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px;
+  gap: 2px 8px;
+  padding: 8px 9px;
+  line-height: 1.35;
   white-space: normal;
-}
-.composer-mode[data-permission="full-access"] {
-  color: var(--color-danger);
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
 }
 .permission-menu strong {
   font-size: 14px;
   font-weight: 500;
 }
-.permission-menu strong svg:last-child {
-  margin-left: auto;
-}
-.permission-menu p {
+.permission-choices button span {
+  grid-column: 1;
   font-size: 13px;
   color: var(--color-muted);
-  margin: 6px 0 0;
+}
+.permission-choices button > svg {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+}
+.permission-menu .permission-choices button[aria-pressed="true"] {
+  color: var(--color-accent-strong);
+  background: color-mix(in srgb, currentColor 6%, var(--color-surface-raised));
+}
+.permission-choices button[aria-pressed="true"] span {
+  color: inherit;
+}
+.composer-mode[data-permission="full-access"] {
+  color: var(--color-danger);
+}
+.permission-menu > strong {
+  padding: 7px 9px 0;
+}
+.permission-menu > p {
+  font-size: 13px;
+  color: var(--color-muted);
+  margin: 0;
+  padding: 5px 9px 7px;
   line-height: 1.5;
 }
 .prompt-popover {

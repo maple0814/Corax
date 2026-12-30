@@ -151,7 +151,8 @@ const matchesMode = (params, mode) =>
   params.collaborationMode?.mode === mode &&
   params.collaborationMode?.settings?.model === "fixture" &&
   params.collaborationMode?.settings?.developer_instructions === null &&
-  params.sandboxPolicy?.type === "readOnly" &&
+  params.sandboxPolicy?.type ===
+    (mode === "plan" ? "readOnly" : "workspaceWrite") &&
   params.sandboxPolicy.networkAccess === false &&
   params.approvalsReviewer === "user" &&
   params.approvalPolicy === (mode === "plan" ? "never" : "on-request");
@@ -279,7 +280,7 @@ input.on("line", (line) => {
       params.sandboxPolicy?.type === "readOnly" &&
       params.sandboxPolicy.networkAccess === false &&
       params.approvalsReviewer === "user" &&
-      params.approvalPolicy === "never" &&
+      params.approvalPolicy === "untrusted" &&
       params.collaborationMode === undefined &&
       Array.isArray(params.input) &&
       params.input.length === 1 &&
@@ -449,7 +450,7 @@ input.on("line", (line) => {
     params.sandboxPolicy?.type === "readOnly" &&
     params.sandboxPolicy.networkAccess === false &&
     params.approvalsReviewer === "user" &&
-    params.approvalPolicy === "never" &&
+    params.approvalPolicy === "untrusted" &&
     referenceInput(params)?.includes("重复回调不得重复记账")
   ) {
     step = 4;

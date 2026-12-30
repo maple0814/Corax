@@ -415,17 +415,17 @@
       const trigger = select(".permission-control .composer-mode");
       if (
         !trigger?.dataset.permission ||
-        trigger.dataset.permission === "on-request"
+        trigger.dataset.permission === "approval-required"
       )
         return;
       trigger.click();
       const choice =
-        '.permission-choices button[data-mode="on-request"]:enabled';
+        '.permission-choices button[data-mode="approval-required"]:enabled';
       await wait(() => select(choice));
       select(choice).click();
       await wait(
         () =>
-          trigger.dataset.permission === "on-request" &&
+          trigger.dataset.permission === "approval-required" &&
           !select(".permission-menu"),
       );
     };
@@ -1317,10 +1317,10 @@
 
       check(
         select(".permission-control .composer-mode")?.title.includes(
-          "默认只读",
+          "修改文件",
         ) &&
           select(".permission-control .composer-mode")?.title.includes(
-            "不能修改",
+            "未受信任",
           ),
         "permission_context_missing",
       );
@@ -1447,7 +1447,7 @@
       check(
         select(".approval-card.is-pending") &&
           select(".permission-control .composer-mode")?.title.includes(
-            "read-only by default",
+            "untrusted commands",
           ),
         "approval_lost_after_reconnect",
       );

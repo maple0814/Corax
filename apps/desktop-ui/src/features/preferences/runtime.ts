@@ -1,6 +1,7 @@
 import { useSystemFonts } from "./FontProvider.js";
 import { isLocalFont, resolveFontStack } from "./font-catalog.js";
-import { createContext, useContext, useLayoutEffect } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { createContext, useContext, useEffect, useLayoutEffect } from "react";
 import { composingKey } from "./keyboard.js";
 import {
   defaultPreferences,
@@ -68,6 +69,17 @@ export function useDesktopAppearance({
   } = useSystemFonts(
     [a.interfaceFont, a.inputFont, a.codeFont].some(isLocalFont),
   );
+  useEffect(() => {
+    if (
+      !navigator.platform.startsWith("Mac") ||
+      !("__TAURI_INTERNALS__" in window)
+    )
+      return;
+    // The bundled icon remains available if the native shell cannot apply the palette.
+    void invoke<void>("set_dock_palette", { palette: a.palette }).catch(
+      () => {},
+    );
+  }, [a.palette]);
   useLayoutEffect(() => {
     const os = window.matchMedia("(prefers-color-scheme: light)");
     const root = document.documentElement;

@@ -102,7 +102,7 @@ svg {
 }
 .sidebar-topbar .brand-mark,
 .about-brand .brand-mark {
-  background: #141822;
+  background: var(--swatch-accent, #4854bc);
   border-radius: 24%;
   box-shadow: 0 0 0 1px var(--color-border);
 }

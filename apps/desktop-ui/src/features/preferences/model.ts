@@ -1,3 +1,4 @@
+import { chatPermissionModes, type ChatPermissionMode } from "@corax/protocol";
 import { isLocalFont, type LocalFont } from "./font-catalog.js";
 import { defaultLanguage, type Language } from "../../i18n/index.js";
 
@@ -20,6 +21,7 @@ export type GeneralPreferences = {
   autoOpenMonitor: boolean;
   showEndedAgents: boolean;
   showNativeChildren: boolean;
+  defaultPermission: ChatPermissionMode;
   confirmStop: boolean;
 };
 export type AppearancePreferences = {
@@ -54,6 +56,7 @@ export const defaultPreferences: DesktopPreferences = {
     autoOpenMonitor: false,
     showEndedAgents: true,
     showNativeChildren: true,
+    defaultPermission: "approval-required",
     confirmStop: false,
   },
   appearance: {
@@ -130,6 +133,11 @@ function decodeGeneral(value: unknown): GeneralPreferences {
     autoOpenMonitor: flag(i.autoOpenMonitor, d.autoOpenMonitor),
     showEndedAgents: flag(i.showEndedAgents, d.showEndedAgents),
     showNativeChildren: flag(i.showNativeChildren, d.showNativeChildren),
+    defaultPermission: choice(
+      i.defaultPermission,
+      chatPermissionModes,
+      d.defaultPermission,
+    ),
     confirmStop: flag(i.confirmStop, d.confirmStop),
   };
 }

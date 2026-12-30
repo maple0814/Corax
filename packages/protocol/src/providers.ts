@@ -76,6 +76,8 @@ export type ProviderSettings = {
   providers: ProviderInfo[];
   // Absent on older Runners and in projects without an explicit choice.
   main?: string;
+  /** New Codex conversations only. Revalidate against the live workspace catalog. */
+  nativeModel?: string;
   plan: string;
   exec: string;
   pending: boolean;
@@ -92,7 +94,11 @@ export type ProviderDiscovery = {
 };
 export type ProviderCommand = { type: "provider.manage" } & (
   | { action: "list" | "cleanup" | "discover-local" }
-  | { action: "import-local"; discoveryId: string }
+  | {
+      action: "import-local";
+      discoveryId: string;
+      sources?: LocalProviderInfo["id"][];
+    }
   | {
       action: "probe";
       mode: "test" | "models";
@@ -101,7 +107,7 @@ export type ProviderCommand = { type: "provider.manage" } & (
     }
   | { action: "save"; name: string; baseUrl: string; key: string; id?: string }
   | { action: "refresh" | "remove"; id: string }
-  | { action: "main"; main: string }
+  | { action: "main"; main: string; nativeModel?: string }
   | { action: "window"; id: string; model: string; window: number | null }
   | {
       action: "reasoning-efforts";
@@ -191,9 +197,11 @@ export function isProviderSettings(x: unknown): x is ProviderSettings {
     record(x) &&
     (Object.hasOwn(x, "main")
       ? Object.keys(x).length >= 5 &&
-        Object.keys(x).length <= 7 &&
+        Object.keys(x).length <= 8 &&
         mainRef(x.main)
       : Object.keys(x).length >= 4 && Object.keys(x).length <= 6) &&
+    (!Object.hasOwn(x, "nativeModel") ||
+      (x.main === "codex" && isNativeModel(x.nativeModel))) &&
     typeof x.pending === "boolean" &&
     isRole(x.plan) &&
     isRole(x.exec) &&
@@ -212,6 +220,7 @@ export function isProviderSettings(x: unknown): x is ProviderSettings {
     Object.keys(x).every((key) =>
       [
         "main",
+        "nativeModel",
         "plan",
         "exec",
         "pending",
@@ -256,7 +265,8 @@ export function isProviderDiscovery(x: unknown): x is ProviderDiscovery {
     /^[a-f0-9-]{36}$/u.test(x.discoveryId) &&
     Array.isArray(x.candidates) &&
     x.candidates.length <= 8 &&
-    x.candidates.every(isLocalProviderInfo)
+    x.candidates.every(isLocalProviderInfo) &&
+    new Set(x.candidates.map((item) => item.id)).size === x.candidates.length
   );
 }
 export function isProviderProbe(x: unknown): x is ProviderProbe {
@@ -281,7 +291,14 @@ export function isProviderCommand(x: unknown): x is ProviderCommand {
       return n === 2;
     case "import-local":
       return (
-        n === 3 &&
+        (Object.hasOwn(x, "sources")
+          ? n === 4 &&
+            Array.isArray(x.sources) &&
+            x.sources.length > 0 &&
+            x.sources.length <= 2 &&
+            x.sources.every((id) => id === "codex" || id === "claude-code") &&
+            new Set(x.sources).size === x.sources.length
+          : n === 3) &&
         typeof x.discoveryId === "string" &&
         /^[a-f0-9-]{36}$/u.test(x.discoveryId)
       );
@@ -296,7 +313,12 @@ export function isProviderCommand(x: unknown): x is ProviderCommand {
     case "remove":
       return n === 3 && isProviderId(x.id);
     case "main":
-      return n === 3 && mainRef(x.main);
+      return (
+        mainRef(x.main) &&
+        (Object.hasOwn(x, "nativeModel")
+          ? n === 4 && x.main === "codex" && isNativeModel(x.nativeModel)
+          : n === 3)
+      );
     case "window":
       return (
         n === 5 &&

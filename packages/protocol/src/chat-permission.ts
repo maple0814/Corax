@@ -1,11 +1,21 @@
 import { supports, type AgentProfile } from "./workbench.js";
 
 export const chatPermissionModes = [
-  "read-only",
-  "on-request",
+  "approval-required",
+  "auto-accept-edits",
+  "auto",
   "full-access",
 ] as const;
 export type ChatPermissionMode = (typeof chatPermissionModes)[number];
+// Legacy facts and internal isolation are never offered as chat preferences.
+export type TurnPermission = ChatPermissionMode | "read-only" | "on-request";
+export function isTurnPermission(value: unknown): value is TurnPermission {
+  return (
+    value === "read-only" ||
+    value === "on-request" ||
+    isChatPermissionMode(value)
+  );
+}
 export type ChatPermission = { mode: ChatPermissionMode; instanceId: string };
 export function isChatPermissionMode(
   value: unknown,
@@ -22,18 +32,21 @@ export function isChatPermission(value: unknown): value is ChatPermission {
     isChatPermissionMode(value.mode) &&
     "instanceId" in value &&
     typeof value.instanceId === "string" &&
-    /^codex:[a-f0-9]{32}$/.test(value.instanceId)
+    /^(codex|claude):[a-f0-9]{32}$/.test(value.instanceId)
   );
 }
 export function canChooseChatPermission(
   profile?: AgentProfile,
 ): profile is AgentProfile {
   return (
-    profile?.runtime === "codex" &&
-    profile.runtimeVersion === "0.177.4" &&
-    /^codex:[a-f0-9]{32}$/.test(profile.instanceId) &&
+    ((profile?.runtime === "claude" &&
+      profile.runtimeVersion === "2.1.335" &&
+      /^claude:[a-f0-9]{32}$/.test(profile.instanceId)) ||
+      (profile?.runtime === "codex" &&
+        profile.runtimeVersion === "0.177.4" &&
+        /^codex:[a-f0-9]{32}$/.test(profile.instanceId))) &&
     supports(profile, "chatPermissions") &&
     supports(profile, "approvals") &&
-    supports(profile, "readOnly")
+    (profile.runtime === "claude" || supports(profile, "readOnly"))
   );
 }

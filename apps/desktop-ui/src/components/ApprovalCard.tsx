@@ -60,9 +60,13 @@ function ApprovalCard({ t, approval, available, onDecision }: Props) {
   const timestamp = useTimestamp();
   const isPending = approval.status === "requested";
   const title =
-    approval.kind === "command"
-      ? t("approvalCommand")
-      : t("approvalFileChange");
+    approval.kind === "app_access"
+      ? t("approvalApp")
+      : approval.kind === "claude_tool"
+        ? t("approvalClaude")
+        : approval.kind === "command"
+          ? t("approvalCommand")
+          : t("approvalFileChange");
   const hint = approval.canAccept
     ? !offersDecision(approval, "cancel")
       ? "approvalAllowDecline"
@@ -111,7 +115,7 @@ function ApprovalCard({ t, approval, available, onDecision }: Props) {
             <code>{approval.command}</code>
           </div>
         )}
-        {approval.kind === "file_change" && (
+        {approval.kind !== "command" && (
           <div className="approval-detail-row">
             <span>{t("approvalTarget")}</span>
             {approval.target &&

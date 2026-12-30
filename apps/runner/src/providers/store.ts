@@ -45,7 +45,8 @@ export class ProviderStore {
         `CREATE TABLE IF NOT EXISTS local_provider(singleton INTEGER PRIMARY KEY CHECK(singleton=1),body TEXT NOT NULL);`,
       );
       this.db.exec(
-        `CREATE TABLE IF NOT EXISTS local_providers(singleton INTEGER PRIMARY KEY CHECK(singleton=1),body TEXT NOT NULL);`,
+        `CREATE TABLE IF NOT EXISTS local_providers(singleton INTEGER PRIMARY KEY CHECK(singleton=1),body TEXT NOT NULL);
+         CREATE TABLE IF NOT EXISTS default_native_model(singleton INTEGER PRIMARY KEY CHECK(singleton=1),model TEXT NOT NULL);`,
       );
     } catch (error) {
       this.db.close();
@@ -90,6 +91,9 @@ export class ProviderStore {
     const main = this.db
       .prepare("SELECT target FROM main_agent WHERE singleton=1")
       .get();
+    const native = this.db
+      .prepare("SELECT model FROM default_native_model WHERE singleton=1")
+      .get();
     const localRow = this.db
       .prepare("SELECT body FROM local_provider WHERE singleton=1")
       .get();
@@ -116,6 +120,7 @@ export class ProviderStore {
       LocalProviderInfo[] | undefined;
     const view = {
       ...(main ? { main: text(main, "target") } : {}),
+      ...(native ? { nativeModel: text(native, "model") } : {}),
       ...(local ? { local } : {}),
       ...(localProviders ? { localProviders } : {}),
       plan: roles?.plan ?? "",
@@ -129,11 +134,31 @@ export class ProviderStore {
       throw new ProviderFailure("provider_storage");
     return view;
   }
-  main(target: string) {
+  main(target: string, nativeModel?: string) {
     if (!mainRef(target)) throw new ProviderFailure("provider_invalid");
-    this.db
-      .prepare("INSERT OR REPLACE INTO main_agent VALUES(1,?)")
-      .run(target);
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      if (
+        nativeModel !== undefined &&
+        (target !== "codex" ||
+          !this.read().localProviders?.some(
+            (p) => p.id === "codex" && p.models.includes(nativeModel),
+          ))
+      )
+        throw new ProviderFailure("model_not_available");
+      this.db
+        .prepare("INSERT OR REPLACE INTO main_agent VALUES(1,?)")
+        .run(target);
+      if (nativeModel !== undefined)
+        this.db
+          .prepare("INSERT OR REPLACE INTO default_native_model VALUES(1,?)")
+          .run(nativeModel);
+      else this.db.exec("DELETE FROM default_native_model WHERE singleton=1");
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
   roles(plan: string, exec: string) {
     this.db
@@ -168,15 +193,22 @@ export class ProviderStore {
         providers.length
     )
       throw new ProviderFailure("provider_invalid");
-    this.db
-      .prepare("INSERT OR REPLACE INTO local_providers VALUES(1,?)")
-      .run(JSON.stringify(providers));
-    const codex = providers.find((provider) => provider.id === "codex");
-    if (codex)
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
       this.db
-        .prepare("INSERT OR REPLACE INTO local_provider VALUES(1,?)")
-        .run(JSON.stringify(codex));
-    else this.db.exec("DELETE FROM local_provider WHERE singleton=1");
+        .prepare("INSERT OR REPLACE INTO local_providers VALUES(1,?)")
+        .run(JSON.stringify(providers));
+      const codex = providers.find((provider) => provider.id === "codex");
+      if (codex)
+        this.db
+          .prepare("INSERT OR REPLACE INTO local_provider VALUES(1,?)")
+          .run(JSON.stringify(codex));
+      else this.db.exec("DELETE FROM local_provider WHERE singleton=1");
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
   key(provider: ProviderInfo) {
     try {

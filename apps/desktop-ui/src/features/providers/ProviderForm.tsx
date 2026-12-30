@@ -15,6 +15,7 @@ export type Editor = "new" | ProviderInfo;
 export function ProviderForm({
   t,
   editor,
+  guided = false,
   busy,
   onSave,
   onClose,
@@ -24,6 +25,7 @@ export function ProviderForm({
   onCredentialsChange,
 }: Localized & {
   editor: Editor;
+  guided?: boolean;
   busy: boolean;
   onCredentialsChange: () => void;
   onSave: (cmd: ProviderCommand) => void;
@@ -43,7 +45,7 @@ export function ProviderForm({
   const [invalid, setInvalid] = useState(false);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || (guided && probeSuccess !== "models")) return;
     const form = event.currentTarget;
     const input = form.querySelector<HTMLInputElement>("[name=key]")!;
     const data = new FormData(form);
@@ -133,12 +135,12 @@ export function ProviderForm({
         />
       </label>
       <p>{t("providerKeyHint")}</p>
-      {(invalid || saveError || probeError || probeSuccess) && (
+      {(invalid || saveError || probeError || (!guided && probeSuccess)) && (
         <div className="provider-form-feedback" aria-live="polite">
           {invalid && <p role="alert">{t("provider_invalid")}</p>}
           {saveError && <p role="alert">{t(saveError)}</p>}
           {probeError && <p role="alert">{t(probeError)}</p>}
-          {probeSuccess && (
+          {!guided && probeSuccess && (
             <p role="status">
               {t(
                 probeSuccess === "models"
@@ -150,7 +152,17 @@ export function ProviderForm({
         </div>
       )}
       <div className="provider-form-footer">
-        {onProbe && (
+        {guided && !probeSuccess && onProbe && (
+          <Button
+            type="button"
+            className="setup-primary"
+            disabled={busy}
+            onClick={(event) => probe("models", event.currentTarget)}
+          >
+            {t(probeBusy ? "providerLoadingModels" : "setupCheck")}
+          </Button>
+        )}
+        {!guided && onProbe && (
           <div className="provider-probe-actions">
             <Button
               className="provider-secondary"
@@ -178,20 +190,28 @@ export function ProviderForm({
             </Button>
           </div>
         )}
-        <div className="provider-submit-actions">
-          <Button type="button" className="provider-quiet" onClick={onClose}>
-            {t("providerCancel")}
-          </Button>
-          <Button disabled={busy} type="submit" className="provider-primary">
-            {t(
-              busy && !probeBusy
-                ? "providerSaving"
-                : current
-                  ? "providerSaveChanges"
-                  : "providerSave",
-            )}
-          </Button>
-        </div>
+        {guided ? (
+          probeSuccess === "models" && (
+            <Button type="submit" className="setup-primary" disabled={busy}>
+              {t(busy ? "providerSaving" : "setupSave")}
+            </Button>
+          )
+        ) : (
+          <div className="provider-submit-actions">
+            <Button type="button" className="provider-quiet" onClick={onClose}>
+              {t("providerCancel")}
+            </Button>
+            <Button disabled={busy} type="submit" className="provider-primary">
+              {t(
+                busy && !probeBusy
+                  ? "providerSaving"
+                  : current
+                    ? "providerSaveChanges"
+                    : "providerSave",
+              )}
+            </Button>
+          </div>
+        )}
       </div>
     </Form>
   );

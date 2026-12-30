@@ -12,9 +12,11 @@ export function DefaultAgentPicker({
   change,
 }: Localized & {
   providers?: ProviderSettings;
-  change: (main: string) => void;
+  change: (main: string, nativeModel?: string) => void;
 }) {
   const target = providers?.main ?? "codex";
+  const native = providers?.nativeModel;
+  const locals = providers?.local?.models ?? [];
   const available =
     target === "codex" ||
     providers?.providers.some((p) =>
@@ -34,9 +36,13 @@ export function DefaultAgentPicker({
           id="model-main"
           label={t("defaultMain")}
           descriptionId="model-main-hint"
-          value={providers ? target : ""}
+          value={providers ? (native ? "native:" + native : target) : ""}
           disabled={!providers}
-          onChange={change}
+          onChange={(value) =>
+            value.startsWith("native:")
+              ? change("codex", value.slice(7))
+              : change(value)
+          }
           options={[
             ...(!providers
               ? [{ value: "", label: t("providerLoading"), disabled: true }]
@@ -46,6 +52,14 @@ export function DefaultAgentPicker({
               label: "Codex",
               icon: <AgentMark kind="codex" />,
             },
+            ...[...new Set([...(native ? [native] : []), ...locals])].map(
+              (id) => ({
+                value: "native:" + id,
+                label: t("providerAgentCodex") + " · " + id,
+                disabled: !locals.includes(id),
+                icon: <AgentMark kind="codex" />,
+              }),
+            ),
             ...(providers && !available
               ? [
                   {

@@ -20,6 +20,7 @@ export function useProviders(runner: CoraxRunnerClient) {
   const resetProviders = useCallback(() => {
     version.current++;
     inFlight.current = false;
+    probeInFlight.current = false;
     setProviderBusy(false);
     setProviders(undefined);
     setProviderDiscovery(undefined);
@@ -41,7 +42,8 @@ export function useProviders(runner: CoraxRunnerClient) {
         if (
           result.ok &&
           input.action === "main" &&
-          result.providers?.main !== input.main
+          (result.providers?.main !== input.main ||
+            result.providers.nativeModel !== input.nativeModel)
         )
           throw new Error("provider_result_unknown");
         if (
@@ -96,16 +98,20 @@ export function useProviders(runner: CoraxRunnerClient) {
       { ok: true; probe: ProviderProbe } | { ok: false; error: TranslationKey }
     > => {
       if (probeInFlight.current) return { ok: false, error: "provider_busy" };
+      const connected = runner.connectionGuard();
+      const revision = version.current;
       probeInFlight.current = true;
       try {
         const result = await runner.command(input);
+        if (!connected() || revision !== version.current)
+          return { ok: false, error: "providerUnknown" };
         if (result.ok && result.providerProbe)
           return { ok: true, probe: result.providerProbe };
         return { ok: false, error: failureKey(result.error?.code) };
       } catch {
         return { ok: false, error: "providerUnknown" };
       } finally {
-        probeInFlight.current = false;
+        if (connected()) probeInFlight.current = false;
       }
     },
     [runner],

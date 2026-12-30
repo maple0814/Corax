@@ -1,3 +1,4 @@
+import { writablePermission } from "../codex/turn-permission.js";
 import { randomUUID } from "node:crypto";
 import { NativeChatStarts } from "./turn-start.js";
 import { NativePlanOutput } from "./native-plan-output.js";
@@ -49,6 +50,21 @@ export class TurnService {
   private readonly publicReceipts = new WeakMap<Session, PublicReceipt>();
   private readonly activity = new WeakMap<Session, TurnActivity>();
 
+  supervised(session: Session, id: string) {
+    if (
+      session.activeTurnId !== id ||
+      session.turnAgent?.runtime !== "claude" ||
+      session.status !== "running"
+    )
+      throw new ProviderFailure("binding_changed");
+    session.turnAgent.chatPermission = "approval-required";
+    this.emit(
+      "session.status",
+      session,
+      { status: "running", reason: "claude_supervised" },
+      { turnId: id },
+    );
+  }
   isRemote(session: Session): boolean {
     return this.remote.has(session);
   }
@@ -609,7 +625,7 @@ export class TurnService {
     session.lastTerminalTurnId = turnId;
     session.compactAfter =
       session.ordinaryNativeTurn &&
-      session.turnAgent?.chatPermission !== "full-access" &&
+      !writablePermission(session.turnAgent?.chatPermission) &&
       outcome === "completed"
         ? turnId
         : undefined;

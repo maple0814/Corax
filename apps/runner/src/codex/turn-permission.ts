@@ -1,24 +1,48 @@
-import { isChatPermissionMode, type ChatPermissionMode } from "@corax/protocol";
+import { isTurnPermission, type TurnPermission } from "@corax/protocol";
 import { NativeFailure } from "./native-history.js";
-
-// Only the verified main-thread caller may choose the policy. These are
-// replacements, not partial patches to a previous turn's sticky settings.
-export function codexTurnPermission(
-  mode: ChatPermissionMode,
-  version?: string,
-) {
+export function writablePermission(mode?: TurnPermission) {
+  return (
+    mode === "auto" || mode === "auto-accept-edits" || mode === "full-access"
+  );
+}
+export function codexTurnPermission(mode: TurnPermission, version?: string) {
   if (
     version !== "0.177.4" ||
     process.platform !== "darwin" ||
-    !isChatPermissionMode(mode)
+    !isTurnPermission(mode)
   )
     throw new NativeFailure("capability_unavailable");
+  if (mode === "full-access")
+    return {
+      approvalsReviewer: "user",
+      sandboxPolicy: { type: "dangerFullAccess" },
+      // `never` would suppress browser and connected-app consent requests.
+      approvalPolicy: {
+        granular: {
+          mcp_elicitations: true,
+          request_permissions: false,
+          rules: false,
+          sandbox_approval: false,
+          skill_approval: false,
+        },
+      },
+    } as const;
   return {
-    approvalsReviewer: "user",
-    approvalPolicy: mode === "read-only" ? "never" : "on-request",
-    sandboxPolicy:
-      mode === "full-access"
-        ? { type: "dangerFullAccess" }
-        : { type: "readOnly", networkAccess: false },
+    approvalsReviewer: mode === "auto" ? "auto_review" : "user",
+    approvalPolicy:
+      mode === "read-only"
+        ? "never"
+        : mode === "approval-required"
+          ? "untrusted"
+          : "on-request",
+    sandboxPolicy: writablePermission(mode)
+      ? {
+          type: "workspaceWrite",
+          writableRoots: [],
+          networkAccess: false,
+          excludeTmpdirEnvVar: false,
+          excludeSlashTmp: false,
+        }
+      : { type: "readOnly", networkAccess: false },
   } as const;
 }

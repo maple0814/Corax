@@ -19,6 +19,7 @@ import type { ConversationUiState } from "../../app/conversation-state.js";
 import { localSend } from "../conversation/imported-messages.js";
 
 import { HandoffDecision, type Review } from "./handoff-decision.js";
+import { newConversationModel } from "./model-selection.js";
 import { useDefaultRecipient } from "./use-default-recipient.js";
 import { useDraftChoice } from "./draft-binding.js";
 import {
@@ -36,7 +37,7 @@ export function useMainAgent(
   {
     models,
     setModelSelection,
-    modelSelection,
+    modelSelection: draftModel,
     threadModel,
     policy,
     providers,
@@ -89,13 +90,16 @@ export function useMainAgent(
     providers,
     providerBusy,
     choice: choice?.target,
-    nativeModel: !!modelSelection,
+    nativeModel: !!draftModel,
     existing: !!conversation.sessionId,
     creating: busy,
   });
   const initial = !conversation.sessionId || !!choice?.initial;
   const selected =
-    choice?.target ?? (conversation.sessionId ? bound : recipient);
+    choice?.target ?? (conversation.sessionId ? bound : recipient.main);
+  const modelSelection =
+    draftModel ??
+    newConversationModel(recipient, models, conversation.sessionId);
   const { selection } = composerSelection({
     models,
     main: selected,
@@ -121,7 +125,7 @@ export function useMainAgent(
       ready,
       draft,
       models,
-      modelSelection,
+      draftModel,
       selection?.id,
       selection?.effort,
       selection?.serviceTier,
@@ -218,7 +222,7 @@ export function useMainAgent(
       rememberReturn({ target: selected, native }, scope);
     }
   }
-  async function authorize(native?: ModelSelection) {
+  async function authorize(native?: ModelSelection, claude = false) {
     if (!selected) return;
     const sessionId = conversation.sessionId;
     if (
@@ -237,7 +241,7 @@ export function useMainAgent(
       (command) => runner.command(command),
       runner.connectionGuard(),
       (value) => setReview(value ? { owner, value, native } : undefined),
-      !!draft.trim() && !!policy && allowsHandoffTool(draft, policy),
+      !claude && !!draft.trim() && !!policy && allowsHandoffTool(draft, policy),
     );
     if (result === false) {
       reset(native);
@@ -253,6 +257,7 @@ export function useMainAgent(
   }
   return {
     selected,
+    modelSelection,
     native: review?.owner === owner ? review.native : selection,
     models,
     returned: returned?.target,
