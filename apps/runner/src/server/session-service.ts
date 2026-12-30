@@ -170,6 +170,9 @@ export class SessionService {
     return { ok: true, storageClear: { scope: "runtime_cache", ...stats } };
   }
 
+  restoreChannels() {
+    this.providers.restoreChannels();
+  }
   async drain(timeoutMs: number): Promise<void> {
     this.draining = true;
     this.providers.stop();
@@ -199,7 +202,12 @@ export class SessionService {
             session,
             session.activeTurnId,
           );
-          if (approvalCancelled !== "cancelled") {
+          // providers.stop() already cancelled API requests. Let runApi record
+          // the transport failure without synthesizing a user interruption.
+          if (
+            approvalCancelled !== "cancelled" &&
+            !this.turns.isRemote(session)
+          ) {
             void this.turns.interrupt(session).catch(() => {
               interruptFailed = true;
             });
@@ -482,6 +490,8 @@ export class SessionService {
         "capability_unavailable",
         "Agent authentication is unavailable",
       );
+    if (command.type === "channel.manage")
+      return this.providers.manageChannels(command);
     if (command.type === "provider.manage") {
       if (command.action === "roles" && !this.models.length)
         await this.listModels();

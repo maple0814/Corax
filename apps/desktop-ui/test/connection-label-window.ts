@@ -93,15 +93,23 @@ export function modelPicker(
     }
     const chosen = id ? label(id) : original;
     one(selector)!.click();
-    await wait("follow_close", () => !one(".model-picker-menu"));
+    await wait(
+      "follow_close",
+      () => !one(".model-picker-menu") && !!one(".model-picker-button"),
+    );
+    const buttonLabel =
+      one(
+        ".model-picker-button > span:not(.agent-mark):not(.effort-label):not(.model-speed-label)",
+      )?.innerText ?? "";
+    const buttonAriaLabel =
+      one(".model-picker-button")?.getAttribute("aria-label") ?? "";
     if (
-      one(".model-picker-button span")?.innerText !== chosen ||
-      !one(".model-picker-button")
-        ?.getAttribute("aria-label")
-        ?.replace(/\s+/g, " ")
-        .includes(chosen)
+      buttonLabel !== chosen ||
+      !buttonAriaLabel.replace(/\s+/g, " ").includes(chosen)
     )
-      throw new Error("follow_button_recipient");
+      throw new Error(
+        `follow_button_recipient ${JSON.stringify({ chosen, buttonLabel, buttonAriaLabel })}`,
+      );
   };
   return { pick, original: () => original };
 }

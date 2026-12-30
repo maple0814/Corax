@@ -1,5 +1,26 @@
 import type { AgentMarkKind } from "../features/providers/agent-identity.js";
 import "../styles/agent-mark.css";
+import codexIcon from "../assets/agent-icons/codex.svg";
+import claudeIcon from "../assets/agent-icons/claude.svg";
+import deepseekIcon from "../assets/agent-icons/deepseek.svg";
+import glmIcon from "../assets/agent-icons/glm.svg";
+import qwenIcon from "../assets/agent-icons/qwen.svg";
+import geminiIcon from "../assets/agent-icons/gemini.svg";
+import grokIcon from "../assets/agent-icons/grok.svg";
+import kimiIcon from "../assets/agent-icons/kimi.svg";
+
+const assetMarks: Partial<
+  Record<AgentMarkKind, { source: string; mode: "image" | "mask" }>
+> = {
+  codex: { source: codexIcon, mode: "mask" },
+  claude: { source: claudeIcon, mode: "image" },
+  deepseek: { source: deepseekIcon, mode: "image" },
+  glm: { source: glmIcon, mode: "mask" },
+  qwen: { source: qwenIcon, mode: "mask" },
+  gemini: { source: geminiIcon, mode: "mask" },
+  grok: { source: grokIcon, mode: "mask" },
+  kimi: { source: kimiIcon, mode: "mask" },
+};
 
 export function AgentMark({
   kind,
@@ -8,6 +29,32 @@ export function AgentMark({
   kind: AgentMarkKind;
   size?: number;
 }) {
+  const asset = assetMarks[kind];
+  if (asset?.mode === "image")
+    return (
+      <img
+        className={`agent-mark agent-mark-${kind} agent-mark-image`}
+        src={asset.source}
+        width={size}
+        height={size}
+        alt=""
+        aria-hidden="true"
+        draggable={false}
+      />
+    );
+  if (asset?.mode === "mask")
+    return (
+      <span
+        className={`agent-mark agent-mark-${kind} agent-mark-mask`}
+        style={{
+          width: size,
+          height: size,
+          maskImage: `url("${asset.source}")`,
+          WebkitMaskImage: `url("${asset.source}")`,
+        }}
+        aria-hidden="true"
+      />
+    );
   return (
     <svg
       className={`agent-mark agent-mark-${kind}`}

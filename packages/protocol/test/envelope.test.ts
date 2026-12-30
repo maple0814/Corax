@@ -82,6 +82,50 @@ test("accepts a read-only provider probe result", () => {
   );
 });
 
+test("accepts local provider discovery and keeps import separate", () => {
+  const providerDiscovery = {
+    discoveryId: "00000000-0000-4000-8000-000000000001",
+    candidates: [
+      {
+        id: "codex" as const,
+        name: "Codex",
+        executable: "/usr/local/bin/codex",
+        version: "0.177.4",
+        models: ["vendor/gpt-test[1m]"],
+        modelAgents: {
+          "vendor/gpt-test[1m]": {
+            agentId: "codex" as const,
+            source: "runtime" as const,
+            status: "confirmed" as const,
+          },
+        },
+      },
+    ],
+  };
+  const result = {
+    kind: "result" as const,
+    version: 1 as const,
+    requestId: "discover-1",
+    ok: true as const,
+    providerDiscovery,
+  };
+  assert.equal(isCoraxCommandResultEnvelope(result), true);
+  assert.equal(
+    matchesResultTarget(
+      { type: "provider.manage", providerAction: "discover-local" },
+      result,
+    ),
+    true,
+  );
+  assert.equal(
+    matchesResultTarget(
+      { type: "provider.manage", providerAction: "import-local" },
+      result,
+    ),
+    false,
+  );
+});
+
 test("rejects a duplicate executor pair before command admission", () => {
   const executor = "remote:00000000-0000-4000-8000-000000000001:worker";
   const command = {

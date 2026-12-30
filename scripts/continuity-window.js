@@ -203,7 +203,16 @@
       return send.call(this, raw);
     };
     const box = one("textarea:enabled");
-    await wait("native_plan", () => one(".native-plan-trigger:enabled"));
+    await wait(
+      "composer_ready",
+      () =>
+        one(".permission-control .composer-mode") &&
+        one(".model-picker-button"),
+    );
+    check(
+      !one(".native-plan-trigger, .plan-trigger, .command-trigger"),
+      "composer_command_buttons_removed",
+    );
     async function verifyProfile(online) {
       const trigger = one(".permission-control .composer-mode");
       trigger.focus();
@@ -232,7 +241,6 @@
         check(
           !caps &&
             !trigger.title.includes("默认只读") &&
-            !one(".native-plan-trigger") &&
             menu
               .querySelector('[role="status"]')
               ?.textContent.includes("无法核实"),
@@ -301,7 +309,7 @@
     const { verifyRunStop } = await import("/test/run-stop-window.ts");
     await verifyRunStop(wait);
     check(!creates && !sends, "menu_dispatched");
-    for (const value of ["/review", "/compact"]) {
+    for (const value of ["/resume", "/compact"]) {
       Object.getOwnPropertyDescriptor(
         HTMLTextAreaElement.prototype,
         "value",
@@ -311,7 +319,6 @@
         "unsupported",
         () =>
           one(".send-button:disabled") &&
-          one(".plan-trigger:disabled") &&
           one(".composer-routing")?.textContent.includes("不支持"),
       );
       check(!creates && !sends, "unsupported_sent");
@@ -321,17 +328,19 @@
       "value",
     ).set.call(box, "");
     box.dispatchEvent(new Event("input", { bubbles: true }));
-    await wait(
-      "ordinary_mode",
-      () => one(".native-plan-trigger:enabled") && !one(".composer-routing"),
+    await wait("ordinary_mode", () => !one(".composer-routing"));
+    check(
+      !one(".native-plan-trigger, .plan-trigger, .command-trigger"),
+      "composer_command_buttons_removed",
     );
-    one(".native-plan-trigger").click();
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    ).set.call(box, "/plan");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
     await wait(
       "plan_empty",
-      () =>
-        box.value === "/plan " &&
-        one(".plan-trigger:disabled") &&
-        one(".send-button:disabled"),
+      () => box.value === "/plan" && one(".send-button:disabled"),
     );
     check(
       !creates &&
@@ -340,25 +349,18 @@
         one(".permission-control .composer-mode")?.title.includes("不能修改"),
       "bare_plan",
     );
-    one(".native-plan-trigger").click();
-    await wait(
-      "exit_plan",
-      () => box.value === "" && one(".plan-trigger:enabled"),
-    );
     Object.getOwnPropertyDescriptor(
       HTMLTextAreaElement.prototype,
       "value",
     ).set.call(box, "CORAX_RECOVER_F1");
     box.dispatchEvent(new Event("input", { bubbles: true }));
     await wait("submit", () => one(".send-button[type=submit]:enabled"));
-    one(".native-plan-trigger").click();
-    await wait(
-      "plan_task",
-      () =>
-        box.value === "/plan CORAX_RECOVER_F1" &&
-        one('.native-plan-trigger[aria-pressed="true"]') &&
-        one(".plan-trigger:disabled"),
-    );
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    ).set.call(box, "/plan CORAX_RECOVER_F1");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait("plan_task", () => one(".send-button[type=submit]:enabled"));
     const storage = () => one(".native-history:not(.main-agent) > span[title]");
     const local = () =>
       storage()?.textContent === "Corax 本地对话" &&
@@ -450,11 +452,16 @@
         text() === "ALPHA。BRAVO。CHARLIE。DELTA。ECHO",
     );
     await frame();
-    await wait("profile_restored", () => one(".native-plan-trigger:enabled"));
+    await wait(
+      "profile_restored",
+      () =>
+        one(".permission-control .composer-mode") &&
+        one(".model-picker-button"),
+    );
     check(local(), "restored_storage");
     await verifyProfile(true);
     check(
-      one('.native-plan-trigger[aria-pressed="false"]') &&
+      !one(".native-plan-trigger, .plan-trigger") &&
         !one(".plan-sheet") &&
         of("message.created")[0]?.payload.text === "/plan CORAX_RECOVER_F1" &&
         of("turn.started")[0]?.payload.nativeMode === "plan",
@@ -504,16 +511,14 @@
       one("textarea:disabled")?.placeholder.includes("暂不支持排队或追加"),
       "no_queue_notice",
     );
-    one(".command-trigger").click();
-    await wait("stop_menu", () =>
-      one(".corax-commands[open] .command-stop:enabled"),
-    );
+    keydown(document, "p", "plain", { metaKey: true, shiftKey: true });
+    await wait("stop_menu", () => one(".corax-commands .command-stop:enabled"));
     check(
-      !one(".corax-commands[open] > button:first-of-type:enabled") &&
+      !one(".corax-commands .command-groups button:enabled") &&
         !one("textarea:enabled"),
       "busy_menu_send",
     );
-    one(".corax-commands[open] .command-stop").click();
+    one(".corax-commands .command-stop").click();
     await wait(
       "stop_request",
       () =>
@@ -527,7 +532,7 @@
       "premature_stop",
     );
     check(
-      !one(".corax-commands[open]") && sends === 2 && creates === 1,
+      !one(".corax-commands") && sends === 2 && creates === 1,
       "stop_menu_duplicate",
     );
     await wait(
@@ -869,7 +874,6 @@
       "compact_enabled",
       () =>
         one(".send-button:enabled") &&
-        one(".plan-trigger:disabled") &&
         one(".composer-routing")?.textContent.includes(
           "Some details may be lost",
         ),

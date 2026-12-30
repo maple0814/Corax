@@ -76,16 +76,24 @@ export async function verifyLocalModelRecovery(
     }
     const one = (selector: string) =>
       host.querySelector<HTMLButtonElement>(selector);
-    const alert = '.composer-routing[role="alert"]';
+    const alert =
+      '[data-testid="composer-routing"][data-routing-state="model-unavailable"]';
     const draft = "continue in this group";
     const matches = (selection?: ModelSelection) =>
       selection?.id === known.id && selection.effort === known.effort;
     try {
       root.render(createElement(Form));
-      await wait(
-        "recovery_ready",
-        () => api?.runnerState === "ready" && api.models.length,
-      );
+      try {
+        await wait(
+          "recovery_ready",
+          () => api?.runnerState === "ready" && api.models.length,
+        );
+      } catch (error) {
+        throw new Error(
+          `recovery_ready_${api?.runnerState ?? "unmounted"}_${api?.models.length ?? -1}_${api?.failure ?? "none"}_${runner.reads.join("-") || "no_reads"}`,
+          { cause: error },
+        );
+      }
       if (lost) {
         const warning = () => host.querySelectorAll(".message-delivery");
         if (
@@ -156,7 +164,9 @@ export async function verifyLocalModelRecovery(
             api.canCompact ||
             api.conversation.turnStatus !== "interrupted"))
       )
-        throw new Error("recovery_cold_selection");
+        throw new Error(
+          `recovery_cold_selection_${scenario}_${runner.reads.join("-")}_${api.threadModel?.id ?? "none"}_${api.conversation.messages.at(-1)?.text ?? "none"}_${api.conversation.turnStatus}`,
+        );
       let seq = api.conversation.lastSequence;
       api.setDraft(draft);
       await wait(

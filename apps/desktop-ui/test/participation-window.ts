@@ -150,7 +150,7 @@ export async function verifyParticipation() {
           forms().some(
             (form) =>
               form.querySelector('.composer-routing, input[name="executor"]') ||
-              !form.querySelector('.plan-trigger[aria-pressed="false"]') ||
+              form.querySelector(".plan-trigger") ||
               !form.querySelector('.send-button[type="submit"]:enabled'),
           )
         )

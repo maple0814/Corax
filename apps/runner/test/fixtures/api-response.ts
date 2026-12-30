@@ -18,7 +18,11 @@ export const body = {
 
 export async function apiFixture(
   t: TestContext,
-  options: { deferred?: boolean; response?: unknown } = {},
+  options: {
+    deferred?: boolean;
+    response?: unknown;
+    chat?: (init?: RequestInit) => Response;
+  } = {},
 ) {
   let key: string | undefined;
   let calls = 0;
@@ -37,10 +41,11 @@ export async function apiFixture(
             return true;
           },
         }),
-        async (url) => {
+        async (url, init) => {
           if (String(url).endsWith("/models"))
             return Response.json({ data: [{ id: "requested-alias" }] });
           calls++;
+          if (options.chat) return options.chat(init);
           if (options.deferred)
             await new Promise<void>((resolve) => {
               release = resolve;

@@ -74,6 +74,7 @@ test("activity replay merges per turn and item, ignores wrong routes and keeps u
   ]);
   const rows = state.activities.filter((row) => row.execution);
   assert.equal(rows.length, 2);
+  assert.equal(state.toolCallCount, 2);
   assert.equal(rows[0]?.detail, "turnStateUnknown");
   assert.equal(rows[1]?.detail, "activityFailed");
   assert.equal(rows[1]?.execution?.output, "private-output");
@@ -105,6 +106,21 @@ test("native MCP completion updates its running row with Computer Use status", (
     JSON.stringify(rows),
     /argument|result|screenshot|metadata/,
   );
+});
+
+test("counts recorded API tool items without a native instance receipt", () => {
+  const state = replay([
+    event(
+      1,
+      { source: "api", model: "service/snapshot-1" },
+      {
+        type: "turn.started",
+      },
+    ),
+    event(2, command),
+    event(3, { ...command, status: "completed" }),
+  ]);
+  assert.equal(state.toolCallCount, 1);
 });
 
 test("a flood of generic notifications preserves active command output in a bounded drawer", () => {

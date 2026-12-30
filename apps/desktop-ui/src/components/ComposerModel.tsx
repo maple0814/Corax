@@ -5,12 +5,18 @@ import { Input } from "@base-ui/react/input";
 import { PreferencesContext } from "../features/preferences/runtime.js";
 import { displayKey } from "../features/providers/model-label.js";
 import { useContext, useLayoutEffect, useRef, useState } from "react";
-import type { ModelOption, ModelSelection } from "@corax/protocol";
+import type {
+  ModelOption,
+  ModelSelection,
+  ProviderSettings,
+} from "@corax/protocol";
 import type { Localized } from "../app/workbench.js";
+import { ModelTraits } from "../features/workbench/ModelTraits.js";
+import { pickerSelection } from "../features/workbench/model-selection.js";
 import { Icon } from "./Icon.js";
 import { AgentMark } from "./AgentMark.js";
-import type { ProviderSettings } from "@corax/protocol";
 import { markForModelRef } from "../features/providers/agent-identity.js";
+import { composerModelSources } from "../features/workbench/composer-models.js";
 
 type Props = Localized & {
   models: ModelOption[];
@@ -23,6 +29,7 @@ type Props = Localized & {
   disabled: boolean;
   lockedName?: string;
   providers?: ProviderSettings;
+  onManageProviders?: () => void;
 };
 export function ComposerModel({
   t,
@@ -36,6 +43,7 @@ export function ComposerModel({
   disabled,
   lockedName,
   providers,
+  onManageProviders,
 }: Props) {
   const {
     appearance: { effortDisplay },
@@ -43,18 +51,32 @@ export function ComposerModel({
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
+  const [sourceId, setSourceId] = useState("all");
   const current = models.find((m) => m.id === displayed?.id);
+  const sources = composerModelSources(models, providers, {
+    codex: t("codex"),
+    claude: t("agentClaude"),
+    other: t("otherModels"),
+  });
+  const activeSource = sources.find((item) => item.id === sourceId);
   const effort = displayed?.effort;
   const intensity = effort && current ? current.efforts.indexOf(effort) + 1 : 0;
   const search = displayKey(query);
   const visible = search
     ? models.filter((m) => displayKey(`${m.name} ${m.id}`).includes(search))
     : models;
+  const filtered = activeSource
+    ? visible.filter((model) => activeSource?.modelIds.includes(model.id))
+    : visible;
   const title =
     lockedName ??
     current?.name ??
     displayed?.id ??
     t(unassigned ? "chooseModel" : "codexModel");
+  const tierName =
+    !lockedName &&
+    current?.serviceTiers?.find((tier) => tier.id === displayed?.serviceTier)
+      ?.name;
   const hint = lockedName || unassigned ? title : `${title} · ${t(source)}`;
   const mark = displayed
     ? markForModelRef(displayed.id, providers)
@@ -81,9 +103,10 @@ export function ComposerModel({
       >
         <Popover.Trigger
           className="model-picker-button"
+          data-testid="model-picker-button"
           type="button"
           disabled={disabled || !!lockedName}
-          aria-label={`${t("model")}: ${hint}${!lockedName && effort ? ` · ${t("reasoningEffort")}: ${effort}` : ""}`}
+          aria-label={`${t("model")}: ${hint}${!lockedName && effort ? ` · ${t("reasoningEffort")}: ${effort}` : ""}${tierName ? ` · ${t("modelSpeed")}: ${tierName}` : ""}`}
           title={hint}
         >
           <AgentMark kind={mark} size={16} />
@@ -108,6 +131,7 @@ export function ComposerModel({
                 ))}
               </span>
             ))}
+          {tierName && <span className="model-speed-label">{tierName}</span>}
           <Icon name="chevron" size={14} />
         </Popover.Trigger>
         {/* WebKit may suspend exit frames while the window is covered. */}
@@ -118,91 +142,119 @@ export function ComposerModel({
             label={t("model")}
             side="top"
           >
-            <div className="models-column">
-              <label>
-                <Icon name="search" size={16} />
-                {/* A search edit must never implicitly submit the surrounding chat form. */}
-                <Input
-                  form=""
-                  className="model-picker-search"
-                  autoFocus
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t("searchModels")}
-                  aria-label={t("searchModels")}
+            <nav className="model-source-rail" aria-label={t("providerTitle")}>
+              <Button
+                type="button"
+                className="model-source-option model-source-all"
+                aria-label={t("allModels")}
+                title={t("allModels")}
+                aria-pressed={!activeSource}
+                onClick={() => setSourceId("all")}
+              >
+                <Icon name="star" size={20} />
+              </Button>
+              <span className="model-source-divider" />
+              <div className="model-source-list">
+                {sources.map((item) => (
+                  <Button
+                    type="button"
+                    className="model-source-option"
+                    key={item.id}
+                    aria-label={item.label}
+                    title={item.label}
+                    aria-pressed={item.id === activeSource?.id}
+                    onClick={() => setSourceId(item.id)}
+                  >
+                    <AgentMark kind={item.mark} size={20} />
+                  </Button>
+                ))}
+              </div>
+              {onManageProviders && (
+                <Button
+                  type="button"
+                  className="model-source-option model-source-manage"
+                  aria-label={t("manageProviders")}
+                  title={t("manageProviders")}
+                  onClick={() => {
+                    close();
+                    onManageProviders();
+                  }}
+                >
+                  <Icon name="plus" size={22} />
+                </Button>
+              )}
+            </nav>
+            <div className="model-picker-body">
+              <div className="models-column">
+                <label>
+                  <Icon name="search" size={16} />
+                  {/* A search edit must never implicitly submit the surrounding chat form. */}
+                  <Input
+                    form=""
+                    className="model-picker-search"
+                    autoFocus
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={t("searchModels")}
+                    aria-label={t("searchModels")}
+                  />
+                </label>
+                <div className="model-list">
+                  {canFollow && !activeSource && (
+                    <Button
+                      type="button"
+                      className="model-picker-option model-picker-follow"
+                      onClick={() => {
+                        choose();
+                        close();
+                      }}
+                    >
+                      <span className="model-picker-option-name">
+                        {t(followLabel)}
+                      </span>
+                    </Button>
+                  )}
+                  {!filtered.length && !(canFollow && !activeSource) && (
+                    <p>
+                      {t(models.length ? "noModelsMatch" : "modelsUnavailable")}
+                    </p>
+                  )}
+                  {filtered.map((model) => (
+                    <Button
+                      className="model-picker-option"
+                      type="button"
+                      key={model.id}
+                      title={model.id}
+                      aria-label={model.name}
+                      aria-pressed={model === current}
+                      onClick={() => {
+                        choose(pickerSelection(model, displayed));
+                        close();
+                      }}
+                    >
+                      <span className="model-picker-option-name">
+                        {model.name}
+                      </span>
+                      <AgentMark
+                        kind={markForModelRef(model.id, providers)}
+                        size={17}
+                      />
+                      {model === current && <Icon name="check" size={15} />}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              {current && displayed && (
+                <ModelTraits
+                  model={current}
+                  displayed={displayed}
+                  mark={mark}
+                  t={t}
+                  choose={choose}
+                  close={close}
                 />
-              </label>
-              <div className="model-list">
-                {canFollow && (
-                  <Button
-                    type="button"
-                    className="model-picker-option"
-                    onClick={() => {
-                      choose();
-                      close();
-                    }}
-                  >
-                    <span>{t(followLabel)}</span>
-                  </Button>
-                )}
-                {!visible.length && (
-                  <p>
-                    {t(models.length ? "noModelsMatch" : "modelsUnavailable")}
-                  </p>
-                )}
-                {visible.map((model) => (
-                  <Button
-                    className="model-picker-option"
-                    type="button"
-                    key={model.id}
-                    title={model.id}
-                    aria-pressed={model === current}
-                    onClick={() => {
-                      const next =
-                        model === current &&
-                        effort &&
-                        model.efforts.includes(effort)
-                          ? effort
-                          : model.defaultEffort;
-                      choose({
-                        id: model.id,
-                        ...(next ? { effort: next } : {}),
-                      });
-                      close();
-                    }}
-                  >
-                    <AgentMark
-                      kind={markForModelRef(model.id, providers)}
-                      size={16}
-                    />
-                    <span>{model.name}</span>
-                    {model === current && <Icon name="check" size={15} />}
-                  </Button>
-                ))}
-              </div>
+              )}
             </div>
-            {!!current?.efforts.length && (
-              <div className="model-effort-options">
-                <strong>{t("reasoningEffort")}</strong>
-                {current.efforts.map((value) => (
-                  <Button
-                    type="button"
-                    aria-pressed={value === effort}
-                    key={value}
-                    onClick={() => {
-                      choose({ id: current.id, effort: value });
-                      close();
-                    }}
-                  >
-                    {value}
-                    {current.defaultEffort === value && (
-                      <small>{t("modelDefault")}</small>
-                    )}
-                    {value === effort && <Icon name="check" size={14} />}
-                  </Button>
-                ))}
-              </div>
-            )}
           </FloatingPanel>
         )}
       </Popover.Root>

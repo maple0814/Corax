@@ -16,6 +16,7 @@ type Props = Localized & {
   connection: Connection;
   sidebarOpen: boolean;
   busy: boolean;
+  adding?: boolean;
   onReconnect: () => void;
   onMobileMenu: () => void;
   onSearch: () => void;
@@ -34,6 +35,7 @@ export function WorkspaceHeader({
   connection,
   sidebarOpen,
   busy,
+  adding,
   onReconnect,
   onMobileMenu,
   onSearch,
@@ -144,9 +146,13 @@ export function WorkspaceHeader({
                   <Icon name="spark" />
                   {t("prompts")}
                 </Button>
-                <Button type="button" disabled={busy} onClick={onChoose}>
+                <Button
+                  type="button"
+                  disabled={adding ?? busy}
+                  onClick={onChoose}
+                >
                   <Icon name="folder" />
-                  {t(workspace ? "changeProject" : "addProject")}
+                  {t("addProject")}
                 </Button>
                 {workspace && (
                   <Button type="button" onClick={onProject}>

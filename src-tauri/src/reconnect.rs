@@ -28,7 +28,17 @@ impl Selection {
         Ok(selected)
     }
 
-    fn verify(&self) -> Result<(), String> {
+    pub(super) fn matches(&self, other: &Selection) -> Result<bool, String> {
+        if self.path != other.path && self.identity != other.identity {
+            return Ok(false);
+        }
+        self.verify()?;
+        Ok(true)
+    }
+    pub(super) fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+    pub(super) fn verify(&self) -> Result<(), String> {
         if self.path.canonicalize().map_err(|_| INVALID)? != self.path
             || Handle::from_path(&self.path).map_err(|_| INVALID)? != self.identity
         {

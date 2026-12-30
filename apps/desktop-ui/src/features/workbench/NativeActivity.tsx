@@ -1,5 +1,6 @@
 import { Disclosure, DisclosureTitle } from "../../components/ui/Disclosure.js";
 import { Button } from "@base-ui/react/button";
+import { PanelEmpty } from "../../components/PanelEmpty.js";
 import type { ConversationUiState } from "../../app/conversation-state.js";
 import type { LocalizedView } from "../../app/workbench.js";
 import { ActivityEntry } from "../activity/ActivityEntry.js";
@@ -47,7 +48,7 @@ export function NativeActivity({
     <Disclosure className="native-flow" open={expanded}>
       <DisclosureTitle>{t("workflowNative")}</DisclosureTitle>
       {!runs.length && !detached.length ? (
-        <p>{t("activityEmpty")}</p>
+        <PanelEmpty icon="activity">{t("activityEmpty")}</PanelEmpty>
       ) : (
         <p>{t("nativeFlowScope")}</p>
       )}

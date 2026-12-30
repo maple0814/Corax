@@ -54,6 +54,14 @@ export const zhDesk = {
   deskOutput: "公开输出",
   deskDuration: "耗时",
   deskHistory: "修订历史",
+  deskPanelAgentsDetail: "查看已记录的 Agent 实例、来源和运行状态。",
+  deskPanelPlansDetail: "查看计划修订、审阅记录和执行关联。",
+  deskPanelContextDetail: "查看本轮上下文来源、用量和检查结果。",
+  deskPanelWorkflowDetail: "按计划步骤查看运行阶段、重试和结果证据。",
+  deskPanelTrajectoryDetail: "按轮次回看公开活动、审批和执行记录。",
+  deskPanelImplementationDetail: "查看已记录的实现图及其来源和证据。",
+  deskPanelEvidenceDetail: "核对已记录的命令、文件变更和执行回执。",
+  deskPanelActivityDetail: "查看此对话中的运行活动与审批记录。",
 };
 export const enDesk: Record<keyof typeof zhDesk, string> = {
   deskTitle: "Workbench",
@@ -113,4 +121,19 @@ export const enDesk: Record<keyof typeof zhDesk, string> = {
   deskOutput: "Public output",
   deskDuration: "Duration",
   deskHistory: "Revisions",
+  deskPanelAgentsDetail:
+    "Review recorded Agent instances, their source and status.",
+  deskPanelPlansDetail: "Review plan revisions, review records and run links.",
+  deskPanelContextDetail:
+    "Review this turn's context sources, usage and checks.",
+  deskPanelWorkflowDetail:
+    "Review run phases, retries and evidence by plan step.",
+  deskPanelTrajectoryDetail:
+    "Review public activity, approvals and run records by turn.",
+  deskPanelImplementationDetail:
+    "Review saved implementation diagrams, sources and evidence.",
+  deskPanelEvidenceDetail:
+    "Check recorded commands, file changes and execution receipts.",
+  deskPanelActivityDetail:
+    "Review run activity and approval records in this conversation.",
 };

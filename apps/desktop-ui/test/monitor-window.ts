@@ -163,7 +163,16 @@ export async function verifyInterventions(
     if (coverage === "unsupported-message") return;
     render();
     await frame();
-    actions()[0].click();
+    const quickStop = host.querySelector<HTMLButtonElement>(
+      ".instance-entry-stop",
+    );
+    if (
+      !quickStop ||
+      quickStop.getAttribute("aria-label") !==
+        `${translate("zh-CN", "stopAttempt")}: ${quickStop.parentElement?.querySelector("strong")?.textContent}`
+    )
+      throw new Error("missing_quick_stop");
+    quickStop.click();
     actions()[1].click();
     await frame();
     if (

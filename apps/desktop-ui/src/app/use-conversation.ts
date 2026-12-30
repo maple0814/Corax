@@ -4,6 +4,7 @@ import {
   composerSelection,
   composerBinding,
 } from "../features/workbench/composer-models.js";
+import { remoteModelSelection } from "../features/workbench/model-selection.js";
 import { useThreadModel } from "../features/workbench/use-thread-model.js";
 import { draftScope } from "../features/workbench/draft-binding.js";
 import {
@@ -23,6 +24,11 @@ import { selectedWorkspace } from "../runner/workspace.js";
 import { WindowSelection } from "./window-selection.js";
 import { reloadTarget } from "./import-selection.js";
 import { useWindowDrafts } from "./use-window-drafts.js";
+import {
+  latestUserRequest,
+  planLocksComposer,
+  planRevisionDraft,
+} from "../features/workbench/plan-composer.js";
 import {
   useCallback,
   useEffect,
@@ -50,8 +56,10 @@ import { useSessionHistory } from "./use-session-history.js";
 import { failureKey, type TranslationKey } from "../i18n/index.js";
 import { refreshHistoryForLiveEvent } from "./history-refresh.js";
 
-export function useConversation() {
-  const runner = useMemo(() => new CoraxRunnerClient(), []);
+export function useConversation(
+  slot?: import("../runner/workspace.js").OpenProject,
+) {
+  const runner = useMemo(() => new CoraxRunnerClient(slot), [slot]);
   return useRunnerConversation(runner);
 }
 
@@ -147,6 +155,11 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     runnerId,
     runnerState === "ready" && !workspaceSelecting,
   );
+  const manageChannel = useCallback(
+    (command: import("@corax/protocol").ChannelCommand) =>
+      runner.command(command),
+    [runner],
+  );
   const requestAgentAuth = useCallback(
     (input: import("@corax/protocol").AgentAuthCommand) =>
       runner.command(input),
@@ -169,6 +182,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     providers,
     providerError,
     providerBusy,
+    providerDiscovery,
     manageProvider,
     probeProvider,
     resetProviders,
@@ -314,10 +328,14 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
         setRunnerState("ready");
       } else {
         invalidate();
+        dispatch({ type: "meter_paused" });
         resetContext();
         setRunnerState(state);
       }
-      if (state === "error" && !document.documentElement.dataset.coraxFailure)
+      if (
+        state === "error" &&
+        (runner.projectSlot || !document.documentElement.dataset.coraxFailure)
+      )
         setFailure(
           detail === "workspace_invalid"
             ? "workspaceInvalid"
@@ -378,8 +396,10 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
         setRunnerState("error");
       }
     };
-    window.addEventListener("corax-startup-failure", startupFailure);
-    if (document.documentElement.dataset.coraxFailure) startupFailure();
+    if (!runner.projectSlot)
+      window.addEventListener("corax-startup-failure", startupFailure);
+    if (!runner.projectSlot && document.documentElement.dataset.coraxFailure)
+      startupFailure();
     else void connect();
     return () => {
       window.removeEventListener("corax-startup-failure", startupFailure);
@@ -535,6 +555,16 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       executor?: string,
       secondExecutor?: string,
     ): Promise<void> => {
+      const currentPlanState = conversationRef.current;
+      if (
+        planLocksComposer(
+          currentPlanState.plans?.at(-1),
+          currentPlanState.workflows,
+          currentPlanState.workflowIssues,
+          currentPlanState.facts,
+        )
+      )
+        return;
       const { selection, unavailable } = composerSelection({
         models,
         main: mainAgent.selected,
@@ -551,6 +581,10 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
         policy,
         canCompact && !selection,
       );
+      const remoteSelection =
+        mainAgent.selected && mainAgent.selected !== "codex"
+          ? remoteModelSelection(models, mainAgent.selected, choice)
+          : undefined;
       if (
         !text.trim() ||
         (draft && draft !== text) ||
@@ -629,6 +663,9 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
           ...(executor ? { executor } : {}),
           ...(secondExecutor ? { secondExecutor } : {}),
           ...(target.main === "codex" && selection ? { selection } : {}),
+          ...(target.main !== "codex" && remoteSelection
+            ? { selection: remoteSelection }
+            : {}),
         });
         if (result?.ok && target.main === "codex" && selection)
           accepted(selection);
@@ -926,11 +963,13 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       }
     },
     providers,
+    providerDiscovery,
     providerBusy,
     providerError,
     manageProvider,
     probeProvider,
     requestAgentAuth,
+    manageChannel,
     apiEnabled,
     exportReport: async (runId: string) => {
       if (!sessionId) throw new Error("missing_session");
@@ -978,8 +1017,10 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
           restoring.current
         )
           return false;
-        if (result.ok && decision === "revision_requested")
-          setDraft((previous) => previous || "/corax orchestrate ");
+        if (result.ok && decision === "revision_requested") {
+          const request = latestUserRequest(conversationRef.current.messages);
+          setDraft(planRevisionDraft(request));
+        }
         return result.ok;
       } catch {
         return false;

@@ -1,4 +1,5 @@
 import { Disclosure, DisclosureTitle } from "../../components/ui/Disclosure.js";
+import { PanelEmpty } from "../../components/PanelEmpty.js";
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
 import { useState } from "react";
@@ -210,7 +211,9 @@ export function Trajectory({
         ))}
       {!!c.runGaps?.length && <p role="alert">{t("workflow_incomplete")}</p>}
       {!rows.length && (
-        <p role="status">{t(term ? "deskNoMatch" : "deskEmptyTrail")}</p>
+        <PanelEmpty icon={term ? "search" : "clock"}>
+          {t(term ? "deskNoMatch" : "deskEmptyTrail")}
+        </PanelEmpty>
       )}
       {rows.slice(0, limit).map((row, i) => (
         <Disclosure key={row.id} data-reading={row.id} open={i === 0 || !!term}>

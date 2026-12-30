@@ -10,6 +10,7 @@ export type ConversationTurnUsage =
   | {
       turnId: string;
       source: "native";
+      nativeThread?: string;
       usage: Usage;
       sampledAt: string;
     }
@@ -34,6 +35,20 @@ export function projectTurnUsage(
   )
     return [...usages];
 
+  if (
+    isObservation(event.payload) &&
+    event.payload.kind === "compacted" &&
+    !event.payload.origin &&
+    event.payload.nativeTurn === event.turnId
+  ) {
+    const thread = event.payload.nativeThread;
+    return usages.filter(
+      (u) =>
+        u.source !== "native" ||
+        u.nativeThread !== thread ||
+        u.turnId !== event.turnId,
+    );
+  }
   let next: ConversationTurnUsage | undefined;
   if (isApiObservation(event.payload)) {
     next = {
@@ -45,18 +60,28 @@ export function projectTurnUsage(
   } else if (
     isObservation(event.payload) &&
     event.payload.kind === "usage" &&
+    event.payload.nativeTurn === event.turnId &&
     !("origin" in event.payload)
   ) {
     next = {
       turnId: event.turnId,
       source: "native",
+      nativeThread: event.payload.nativeThread,
       usage: event.payload.usage,
       sampledAt: event.occurredAt,
     };
   }
   if (!next) return [...usages];
   return [
-    ...usages.filter((usage) => usage.turnId !== next.turnId),
+    ...usages.filter((usage) => {
+      if (next.source === "api")
+        return !(usage.source === "api" && usage.turnId === next.turnId);
+      return !(
+        usage.source === "native" &&
+        usage.turnId === next.turnId &&
+        usage.nativeThread === next.nativeThread
+      );
+    }),
     next,
   ].slice(-usageLimit);
 }

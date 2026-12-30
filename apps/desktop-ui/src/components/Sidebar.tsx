@@ -19,7 +19,8 @@ import { useTimestamp } from "../features/preferences/runtime.js";
 import { PaneDivider, type PaneWidth } from "./PaneDivider.js";
 import { composingKey } from "../features/preferences/keyboard.js";
 import { Icon, BrandMark } from "./Icon.js";
-import { SidebarAgents, type OpenAgent } from "./SidebarAgents.js";
+import type { ProjectNavigation } from "../app/ProjectHost.js";
+import { workspaceInfo } from "../app/workbench.js";
 import { SessionActions } from "../features/sessions/SessionActions.js";
 import type { ProviderSettings } from "@corax/protocol";
 
@@ -48,7 +49,8 @@ type SidebarProps = LocalizedView &
     onSettings: () => void;
     onProjectSettings: () => void;
     onSelectWorkspace: () => void;
-    onOpenAgent?: OpenAgent;
+    projects?: ProjectNavigation;
+    onAddProject?: () => void;
     replaying?: boolean;
     busy: boolean;
   };
@@ -118,7 +120,6 @@ function ThreadAge({
 export function Sidebar({
   workspace,
   conversation,
-  providers,
   sessions,
   sessionPage,
   onMoreSessions,
@@ -134,8 +135,8 @@ export function Sidebar({
   onSettings,
   onProjectSettings,
   onSelectWorkspace,
-  onOpenAgent,
-  replaying,
+  projects,
+  onAddProject,
   busy,
   width,
   setWidth,
@@ -301,23 +302,81 @@ export function Sidebar({
       <div className="sidebar-threads">
         <div className="project-tools">
           <strong>{t("projects")}</strong>
-          <Button
-            className="workspace-picker-button"
-            type="button"
-            disabled={busy}
-            onClick={onSelectWorkspace}
-            title={t(workspace ? "changeProject" : "addProject")}
-            aria-label={t(workspace ? "changeProject" : "addProject")}
-          >
-            <Icon name={workspace ? "folder" : "plus"} size={15} />
-            {t(workspace ? "changeProject" : "addProject")}
-          </Button>
+          <div className="project-actions">
+            {workspace && projects?.active === "main" && (
+              <Button
+                type="button"
+                className="icon-button workspace-picker-button"
+                disabled={busy || projects.pending}
+                title={t("changeProject")}
+                aria-label={t("changeProject")}
+                onClick={onSelectWorkspace}
+              >
+                <Icon name="folder" size={15} />
+              </Button>
+            )}
+            <Button
+              className={
+                workspace
+                  ? "project-add"
+                  : "workspace-picker-button project-add"
+              }
+              type="button"
+              disabled={workspace ? projects?.pending : busy}
+              onClick={onAddProject ?? onSelectWorkspace}
+              title={t("addProject")}
+              aria-label={t("addProject")}
+            >
+              <Icon name="plus" size={15} />
+              {t("addProject")}
+            </Button>
+          </div>
         </div>
+        {projects?.rows
+          .filter((row) => row.key !== projects.active)
+          .map((row) => (
+            <div className="project-heading" key={row.key}>
+              <Button
+                type="button"
+                className="project-row project-inactive"
+                aria-expanded={false}
+                disabled={projects.pending}
+                title={row.path}
+                onClick={() => projects.activate(row.key)}
+              >
+                <Icon name="right" size={13} />
+                <Icon name="folder" size={16} />
+                <span>{workspaceInfo(row.path).name}</span>
+                {row.busy && (
+                  <span
+                    className="thread-status"
+                    data-state="running"
+                    aria-label={t("working")}
+                  />
+                )}
+              </Button>
+              {row.key !== "main" && (
+                <Button
+                  type="button"
+                  className="icon-button project-gear"
+                  disabled={projects.pending || row.busy || row.dirty}
+                  aria-label={`${t("closeProject")}: ${row.path}`}
+                  title={t(
+                    row.busy || row.dirty ? "projectInUse" : "closeProject",
+                  )}
+                  onClick={() => void projects.close(row.key)}
+                >
+                  <Icon name="close" size={14} />
+                </Button>
+              )}
+            </div>
+          ))}
         {workspace && (
           <div className="project-group">
             <div className="project-heading">
               <Button
                 className="project-row"
+                aria-current="true"
                 type="button"
                 title={workspace.path}
                 aria-expanded={expanded || !!query}
@@ -331,6 +390,31 @@ export function Sidebar({
                 <Icon name="folder" size={16} />
                 <span>{workspace.name}</span>
               </Button>
+              {projects && projects.active !== "main" && (
+                <Button
+                  type="button"
+                  className="icon-button project-gear"
+                  disabled={
+                    projects.pending ||
+                    busy ||
+                    projects.rows.some(
+                      (row) => row.key === projects.active && row.dirty,
+                    )
+                  }
+                  title={t(
+                    busy ||
+                      projects.rows.some(
+                        (row) => row.key === projects.active && row.dirty,
+                      )
+                      ? "projectInUse"
+                      : "closeProject",
+                  )}
+                  aria-label={t("closeProject")}
+                  onClick={() => void projects.close(projects.active)}
+                >
+                  <Icon name="close" size={14} />
+                </Button>
+              )}
               <Button
                 className="icon-button project-gear"
                 type="button"
@@ -341,17 +425,6 @@ export function Sidebar({
                 <Icon name="settings" size={15} />
               </Button>
             </div>
-            <SidebarAgents
-              t={t}
-              instances={conversation.instances}
-              providers={providers}
-              connected={
-                !replaying &&
-                (connection.tone === "ready" || connection.tone === "working")
-              }
-              onOpen={onOpenAgent}
-              onDismiss={compact ? onToggle : undefined}
-            />
             {query && onSearchMessages && (
               <MessageLookup
                 t={t}

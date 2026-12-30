@@ -1,3 +1,4 @@
+import { projectMeter } from "../features/conversation/session-meter.js";
 import { projectResume, refreshBinding } from "./binding-projection.js";
 import { settledModel } from "../features/workbench/turn-model.js";
 import { recentRun } from "../features/workbench/recent-run.js";
@@ -11,8 +12,10 @@ import { projectDiagram } from "../features/workbench/diagram-projection.js";
 import { compactReceipt } from "../features/workbench/compact-receipt.js";
 import { finishStreaming } from "../features/conversation/reply-outcome.js";
 import {
+  firstVisibleResponseMilliseconds,
   recordTurnStart,
   recordTurnTerminal,
+  terminalTurnMilliseconds,
 } from "../features/conversation/turn-timing.js";
 import { projectStartDelivery } from "../features/conversation/start-delivery.js";
 import {
@@ -40,6 +43,7 @@ import {
   planWindow,
   isImportedHistory,
   mainRef,
+  routePrompt,
   type CoraxEvent,
 } from "@corax/protocol";
 import { isCodexTurnFailureCode } from "@corax/protocol";
@@ -103,8 +107,14 @@ function mergeTranscriptPage(
   state: ConversationUiState,
   action: Extract<ConversationAction, { type: "transcript_page" }>,
 ): ConversationUiState {
-  const fromPage: ConversationMessage[] = action.page.messages.map(
-    (message) => {
+  const fromPage: ConversationMessage[] = action.page.messages
+    .filter(
+      (message) =>
+        message.role !== "assistant" ||
+        !message.replyTurnId ||
+        !state.orchestrationTurnIds.includes(message.replyTurnId),
+    )
+    .map((message) => {
       let incomplete: ConversationMessage["incomplete"];
       if (message.incomplete === "stopped") incomplete = "replyStopped";
       if (message.incomplete === "failed") incomplete = "replyFailed";
@@ -122,8 +132,7 @@ function mergeTranscriptPage(
         ...(message.streaming ? { streaming: true as const } : {}),
         ...(incomplete ? { incomplete } : {}),
       };
-    },
-  );
+    });
   const filtered =
     action.mode === "prepend"
       ? state.messages
@@ -224,16 +233,22 @@ function applyEvent(
     event.type === "attempt.steering" ||
     event.type === "agent.observed" ||
     (event.type === "item.completed" && isHandoffToolReceipt(event.payload))
-  )
+  ) {
+    const instances = projectAgents(state, event);
+    const accepted = instances?.some(
+      (r) =>
+        r.role === "main" &&
+        r.turn === event.turnId &&
+        (r.observationSeq === event.seq || r.apiReceipt === event.payload),
+    );
     return {
       ...recorded,
-      instances: projectAgents(state, event),
-      turnUsages: projectTurnUsage(
-        state.turnUsages,
-        event,
-        state.settledTurnIds,
-      ),
+      instances,
+      turnUsages: !accepted
+        ? state.turnUsages
+        : projectTurnUsage(state.turnUsages, event, state.settledTurnIds),
     };
+  }
   if (event.type === "history.imported" && isImportedHistory(event.payload))
     return {
       ...recorded,
@@ -272,7 +287,24 @@ function applyEvent(
   if (event.type === "run.fact" && isRunFact(event.payload))
     return projectRun(recorded, event, event.payload);
   if (event.type === "plan.invalid")
-    return { ...recorded, invalidPlan: true, executorReturn: undefined };
+    return {
+      ...recorded,
+      invalidPlan: true,
+      executorReturn: undefined,
+      orchestrationPending: false,
+      orchestrationTurnIds: remember(
+        state.orchestrationTurnIds,
+        event.turnId,
+        64,
+      ),
+      messages: event.turnId
+        ? state.messages.filter(
+            (message) =>
+              message.role !== "assistant" ||
+              message.replyTurnId !== event.turnId,
+          )
+        : state.messages,
+    };
   if (
     (event.type === "plan.revised" || event.type === "plan.reviewed") &&
     isPlanView(event.payload)
@@ -298,6 +330,20 @@ function applyEvent(
         ),
         view,
       ].slice(-planWindow),
+      orchestrationPending:
+        event.type === "plan.revised" ? false : state.orchestrationPending,
+      orchestrationTurnIds:
+        event.type === "plan.revised"
+          ? remember(state.orchestrationTurnIds, event.turnId, 64)
+          : state.orchestrationTurnIds,
+      messages:
+        event.type === "plan.revised" && event.turnId
+          ? state.messages.filter(
+              (message) =>
+                message.role !== "assistant" ||
+                message.replyTurnId !== event.turnId,
+            )
+          : state.messages,
     };
   }
   if (event.type === "activity.updated")
@@ -356,6 +402,14 @@ function applyEvent(
     turnId: event.turnId ?? state.turnId,
     lastSequence: recorded.lastSequence,
     seenEventIds: recorded.seenEventIds,
+    orchestrationPending:
+      event.type === "turn.started" && state.orchestrationPending
+        ? false
+        : state.orchestrationPending,
+    orchestrationTurnIds:
+      event.type === "turn.started" && state.orchestrationPending
+        ? remember(state.orchestrationTurnIds, event.turnId, 64)
+        : state.orchestrationTurnIds,
   };
   if (isTerminalEvent || isRunnerRestartEvent) {
     tracked.lastNativeSelection = settledModel(state, event);
@@ -415,6 +469,13 @@ function applyEvent(
         {
           ...tracked,
           turnStatus: "interrupted",
+          turnElapsedMilliseconds:
+            tracked.turnElapsedMilliseconds +
+            terminalTurnMilliseconds(
+              tracked.turnTimings,
+              state.turnId,
+              event.occurredAt,
+            ),
           turnId: undefined,
           turnTimings: recordTurnTerminal(
             tracked.turnTimings,
@@ -438,6 +499,15 @@ function applyEvent(
         historyReadOnly:
           (status === "closed" && !state.continuation) || state.historyReadOnly,
         turnStatus: status === "failed" ? "failed" : "idle",
+        turnElapsedMilliseconds:
+          tracked.turnElapsedMilliseconds +
+          (status === "failed"
+            ? terminalTurnMilliseconds(
+                tracked.turnTimings,
+                state.turnId,
+                event.occurredAt,
+              )
+            : 0),
         turnId: undefined,
         messages: finishStreaming(tracked.messages),
       };
@@ -473,11 +543,15 @@ function applyEvent(
     );
   }
   if (event.type === "turn.started") {
+    const existingTiming = event.turnId
+      ? tracked.turnTimings.some((entry) => entry.turnId === event.turnId)
+      : true;
     return withActivity(
       {
         ...tracked,
         context: state.activeContext,
         turnStatus: "running",
+        turnCount: tracked.turnCount + (existingTiming ? 0 : 1),
         turnTimings: event.turnId
           ? recordTurnStart(
               tracked.turnTimings,
@@ -521,9 +595,32 @@ function applyEvent(
     };
   }
   if (event.type === "message.delta") {
+    if (event.turnId && state.orchestrationTurnIds.includes(event.turnId))
+      return tracked;
     const delta =
       typeof event.payload.delta === "string" ? event.payload.delta : "";
-    if (event.payload.publicProgress === true) {
+    const isPublicProgress = event.payload.publicProgress === true;
+    const firstResponseMilliseconds =
+      delta &&
+      !isPublicProgress &&
+      event.turnId &&
+      !tracked.firstResponseTurnIds.includes(event.turnId)
+        ? firstVisibleResponseMilliseconds(
+            tracked.turnTimings,
+            event.turnId,
+            event.occurredAt,
+          )
+        : undefined;
+    const firstResponseTurnIds =
+      firstResponseMilliseconds === undefined || !event.turnId
+        ? tracked.firstResponseTurnIds
+        : [...tracked.firstResponseTurnIds, event.turnId].slice(-256);
+    const firstResponseCount =
+      tracked.firstResponseCount +
+      (firstResponseMilliseconds === undefined ? 0 : 1);
+    const firstResponseTotalMilliseconds =
+      tracked.firstResponseTotalMilliseconds + (firstResponseMilliseconds ?? 0);
+    if (isPublicProgress) {
       if (!event.turnId || !event.itemId || !delta) return tracked;
       const id = JSON.stringify([
         "public-progress",
@@ -554,6 +651,9 @@ function applyEvent(
           ];
       return {
         ...tracked,
+        firstResponseTurnIds,
+        firstResponseCount,
+        firstResponseTotalMilliseconds,
         turnStatus:
           tracked.turnStatus === "start_unknown"
             ? "running"
@@ -594,6 +694,9 @@ function applyEvent(
           ];
     return {
       ...tracked,
+      firstResponseTurnIds,
+      firstResponseCount,
+      firstResponseTotalMilliseconds,
       turnStatus:
         tracked.turnStatus === "start_unknown" ? "running" : tracked.turnStatus,
       messages,
@@ -613,6 +716,13 @@ function applyEvent(
       {
         ...tracked,
         turnStatus: "interrupted",
+        turnElapsedMilliseconds:
+          tracked.turnElapsedMilliseconds +
+          terminalTurnMilliseconds(
+            tracked.turnTimings,
+            event.turnId,
+            event.occurredAt,
+          ),
         turnId: undefined,
         turnTimings: recordTurnTerminal(
           tracked.turnTimings,
@@ -634,6 +744,13 @@ function applyEvent(
       {
         ...tracked,
         turnStatus: "completed",
+        turnElapsedMilliseconds:
+          tracked.turnElapsedMilliseconds +
+          terminalTurnMilliseconds(
+            tracked.turnTimings,
+            event.turnId,
+            event.occurredAt,
+          ),
         main: mainRef(event.payload.main) ? event.payload.main : tracked.main,
         turnId: undefined,
         turnTimings: recordTurnTerminal(
@@ -658,6 +775,13 @@ function applyEvent(
       {
         ...tracked,
         turnStatus: "failed",
+        turnElapsedMilliseconds:
+          tracked.turnElapsedMilliseconds +
+          terminalTurnMilliseconds(
+            tracked.turnTimings,
+            event.turnId,
+            event.occurredAt,
+          ),
         turnId: undefined,
         turnTimings: recordTurnTerminal(
           tracked.turnTimings,
@@ -725,6 +849,13 @@ function reduceConversation(
   state: ConversationUiState,
   action: ConversationAction,
 ): ConversationUiState {
+  if (action.type === "meter_paused")
+    return state.meter?.sampling
+      ? {
+          ...state,
+          meter: { ...state.meter, sampling: undefined },
+        }
+      : state;
   if (action.type === "runner_changed") return initialConversationState;
   if (action.type === "transcript_page")
     return mergeTranscriptPage(state, action);
@@ -761,6 +892,7 @@ function reduceConversation(
       pendingLocalSend: undefined,
       confirmedMessageId: undefined,
       turnStatus: "starting",
+      orchestrationPending: routePrompt(action.message.text) === "orchestrate",
       error: undefined,
     };
   }
@@ -812,6 +944,15 @@ function reduceConversation(
   }
   if (action.type === "runner_event") {
     const next = applyEvent(state, action.event, action.live);
+    if (next.lastSequence !== state.lastSequence) {
+      const meter = projectMeter(
+        state,
+        next,
+        action.event,
+        !!action.live && action.direct !== false,
+      );
+      if (meter) next.meter = meter;
+    }
     return action.live && action.direct !== false
       ? withMonitorNotice(state, next, action.event)
       : next;

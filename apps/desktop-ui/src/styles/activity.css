@@ -401,6 +401,34 @@
   font-size: 0.9rem;
   color: var(--color-muted);
 }
+.work-panel-empty {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+  min-height: 74px;
+  padding: 12px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 11px;
+  color: var(--color-muted);
+  background: color-mix(in srgb, var(--color-surface-raised) 56%, transparent);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.work-panel-empty p {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.work-panel-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  color: var(--color-muted);
+  background: color-mix(in srgb, var(--color-ink) 5%, transparent);
+}
 @container workspace (max-width: 850px) {
   .activity-drawer.is-open {
     position: absolute;

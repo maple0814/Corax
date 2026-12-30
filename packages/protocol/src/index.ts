@@ -33,6 +33,7 @@ import { isAdjustment, type Adjustment } from "./adjustment.js";
 export * from "./adjustment.js";
 import { isObservation } from "./observation.js";
 export * from "./observation.js";
+import { isApiResponseReceipt } from "./api-observation.js";
 export * from "./api-observation.js";
 import { isRemoteRef } from "./model-ref.js";
 import {
@@ -83,13 +84,23 @@ import {
 export * from "./agent-auth.js";
 import {
   isProviderProbe,
+  isProviderDiscovery,
   isProviderCommand,
   isProviderSettings,
+  type ProviderDiscovery,
   type ProviderProbe,
   type ProviderCommand,
   type ProviderSettings,
 } from "./providers.js";
 export * from "./providers.js";
+import {
+  isChannelCommand,
+  isChannelResult,
+  type ChannelCommand,
+  type ChannelResult,
+} from "./channels.js";
+export * from "./channels.js";
+export * from "./model-agent.js";
 export * from "./model-ref.js";
 import {
   isWorkflowAssessment,
@@ -273,6 +284,7 @@ export type CoraxCommand =
   | ContinuityCommand
   | WorkbenchCommand
   | ProviderCommand
+  | ChannelCommand
   | AgentAuthCommand
   | { type: "report.export"; sessionId: string; runId: string }
   | ExtensionCommand
@@ -372,8 +384,10 @@ export type CoraxCommandResult = {
   nativeHistoryTruncated?: boolean;
   rebuild?: RebuildPreview;
   requestId?: string;
+  channels?: ChannelResult;
   providers?: ProviderSettings;
   providerProbe?: ProviderProbe;
+  providerDiscovery?: ProviderDiscovery;
   agentAuth?: AgentAuthStatus;
   reportName?: string;
   diagramSnapshot?: DiagramSnapshot;
@@ -481,6 +495,7 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
       planId(value.sessionId) &&
       planId(value.runId)
     );
+  if (isChannelCommand(value)) return true;
   if (isProviderCommand(value) || isAgentAuthCommand(value)) return true;
   if (isExtensionCommand(value)) return true;
   if (isMemoryCommand(value)) return true;
@@ -674,6 +689,21 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
   if (value.turnId !== undefined && !isIdentifier(value.turnId)) return false;
   if (value.itemId !== undefined && !isIdentifier(value.itemId)) return false;
   if (!isRecord(value.payload)) return false;
+  if ("apiSample" in value.payload) {
+    const { apiSample, delta } = value.payload;
+    return (
+      value.type === "message.delta" &&
+      !!value.turnId &&
+      !!value.threadId &&
+      !!value.itemId &&
+      Object.keys(value.payload).length === 2 &&
+      typeof delta === "string" &&
+      delta.length > 0 &&
+      delta.length <= 65536 &&
+      isApiResponseReceipt(apiSample) &&
+      !!apiSample.usage
+    );
+  }
   if (!validHandoffToolEvent(value, value.payload)) return false;
   if (value.type === "turn.starting" && value.payload.nativeMode !== undefined)
     return (
@@ -1103,6 +1133,19 @@ export function isCoraxCommandResultEnvelope(
     (!value.ok || !isProviderProbe(value.providerProbe))
   )
     return false;
+  if (
+    value.providerDiscovery !== undefined &&
+    (!value.ok || !isProviderDiscovery(value.providerDiscovery))
+  )
+    return false;
+  if (Object.hasOwn(value, "channels"))
+    return (
+      value.ok &&
+      isChannelResult(value.channels) &&
+      Object.keys(value).every((key) =>
+        ["kind", "version", "requestId", "ok", "channels"].includes(key),
+      )
+    );
   if (Object.hasOwn(value, "agentAuth"))
     return (
       value.ok &&
@@ -1206,6 +1249,7 @@ export function isCoraxCommandResultEnvelope(
     !value.ok &&
     (value.models !== undefined ||
       value.providerProbe !== undefined ||
+      value.providerDiscovery !== undefined ||
       value.sessions !== undefined ||
       value.events !== undefined ||
       value.transcript !== undefined ||

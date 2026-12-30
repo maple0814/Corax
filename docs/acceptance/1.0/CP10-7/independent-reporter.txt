@@ -50,3 +50,7 @@ b6eba389effa7106010f8991137af4216c556023de38148f8020cc147cb994ea  scripts/observ
 8936addea0a6318eb892b8a5b645aa2b69c0af64a6032c580ba63619ea8d92b0  src-tauri/src/desktop_smoke.rs
 2ba7339afa0ecdb957e19d40da5fecde1f861aa9c8b4b11d992449699ce22844  src-tauri/target/release/bundle/macos/Corax.app/Contents/MacOS/corax-desktop
 91f7d6a05a3f4d15b30a80165fcd0668619e2acf17641a9aff11abba255ed9e0  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/runtime/runner.mjs
+
+2026-12-29 23:13 +0800 · 当前候选低频真实复验补充：使用本地 `.env` 通过 `node --env-file=.env --import tsx scripts/codex-delegation-smoke.ts --reporter` 执行一次真实 reporter 场景。提案保持固定双步骤、只读、无文件、无提前派发、无重试；真实运行输出 `run: started,dispatch,dispatch,bound,bound,succeeded,succeeded,completed`，用量为 planner=1、main=1、worker=1，独立 reporter usage samples=1；独立 reporter 使用单独临时线程，两个编号化结果，无工具活动。最终 `verified: { events: 47, threads: 3, turns: 4, groups: 1, files: 0 }`，`runner shutdown: verified`，workspace History 保留，命令退出 0，status: pass。
+
+本次仅验证独立 reporter 的真实四路模型调用、绑定、回放和清理；不把同一 Codex 实例中的两个模型扩展为第二真实运行时，不代表完整 F2/F3、人工核图、Windows 或正式发行。未记录 `.env` 内容、密钥、提示词或模型响应正文。

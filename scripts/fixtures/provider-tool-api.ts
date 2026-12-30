@@ -55,7 +55,7 @@ export function providerToolApi(live: boolean) {
     assert(
       record(body) &&
         body.model === model &&
-        body.stream === false &&
+        body.stream === (posts === 1) &&
         body.parallel_tool_calls === false &&
         Array.isArray(body.tools) &&
         body.tools.length === 1 &&
@@ -81,6 +81,7 @@ export function providerToolApi(live: boolean) {
       setup = body.messages[0];
       return;
     }
+    assert.deepEqual(body.stream_options, { include_usage: true });
     assert.equal(body.tool_choice, "none");
     const assistant: unknown = body.messages[1];
     assert(

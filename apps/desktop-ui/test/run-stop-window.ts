@@ -1,9 +1,10 @@
-import { createElement as h, useLayoutEffect } from "react";
+import { createElement as h, createRef, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { useRunnerConversation } from "../src/app/use-conversation.js";
 import { StopRunner, deny, reply } from "./run-stop-runner.js";
 import { ConversationView } from "../src/components/ConversationView.js";
+import type { ModalHandle } from "../src/components/ui/Modal.js";
 import { AgentMonitor } from "../src/features/workbench/AgentMonitor.js";
 import { PreferencesContext } from "../src/features/preferences/runtime.js";
 import { defaultPreferences } from "../src/features/preferences/model.js";
@@ -28,6 +29,7 @@ async function exercise(wait: Wait, language: Language, accepted: boolean) {
   document.body.append(host);
   const root = createRoot(host);
   let api!: ReturnType<typeof useRunnerConversation>;
+  const commandDialog = createRef<ModalHandle>();
   const t = (key: TranslationKey) => translate(language, key);
   const none = () => {};
   function Form() {
@@ -53,6 +55,7 @@ async function exercise(wait: Wait, language: Language, accepted: boolean) {
         },
       },
       h(ConversationView, {
+        commandDialog,
         conversation,
         language,
         t,
@@ -100,16 +103,13 @@ async function exercise(wait: Wait, language: Language, accepted: boolean) {
   const button = (selector: string) =>
     host.querySelector<HTMLButtonElement>(selector)!;
   const main = () => button(".is-stop");
-  let menu!: HTMLDialogElement;
+  let menu!: HTMLElement;
   const openCommand = () => {
-    flushSync(() => button(".command-trigger").click());
-    const open = document.querySelectorAll<HTMLDialogElement>(
-      "dialog.corax-commands[open]",
-    );
+    flushSync(() => commandDialog.current?.showModal());
+    const open = host.querySelectorAll<HTMLElement>(".corax-commands");
     if (open.length !== 1) throw Error("stop_menu_scope");
     menu = open[0];
   };
-  // The underlying desktop also keeps its closed command palette mounted.
   const command = () => menu.querySelector<HTMLButtonElement>(".command-stop")!;
   const closeCommand = () =>
     flushSync(() =>

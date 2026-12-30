@@ -32,7 +32,10 @@ test("completion, interruption and failure retain the current native model for l
       turnId: "B-turn",
       type,
       occurredAt: "2026-12-25T00:00:00Z",
-      payload: { main: "codex", nativeSelection: { id: "B", effort: "high" } },
+      payload: {
+        main: "codex",
+        nativeSelection: { id: "B", effort: "high", serviceTier: "priority" },
+      },
     };
     const state = conversationReducer(before, { type: "runner_event", event });
     assert.deepEqual(state.lastNativeSelection, { id: "B", effort: "high" });
@@ -85,7 +88,7 @@ const start = {
   status: "running",
   messageId: "second",
   nativeThread: "carrier-B",
-  nativeSelection: accepted,
+  nativeSelection: { ...accepted, serviceTier: "priority" },
 };
 const restart = { status: "interrupted", reason: "runner_restart" };
 function replay(

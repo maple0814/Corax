@@ -1,4 +1,9 @@
-import type { AgentProfile, ProviderSettings } from "@corax/protocol";
+import {
+  classifyModelAgent,
+  type AgentProfile,
+  type ModelAgentId,
+  type ProviderSettings,
+} from "@corax/protocol";
 
 export type AgentMarkKind =
   | "codex"
@@ -56,6 +61,18 @@ export function markForProvider(name: string): AgentMarkKind {
   return "api";
 }
 
+export function markForAgent(agent: ModelAgentId): AgentMarkKind {
+  if (agent === "codex") return "codex";
+  if (agent === "claude-code") return "claude";
+  if (agent === "deepseek") return "deepseek";
+  if (agent === "kimi") return "kimi";
+  if (agent === "glm") return "glm";
+  if (agent === "gemini") return "gemini";
+  if (agent === "grok") return "grok";
+  if (agent === "qwen") return "qwen";
+  return "unknown";
+}
+
 export function markForModelRef(
   ref: string,
   settings?: ProviderSettings,
@@ -67,10 +84,30 @@ export function markForModelRef(
     const provider = settings?.providers.find(
       (item) => item.id === connectionId,
     );
-    return provider ? markForProvider(provider.name) : "unknown";
+    if (!provider) return "unknown";
+    const classification = provider.modelAgents?.[ref.slice(44)];
+    if (classification) return markForAgent(classification.agentId);
+    return markForProvider(provider.name);
   }
   if (ref.startsWith("api:")) return "unknown";
   return "codex";
+}
+
+export function agentForModelRef(
+  ref: string,
+  settings?: ProviderSettings,
+): ModelAgentId {
+  if (!ref.startsWith("remote:"))
+    return ref.startsWith("api:") ? "unknown" : "codex";
+  const provider = settings?.providers.find((item) =>
+    ref.startsWith(`remote:${item.id}:`),
+  );
+  if (!provider) return "unknown";
+  const modelId = ref.slice(44);
+  return (
+    provider.modelAgents?.[modelId]?.agentId ??
+    classifyModelAgent(modelId).agentId
+  );
 }
 
 export function identityForTurn(

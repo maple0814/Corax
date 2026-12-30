@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import {
+  F3Native,
+  firstQuestion,
+  firstHistory,
+  returnQuestion,
+  returnHistory,
+} from "./fixtures/f3-native.js";
+import { existsSync, realpathSync } from "node:fs";
 import {
   handoffTool,
   isApiObservation,
@@ -36,24 +45,32 @@ class ProbeCodex extends FakeCodex {
 }
 function verifyToolEvents(events: CoraxEvent[]) {
   assert.deepEqual(
-    events.map((event) => event.type),
-    [
-      "turn.started",
-      "item.completed",
-      "agent.observed",
-      "message.delta",
-      "turn.completed",
-    ],
+    events
+      .filter((event) => event.type !== "message.delta")
+      .map((event) => event.type),
+    ["turn.started", "item.completed", "agent.observed", "turn.completed"],
   );
   assert.equal(events[0].payload.handoffTool, handoffTool);
   const item = events[1].payload;
-  const observation = events[2].payload;
+  const observation = events.find(
+    (event) => event.type === "agent.observed",
+  )!.payload;
   assert.equal(item.method, "corax.read_handoff.v1");
   assert(isApiResponseReceipt(item.firstResponse));
   assert(isApiObservation(observation) && observation.responses.length === 2);
   assert.deepEqual(observation.responses[0], item.firstResponse);
   assert.equal(observation.responses[0].model, observation.responses[1].model);
-  assert.equal(events[3].payload.delta, marker);
+  const parts = events.filter((event) => event.type === "message.delta");
+  assert.equal(new Set(parts.map((event) => event.itemId)).size, 1);
+  assert(
+    parts.every(
+      (event) =>
+        event.itemId &&
+        event.seq > events[1].seq &&
+        event.seq < events.at(-1)!.seq,
+    ),
+  );
+  assert.equal(parts.map((event) => event.payload.delta).join(""), marker);
   assert.doesNotMatch(
     JSON.stringify(events),
     /probe_call|IGNORED_PROBE_REASONING/,
@@ -61,16 +78,24 @@ function verifyToolEvents(events: CoraxEvent[]) {
 }
 
 async function run() {
-  assert(
-    process.argv.length === 2 ||
-      (process.argv.length === 3 && process.argv[2] === "--live"),
-  );
-  const live = process.argv[2] === "--live";
+  const flags = process.argv.slice(2).join(" ");
+  assert(["", "--live", "--f3", "--f3 --live"].includes(flags));
+  const live = flags.endsWith("--live"),
+    f3 = flags.startsWith("--f3");
+  const native = live && f3;
+  if (native) assert(process.platform === "darwin");
+  const root = f3 ? join(realpathSync(homedir()), ".corax") : projectRoot();
+  if (f3) assert.equal(realpathSync(root), root);
   phase = "configuration";
   const api = providerToolApi(live);
-  const project = localColdProject("real", "marker");
+  const project = localColdProject(
+    "real",
+    "marker",
+    undefined,
+    f3 ? root : undefined,
+  );
   const { workspace, plan, update } = project;
-  const codex = new ProbeCodex();
+  const codex = native ? new F3Native(workspace) : new ProbeCodex();
   let instance: ReturnType<typeof createDevInstance> | undefined,
     providers: ReturnType<typeof api.create> | undefined,
     runner: RunnerServer | undefined,
@@ -83,11 +108,11 @@ async function run() {
     phase = "runner";
     instance = createDevInstance({
       workspace,
-      projectRoot: projectRoot(),
+      projectRoot: root,
       coraxVersion: CORAX_VERSION,
       instanceId: `dev-provider-tool-${randomUUID()}`,
     });
-    providers = api.create(workspaceDatabasePath(workspace));
+    providers = api.create(workspaceDatabasePath(root, workspace));
     runner = await startRunnerServer({
       workspace,
       instance,
@@ -95,6 +120,8 @@ async function run() {
       codex,
       requestedPort: 0,
     });
+    if (codex instanceof F3Native)
+      assert(codex.identity?.version === "0.177.4" && !codex.history);
     project.check();
     socket = plan(
       "client",
@@ -126,11 +153,38 @@ async function run() {
       );
     const completeNative = async (turnId: string) => {
       assert(codex.nativeThread);
-      codex.emitNotification("turn/completed", {
-        threadId: codex.nativeThread,
-        turn: { id: turnId, status: "completed" },
-      });
-      await wait(() => !!terminal(turnId));
+      if (codex instanceof ProbeCodex) {
+        if (f3)
+          codex.emitNotification("item/agentMessage/delta", {
+            threadId: codex.nativeThread,
+            turnId,
+            itemId: "answer-" + turnId,
+            delta: marker,
+          });
+        codex.emitNotification("turn/completed", {
+          threadId: codex.nativeThread,
+          turn: { id: turnId, status: "completed" },
+        });
+      }
+      await wait(() => !!terminal(turnId), 95000);
+      if (f3) {
+        const rows = events.filter((e) => e.turnId === turnId);
+        assert.equal(
+          rows
+            .filter((e) => e.type === "message.delta")
+            .map((e) => e.payload.delta)
+            .join(""),
+          marker,
+        );
+        assert(
+          !rows.some(
+            (e) =>
+              e.type.startsWith("approval.") ||
+              e.type === "activity.updated" ||
+              e.type === "run.fact",
+          ),
+        );
+      }
       assert.equal(terminal(turnId)?.type, "turn.completed");
     };
     phase = "public_context";
@@ -138,7 +192,7 @@ async function run() {
       type: "turn.send",
       ...local,
       main: "codex",
-      text: constraint,
+      text: f3 ? firstQuestion : constraint,
       messageId: randomUUID(),
     });
     assert(first.turnId);
@@ -163,6 +217,10 @@ async function run() {
     );
     await command({ ...send, handoffTool: undefined }, "binding_changed");
     assert.deepEqual(api.counts(), { catalogs: 1, posts: 0 });
+    if (f3)
+      assert(
+        !offer.handoff.truncated && offer.handoff.summary === firstHistory,
+      );
     api.confirm(offer.handoff.summary);
     phase = "tool_terminal";
     const started = await command(send);
@@ -186,12 +244,15 @@ async function run() {
     assert.equal(end.type, "turn.completed");
     verifyToolEvents(events.filter((event) => event.turnId === started.turnId));
     assert.equal(
-      events.find((event) => event.type === "item.completed")?.payload.handoff,
+      events.find(
+        (event) =>
+          event.turnId === started.turnId && event.type === "item.completed",
+      )?.payload.handoff,
       send.handoff,
     );
     assert.equal((await command(send)).turnId, started.turnId);
     assert.deepEqual(api.counts(), { catalogs: 1, posts: 2 });
-    phase = "synthetic_return";
+    phase = "return_preview";
     const back = await command({
       type: "agent.handoff",
       ...local,
@@ -201,11 +262,14 @@ async function run() {
     assert(
       back.handoff.summary.includes(constraint) && !back.handoffToolDigest,
     );
+    if (f3)
+      assert(!back.handoff.truncated && back.handoff.summary === returnHistory);
+    phase = "native_return";
     const next = await command({
       type: "turn.send",
       ...local,
       main: "codex",
-      text: "Continue this Corax conversation.",
+      text: f3 ? returnQuestion : "Continue this Corax conversation.",
       handoff: back.handoff.digest,
       messageId: randomUUID(),
     });
@@ -213,13 +277,35 @@ async function run() {
     assert.notEqual(codex.nativeThread, carrier);
     await completeNative(next.turnId);
     phase = "replay";
-    const replay = await command({
+    if (f3) {
+      await client.close();
+      update(socket, { status: "removed" });
+      socket = plan(
+        "replay-client",
+        "websocket_client",
+        `ws://127.0.0.1:${runner.port}/ws`,
+      );
+      client = connect(runner);
+      await client.ready();
+      update(socket, { status: "created" });
+    }
+    const replay = await client.command({
       type: "session.replay",
       ...local,
       lastSeq: 0,
     });
     assert(replay.replayComplete);
     assert.deepEqual(replay.events, events);
+    if (codex instanceof F3Native) {
+      console.log("native RPC", {
+        threads: codex.threadStarts,
+        turns: codex.turnStarts,
+        total: codex.methods.length,
+      });
+      codex.verify();
+      assert.deepEqual(api.httpResponses(), { catalogs: 1, posts: 2 });
+    }
+    assert.deepEqual(api.counts(), { catalogs: 1, posts: 2 });
     assert(codex.threadStarts === 2 && codex.turnStarts === 2);
     project.check();
     console.log("verified", {
@@ -227,8 +313,8 @@ async function run() {
       toolItems: 1,
       receipts: 2,
       replay: "matched",
-      syntheticNativeTurns: codex.turnStarts,
-      realNativeTurns: 0,
+      syntheticNativeTurns: native ? 0 : codex.turnStarts,
+      realNativeTurns: native ? codex.turnStarts : 0,
       workspaceFiles: 0,
     });
     failed = false;
@@ -245,6 +331,7 @@ async function run() {
       } finally {
         if (runner) {
           await runner.close();
+          if (codex instanceof F3Native) assert(!codex.isRunning);
           console.log("runner shutdown verified");
         } else {
           providers?.close();
@@ -270,6 +357,6 @@ async function run() {
 }
 run().catch((error) => {
   console.error("provider tool probe stopped", phase);
-  if (process.argv.length === 2) console.error(error);
+  if (!process.argv.includes("--live")) console.error(error);
   process.exitCode = 1;
 });

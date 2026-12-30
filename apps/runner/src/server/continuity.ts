@@ -313,6 +313,9 @@ export class Continuity {
       ...(command.handoffTool ? [command.handoffTool] : []),
       ...(command.secondExecutor ? [command.secondExecutor] : []),
       ...(command.historySource ? [command.historySource] : []),
+      ...(selection?.serviceTier
+        ? [{ serviceTier: selection.serviceTier }]
+        : []),
     ]);
     const key = "send:" + messageId;
     if (!bindings || !messageId) return;

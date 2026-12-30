@@ -86,6 +86,32 @@ test("three concurrent instances keep 100 samples each; stale totals, forged par
   assert.equal(decodeUsage(usage(-1)), undefined);
   assert(!isUsage({ input: 4, total: 3, window: null }));
 });
+test("decodeUsage keeps reported output and cumulative cache totals", () => {
+  const decoded = decodeUsage({
+    last: {
+      inputTokens: 80,
+      cachedInputTokens: 70,
+      outputTokens: 12,
+    },
+    total: {
+      inputTokens: 100,
+      cachedInputTokens: 90,
+      outputTokens: 20,
+      totalTokens: 120,
+    },
+    modelContextWindow: 256,
+  });
+  assert.deepEqual(decoded, {
+    input: 80,
+    total: 120,
+    window: 256,
+    output: 12,
+    cachedInput: 70,
+    cumulativeInput: 100,
+    cumulativeOutput: 20,
+    cumulativeCachedInput: 90,
+  });
+});
 test("SQLite replay retains the compression boundary without stale or private content", async (t) => {
   let store!: SqliteStore;
   const f = await openFixture((s) => {

@@ -1,5 +1,6 @@
 import { Disclosure, DisclosureTitle } from "../../components/ui/Disclosure.js";
 import { Button } from "@base-ui/react/button";
+import { PanelEmpty } from "../../components/PanelEmpty.js";
 import { DiagramGeneration } from "./DiagramGeneration.js";
 import { Dropdown } from "../../components/ui/Dropdown.js";
 import { ResourceLink } from "../desk/Links.js";
@@ -368,9 +369,13 @@ export function ImplementationPanel(props: Props) {
           </Button>
         </>
       )}
-      {!selected && !current && (
-        <small>{t(candidate ? "deskLost" : "deskNoReports")}</small>
-      )}
+      {!selected &&
+        !current &&
+        (candidate ? (
+          <small>{t("deskLost")}</small>
+        ) : (
+          <PanelEmpty icon="diagram">{t("deskNoReports")}</PanelEmpty>
+        ))}
       {versions.length > 0 && (
         <Dropdown
           value={current?.id ?? ""}

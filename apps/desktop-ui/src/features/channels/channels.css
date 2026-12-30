@@ -1,0 +1,330 @@
+.channels {
+  --channel-pad: 16px;
+  --channel-field: min(48%, 340px);
+  overflow-wrap: anywhere;
+}
+.channels fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.channel-platforms {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  margin: 0 0 16px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--color-ink) 7%, transparent);
+}
+.channel-platforms button {
+  width: 100%;
+  min-height: 30px;
+  border-radius: 7px;
+  font-size: 0.93rem;
+  color: var(--color-muted);
+  font-weight: 500;
+}
+.channel-platforms button:hover:enabled {
+  color: var(--color-ink);
+}
+.channel-platforms button[aria-pressed="true"] {
+  background: var(--color-surface-raised);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.channel-editor .setting-card {
+  padding-inline: var(--channel-pad);
+}
+.channels .channel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  min-height: 50px;
+  padding-block: 12px;
+}
+.channels .channel-row > div {
+  min-width: 0;
+}
+.channels .channel-identity {
+  min-height: 74px;
+  gap: 12px;
+}
+.channel-description {
+  flex: 1;
+}
+.channels :is(label, strong) {
+  font-size: 1rem;
+  font-weight: 520;
+  line-height: 1.5;
+}
+.channels :is(p, small) {
+  margin: 3px 0 0;
+  font-size: 0.87rem;
+  color: var(--color-muted);
+  line-height: 1.5;
+}
+.channels a,
+.channels .channel-manual-trigger {
+  color: var(--color-accent-strong);
+  text-decoration: none;
+}
+.channels a:hover,
+.channel-manual-trigger:hover {
+  text-decoration: underline;
+}
+.channels .channel-manual-trigger {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  text-align: start;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.channels .channel-manual {
+  min-height: 44px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.channel-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 31px;
+  height: 31px;
+  border-radius: 9px;
+  background: #3072ed;
+  color: #fff;
+}
+
+.channel-mark.lark {
+  background: #00a9a3;
+}
+
+.channel-mark.dingtalk {
+  background: #1677ff;
+}
+
+.channel-mark.telegram {
+  border-radius: 50%;
+  background: #269bd5;
+}
+
+.channel-status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 6px 1px 0;
+  border-radius: 50%;
+  background: var(--color-warning);
+}
+.channel-status-dot.online {
+  background: var(--color-success);
+}
+.channel-status-dot.failed {
+  background: var(--color-danger);
+}
+.channels .channel-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--channel-field);
+}
+.channels input:not([type="hidden"], [type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.93rem;
+}
+.channels input::placeholder {
+  color: var(--color-faint);
+}
+.channels .channel-field .ui-select {
+  width: 100%;
+  border-radius: 8px;
+  font-size: 0.93rem;
+}
+.channels .channel-line,
+.channel-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.channel-id-control .channel-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.channels .channel-tools {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.channel-pills {
+  justify-content: flex-start;
+  margin-top: 7px;
+}
+.channel-pills:empty {
+  display: none;
+}
+
+.channel-pills button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 7px;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.channels .channel-actions {
+  margin-top: 16px;
+  gap: 12px;
+}
+.channels .channel-primary {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border-color: transparent;
+  font-weight: 550;
+  padding-inline: 14px;
+}
+.channels .channel-primary:hover:enabled {
+  background: var(--color-accent-strong);
+  border-color: transparent;
+}
+.channels .channel-primary:disabled {
+  opacity: 0.5;
+}
+.channels .channel-qr-layout {
+  justify-content: center;
+  gap: 22px;
+  padding-block: 20px;
+}
+.channel-qr-layout svg {
+  background: #fff;
+  border-radius: 8px;
+  max-width: 100%;
+  height: auto;
+}
+.channel-qr-layout button {
+  margin-top: 12px;
+}
+.channel-credential-dialog {
+  width: min(390px, var(--available-width), 100cqi);
+  max-height: var(--available-height);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 18px 18px;
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  box-shadow:
+    0 10px 32px rgb(0 0 0 / 14%),
+    0 2px 5px rgb(0 0 0 / 6%);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  outline: none;
+}
+.channel-credential-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.channels .channel-credential-dialog h2 {
+  font-size: 1.06rem;
+  margin: 0;
+}
+.channels .channel-credential-dialog .channel-field {
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 7px;
+  gap: 6px;
+}
+.channel-credential-dialog .channel-line {
+  margin-top: 10px;
+}
+.channel-credential-dialog p[role] {
+  margin-block: 6px;
+}
+.channels .channel-feedback {
+  position: sticky;
+  bottom: 0;
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-raised);
+}
+.channels [role="alert"] {
+  color: var(--color-danger);
+}
+.channels .channel-maintenance {
+  margin-bottom: 14px;
+}
+.channels fieldset > h2:first-child {
+  margin: 23px var(--channel-pad) 10px;
+  font-size: 1.04rem;
+}
+@container (max-width:560px) {
+  .channels {
+    --channel-pad: 12px;
+  }
+  .channels .channel-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  .channels .channel-row {
+    padding-block: 10px;
+  }
+  .channels .channel-identity {
+    gap: 10px;
+  }
+  .channels .channel-qr-layout,
+  .channels .channel-bound {
+    flex-wrap: wrap;
+  }
+}
+@container (max-width:405px) {
+  .channel-platforms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .channels .channel-identity {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .channel-identity :is(.channel-pair-action, .channel-restart) {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .channel-identity .pref-switch {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .channel-bound .channel-description {
+    flex-basis: 100%;
+  }
+  .channels .channel-qr-layout {
+    gap: 12px;
+    text-align: center;
+  }
+  .channels .channel-credential-dialog {
+    padding: 10px 12px 14px;
+  }
+  .channels .channel-row {
+    gap: 9px;
+  }
+}

@@ -26,8 +26,22 @@ import {
 } from "../apps/runner/src/config/index.js";
 import { createDevInstance } from "../apps/runner/src/isolation/manifest.js";
 import { startRunnerServer } from "../apps/runner/src/server/index.js";
+import { defaultPolicy } from "@corax/protocol";
+import { Providers } from "../apps/runner/src/providers/service.js";
 import { SqliteStore } from "../apps/runner/src/persistence/sqlite-store.js";
 
+class ObservationProviders extends Providers {
+  override settings() {
+    return { providers: [], pending: false, plan: "", exec: "" };
+  }
+  override policy() {
+    return structuredClone(defaultPolicy);
+  }
+  override async command(cmd: import("@corax/protocol").ProviderCommand) {
+    if (cmd.action !== "list") throw Error("unexpected_provider_command");
+    return { ok: true as const, providers: this.settings() };
+  }
+}
 class SyntheticServer extends CodexAppServer {
   protected override resolveDomain() {
     return `codex:${"f1".repeat(16)}`;
@@ -130,6 +144,7 @@ async function run() {
   const history = process.env.CORAX_SMOKE_CASE === "history";
   const Adapter =
     pairLeg ||
+    scenario === "observation" ||
     history ||
     replay ||
     project ||
@@ -226,7 +241,12 @@ async function run() {
           : pairLeg
             ? await pairedDesktop(workspace, pairLeg, retry)
             : undefined;
-    const providers = history ? new HandoffProvider() : undefined;
+    // F3 must not inherit a user-selected reporter or main Agent.
+    const providers = history
+      ? new HandoffProvider()
+      : intervention || scenario === "observation"
+        ? new ObservationProviders(undefined)
+        : undefined;
     const persistence = recoveryDatabase
       ? new SqliteStore(recoveryDatabase)
       : undefined;
@@ -291,7 +311,7 @@ async function run() {
       }
     }
     project?.verify();
-    providers?.verify();
+    if (providers instanceof HandoffProvider) providers.verify();
   } finally {
     paired?.clear();
     if (audit) codex.off("requestMethod", count);

@@ -1,0 +1,193 @@
+{
+  "native": [
+    {
+      "index": 0,
+      "segments": 207,
+      "first": 8952,
+      "last": 10933,
+      "tools": 0,
+      "children": 0,
+      "linkedStarts": 0,
+      "collaborationCalls": 0,
+      "samples": [
+        {
+          "ms": 10955,
+          "main": true,
+          "usage": {
+            "input": 21085,
+            "total": 21443,
+            "window": 256500,
+            "output": 358,
+            "cachedInput": 18944,
+            "cumulativeInput": 21085,
+            "cumulativeOutput": 358,
+            "cumulativeReasoning": 128,
+            "cumulativeCachedInput": 18944
+          }
+        }
+      ],
+      "recorded": 1,
+      "status": "turn.completed"
+    },
+    {
+      "index": 1,
+      "segments": 14,
+      "first": 2872,
+      "last": 11089,
+      "tools": 2,
+      "children": 0,
+      "linkedStarts": 0,
+      "collaborationCalls": 0,
+      "samples": [
+        {
+          "ms": 3648,
+          "main": true,
+          "usage": {
+            "input": 21446,
+            "total": 42936,
+            "window": 256500,
+            "output": 47,
+            "cachedInput": 19840,
+            "cumulativeInput": 42531,
+            "cumulativeOutput": 405,
+            "cumulativeReasoning": 128,
+            "cumulativeCachedInput": 38784
+          }
+        },
+        {
+          "ms": 7595,
+          "main": true,
+          "usage": {
+            "input": 21624,
+            "total": 64595,
+            "window": 256500,
+            "output": 35,
+            "cachedInput": 19200,
+            "cumulativeInput": 64155,
+            "cumulativeOutput": 440,
+            "cumulativeReasoning": 128,
+            "cumulativeCachedInput": 57984
+          }
+        },
+        {
+          "ms": 11236,
+          "main": true,
+          "usage": {
+            "input": 21739,
+            "total": 86335,
+            "window": 256500,
+            "output": 1,
+            "cachedInput": 19200,
+            "cumulativeInput": 85894,
+            "cumulativeOutput": 441,
+            "cumulativeReasoning": 128,
+            "cumulativeCachedInput": 77184
+          }
+        }
+      ],
+      "recorded": 3,
+      "status": "turn.completed"
+    },
+    {
+      "index": 2,
+      "segments": 14,
+      "first": 3541,
+      "last": 26114,
+      "tools": 0,
+      "children": 0,
+      "linkedStarts": 0,
+      "collaborationCalls": 2,
+      "samples": [
+        {
+          "ms": 4594,
+          "main": true,
+          "usage": {
+            "input": 21790,
+            "total": 108177,
+            "window": 256500,
+            "output": 52,
+            "cachedInput": 19584,
+            "cumulativeInput": 107684,
+            "cumulativeOutput": 493,
+            "cumulativeReasoning": 128,
+            "cumulativeCachedInput": 96768
+          }
+        },
+        {
+          "ms": 8952,
+          "main": true,
+          "usage": {
+            "input": 21904,
+            "total": 130120,
+            "window": 256500,
+            "output": 39,
+            "cachedInput": 19328,
+            "cumulativeInput": 129588,
+            "cumulativeOutput": 532,
+            "cumulativeReasoning": 128,
+            "cumulativeCachedInput": 116096
+          }
+        },
+        {
+          "ms": 13903,
+          "main": true,
+          "usage": {
+            "input": 22013,
+            "total": 152140,
+            "window": 256500,
+            "output": 7,
+            "cachedInput": 20224,
+            "cumulativeInput": 151601,
+            "cumulativeOutput": 539,
+            "cumulativeReasoning": 128,
+            "cumulativeCachedInput": 136320
+          }
+        },
+        {
+          "ms": 19104,
+          "main": true,
+          "usage": {
+            "input": 22216,
+            "total": 174363,
+            "window": 256500,
+            "output": 7,
+            "cachedInput": 20096,
+            "cumulativeInput": 173817,
+            "cumulativeOutput": 546,
+            "cumulativeReasoning": 128,
+            "cumulativeCachedInput": 156416
+          }
+        },
+        {
+          "ms": 26453,
+          "main": true,
+          "usage": {
+            "input": 22427,
+            "total": 196919,
+            "window": 256500,
+            "output": 129,
+            "cachedInput": 20608,
+            "cumulativeInput": 196244,
+            "cumulativeOutput": 675,
+            "cumulativeReasoning": 256,
+            "cumulativeCachedInput": 177024
+          }
+        }
+      ],
+      "recorded": 5,
+      "status": "turn.completed"
+    }
+  ],
+  "liveCompatible": [
+    {
+      "id": 1,
+      "status": "network_or_timeout",
+      "ms": 90012
+    },
+    {
+      "id": 2,
+      "status": "provider_response",
+      "ms": 13977
+    }
+  ]
+}

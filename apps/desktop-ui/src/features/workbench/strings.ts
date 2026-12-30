@@ -8,8 +8,14 @@ export const zhWorkbench = {
   followThreadModel: "使用当前对话模型",
   useProjectDefaultModel: "使用项目默认模型",
   chooseModel: "选择模型",
+  modelSpeed: "本轮速度",
+  modelSpeedInherited: "跟随 Codex",
+  modelSpeedStandard: "标准",
+  modelSpeedStandardHint: "本轮使用标准速度",
   messageUnassigned: "消息草稿，发送前请选择模型",
-  modelChoiceUnavailable: "所选模型或推理强度已不可用，请重新选择。",
+  modelChoiceUnavailable: "所选模型、推理强度或速度档位已不可用，请重新选择。",
+  planComposerLocked:
+    "请先审阅计划或等待执行结束。运行中可在 Agent 侧栏对支持的步骤点「追问」。",
   inspectNow: "核对当前文件",
   inspectHint: "仅核对当前内容，无法确认写入者或补记成功。",
   inspect_matches: "内容与写入意图一致",
@@ -139,6 +145,7 @@ export const zhWorkbench = {
   instanceActionUnknown: "操作结果待确认，正在等待该实例更新。",
   instanceLimits: "仅可向运行中、支持追加的独立只读 Codex 执行者发送澄清。",
   toolActivity: "本轮工具活动",
+  steerAsk: "追问",
   steerLabel: "补充当前步骤的说明",
   steerSend: "追加指令",
   steerScope: "每次尝试可追加一次。仅澄清已批准的任务，不改变权限或文件范围。",
@@ -274,14 +281,18 @@ export const zhWorkbench = {
   removePlan: "移除 /plan",
   removePlanHint: "当前 Agent 不支持原生 Plan。移除 /plan 并保留正文。",
   textStopPending: "等待文本 Agent 停止",
+  stopAttempt: "停止此执行",
   commandTitle: "Corax 命令",
   commandOpen: "打开 Corax 命令菜单",
-  commandIdle: "当前没有可停止的任务。运行时可从 /corax 菜单停止。",
-  commandDraft: "选择编排方式后，仍可编辑草稿再发送。",
+  coraxCommandsGroup: "Corax 命令",
+  coraxCommandsHint:
+    "在输入框中输入 /corax orchestrate、/corax delegate 或 /corax parallel 调用编排。",
+  agentCommandsGroup: "Agent 原生命令",
+  commandGoal: "填写目标（以消息发送）",
+  commandCodexApi: "当前模型使用文本 API。请在发送旁选择本机 Codex 模型。",
+  agentCommandsHint: "原生指令直接输入，例如 /plan；当前 Agent 决定是否支持。",
+  commandIdle: "当前没有可停止的任务。运行时可从命令面板停止。",
   commandConflict: "草稿已有指令或执行者。请先处理当前草稿。",
-  commandOrganize: "编排任务",
-  commandDelegate: "委派任务",
-  commandParallel: "并行处理",
   commandMigration:
     "原生指令是否可用取决于当前 Agent。委派任务请使用 /corax orchestrate。",
   handoffTitle: "确认交接内容",
@@ -353,9 +364,15 @@ export const enWorkbench: Record<keyof typeof zhWorkbench, string> = {
   followThreadModel: "Use the current conversation model",
   useProjectDefaultModel: "Use the project default model",
   chooseModel: "Choose a model",
+  modelSpeed: "Turn speed",
+  modelSpeedInherited: "Follow Codex",
+  modelSpeedStandard: "Standard",
+  modelSpeedStandardHint: "Use standard speed for this turn",
   messageUnassigned: "Message draft. Choose a model before sending.",
   modelChoiceUnavailable:
-    "The selected model or reasoning effort is no longer available. Choose again.",
+    "The selected model, reasoning effort or speed is no longer available. Choose again.",
+  planComposerLocked:
+    "Review the plan or wait for it to finish. Use Follow up in the Agents panel for supported running steps.",
   inspectNow: "Check current file",
   inspectHint:
     "Current contents cannot prove who wrote the file or confirm the original write.",
@@ -500,6 +517,7 @@ export const enWorkbench: Record<keyof typeof zhWorkbench, string> = {
   instanceLimits:
     "Only active, independent read-only Codex workers with steering support can receive clarifications.",
   toolActivity: "Tool activity for this turn",
+  steerAsk: "Follow up",
   steerLabel: "Clarify this step",
   steerSend: "Send clarification",
   steerScope:
@@ -658,16 +676,22 @@ export const enWorkbench: Record<keyof typeof zhWorkbench, string> = {
   removePlanHint:
     "Native Plan is unavailable. Remove /plan and keep the rest of the draft.",
   textStopPending: "Waiting for the text agent to stop",
+  stopAttempt: "Stop this execution",
   commandTitle: "Corax commands",
   commandOpen: "Open Corax commands",
-  commandIdle: "Nothing to stop. Use the /corax menu while a task is running.",
-  commandDraft:
-    "Choose how to organize the task, then edit the draft before sending.",
+  coraxCommandsGroup: "Corax commands",
+  coraxCommandsHint:
+    "Type /corax orchestrate, /corax delegate or /corax parallel in the composer to invoke orchestration.",
+  agentCommandsGroup: "Native Agent commands",
+  commandGoal: "Draft a goal (sent as a message)",
+  commandCodexApi:
+    "This model uses a text API. Select a local Codex model next to Send.",
+  agentCommandsHint:
+    "Type native commands directly, such as /plan. Support depends on the selected Agent.",
+  commandIdle:
+    "Nothing to stop. Open the command palette while a task is running.",
   commandConflict:
     "Finish the existing command or assignment before adding another.",
-  commandOrganize: "Orchestrate a task",
-  commandDelegate: "Delegate a task",
-  commandParallel: "Work in parallel",
   commandMigration:
     "Native command availability depends on the selected agent. Use /corax orchestrate for delegation.",
   handoffTitle: "Review handoff",

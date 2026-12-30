@@ -133,7 +133,12 @@ export function delegationObserver(retry = false) {
         assert(isObservation(o) && o.kind === "usage");
         const id = key(o.nativeThread, o.nativeTurn);
         const list = recorded.get(id) ?? [];
-        list.push(o.usage);
+        // This probe independently checks the original three counters; richer
+        // optional fields are verified by the live meter probe.
+        const { input, total, window } = o.usage;
+        if (total > (list.at(-1)?.total ?? -1))
+          list.push({ input, total, window });
+        else assert.deepEqual(list.at(-1), { input, total, window });
         recorded.set(id, list);
       }
       for (const [id, list] of samples) {

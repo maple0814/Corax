@@ -10,6 +10,7 @@ import {
 import type { Localized } from "../../app/workbench.js";
 import type { TranslationKey } from "../../i18n/index.js";
 
+import type { ProbeState } from "./provider-view.js";
 export type Editor = "new" | ProviderInfo;
 export function ProviderForm({
   t,
@@ -18,21 +19,25 @@ export function ProviderForm({
   onSave,
   onClose,
   onProbe,
-  probeBusy,
-  probeError,
-  probeSuccess,
-  modal = false,
+  probe: probeState,
+  saveError,
+  onCredentialsChange,
 }: Localized & {
   editor: Editor;
   busy: boolean;
-  modal?: boolean;
+  onCredentialsChange: () => void;
   onSave: (cmd: ProviderCommand) => void;
   onClose: () => void;
   onProbe?: (cmd: Extract<ProviderCommand, { action: "probe" }>) => void;
-  probeBusy?: boolean;
-  probeError?: TranslationKey;
-  probeSuccess?: "test" | "models";
+  probe: ProbeState;
+  saveError?: TranslationKey;
 }) {
+  const probeBusy =
+    probeState.state === "pending" ? probeState.mode : undefined;
+  const probeError =
+    probeState.state === "error" ? probeState.error : undefined;
+  const probeSuccess =
+    probeState.state === "success" ? probeState.mode : undefined;
   const current = editor === "new" ? undefined : editor;
   const formRef = useRef<HTMLFormElement>(null);
   const [invalid, setInvalid] = useState(false);
@@ -57,7 +62,7 @@ export function ProviderForm({
     onSave(cmd);
   };
   const probe = (mode: "test" | "models", button: HTMLButtonElement) => {
-    if (!onProbe || probeBusy) return;
+    if (!onProbe || busy) return;
     const form = formRef.current ?? button.form;
     if (!form) {
       setInvalid(true);
@@ -80,13 +85,19 @@ export function ProviderForm({
     <Form
       ref={formRef}
       noValidate={false}
-      className={`provider-form${modal ? " provider-form-modal" : ""}`}
+      className="provider-form"
+      onInput={(e) => {
+        setInvalid(false);
+        if (e.target instanceof HTMLInputElement && e.target.name !== "name")
+          onCredentialsChange();
+      }}
       autoComplete="off"
       onSubmit={submit}
     >
       <label>
         {t("providerName")}
         <Input
+          disabled={busy}
           name="name"
           autoFocus
           required
@@ -98,6 +109,7 @@ export function ProviderForm({
       <label>
         {t("providerUrl")}
         <Input
+          disabled={busy}
           name="baseUrl"
           required
           maxLength={512}
@@ -110,6 +122,7 @@ export function ProviderForm({
       <label>
         {t("providerKey")}
         <Input
+          disabled={busy}
           name="key"
           type="password"
           autoComplete="off"
@@ -120,9 +133,10 @@ export function ProviderForm({
         />
       </label>
       <p>{t("providerKeyHint")}</p>
-      {(invalid || probeError || probeSuccess) && (
+      {(invalid || saveError || probeError || probeSuccess) && (
         <div className="provider-form-feedback" aria-live="polite">
           {invalid && <p role="alert">{t("provider_invalid")}</p>}
+          {saveError && <p role="alert">{t(saveError)}</p>}
           {probeError && <p role="alert">{t(probeError)}</p>}
           {probeSuccess && (
             <p role="status">
@@ -141,18 +155,26 @@ export function ProviderForm({
             <Button
               className="provider-secondary"
               type="button"
-              disabled={busy || probeBusy}
+              disabled={busy}
               onClick={(event) => probe("test", event.currentTarget)}
             >
-              {t(probeBusy ? "providerTesting" : "providerTestConnection")}
+              {t(
+                probeBusy === "test"
+                  ? "providerTesting"
+                  : "providerTestConnection",
+              )}
             </Button>
             <Button
               className="provider-secondary"
               type="button"
-              disabled={busy || probeBusy}
+              disabled={busy}
               onClick={(event) => probe("models", event.currentTarget)}
             >
-              {t(probeBusy ? "providerLoadingModels" : "providerGetModels")}
+              {t(
+                probeBusy === "models"
+                  ? "providerLoadingModels"
+                  : "providerGetModels",
+              )}
             </Button>
           </div>
         )}
@@ -160,9 +182,9 @@ export function ProviderForm({
           <Button type="button" className="provider-quiet" onClick={onClose}>
             {t("providerCancel")}
           </Button>
-          <Button type="submit" className="provider-primary">
+          <Button disabled={busy} type="submit" className="provider-primary">
             {t(
-              busy
+              busy && !probeBusy
                 ? "providerSaving"
                 : current
                   ? "providerSaveChanges"

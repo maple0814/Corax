@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import type {
+  ProviderDiscovery,
   ProviderCommand,
   ProviderProbe,
   ProviderSettings,
@@ -9,6 +10,8 @@ import { failureKey, type TranslationKey } from "../i18n/index.js";
 
 export function useProviders(runner: CoraxRunnerClient) {
   const [providers, setProviders] = useState<ProviderSettings>();
+  const [providerDiscovery, setProviderDiscovery] =
+    useState<ProviderDiscovery>();
   const [providerError, setProviderError] = useState<TranslationKey>();
   const version = useRef(0);
   const inFlight = useRef(false);
@@ -19,6 +22,7 @@ export function useProviders(runner: CoraxRunnerClient) {
     inFlight.current = false;
     setProviderBusy(false);
     setProviders(undefined);
+    setProviderDiscovery(undefined);
     setProviderError(undefined);
   }, []);
   const manageProvider = useCallback(
@@ -26,6 +30,7 @@ export function useProviders(runner: CoraxRunnerClient) {
       if (inFlight.current) return false;
       inFlight.current = true;
       setProviderBusy(true);
+      if (input.action === "discover-local") setProviderDiscovery(undefined);
       const instance = runner.instanceId;
       const revision = ++version.current;
       const current = () =>
@@ -39,8 +44,19 @@ export function useProviders(runner: CoraxRunnerClient) {
           result.providers?.main !== input.main
         )
           throw new Error("provider_result_unknown");
+        if (
+          result.ok &&
+          input.action === "discover-local" &&
+          result.providerDiscovery
+        ) {
+          setProviderDiscovery(result.providerDiscovery);
+          setProviderError(undefined);
+          return true;
+        }
         if (!result.ok || !result.providers) {
           const code = result.error?.code;
+          if (code === "provider_discovery_expired")
+            setProviderDiscovery(undefined);
           if (code === "provider_cleanup" || code === "provider_storage") {
             const fresh = await runner.command({
               type: "provider.manage",
@@ -55,6 +71,7 @@ export function useProviders(runner: CoraxRunnerClient) {
           return false;
         }
         setProviders(result.providers);
+        if (input.action === "import-local") setProviderDiscovery(undefined);
         setProviderError(undefined);
         return true;
       } catch {
@@ -97,6 +114,7 @@ export function useProviders(runner: CoraxRunnerClient) {
     providers,
     providerError,
     providerBusy,
+    providerDiscovery,
     manageProvider,
     probeProvider,
     resetProviders,

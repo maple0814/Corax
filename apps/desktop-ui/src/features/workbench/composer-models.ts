@@ -4,10 +4,103 @@ import {
   selectableModel,
   type Continuation,
   type ModelOption,
+  type ModelAgentId,
   type ModelSelection,
   type ProviderSettings,
 } from "@corax/protocol";
-import { apiModels, displayKey } from "../providers/model-label.js";
+import {
+  apiModels,
+  displayKey,
+  providerLabel,
+} from "../providers/model-label.js";
+import {
+  agentForModelRef,
+  markForModelRef,
+  type AgentMarkKind,
+} from "../providers/agent-identity.js";
+import { remoteModelSelection } from "./model-selection.js";
+
+export type ComposerModelSource = {
+  id: string;
+  label: string;
+  mark: AgentMarkKind;
+  modelIds: readonly string[];
+};
+
+export function composerModelSources(
+  models: readonly ModelOption[],
+  providers: ProviderSettings | undefined,
+  labels: { codex: string; other: string; claude?: string },
+): ComposerModelSource[] {
+  const sources: ComposerModelSource[] = [];
+  const assigned = new Set<string>();
+  const add = (
+    id: string,
+    label: string,
+    mark: AgentMarkKind,
+    entries: readonly ModelOption[],
+  ) => {
+    const modelIds = entries
+      .map((model) => model.id)
+      .filter((modelId) => !assigned.has(modelId));
+    if (!modelIds.length) return;
+    modelIds.forEach((modelId) => assigned.add(modelId));
+    sources.push({ id, label, mark, modelIds });
+  };
+
+  const hasClassification = !!providers?.providers.some(
+    (provider) =>
+      provider.modelAgents && Object.keys(provider.modelAgents).length,
+  );
+  if (hasClassification) {
+    const groups: readonly [string, string, AgentMarkKind, ModelAgentId][] = [
+      ["codex", labels.codex, "codex", "codex"],
+      ["claude-code", labels.claude ?? "Claude Code", "claude", "claude-code"],
+      ["deepseek", "DeepSeek", "deepseek", "deepseek"],
+      ["kimi", "Kimi", "kimi", "kimi"],
+      ["glm", "GLM", "glm", "glm"],
+      ["gemini", "Gemini", "gemini", "gemini"],
+      ["grok", "Grok", "grok", "grok"],
+      ["qwen", "Qwen", "qwen", "qwen"],
+      ["unknown", labels.other, "unknown", "unknown"],
+    ];
+    for (const [id, label, mark, agentId] of groups)
+      add(
+        `agent:${id}`,
+        label,
+        mark,
+        models.filter(
+          (model) => agentForModelRef(model.id, providers) === agentId,
+        ),
+      );
+    return sources;
+  }
+
+  add(
+    "codex",
+    labels.codex,
+    "codex",
+    models.filter((model) => markForModelRef(model.id, providers) === "codex"),
+  );
+  if (providers) {
+    for (const provider of providers.providers) {
+      const refs = new Set(
+        provider.models.map((model) => remoteRef(provider.id, model)),
+      );
+      const entries = models.filter((model) => refs.has(model.id));
+      add(
+        `provider:${provider.id}`,
+        providerLabel(provider, providers),
+        entries[0] ? markForModelRef(entries[0].id, providers) : "api",
+        entries,
+      );
+    }
+  }
+  const other = models.filter((model) => !assigned.has(model.id));
+  if (other.length)
+    add("other", labels.other, markForModelRef(other[0].id, providers), other);
+  return sources;
+}
 
 type ComposerSelection = {
   selection?: ModelSelection;
@@ -78,6 +171,9 @@ export function composerBinding({
   const follow = followTarget(conversation, providers, canFollow);
   const unassigned = main === "";
   const remote = main && main !== "codex" ? { id: main } : undefined;
+  const remoteDisplayed = remote
+    ? remoteModelSelection(models, remote.id, choice)
+    : undefined;
   const followLabel = conversation.sessionId
     ? ("followThreadModel" as const)
     : ("useProjectDefaultModel" as const);
@@ -96,7 +192,11 @@ export function composerBinding({
       unassigned,
       followLabel,
       source,
-      displayed: unassigned ? undefined : (remote ?? choice ?? threadModel),
+      displayed: unassigned
+        ? undefined
+        : remote
+          ? (remoteDisplayed ?? remote)
+          : (choice ?? threadModel),
       canFollow: !unassigned && !!follow && overridden,
     },
     change(next?: ModelSelection) {
@@ -109,7 +209,7 @@ export function composerBinding({
         };
       }
       return isRemoteRef(next.id)
-        ? { target: next.id, native: undefined }
+        ? { target: next.id, native: next }
         : { target: "codex", native: next };
     },
   };
@@ -162,11 +262,20 @@ export function composerModels(
           ? `Codex · ${model.name}`
           : `Codex [${model.id}] · ${model.name}`,
     })),
-    ...apiModels(providers).map(({ value, name }) => ({
-      id: value,
-      name,
-      efforts: [],
-      isDefault: false,
-    })),
+    ...apiModels(providers).map(({ value, name }) => {
+      const provider = providers?.providers.find(
+        (item) => item.id === value.slice(7, 43),
+      );
+      const capability = provider?.reasoningEfforts?.[value.slice(44)];
+      return {
+        id: value,
+        name,
+        efforts: capability?.efforts ?? [],
+        ...(capability?.defaultEffort
+          ? { defaultEffort: capability.defaultEffort }
+          : {}),
+        isDefault: false,
+      };
+    }),
   ];
 }

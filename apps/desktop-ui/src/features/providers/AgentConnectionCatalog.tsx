@@ -1,166 +1,59 @@
-import { Button } from "@base-ui/react/button";
-import type { Localized } from "../../app/workbench.js";
+import type { LocalProviderInfo } from "@corax/protocol";
 import { AgentMark } from "../../components/AgentMark.js";
-import type { TranslationKey } from "../../i18n/index.js";
-import type { AgentMarkKind } from "./agent-identity.js";
-
-type AgentCard = {
-  kind: Extract<AgentMarkKind, "codex" | "claude" | "deepseek" | "glm">;
-  title: TranslationKey;
-  description: TranslationKey;
-  status: TranslationKey;
-  state: "ready" | "planned";
-  activeMode?: "oauth" | "api";
-};
-
-export type AgentConnectionChoice =
-  "codex" | "claude" | "deepseek" | "glm" | "generic";
-
-const agentCards: readonly AgentCard[] = [
-  {
-    kind: "codex",
-    title: "providerCodex",
-    description: "providerCodexDescription",
-    status: "providerAgentReady",
-    state: "ready",
-    activeMode: "oauth",
-  },
-  {
-    kind: "claude",
-    title: "providerClaude",
-    description: "providerClaudeDescription",
-    status: "providerAgentPlanned",
-    state: "planned",
-  },
-  {
-    kind: "deepseek",
-    title: "providerDeepSeek",
-    description: "providerDeepSeekDescription",
-    status: "providerAgentApiRoute",
-    state: "ready",
-    activeMode: "api",
-  },
-  {
-    kind: "glm",
-    title: "providerGlm",
-    description: "providerGlmDescription",
-    status: "providerAgentApiRoute",
-    state: "ready",
-    activeMode: "api",
-  },
-];
+import { Icon } from "../../components/Icon.js";
+import { Disclosure, DisclosureTitle } from "../../components/ui/Disclosure.js";
+import { CodexAuthPanel } from "./CodexAuthPanel.js";
+import { ModelCount, ProviderModels } from "./ProviderModels.js";
+import type { ProviderProps } from "./provider-view.js";
 
 export function AgentConnectionCatalog({
   t,
-  selected,
-  onSelect,
-  disabled,
-}: Localized & {
-  selected: AgentConnectionChoice;
-  onSelect: (choice: AgentConnectionChoice) => void;
-  disabled?: boolean;
-}) {
+  local,
+  agentAuth,
+  agentAuthScope,
+  agentAuthLocked,
+}: Pick<
+  ProviderProps,
+  "t" | "agentAuth" | "agentAuthScope" | "agentAuthLocked"
+> & { local: LocalProviderInfo[] }) {
+  const codex = local.find((item) => item.id === "codex");
+  const claude = local.find((item) => item.id === "claude-code");
   return (
     <section
-      className="provider-catalog"
-      aria-labelledby="provider-catalog-title"
+      className="provider-group"
+      aria-labelledby="provider-local-heading"
     >
-      <div className="provider-catalog-heading">
-        <div>
-          <h3 id="provider-catalog-title">{t("providerAgentConnections")}</h3>
-          <p>{t("providerAgentConnectionsHint")}</p>
-        </div>
-        <span className="provider-catalog-count">
-          {t("providerAgentChooseHint")}
-        </span>
-      </div>
-      <div className="provider-agent-grid">
-        {agentCards.map((agent) => (
-          <Button
-            key={agent.kind}
-            type="button"
-            className={`provider-agent-card provider-agent-card-${agent.state}`}
-            aria-label={t(agent.title)}
-            aria-pressed={selected === agent.kind}
-            disabled={disabled}
-            onClick={() => onSelect(agent.kind)}
-          >
-            <div className="provider-agent-card-heading">
-              <span className="provider-agent-icon">
-                <AgentMark kind={agent.kind} size={25} />
-              </span>
-              <div>
-                <strong>{t(agent.title)}</strong>
-                <span className="provider-agent-card-status">
-                  <span
-                    className={`provider-agent-status-dot provider-agent-status-${agent.state}`}
-                    aria-hidden="true"
-                  />
-                  {t(agent.status)}
-                </span>
-              </div>
-            </div>
-            <div
-              className="provider-agent-modes"
-              aria-label={t("providerAuthModes")}
-            >
-              <span
-                className={`provider-agent-mode ${agent.activeMode === "oauth" ? "provider-agent-mode-active" : "provider-agent-mode-muted"}`}
-              >
-                {t(
-                  agent.activeMode === "oauth"
-                    ? "providerModeOAuth"
-                    : "providerModeOAuthUnavailable",
-                )}
-              </span>
-              <span
-                className={`provider-agent-mode ${agent.activeMode === "api" ? "provider-agent-mode-active" : "provider-agent-mode-muted"}`}
-              >
-                {t("providerModeApi")}
-              </span>
-            </div>
-            <p>{t(agent.description)}</p>
-          </Button>
-        ))}
-        <Button
-          type="button"
-          className="provider-agent-card provider-agent-card-generic"
-          aria-label={t("providerGeneric")}
-          aria-pressed={selected === "generic"}
-          disabled={disabled}
-          onClick={() => onSelect("generic")}
-        >
-          <div className="provider-agent-card-heading">
-            <span className="provider-agent-icon">
-              <AgentMark kind="api" size={25} />
+      <h3 id="provider-local-heading">{t("providerLocalAgents")}</h3>
+      <div className="provider-list">
+        <CodexAuthPanel
+          key={agentAuthScope ?? "offline"}
+          t={t}
+          request={agentAuth}
+          locked={agentAuthLocked}
+          local={codex}
+        />
+        <Disclosure className="provider-row">
+          <DisclosureTitle>
+            <AgentMark kind="claude" size={23} />
+            <span className="provider-name">
+              <strong>{t("providerClaude")}</strong>
+              <small>
+                {claude
+                  ? t("providerLocalVersion").replace(
+                      "{version}",
+                      claude.version,
+                    )
+                  : t("providerLocalNotImported")}
+              </small>
             </span>
-            <div>
-              <strong>{t("providerGeneric")}</strong>
-              <span className="provider-agent-card-status">
-                <span
-                  className="provider-agent-status-dot provider-agent-status-ready"
-                  aria-hidden="true"
-                />
-                {t("providerAgentReady")}
-              </span>
-            </div>
+            {claude && <ModelCount t={t} count={claude.models.length} />}
+            <Icon name="right" size={15} />
+          </DisclosureTitle>
+          <div className="provider-details">
+            <p>{t("providerClaudeDescription")}</p>
+            {claude && <ProviderModels t={t} models={claude.models} />}
           </div>
-          <div
-            className="provider-agent-modes"
-            aria-label={t("providerAuthModes")}
-          >
-            <span className="provider-agent-mode provider-agent-mode-active">
-              {t("providerModeApi")}
-            </span>
-            <span className="provider-agent-mode provider-agent-mode-muted">
-              {t("providerModeOAuthUnavailable")}
-            </span>
-          </div>
-          <p>{t("providerGenericDescription")}</p>
-          <span className="provider-agent-action">
-            {t("providerAddGenericAction")}
-          </span>
-        </Button>
+        </Disclosure>
       </div>
     </section>
   );

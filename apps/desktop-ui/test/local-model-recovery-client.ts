@@ -118,6 +118,16 @@ export class RecoveryClient extends LocalClient {
         ],
       };
     }
+    if (cmd.type === "session.transcript")
+      return {
+        ...reply,
+        ...ids,
+        transcript: {
+          messages: [],
+          throughSeq: 0,
+          complete: true,
+        },
+      };
     if (cmd.type !== "session.open" && cmd.type !== "session.replay")
       return super.command(cmd);
     if (cmd.sessionId !== ids.sessionId || cmd.historySource !== "corax")

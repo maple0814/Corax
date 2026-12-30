@@ -4,25 +4,32 @@ import {
   defaultPolicy,
   delegationIntent,
   isCoraxCommand,
+  isNativeSlashCommand,
   orchestrationInput,
   orchestrationModes,
   routePrompt,
 } from "../src/index.js";
 
-test("only the first command token is actionable; an unknown command is not chat", () => {
-  for (const text of [
-    "  /model gpt",
-    "/resume\n/corax delegate check",
-    "/permissions",
-    "/PLAN task",
-    "/plan-extra_2 @codex work",
-    "/tmp",
-  ]) {
+test("native commands pass through while Corax-owned commands stay reserved", () => {
+  for (const text of ["  /model gpt", "/resume\n/corax delegate check"]) {
     assert.equal(routePrompt(text), "unsupported", text);
     const cmd = { type: "turn.send", sessionId: "session-1", text };
     assert.ok(isCoraxCommand(cmd));
     assert.equal(isCoraxCommand({ ...cmd, executor: "chosen" }), false);
   }
+  for (const text of [
+    "/permissions",
+    "/PLAN task",
+    "/plan-extra_2 @codex work",
+    "/tmp",
+    "/review",
+    "/feedback details",
+  ])
+    assert.equal(routePrompt(text), "native", text);
+  assert.equal(isNativeSlashCommand("/review details"), true);
+  assert.equal(isNativeSlashCommand("/model gpt"), false);
+  assert.equal(isNativeSlashCommand("/resume old"), false);
+  assert.equal(isNativeSlashCommand("/corax status"), false);
   for (const text of [
     "> /resume",
     "`/model`",

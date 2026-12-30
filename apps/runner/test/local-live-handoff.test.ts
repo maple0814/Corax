@@ -143,3 +143,115 @@ test("a local return after rejection still needs the excerpt, after acceptance i
   assert.equal(calls, 1);
   for (const spy of probes) assert.equal(spy.mock.callCount(), 0);
 });
+
+test("remote turn admission binds reasoning effort to the selected model capability", async (t) => {
+  let key: string | undefined;
+  const bodies: Record<string, unknown>[] = [];
+  const f = setup(
+    (path) =>
+      new Providers(
+        path,
+        () => ({
+          getPassword: () => key ?? null,
+          setPassword: (value) => {
+            key = value;
+          },
+          deletePassword: () => false,
+        }),
+        async (url, init) => {
+          if (String(url).endsWith("/models"))
+            return Response.json({ data: [{ id: "reader" }] });
+          bodies.push(
+            JSON.parse(String(init?.body)) as Record<string, unknown>,
+          );
+          return answer();
+        },
+      ),
+  );
+  t.after(f.cleanup);
+  const runner = f.launch();
+  t.after(runner.close);
+  const { providers } = await runner.send({
+    type: "provider.manage",
+    action: "save",
+    name: "Reader",
+    baseUrl: "https://fixture.invalid/v1",
+    key: randomUUID(),
+  });
+  assert(providers);
+  const id = providers.providers[0].id;
+  assert(
+    (
+      await runner.send({
+        type: "provider.manage",
+        action: "reasoning-efforts",
+        id,
+        model: "reader",
+        capability: { efforts: ["low", "high"], defaultEffort: "high" },
+      })
+    ).ok,
+  );
+  const { sessionId } = await runner.send({
+    type: "session.create",
+    historySource: "corax",
+  });
+  assert(sessionId);
+  const target = remoteRef(id, "reader");
+  const accepted = await runner.send({
+    type: "turn.send",
+    sessionId,
+    historySource: "corax",
+    main: target,
+    selection: { id: target, effort: "high" },
+    text: "answer with high reasoning",
+    messageId: randomUUID(),
+  });
+  assert(accepted.turnId, JSON.stringify(accepted));
+  for (
+    let attempt = 0;
+    attempt < 30 &&
+    runner.store.findSession(f.workspace, sessionId)?.status !== "idle";
+    attempt++
+  )
+    await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(bodies[0].reasoning_effort, "high");
+  const { sessionId: noEffortSessionId } = await runner.send({
+    type: "session.create",
+    historySource: "corax",
+  });
+  assert(noEffortSessionId);
+  const unspecified = await runner.send({
+    type: "turn.send",
+    sessionId: noEffortSessionId,
+    historySource: "corax",
+    main: target,
+    selection: { id: target },
+    text: "leave the provider default unchanged",
+    messageId: randomUUID(),
+  });
+  assert(unspecified.turnId, JSON.stringify(unspecified));
+  for (
+    let attempt = 0;
+    attempt < 30 &&
+    runner.store.findSession(f.workspace, noEffortSessionId)?.status !== "idle";
+    attempt++
+  )
+    await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(Object.hasOwn(bodies[1], "reasoning_effort"), false);
+  const { sessionId: invalidSessionId } = await runner.send({
+    type: "session.create",
+    historySource: "corax",
+  });
+  assert(invalidSessionId);
+  const rejected = await runner.send({
+    type: "turn.send",
+    sessionId: invalidSessionId,
+    historySource: "corax",
+    main: target,
+    selection: { id: target, effort: "ultra" },
+    text: "unsupported effort",
+    messageId: randomUUID(),
+  });
+  assert.equal(rejected.error?.code, "model_not_available");
+  assert.equal(bodies.length, 2);
+});

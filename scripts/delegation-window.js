@@ -56,13 +56,17 @@
     one(".model-picker-button").click();
     const option = () => one(`.model-picker-option[title="${model}"]:enabled`);
     await wait("menu", option);
-    const label = option().querySelector("span").textContent;
+    const label = option().querySelector(
+      ".model-picker-option-name",
+    )?.textContent;
     option().click();
     await wait(
       "chosen",
       () =>
         label &&
-        one(".model-picker-button span")?.textContent === label &&
+        one(".model-picker-button")
+          ?.getAttribute("aria-label")
+          ?.includes(label) &&
         !option(),
     );
     const text = `/corax orchestrate Return this exact proposed JSON object unchanged, with all strings and fields as given. Do not use tools, access files or perform the steps. Both independent steps must use the codex profile. ${JSON.stringify(proposal)}`;
@@ -170,7 +174,9 @@
     panel("agents").click();
     const identity = (f) => `${f.nativeThread} ${f.nativeTurn}`;
     const selected = (f) =>
-      one(".instance-detail > small")?.textContent === identity(f);
+      all(".instance-detail > small").some(
+        (el) => el.textContent === identity(f),
+      );
     await wait(
       "concurrent",
       () =>

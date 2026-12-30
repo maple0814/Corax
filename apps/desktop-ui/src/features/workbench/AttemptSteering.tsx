@@ -1,3 +1,4 @@
+import { Form } from "@base-ui/react/form";
 import { useRef, useState } from "react";
 import { Input } from "@base-ui/react/input";
 import { Button } from "@base-ui/react/button";
@@ -60,46 +61,49 @@ export function AttemptSteering({
     f;
   const text = draft.trim();
   return (
-    <div className="attempt-steering">
+    <Form
+      className="attempt-steering"
+      onSubmit={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!text || sending.current) return;
+        sending.current = true;
+        pin();
+        setLocal("pending");
+        void send({
+          type: "attempt.steer",
+          sessionId,
+          runId,
+          revisionId,
+          hash,
+          stepId,
+          attempt,
+          nativeThread,
+          nativeTurn,
+          text,
+        }).then(
+          (result) => {
+            sending.current = result !== "denied";
+            setLocal(result);
+          },
+          () => setLocal("unknown"),
+        );
+      }}
+    >
       <label>
         {t("steerLabel")}
         <Input
+          onFocus={pin}
           maxLength={steeringLimit}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
       </label>
       <small>{t("steerScope")}</small>
-      <Button
-        disabled={!text}
-        onClick={() => {
-          if (!text || sending.current) return;
-          sending.current = true;
-          pin();
-          setLocal("pending");
-          void send({
-            type: "attempt.steer",
-            sessionId,
-            runId,
-            revisionId,
-            hash,
-            stepId,
-            attempt,
-            nativeThread,
-            nativeTurn,
-            text,
-          }).then(
-            (result) => {
-              sending.current = result !== "denied";
-              setLocal(result);
-            },
-            () => setLocal("unknown"),
-          );
-        }}
-      >
+      <Button type="submit" disabled={!text}>
         {t("steerSend")}
       </Button>
       {local === "denied" && <p role="alert">{t("steerDenied")}</p>}
-    </div>
+    </Form>
   );
 }

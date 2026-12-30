@@ -1,0 +1,36 @@
+# CP11-PA2 · Codex 与 Claude Code 配置联合发现
+
+日期：2026-12-29
+
+## 实际本机数据
+
+- Codex CLI：`0.177.4`，受管 `app-server` `model/list` 返回 30 个公开模型。
+- Claude Code CLI：`2.1.335`。
+- Claude Code 配置：`~/.claude/settings.json`；只读取 `model`、`modelPicker.options[].model`、`modelSettings` 的模型键和四个默认模型字段。
+- 未读取或输出 `ANTHROPIC_AUTH_TOKEN`、API Key、URL 值、hooks、History、session 或 key 文件。
+
+## 实测流程
+
+使用隔离 Corax Provider 数据根启动 Provider-only Runner。Runner 从本机 Codex/Claude 配置中临时读取 API 地址和认证字段，调用本地 `GET /models`；认证值未进入输出或持久化：
+
+1. `provider.manage/discover-local` 同时返回 `codex` 和 `claude-code` 两个候选；两个候选均来自 API 目录，未启动额外 Codex discovery 进程。
+2. Codex 候选含 30 个模型；Claude Code 配置候选含 30 个模型。
+3. 模型分类器按模型 ID 匹配：Claude 配置候选中 7 个归入 Codex、6 个 DeepSeek、6 个 GLM、11 个 Gemini；匹配结果只是 Agent 建议，不是运行时能力证明。
+4. 预览阶段 Provider SQLite 没有写入本机来源。
+5. 一次确认导入后，`localProviders` 同时保存两个候选及其模型分类。
+6. 关闭并重启 Runner 后，两个候选及模型数量均读回；Codex discovery 进程 manifest 为 `removed`，实例目录清理成功。
+
+API 目录实测：Codex 配置和 Claude 配置分别请求本机 loopback `/models`，均返回 HTTP 200、30 个模型。请求使用 15 秒超时、禁止重定向、1 MiB 响应上限和凭据回显拒绝规则。
+
+## UI 合同
+
+发现成功后打开确认弹窗：左侧显示 Agent 图标和名称，右侧按模型匹配的 Agent 分组显示模型 ID，并在每个模型旁标注发现来源。取消不写入；确认后才导入全部候选。
+
+该证据覆盖配置发现、模型目录解码、分类建议、确认导入和重启恢复。Claude Code 的真实消息、工具、权限、审批、停止、清理和同组续聊仍未完成，不能标记为运行时支持或正式发行通过。
+
+## 代码门禁
+
+- `npm test`：1400/1400。
+- `npm run format:check`、`npm run lint`、`npm run build`、`npm run rust:check`：通过。
+- `npm run security:secrets`：1673 个文件无发现。
+- `npm run security:audit`：0 vulnerabilities。

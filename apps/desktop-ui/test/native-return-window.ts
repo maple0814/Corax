@@ -148,40 +148,35 @@ export async function verifyNativeReturn({
   await restore(5, 2);
 
   await pick(original);
-  const plan = () =>
-    document.querySelector<HTMLButtonElement>(
-      ".corax-commands[open] .command-groups button",
-    );
-  for (const task of [draft, "/corax orchestrate preserve"]) {
-    api().setDraft(`/plan ${task}`);
-    await wait("text_plan", () => one(".native-plan-trigger:enabled"));
-    one(".command-trigger")!.click();
-    await wait("text_commands", plan);
-    if (
-      plan()!.disabled ||
-      plan()!.title !== translate(language, "removePlanHint") ||
-      !plan()!.textContent?.includes(translate(language, "removePlan"))
-    )
-      throw Error("text_remove_plan");
-    plan()!.click();
-    const expected =
-      task === draft ? task : translate(language, "selfPrefix") + task;
-    await wait(
-      "text_preserve",
-      () =>
-        !dialog() &&
-        api().draft === expected &&
-        document.activeElement === host.querySelector("textarea"),
-    );
-    if (api().mainAgent.selected !== original || one(".native-plan-trigger"))
-      throw Error("text_plan_model");
-  }
-  one(".command-trigger")!.click();
-  await wait("text_disabled", plan);
+  if (one(".native-plan-trigger") || one(".plan-trigger"))
+    throw Error("text_plan_shortcut_retained");
+  api().setDraft("/plan preserve");
+  await wait(
+    "native_plan_text",
+    () =>
+      one(".composer-routing")?.textContent?.includes(
+        translate(language, "commandUnsupported"),
+      ) && one(".send-button:disabled"),
+  );
+  if (api().mainAgent.selected !== original) throw Error("text_plan_model");
+  api().setDraft("/");
+  const palette = () => host.querySelector<HTMLElement>(".corax-commands");
+  await wait(
+    "text_commands",
+    () => !!palette()?.querySelector(".command-groups"),
+  );
+  const codes = [...palette()!.querySelectorAll("button code")].map(
+    (item) => item.textContent,
+  );
   if (
-    !plan()!.disabled ||
-    plan()!.title !== translate(language, "nativeUnsupported")
+    codes[0] !== "/goal" ||
+    codes[1] !== "/compact" ||
+    !palette()!.textContent?.includes(translate(language, "agentCommandsGroup"))
   )
-    throw Error("text_add_plan");
+    throw Error("text_command_layers");
+  palette()!
+    .querySelector<HTMLButtonElement>('[data-testid="command-palette-close"]')!
+    .click();
+  api().setDraft(draft);
   count(5, 2);
 }

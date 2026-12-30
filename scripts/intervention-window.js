@@ -3,8 +3,12 @@
   const one = (s) => document.querySelector(s);
   const all = (s) => [...document.querySelectorAll(s)];
   const send = WebSocket.prototype.send;
+  location.hash = "ack-loading";
   const { watchIntervention } =
-    await import("/test/intervention-replay-window.ts");
+    await import("/test/intervention-replay-window.ts").catch((error) => {
+      location.hash = "failed:load_probe";
+      throw error;
+    });
   const probe = watchIntervention();
   const { sockets, events, missed } = probe;
   const requests = [];
@@ -16,7 +20,8 @@
   const planButton = (text) => button(".plan-sheet footer button", text);
   const bindings = () =>
     rows("run.fact").filter((row) => row.state === "bound");
-  const detail = () => one(".instance-detail > small")?.textContent;
+  const detail = () =>
+    all(".instance-detail > small").map((el) => el.textContent);
   const retry = () =>
     button(".instance-detail .attempt-actions button", "停止后重试");
   let phase = "startup";
@@ -27,7 +32,10 @@
     phase = name;
     const start = performance.now();
     while (!predicate()) {
-      check(performance.now() - start < 12000, `timeout_${name}`);
+      check(
+        performance.now() - start < 12000,
+        `timeout_${name}_${[".corax-shell", ".connection-state.is-error", ".connection-state.is-ready", ".project-row", ".error-banner", "textarea", "textarea:enabled", "vite-error-overlay"].map((s) => Number(!!one(s))).join("")}`,
+      );
       await new Promise((resolve) => {
         const observer = new MutationObserver(done);
         const timer = setTimeout(done, 50);
@@ -50,7 +58,6 @@
     await wait(name, () => location.hash === `#ack-${name}`);
   }
   try {
-    location.hash = "ack-loading";
     await wait(
       "connection",
       () => one(".connection-state.is-ready") && one("textarea:enabled"),
@@ -69,12 +76,18 @@
     one(".model-picker-button").click();
     const chosen = '.model-picker-option[title="fixture-next"]';
     await wait("menu", () => one(chosen));
+    const chosenName = one(chosen).querySelector(
+      ".model-picker-option-name",
+    )?.textContent;
     one(chosen).click();
     await wait(
       "chosen",
       () =>
-        one(".model-picker-button span")?.textContent ===
-        "Codex · fixture-next",
+        chosenName &&
+        !one(chosen) &&
+        one(".model-picker-button")
+          ?.getAttribute("aria-label")
+          ?.includes(chosenName),
     );
     const draft = "/corax orchestrate CORAX_TWO_CHECKS";
     const field = one("textarea:enabled");
@@ -132,7 +145,24 @@
     );
     planButton("开始执行").click();
     await wait("concurrent", () => bindings().length === 2);
-    if (!one(".activity-drawer.is-open")) one(".panel-toggle").click();
+    const chips = () => all(".composer-dock .task-chip");
+    await wait(
+      "tasks",
+      () => chips().length === 2 && !one(".app-sidebar .task-chip"),
+    );
+    const targetChip = chips().find((b) =>
+      b.getAttribute("aria-label").includes(" · guard · "),
+    );
+    check(
+      targetChip &&
+        targetChip.getBoundingClientRect().bottom <=
+          one(".composer-surface").getBoundingClientRect().top,
+      "task_location",
+    );
+    targetChip.click();
+    await wait("task_target", () =>
+      detail().some((text) => text.endsWith(" guard-1")),
+    );
     const panel = (name) =>
       one(`.surface-options button[data-panel="${name}"]`);
     await wait("drawer", () => panel("agents"));
@@ -142,11 +172,20 @@
         b.textContent.includes(` · ${step} · 第 ${n} 次尝试 · `),
       );
     await wait("instances", () => entry("guard", 1) && entry("notify", 1));
-    entry("guard", 1).click();
+    const ask = (step) =>
+      entry(step, 1)?.parentElement.querySelector(".instance-entry-ask");
     const bound = (id) => bindings().find((f) => f.nativeTurn === id);
+    const sibling = bound("notify-1");
+    entry("notify", 1).click();
+    await wait(
+      "select_sibling",
+      () =>
+        detail().includes(`${sibling.nativeThread} notify-1`) && ask("guard"),
+    );
+    ask("guard").click();
     const original = bound("guard-1");
     const receipt = `${original.nativeThread} guard-1`;
-    await wait("selected", () => detail() === receipt && retry());
+    await wait("selected", () => detail().includes(receipt) && retry());
     check(
       bound("notify-1")?.nativeThread !== original.nativeThread &&
         rows("run.fact").length === 5,
@@ -155,7 +194,10 @@
     const steer = () => one(".attempt-steering input");
     const received = () =>
       one(".steering-receipt")?.textContent.includes("运行时已受理");
-    await wait("can_steer", () => steer());
+    await wait(
+      "can_steer",
+      () => steer() && document.activeElement === steer(),
+    );
     Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
       "value",
@@ -168,7 +210,10 @@
     await wait("steering_receipt", () => received() && retry() && !steer());
     const [extra] = cmds("attempt.steer");
     check(
-      extra.nativeTurn === "guard-1" &&
+      !ask("guard") &&
+        !!ask("notify") &&
+        extra.text === "CHECK_ONLY_GUARD" &&
+        extra.nativeTurn === "guard-1" &&
         extra.nativeThread === original.nativeThread &&
         extra.hash === rev.hash &&
         extra.stepId === "guard" &&
@@ -191,6 +236,8 @@
       () =>
         one(".header-reconnect") &&
         first.readyState === WebSocket.CLOSED &&
+        !ask("notify") &&
+        !steer() &&
         !retry(),
     );
     one(".header-reconnect").click();
@@ -199,7 +246,7 @@
       () =>
         sockets.size === 2 &&
         probe.received() &&
-        detail() === receipt &&
+        detail().includes(receipt) &&
         retry() &&
         entry("notify", 1),
     );
@@ -217,7 +264,7 @@
         missed.filter((e) => e.type === "run.fact").length === 7 &&
         missed.filter((e) => e.type === "workflow.graph").length === 1 &&
         !entry("guard", 2) &&
-        detail() === receipt,
+        detail().includes(receipt),
       "missing_gap",
     );
     const second = [...sockets][1];
@@ -255,7 +302,11 @@
         entry("notify", 1),
     );
     check(
-      detail() === receipt &&
+      detail().includes(receipt) &&
+        !chips().length &&
+        !ask("guard") &&
+        !ask("notify") &&
+        !steer() &&
         !retry() &&
         received() &&
         cmds("attempt.steer").length === 1 &&
@@ -265,9 +316,8 @@
     );
     await stage("second");
     entry("guard", 2).click();
-    await wait(
-      "new_identity",
-      () => detail() === `${bound("guard-2").nativeThread} guard-2`,
+    await wait("new_identity", () =>
+      detail().includes(`${bound("guard-2").nativeThread} guard-2`),
     );
     check(!one(".steering-receipt"), "stale_steer");
     panel("workflow").click();
@@ -293,7 +343,7 @@
   } catch (error) {
     location.hash =
       "failed:" +
-      (/^[a-z_]+$/.test(error.message) ? error.message : `step_${phase}`) +
+      (/^[a-z_0-9]+$/.test(error.message) ? error.message : `step_${phase}`) +
       `_${events.length}_${bindings().length}`;
   } finally {
     WebSocket.prototype.send = send;

@@ -124,6 +124,7 @@ export function useMainAgent(
       modelSelection,
       selection?.id,
       selection?.effort,
+      selection?.serviceTier,
       policy,
       providers,
       providerBusy,

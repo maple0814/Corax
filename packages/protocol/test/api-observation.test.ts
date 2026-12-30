@@ -10,6 +10,7 @@ import {
   type RunFact,
   isApiObservation,
   isCoraxEvent,
+  isObservation,
 } from "../src/index.js";
 
 const response = {
@@ -57,6 +58,69 @@ test("API receipts use Corax turn identity and strict per-response counts", () =
     assert(!isApiObservation(invalid), JSON.stringify(invalid));
   assert(!isCoraxEvent({ ...event, turnId: undefined }));
   assert(!isCoraxEvent({ ...event, itemId: "unexpected" }));
+});
+
+test("optional cache details preserve old observations and reject impossible counts", () => {
+  const nativeBase = {
+    version: 1,
+    kind: "usage",
+    nativeThread: "native-thread",
+    nativeTurn: "native-turn",
+    usage: { input: 80, total: 120, window: 256 },
+  };
+  assert(isObservation(nativeBase));
+  assert(
+    isObservation({
+      ...nativeBase,
+      usage: {
+        ...nativeBase.usage,
+        output: 12,
+        cachedInput: 70,
+        cumulativeInput: 100,
+        cumulativeOutput: 20,
+        cumulativeCachedInput: 90,
+      },
+    }),
+  );
+  assert(
+    !isObservation({
+      ...nativeBase,
+      usage: { ...nativeBase.usage, cachedInput: 81 },
+    }),
+  );
+  assert(
+    !isObservation({
+      ...nativeBase,
+      usage: {
+        ...nativeBase.usage,
+        cumulativeInput: 100,
+        cumulativeCachedInput: 101,
+      },
+    }),
+  );
+
+  assert(
+    isApiObservation({
+      ...payload,
+      responses: [
+        {
+          ...response,
+          usage: { ...response.usage, cachedInput: 8 },
+        },
+      ],
+    }),
+  );
+  assert(
+    !isApiObservation({
+      ...payload,
+      responses: [
+        {
+          ...response,
+          usage: { ...response.usage, cachedInput: 11 },
+        },
+      ],
+    }),
+  );
 });
 
 test("only a successful API attempt can carry one bounded nonempty receipt", () => {

@@ -58,6 +58,7 @@ function resultError(
 function commandFingerprint(command: CoraxCommand): string {
   let canonical: string;
   switch (command.type) {
+    case "channel.manage":
     case "diagram.generate":
     case "diagram.export":
     case "diagram.review":
@@ -193,6 +194,9 @@ function commandFingerprint(command: CoraxCommand): string {
         ...(command.handoffTool ? [command.handoffTool] : []),
         ...(command.secondExecutor ? [command.secondExecutor] : []),
         ...(command.historySource ? [command.historySource] : []),
+        ...(command.selection?.serviceTier
+          ? [{ serviceTier: command.selection.serviceTier }]
+          : []),
       ]);
       break;
     case "session.close":
@@ -230,6 +234,7 @@ function commandFingerprint(command: CoraxCommand): string {
 
 export function createBridge(options: {
   desktop: boolean;
+  privateProject?: boolean;
   clients: Set<Client>;
   token: string;
   sessions?: SessionService;
@@ -265,6 +270,7 @@ export function createBridge(options: {
     }
     if (
       !options.desktop &&
+      !options.privateProject &&
       request.url === "/bootstrap" &&
       request.method === "GET"
     ) {
@@ -415,7 +421,11 @@ export function createBridge(options: {
         command.type === "diagram.diff" ||
         command.type === "diagram.source" ||
         command.type === "session.status" ||
-        (command.type === "provider.manage" && command.action === "probe") ||
+        (command.type === "provider.manage" &&
+          (command.action === "probe" ||
+            command.action === "discover-local")) ||
+        (command.type === "channel.manage" &&
+          ["list", "poll", "detect"].includes(command.action)) ||
         (command.type === "agent.auth" && command.action === "status");
       let lease: RequestLease<Record<string, unknown>>;
       try {

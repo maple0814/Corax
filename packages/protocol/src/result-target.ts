@@ -7,6 +7,7 @@ export type ResultTarget = {
   threadId?: string;
   localClose?: boolean;
   authAction?: "status" | "start" | "cancel";
+  channelAction?: import("./channels.js").ChannelCommand["action"];
   providerAction?: Extract<CoraxCommand, { type: "provider.manage" }>["action"];
 };
 
@@ -17,11 +18,16 @@ export function matchesResultTarget(
     threadId,
     localClose,
     authAction,
+    channelAction,
     providerAction,
   }: ResultTarget,
   result: CoraxCommandResultEnvelope,
 ): boolean {
   if (
+    (result.channels !== undefined) !==
+      (result.ok && type === "channel.manage") ||
+    (result.channels !== undefined &&
+      result.channels.action !== channelAction) ||
     (result.agentAuth !== undefined) !== (result.ok && type === "agent.auth") ||
     (result.agentAuth?.state === "waiting" &&
       result.agentAuth.userCode !== undefined &&
@@ -91,17 +97,27 @@ export function matchesResultTarget(
       return false;
   }
   if (!result.ok) return true;
+  const providerResultInvalid =
+    type === "provider.manage" &&
+    (providerAction === "probe"
+      ? result.providerProbe === undefined || result.providers !== undefined
+      : providerAction === "discover-local"
+        ? result.providerDiscovery === undefined ||
+          result.providers !== undefined
+        : result.providers === undefined ||
+          result.providerProbe !== undefined ||
+          result.providerDiscovery !== undefined);
   if (
     (result.handoff !== undefined) !== (type === "agent.handoff") ||
     (result.providers !== undefined &&
       (type !== "provider.manage" || providerAction === "probe")) ||
     (result.providerProbe !== undefined &&
       (type !== "provider.manage" || providerAction !== "probe")) ||
-    (type === "provider.manage" &&
-      (providerAction === "probe"
-        ? result.providerProbe === undefined || result.providers !== undefined
-        : result.providers === undefined ||
-          result.providerProbe !== undefined)) ||
+    (result.providerDiscovery !== undefined &&
+      (type !== "provider.manage" ||
+        (providerAction !== "discover-local" &&
+          providerAction !== "import-local"))) ||
+    providerResultInvalid ||
     (result.profile !== undefined) !== (type === "agent.profile") ||
     (result.readOnly !== undefined) !== (type === "session.open") ||
     (result.status !== undefined &&

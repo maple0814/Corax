@@ -40,9 +40,12 @@ import type {
 } from "../features/preferences/model.js";
 import type { UninstallApi } from "../runner/uninstall.js";
 
+import { ChannelPanel } from "../features/channels/ChannelPanel.js";
+import type { ChannelApi } from "../features/channels/use-channels.js";
 type Props = LocalizedView &
   ProviderProps & {
     policyApi?: PolicyApi;
+    channelApi?: ChannelApi;
     storage?: StorageApi;
     workspaceFailure?: import("../i18n/index.js").TranslationKey;
     generalPreferences: GeneralPreferences;
@@ -56,6 +59,7 @@ type Props = LocalizedView &
     onSelect: (value: SettingsSection) => void;
     workspace?: Workspace;
     onChoose: () => void;
+    additionalProject?: boolean;
     busy: boolean;
     extension?: ExtensionApi;
     memory?: MemoryApi;
@@ -78,12 +82,14 @@ export function SettingsPage({
   preferencesStorageFailed,
   models,
   providers,
+  providerDiscovery,
   manageProvider,
   probeProvider,
   providerError,
   providerBusy,
   agentAuth,
   agentAuthScope,
+  channelApi,
   workspaceFailure,
   policyApi,
   storage,
@@ -92,6 +98,7 @@ export function SettingsPage({
   onSelect,
   workspace,
   onChoose,
+  additionalProject,
   busy,
   onBack,
   backup,
@@ -144,11 +151,17 @@ export function SettingsPage({
     "keybindings",
     "storage",
     "providers",
+    "channels",
     "roles",
     "orchestration",
     "about",
   ].includes(active);
-  const coraxScope = ["providers", "roles", "orchestration"].includes(active);
+  const coraxScope = [
+    "providers",
+    "roles",
+    "orchestration",
+    "channels",
+  ].includes(active);
   return (
     <Dialog.Root
       open
@@ -243,7 +256,13 @@ export function SettingsPage({
                           disabled={busy}
                           onClick={onChoose}
                         >
-                          {t(workspace ? "changeProject" : "chooseFolder")}
+                          {t(
+                            additionalProject
+                              ? "addProject"
+                              : workspace
+                                ? "changeProject"
+                                : "chooseFolder",
+                          )}
                         </Button>
                       </div>
                       {workspace && (
@@ -323,6 +342,16 @@ export function SettingsPage({
                     reset={resetAppearance}
                   />
                 )}
+                {active === "channels" && (
+                  <ChannelPanel
+                    key={`${agentAuthScope}:${!!channelApi}`}
+                    t={t}
+                    language={language}
+                    target={target}
+                    api={channelApi}
+                    providers={providers}
+                  />
+                )}
                 {active === "orchestration" && (
                   <PolicyPanel api={policyApi} t={t} />
                 )}
@@ -336,6 +365,7 @@ export function SettingsPage({
                       probeProvider,
                       providerError,
                       providerBusy,
+                      providerDiscovery,
                       agentAuth,
                       agentAuthScope,
                       agentAuthLocked: busy,

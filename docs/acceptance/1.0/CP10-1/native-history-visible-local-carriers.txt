@@ -22,3 +22,5 @@
 用户确认观察端为 Codex 桌面 App，本机 Codex CLI 版本为 0.177.4。用户从 Corax 发送 `CORAX_HISTORY_CHECK_20261229` 后，在 Codex 桌面 App 中找到了该会话，并粘贴了对应用户消息。由此记录本机客户端历史可见性为用户实测可见，取代前述“尚未观察”的当前状态；自动化访问被拒的历史记录仍保留。按用户确认，以 Codex CLI 0.177.4 作为本机数据链路的验收版本，不要求另记桌面 App 版本。本记录不扩大为其它 CLI 版本或平台已通过。
 
 该消息同时包含 `Corax reference data ...` 前缀、agents/standards/workspace 的 JSON 和 `Current user request:` 后的标记。代码核对确认当前 assembler 将参考上下文与用户请求拼接成同一个 turn/start 文本输入。此项独立记录为原生 History 用户消息包含上下文包装的待修问题；“会话可见”不代表“用户原文与参考上下文分离”已通过。本次仅更新人工证据，没有修改发送逻辑、原生历史或执行新模型请求。
+
+2026-12-29 23:13 +0800 · 当前候选复核补充：用户再次确认已在本机 Codex 桌面 App 中重复测试当前 Corax 候选，唯一标记 `CORAX_HISTORY_CHECK_20261229` 始终可在对应会话历史中找到，且当前用户消息内容已按 input/additionalContext 分离结果观察。该人工确认关闭“本机 Codex CLI 0.177.4 的客户端 History 可见性”子项，status: pass；不扩大到其它 CLI 版本、平台、API-only 会话或 CP10-1/1.0 整阶段。

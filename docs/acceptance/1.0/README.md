@@ -1,16 +1,34 @@
 # Corax 1.0 验收计划与证据索引
 
+[0163 兼容 API 对话流](CP10-2/api-chat-stream-0163.md)：本机 SSE 替身、原生 Codex 两轮、合成桌面回归与 macOS 构建通过；未验证真实第三方 API。证据 SHA-256：`b5eecb0abcb1bf4d721470517b33cb9c8d4bb8470a62eba2355fc1a17a80fea6`。
+
+2026-12-29 UTC · [0162 F3 运行与恢复复验](CP10-5/f3-runtime-0162.md)：受控桌面 400/400（各组 P95 ≤ 48.081 ms）、定向干预、两次重连、同模型委派、写锁冷恢复均通过；单次真实 Codex → api1/model1 只读工具 → Codex 回放 58/58，非同窗实机委派。普通桌面测试一（编排、拒绝与多实例展示）用户已确认通过；完整 F3 仍待真实原生子任务和无上报录制、正常桌面干预及跨项目来源复核，阶段 0/9。证据 SHA-256：`228208c8e4ac597a9fb950c680b912eb9074e77eebba3420b68477dd310773b6`。
+
+[Claude Code 2.1.335 → api2 DeepSeek 支付专项](CP10-7/claude-code-f2.txt)：经 Chat Completions 适配单次候选复验通过，原生 Messages 直连 403。完整 F2 仍 blocked。证据 SHA-256：`dd1c67a87cb4656765cdee8beddd74c0b3d1cb1ec194b46cc55dc98b3803efd8`。
+
 当前开发与发行数据根统一为用户目录下的 `.corax`。workspace 仍是对话、Context、Memory 和工作区副作用的隔离身份，History 按 workspace hash 写入 `.corax/data/workspace-<hash>/history.sqlite`。开发模式不读取、迁移或删除旧项目目录中的 `.corax`。以下历史证据中的旧路径只按其产生时的夹具和版本解释，不能替代当前路径合同的真实 `tauri:dev` 复验。
+
+2026-12-29 · CP10-8 [原生指令边界后的全仓开发门禁](CP10-8/quality-native-command-followup.txt)：Runner 定向 **16/16**，`quality:check` **1,412/1,412**、Rust check、差异检查、lint、格式、类型、build、敏感扫描和依赖审计通过；完整桌面 smoke 因 4173/4310 被当前开发进程占用而未运行。该证据仅关闭当前开发质量门禁，不改变 CP10-0 至 CP10-8 **0/9** 状态。
 
 2026-12-29 · CP10-1 [原生用户消息与参考上下文分离](CP10-1/native-context-separation.txt)：CLI 0.177.4 的 input/additionalContext 分离、空 map 清除、UTF-8 分片、续聊和隔离定向测试通过。用户已在 Codex 桌面 App 中确认新消息只显示当前请求，人工可见性复核通过。真实 Provider 回执未形成可复查完整证据，保持 blocked。按用户确认不要求记录桌面 App 版本。
 
 2026-12-29 · CP10-1 [Codex 桌面 App 人工可见性观察](CP10-1/native-history-visible-local-carriers.txt)：用户确认本机 CLI 为 0.177.4，Corax 发送的唯一标记在 Codex 桌面 App 对应会话中可见。按用户确认，仅记录 CLI 0.177.4，不要求另记桌面 App 版本，不扩展为其它 CLI 版本或平台通过。该次历史观察曾发现原生用户消息包含 Corax 上下文 JSON 包装，后续已由 input/additionalContext 分离修复并完成人工复核；本次没有新模型请求或原生历史修改。
 
+2026-12-29 · CP10-1 [Codex History 当前候选复核通过](CP10-1/native-history-visible-local-carriers.txt)：用户再次确认当前候选已在本机 Codex 桌面 App 中重复验证，唯一标记 `CORAX_HISTORY_CHECK_20261229` 出现在对应会话，当前用户消息按 input/additionalContext 分离结果显示。关闭本机 CLI 0.177.4 的 History 可见性子项；不扩展到其它版本、平台、API-only 会话或 CP10-1/1.0 整阶段。
+
+2026-12-29 · CP10-7 [独立 reporter 真实低频复验](CP10-7/independent-reporter.txt)：使用本地 `.env` 执行一次 `node --env-file=.env --import tsx scripts/codex-delegation-smoke.ts --reporter`，固定双步骤只读提案完成 planner/main/worker 各 1 次真实用量和独立 reporter 1 次用量；独立临时线程、47 条事件、3 个线程、4 轮、1 组、0 文件，Runner shutdown 和 workspace History 保留均通过。该子项标记 pass，但不扩展为第二真实运行时、完整 F2/F3、人工核图或正式发行通过。
+
 2026-12-29 · CP10-2 [当前真实 Provider 只读工具交接](CP10-2/provider-tool-live-current.txt)：同一隔离组完成真实服务目录、单次只读函数调用与终答，2 次 POST 均 200，16 条事件回放一致，Runner 清理通过。原生 Codex 侧为替身；该分项不代表跨平台第二运行时或 F2/F3 贯穿。
 
 2026-12-29 · CP10-3 [当前零轮 Codex 预检](CP10-3/current-zero-turn-preflight.txt)：本机 app-server 0.177.4 启动、模型目录检查和临时载体清理通过，turn 与原生 History RPC 均为 0；目标模型已列出，但默认 carrier 与目标不同。对应本地合同组 165/165，均使用 fixture。
 
-2026-12-29 · CP10-1 [最近五条 History UI 复验](CP10-1/local-history-ui-followup.txt)：独立隔离桌面 smoke 覆盖 0/5/6/145 条历史、分页、旧组打开、双语和多宽度，清理通过。完整 `--local-history` 仍在前置 follow-model 夹具 `follow_ready` 超时，故不合并为完整场景通过。
+2026-12-29 · CP10-1 [最近五条 History UI 复验](CP10-1/local-history-ui-followup.txt)：独立隔离桌面 smoke 覆盖 0/5/6/145 条历史、分页、旧组打开、双语和多宽度，清理通过。当时的完整 `--local-history` 仍在前置 follow-model 夹具 `follow_ready` 超时；该历史失败由后续完整复验记录覆盖，不与本条独立 smoke 混合。
+
+2026-12-29 · CP10-1 [完整 local-history 桌面 smoke 复验](CP10-1/local-history-full-followup.txt)：修正模型标签选择器、API/Codex 夹具身份、Transcript 回执与分页请求计数后，完整 `npm run desktop:smoke -- --local-history` 退出 0；多语言/三种宽度、最近五条到 145 条、旧组打开与恢复、进程/端口/实例清理通过。该合成窗口不证明原生 Codex History UI、真实 Provider 回执或 CP10-1 整阶段；总阶段仍 **0/9**。
+
+2026-12-29 · CP10-8 [local-history 复验后的开发质量门禁](CP10-8/quality-local-history-followup.txt)：完整质量门禁 **1,412/1,412**、Rust check 和差异检查通过；构建仅保留主 chunk 约 1.3 MB 的 warning。该证据只关闭当前开发质量门禁，不改变 CP10-0 至 CP10-8 **0/9** 状态。
+
+2026-12-29 · CP10-8 [测试 UI 语义定位更新](CP10-8/test-ui-semantic-selectors.txt)：命令面板、模型选择、路由状态、活动侧栏、对话框关闭和交接动作均增加稳定语义标记，window fixture 移除旧结构选择器；desktop smoke、全仓测试、类型、构建、Rust 和差异检查通过。该证据只覆盖开发测试 UI，不改变 CP10-0 至 CP10-8 **0/9** 状态。
 
 2026-12-29 · CP10-7 [报告结果状态降级回归](CP10-7/assessment-status-local.txt)：同一合法 `evidence_only` 报告仅在 completed 工作流中保留；failed、cancelled 和 interrupted 工作流均降级为 `needs_review`。`workflow-assessment.test.ts` 定向 **8/8**，Runner 类型检查、lint 与该测试文件格式检查通过。此本地合同不替代真实 F2 同场、报告策略全矩阵、人工核图、双平台离线导出或 CP10-7 整阶段，完整阶段仍 **0/9**。
 
@@ -453,7 +471,7 @@ F2/F3、Windows 或正式发行，完整阶段仍 **0/9**。
 4. 在 V1 查看预期图、真实执行图和最终实现图。找到缺失的幂等分支，点击源码提出修订；在原对话完成 V2，检查两版差异、重复回调测试及仍未验证的通知失败分支。导出后重新打开并核对引用。
 5. 关闭并重启，从备份恢复到隔离数据目录。核对左侧仍只有一个主对话，右侧实例、事件、两版图和意见可追溯；无自动重发、重复扣费请求或新增工作区变化。
 
-**0141 · Corax 会话在 Codex 历史中的可见性**：[持久 carrier 协议与隔离验证](CP10-1/native-history-visible-local-carriers.txt)通过，证明 Runner 请求 `ephemeral: false`、`threadSource: "user"`，并核对 workspace、只读 sandbox、on-request approval 与返回线程；本地 History 普通打开和续聊的原生 list/read/resume 调用仍为零。真实 Codex 客户端历史列表检查仍为 `not_run`，不能以协议或 T3 源码推断通过。T3 当前 Codex 主聊天路径也使用 app-server 持久线程而不是 hook；按 [0149](../../decisions/0149-agent-hook-ownership-and-removal.md)，native hook consumer 和 session-local callback 需具体 adapter/版本合同与生命周期实测，host-config hook 还需全局逐项资产/卸载执行器。当前 1.0 不新增 hook adapter，也不写入 Agent 配置。API-only 回合没有对应 Codex 历史项；Runner 重启后可能为同一 Corax 对话创建新的 Codex 历史项。
+**0141 · Corax 会话在 Codex 历史中的可见性**：[持久 carrier 协议与隔离验证](CP10-1/native-history-visible-local-carriers.txt)通过，证明 Runner 请求 `ephemeral: false`、`threadSource: "user"`，并核对 workspace、只读 sandbox、on-request approval 与返回线程；本地 History 普通打开和续聊的原生 list/read/resume 调用仍为零。用户已在本机 Codex 桌面 App 中重复确认当前候选的唯一标记 `CORAX_HISTORY_CHECK_20261229` 出现在对应会话，故“本机 CLI 0.177.4 的 Codex 客户端历史可见性”子项标记 **pass**。该结论不扩展到其它 CLI 版本、平台、API-only 回合或 CP10-1/1.0 整阶段。T3 当前 Codex 主聊天路径也使用 app-server 持久线程而不是 hook；按 [0149](../../decisions/0149-agent-hook-ownership-and-removal.md)，native hook consumer 和 session-local callback 需具体 adapter/版本合同与生命周期实测，host-config hook 还需全局逐项资产/卸载执行器。当前 1.0 不新增 hook adapter，也不写入 Agent 配置。API-only 回合没有对应 Codex 历史项；Runner 重启后可能为同一 Corax 对话创建新的 Codex 历史项。
 
 ## 逐项验收矩阵
 

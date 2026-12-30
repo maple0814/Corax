@@ -212,3 +212,54 @@ test("a long native turn keeps its usage watermark and compaction IDs across 513
   assert.equal(rows.filter((p) => p.kind === "child").length, 1026);
   assert.doesNotMatch(JSON.stringify(rows), /first-boundary|next-boundary/);
 });
+
+test("same-total enrichment adds only compatible fields and cannot resurrect compacted context", async (t) => {
+  let store!: SqliteStore;
+  const f = await openFixture((s) => {
+    store = s;
+  });
+  t.after(f.close);
+  const { sessionId, threadId } = await sendCommand(f, "new", {
+    type: "session.create",
+  });
+  assert(sessionId && threadId);
+  const { turnId } = await sendCommand(f, "run", {
+    type: "turn.send",
+    sessionId,
+    text: "observe",
+  });
+  assert(turnId);
+  const sample = (
+    inputTokens: number,
+    modelContextWindow?: number,
+    outputTokens?: number,
+  ) =>
+    f.codex.emitNotification("thread/tokenUsage/updated", {
+      threadId,
+      turnId,
+      tokenUsage: {
+        last: { inputTokens, outputTokens },
+        total: { totalTokens: 100 },
+        modelContextWindow,
+      },
+    });
+  sample(70);
+  sample(70, 200);
+  sample(70, 200);
+  sample(80, 200, 20);
+  f.codex.emitNotification("thread/compacted", { threadId, turnId });
+  sample(70, 200, 30);
+  await new Promise((resolve) => setImmediate(resolve));
+  const observations = store
+    .listEvents(sessionId, 0)
+    .events.filter((e) => e.type === "agent.observed");
+  assert.deepEqual(
+    observations.map((o) => o.payload.kind),
+    ["usage", "usage", "compacted"],
+  );
+  assert.deepEqual(observations[1].payload.usage, {
+    input: 70,
+    total: 100,
+    window: 200,
+  });
+});

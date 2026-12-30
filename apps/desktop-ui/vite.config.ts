@@ -3,6 +3,8 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
+  // Keep WebKit's immutable optimized chunks separate from older dev builds.
+  cacheDir: "node_modules/.vite-corax-desktop",
   server: {
     host: "127.0.0.1",
     strictPort: true,

@@ -1,6 +1,10 @@
-import type { ApiResponseReceipt, Handoff } from "@corax/protocol";
+import type {
+  ApiResponseReceipt,
+  Handoff,
+  ModelSelection,
+} from "@corax/protocol";
 import { ProviderFailure } from "../providers/compatible.js";
-import type { CompletionResult } from "../providers/compatible.js";
+import type { CompletionResult, PublishText } from "../providers/compatible.js";
 import type { Providers } from "../providers/service.js";
 import type { PersistenceStore } from "../persistence/store-port.js";
 import { sameBinding } from "./resume-binding.js";
@@ -9,6 +13,7 @@ export type RemoteTurn = (
   prompt: string,
   signal: AbortSignal,
   onRead: (firstResponse: ApiResponseReceipt) => void,
+  publish: PublishText,
 ) => Promise<CompletionResult>;
 
 export function remoteTurn(
@@ -18,6 +23,8 @@ export function remoteTurn(
   scope: {
     transfer?: Handoff;
     tool: boolean;
+    planning: boolean;
+    selection?: ModelSelection;
     current: () => boolean;
     bindings: PersistenceStore["bindings"];
     sessionId: string;
@@ -33,27 +40,37 @@ export function remoteTurn(
     )
       throw new ProviderFailure("binding_changed");
   };
-  if (!scope.tool)
-    return async (prompt, signal) => {
+  return async (prompt, signal, onRead, publish) => {
+    const onDelta: PublishText = (delta, sample) => {
       check();
-      const response = await providers.respond(ref, prompt, signal);
+      publish(delta, sample);
+    };
+    check();
+    if (!scope.tool) {
+      const response = await providers.respond(
+        ref,
+        prompt,
+        signal,
+        scope.planning ? undefined : onDelta,
+        scope.selection?.effort,
+      );
       check();
       return response;
-    };
-  // The first request must not include even the redacted, assembled prompt.
-  return async (_, signal, onRead) => {
+    }
+    // The first request must not include even the redacted, assembled prompt.
     if (!scope.transfer?.summary || scope.transfer.target !== ref)
       throw new ProviderFailure("binding_changed");
-    check();
     const text = await providers.handoffResponse(
       ref,
       {
         question,
         summary: scope.transfer.summary,
+        onDelta,
         onRead: (receipt) => {
           check();
           onRead(receipt);
         },
+        reasoningEffort: scope.selection?.effort,
       },
       signal,
     );

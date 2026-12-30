@@ -126,11 +126,6 @@ export async function startRequest(
   )
     return resultError("binding_changed", "Not a detached text request");
   const nativeTarget = !command.main || command.main === "codex";
-  if (!nativeTarget && command.selection)
-    return resultError(
-      "model_not_available",
-      "Native model selection is incompatible with this agent",
-    );
   // A local history replay need not have loaded this process's catalogue.
   const selectedLocally =
     session.historySource === "corax" && command.selection;
@@ -154,10 +149,25 @@ export async function startRequest(
   if (command.main && command.main !== "codex" && !remote)
     return resultError("model_not_available", "Agent unavailable");
   const selection = command.selection;
-  if (selection && !selectableModel(deps.models(), selection))
+  if (selection && nativeTarget && !selectableModel(deps.models(), selection))
     return resultError(
       "model_not_available",
-      "Unsupported model or reasoning level",
+      "Unsupported native model selection",
+    );
+  if (
+    selection &&
+    !nativeTarget &&
+    (!remote ||
+      selection.id !== remote.ref ||
+      selection.serviceTier !== undefined ||
+      (selection.effort !== undefined &&
+        !remote.provider.reasoningEfforts?.[remote.model]?.efforts.includes(
+          selection.effort,
+        )))
+  )
+    return resultError(
+      "model_not_available",
+      "Unsupported model reasoning effort",
     );
   if (
     planning &&
@@ -358,6 +368,8 @@ export async function startRequest(
           bindings: deps.store?.bindings,
           transfer,
           tool: !!command.handoffTool,
+          planning,
+          selection: selection?.id === remote.ref ? selection : undefined,
         })
       : undefined,
   );

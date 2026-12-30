@@ -160,9 +160,10 @@ test("resume updates only a verified main thread and clears a missing model", as
     await history.resume("native", "head");
     assert.equal(owned.threadModel("native"), undefined);
     assert.deepEqual(
-      decodeModels([
-        { model, displayName: "Fake", supportedReasoningEfforts: [] },
-      ]),
+      decodeModels(
+        [{ model, displayName: "Fake", supportedReasoningEfforts: [] }],
+        true,
+      ),
       [],
     );
   }

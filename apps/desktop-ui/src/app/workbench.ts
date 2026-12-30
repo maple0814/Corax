@@ -10,6 +10,7 @@ export type SettingsSection =
   | "keybindings"
   | "storage"
   | "providers"
+  | "channels"
   | "roles"
   | "orchestration"
   | "memory"

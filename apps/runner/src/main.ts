@@ -19,8 +19,19 @@ const packaged = typeof CORAX_PACKAGED !== "undefined" && CORAX_PACKAGED;
 async function main(): Promise<void> {
   const config = packaged ? await readDesktopLaunch() : parseRunnerConfig();
   const serve = packaged || process.argv.includes("--serve");
-  const retained = packaged ? reconcileDesktop(config.projectRoot) : 0;
-  const instance = createDevInstance({
+  const projectPort = process.argv
+    .find((arg) => arg.startsWith("--project-port="))
+    ?.split("=")[1];
+  if (
+    projectPort !== undefined &&
+    (!/^431[1-7]$/.test(projectPort) ||
+      (!packaged && !process.argv.includes("--supervised")) ||
+      process.argv.includes("--provider-only"))
+  )
+    throw Error("invalid_launch");
+  const retained =
+    packaged && !projectPort ? reconcileDesktop(config.projectRoot) : 0;
+  let instance = createDevInstance({
     mode: config.mode,
     projectRoot: config.projectRoot,
     workspace: config.workspace,
@@ -29,6 +40,7 @@ async function main(): Promise<void> {
   });
 
   if (serve) {
+    const restoreChannels = process.argv.includes("--restore-channels");
     if (process.argv.includes("--provider-only")) {
       let providerServer:
         Awaited<ReturnType<typeof startProviderServer>> | undefined;
@@ -52,8 +64,9 @@ async function main(): Promise<void> {
       try {
         providerServer = await startProviderServer({
           projectRoot: config.projectRoot,
-          instanceId: instance.manifest.instanceId,
+          instance,
           desktop: config.mode === "desktop",
+          restoreChannels,
           token: config.mode === "desktop" ? config.token : undefined,
           requestedPort: packaged
             ? 4310
@@ -75,7 +88,10 @@ async function main(): Promise<void> {
         await shutdownSignal;
       } finally {
         try {
-          if (providerServer) await providerServer.close();
+          if (providerServer) {
+            await providerServer.close();
+            instance = providerServer.instance;
+          }
         } finally {
           const result = cleanupDevInstance(instance);
           if (!result.removed) {
@@ -137,10 +153,14 @@ async function main(): Promise<void> {
       server = await startRunnerServer({
         instance,
         workspace: config.workspace,
-        requestedPort: packaged
-          ? 4310
-          : Number(process.env.CORAX_RUNNER_PORT ?? 4310),
+        privateProject: !!projectPort,
+        requestedPort: projectPort
+          ? Number(projectPort)
+          : packaged
+            ? 4310
+            : Number(process.env.CORAX_RUNNER_PORT ?? 4310),
         desktopToken: config.mode === "desktop" ? config.token : undefined,
+        restoreChannels,
         codex,
       });
       if (!codex.isRunning && !shutdownRequested)
@@ -155,6 +175,7 @@ async function main(): Promise<void> {
           mode: config.mode,
           instanceId: instance.manifest.instanceId,
           port: server.port,
+          ...(!packaged && projectPort ? { token: server.token } : {}),
           protocolVersion: CORAX_PROTOCOL_VERSION,
           pid: process.pid,
           retained,

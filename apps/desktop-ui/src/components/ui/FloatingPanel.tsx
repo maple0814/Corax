@@ -8,14 +8,18 @@ export function FloatingPanel({
   side = "bottom",
   align = "end",
   onClick,
+  keepEditorFocus,
+  testId,
 }: {
   label: string;
   children: ReactNode;
   className: string;
   container: RefObject<HTMLDivElement | null>;
   side?: "top" | "bottom";
-  align?: "start" | "end";
+  align?: "start" | "center" | "end";
+  keepEditorFocus?: boolean;
   onClick?: () => void;
+  testId?: string;
 }) {
   return (
     <Popover.Portal container={container}>
@@ -28,7 +32,10 @@ export function FloatingPanel({
       >
         <Popover.Popup
           className={"floating-menu " + className}
+          data-testid={testId}
           aria-label={label}
+          initialFocus={keepEditorFocus ? false : undefined}
+          finalFocus={keepEditorFocus ? false : undefined}
           onClick={onClick}
         >
           {children}

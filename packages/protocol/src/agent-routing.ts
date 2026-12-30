@@ -114,7 +114,6 @@ export type Route =
   | "native"
   | "unsupported"
   | "plan"
-  | "review"
   | "compact"
   | "orchestrate"
   | "agents"
@@ -131,9 +130,10 @@ export function routePrompt(input: string): Route {
   // names case-sensitively even though upper-case names are command-shaped.
   const name = /^\/([a-zA-Z][a-zA-Z0-9_-]*)(?:\s|$)/.exec(text)?.[1];
   if (!name) return explicitRequest.test(text) ? "orchestrate" : "native";
-  if (name === "plan" || name === "review" || name === "compact") return name;
+  if (name === "model" || name === "resume") return "unsupported";
+  if (name === "plan" || name === "compact") return name;
   if (name === "skill") return "native";
-  if (name !== "corax") return "unsupported";
+  if (name !== "corax") return "native";
   if (/^\/corax\s+(orchestrate|delegate|parallel)\s+\S/.test(text))
     return "orchestrate";
   const local = text.slice(6).trim();
@@ -144,6 +144,12 @@ export function routePrompt(input: string): Route {
     local === "workflow"
     ? local
     : "invalid";
+}
+
+/** A slash command may be passed through only to a native Agent runtime. */
+export function isNativeSlashCommand(input: string) {
+  const name = /^\s*\/([a-zA-Z][a-zA-Z0-9_-]*)(?:\s|$)/.exec(input)?.[1];
+  return !!name && name !== "model" && name !== "resume" && name !== "corax";
 }
 
 // Only the leading slash command selects a native mode. The body is data,
@@ -160,7 +166,6 @@ export function unsupportedNativeCommand(
 ) {
   return (
     route === "unsupported" ||
-    route === "review" ||
     (route === "compact" && !compactAvailable) ||
     (route === "plan" && !planAvailable)
   );

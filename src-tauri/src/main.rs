@@ -4,6 +4,7 @@ mod desktop_smoke;
 mod fonts;
 #[cfg(windows)]
 mod job;
+mod projects;
 mod reconnect;
 #[cfg(debug_assertions)]
 mod runner_diagnostic;
@@ -25,6 +26,7 @@ use tauri::{AppHandle, Manager, RunEvent, State};
 struct RunnerProcess {
     #[cfg(all(debug_assertions, feature = "desktop-smoke"))]
     project_leg: std::sync::atomic::AtomicUsize,
+    port: u16,
     closing: AtomicBool,
     transition: Mutex<()>,
     selection: Mutex<Option<reconnect::Selection>>,
@@ -39,6 +41,7 @@ impl RunnerProcess {
         Self {
             #[cfg(all(debug_assertions, feature = "desktop-smoke"))]
             project_leg: std::sync::atomic::AtomicUsize::new(0),
+            port: 4310,
             closing: AtomicBool::new(false),
             transition: Mutex::new(()),
             selection: Mutex::new(None),
@@ -122,6 +125,9 @@ fn start_runner(
         .as_str()
         .ok_or("runner_start_failed")?
         .to_owned();
+    if state.port != 4310 {
+        command.arg(format!("--project-port={}", state.port));
+    }
     let intent = runtime::LaunchIntent::register(&frame)?;
     command.stdin(Stdio::piped()).stderr(Stdio::piped());
     let mut child = command.spawn().map_err(|_| {
@@ -142,7 +148,7 @@ fn start_runner(
     {
         *state.job.lock().unwrap_or_else(|p| p.into_inner()) = Some(child_job);
     }
-    let result = runtime::handshake(&mut child, frame);
+    let result = runtime::handshake(&mut child, frame, state.port);
     *state.child.lock().unwrap_or_else(|p| p.into_inner()) = Some(child);
     let bootstrap = match result {
         Ok(value) => value,
@@ -168,6 +174,9 @@ fn start_runner(
 ) -> Result<String, String> {
     let root = project_root();
     let data_root = debug_data_root(app)?;
+    if state.port != 4310 {
+        return projects::launch_dev(state, root, data_root, workspace);
+    }
     let mut command = Command::new("node");
     #[cfg(feature = "desktop-smoke")]
     let measuring = matches!(
@@ -252,6 +261,7 @@ fn start_runner(
         if !provider_only {
             command.arg("--native-history");
         }
+        command.arg("--restore-channels");
         command.arg("--instance-id").arg(&id);
         id
     };
@@ -290,6 +300,9 @@ fn open_workspace(
     workspace: PathBuf,
 ) -> Result<(), String> {
     let selected = reconnect::Selection::capture(workspace.clone())?;
+    if app.state::<projects::OpenProjects>().contains(&selected)? {
+        return Err("workspace_selection_busy".into());
+    }
     state
         .selection
         .lock()
@@ -461,7 +474,7 @@ fn uninstall_corax(
     let state = app.state::<RunnerProcess>();
     let _transition = state.transition.try_lock().map_err(|_| "uninstall_busy")?;
     state.closing.store(true, Ordering::Release);
-    if !stop_runner(&state) {
+    if !app.state::<projects::OpenProjects>().stop_all() || !stop_runner(&state) {
         state.closing.store(false, Ordering::Release);
         return Ok(corax_root::blocked(&app, "runner_shutdown_incomplete"));
     }
@@ -486,8 +499,13 @@ fn main() {
     let builder = desktop_smoke::install(builder);
     builder
         .manage(RunnerProcess::new())
+        .manage(projects::OpenProjects::default())
         .invoke_handler(tauri::generate_handler![
             choose_workspace,
+            projects::add_project,
+            projects::project_bootstrap,
+            projects::close_project,
+            projects::open_projects,
             runner_bootstrap,
             reconnect_runner,
             uninstall_corax,
@@ -520,6 +538,7 @@ fn main() {
                 let state = app.state::<RunnerProcess>();
                 state.closing.store(true, Ordering::Release);
                 let _transition = state.transition.lock().unwrap_or_else(|p| p.into_inner());
+                app.state::<projects::OpenProjects>().stop_all();
                 stop_runner(&state);
             }
         });

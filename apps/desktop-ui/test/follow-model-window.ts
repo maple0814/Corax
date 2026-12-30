@@ -106,6 +106,13 @@ export class FollowClient extends LocalClient {
               id,
               name: this.names[i],
               models: ["same"],
+              modelAgents: {
+                same: {
+                  agentId: "codex",
+                  source: "user",
+                  status: "confirmed",
+                },
+              },
               baseUrl: "https://example.invalid",
             })),
             main: b,
@@ -116,6 +123,13 @@ export class FollowClient extends LocalClient {
         };
       case "session.open":
         if (cmd.historySource !== "corax") throw new Error("follow_external");
+        return this.history.command(cmd);
+      case "session.transcript":
+        if (
+          !/^local-\d{3}$/.test(cmd.sessionId) ||
+          cmd.threadId !== `thread-${cmd.sessionId}`
+        )
+          throw new Error("follow_transcript_scope");
         return this.history.command(cmd);
       case "session.list": {
         this.history.promoteTarget = this.status !== "idle";
@@ -225,10 +239,30 @@ async function follow(
   const draft = "continue with the original connection";
   try {
     root.render(createElement(Form));
-    await wait(
-      "follow_ready",
-      () => api?.runnerState === "ready" && api.sessions.length === 5,
-    );
+    try {
+      await wait(
+        "follow_ready",
+        () => api?.runnerState === "ready" && api.sessions.length === 5,
+      );
+    } catch (error) {
+      const calls = runner.history.requests
+        .map((request) => {
+          if (request.type === "session.list")
+            return `L${request.includeTitles ? "t" : "p"}${request.page?.limit ?? "?"}`;
+          if (request.type === "session.open") return "O";
+          if (request.type === "session.status") return "S";
+          return "?";
+        })
+        .join("");
+      throw new Error(
+        `${error instanceof Error ? error.message : "follow_ready_failed"}` +
+          `_state_${api?.runnerState ?? "unmounted"}` +
+          `_fail_${api?.failure ?? "none"}` +
+          `_count_${api?.sessions.length ?? -1}` +
+          `_calls_${calls || "none"}`,
+        { cause: error },
+      );
+    }
     await api.loadMoreSessions();
     await wait("follow_more", () => api.sessions[5]?.id === sessionId);
     const number = api.sessions[5].number;

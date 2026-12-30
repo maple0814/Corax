@@ -56,14 +56,24 @@ fn valid_codex_version(value: &str) -> bool {
     }) && parts.next().is_none()
 }
 
+#[cfg(test)]
 pub(super) fn validate_ready(ready: &Value, pid: u32, instance: &str) -> Result<(), String> {
+    validate_port_ready(ready, pid, instance, 4310)
+}
+pub(super) fn validate_port_ready(
+    ready: &Value,
+    pid: u32,
+    instance: &str,
+    port: u16,
+) -> Result<(), String> {
     if ready["status"] != "runner_ready"
         || ready["mode"] != "desktop"
         || ready["pid"] != pid
         || ready["instanceId"] != instance
         || ready["coraxVersion"] != VERSION
         || ready["protocolVersion"] != 1
-        || ready["port"] != 4310
+        || !(4310..=4317).contains(&port)
+        || ready["port"] != port
         || !ready["codexVersion"]
             .as_str()
             .is_some_and(valid_codex_version)

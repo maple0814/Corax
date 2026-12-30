@@ -15,6 +15,7 @@ import {
 } from "../../apps/runner/src/config/index.js";
 import {
   createDevInstance,
+  managedCoraxDir,
   registerAsset,
   retainFailure,
   updateAsset,
@@ -35,16 +36,22 @@ export function localColdProject(
   mode: ColdMode,
   scenario: ColdScenario = "marker",
   previous?: string,
+  managedRoot?: string,
 ) {
   const id = `dev-local-cold-${randomUUID()}`;
-  const root = realpathSync(projectRoot());
+  const root = realpathSync(managedRoot ?? projectRoot());
+  const base = managedCoraxDir(root);
+  if (managedRoot)
+    assert(
+      root === base && !previous && mode === "real" && scenario === "marker",
+    );
   if (previous)
     assert(
       mode === "real" &&
         scenario === "marker" &&
         /^dev-local-cold-[a-f0-9-]{36}$/.test(previous),
     );
-  const workspace = join(root, ".corax", "dev", previous ?? id, "workspace");
+  const workspace = join(base, "dev", previous ?? id, "workspace");
   if (previous) {
     const receipt = join(root, ".corax", "dev", previous, "manifest.json");
     identity(receipt);
@@ -57,7 +64,7 @@ export function localColdProject(
     );
     for (const [kind, path] of [
       ["test_project", workspace],
-      ["sqlite_database", workspaceDatabasePath(workspace)],
+      ["sqlite_database", workspaceDatabasePath(root, workspace)],
     ]) {
       const records = saved.assets.filter(
         (a: AssetRecord) =>
@@ -113,10 +120,10 @@ export function localColdProject(
   const history = plan(
     "history",
     "sqlite_database",
-    workspaceDatabasePath(workspace),
+    workspaceDatabasePath(root, workspace),
     true,
   );
-  const allowed = [".corax"];
+  const allowed: string[] = managedRoot ? [] : [".corax"];
   const input = join(workspace, "probe.txt");
   let sampleIdentity: ReturnType<typeof identity> | undefined;
   if (scenario === "workflow") {
@@ -155,7 +162,7 @@ export function localColdProject(
       );
       assert.equal(readFileSync(input, "utf8"), workflowSample);
     }
-    const path = workspaceDatabasePath(workspace);
+    const path = workspaceDatabasePath(root, workspace);
     const info = lstatSync(path);
     assert(info.isFile() && info.nlink === 1 && info.size > 0);
     databaseIdentity ??= identity(path);

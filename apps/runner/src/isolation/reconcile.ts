@@ -136,14 +136,23 @@ function reclaim(root: string, dir: string, id: string): boolean {
   )
     return false;
   const planned = listener.status === "planned";
+  const bound = record(port) ? port.port : undefined;
+  if (
+    !planned &&
+    (typeof bound !== "number" ||
+      !Number.isInteger(bound) ||
+      bound < 4310 ||
+      bound > 4317)
+  )
+    return false;
   if (
     !isDeepStrictEqual(
       port,
       planned
         ? { host: "127.0.0.1", status: "planned" }
-        : { host: "127.0.0.1", pid: parent.pid, port: 4310 },
+        : { host: "127.0.0.1", pid: parent.pid, port: bound },
     ) ||
-    listener.locator !== (planned ? "planned:127.0.0.1" : "127.0.0.1:4310")
+    listener.locator !== (planned ? "planned:127.0.0.1" : `127.0.0.1:${bound}`)
   )
     return false;
   if (

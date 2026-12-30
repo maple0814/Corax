@@ -28,6 +28,39 @@ export function recordTurnTerminal(
   );
 }
 
+export function terminalTurnMilliseconds(
+  timings: readonly ConversationTurnTiming[],
+  turnId: string | undefined,
+  endedAt: string,
+): number {
+  if (!turnId) return 0;
+  const timing = timings.find((entry) => entry.turnId === turnId);
+  if (!timing || timing.endedAt) return 0;
+  const start = Date.parse(timing.startedAt);
+  const end = Date.parse(endedAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return 0;
+  return end - start;
+}
+
+export function firstVisibleResponseMilliseconds(
+  timings: readonly ConversationTurnTiming[],
+  turnId: string | undefined,
+  occurredAt: string,
+): number | undefined {
+  if (!turnId) return;
+  const timing = timings.find((entry) => entry.turnId === turnId);
+  if (!timing) return;
+  const start = Date.parse(timing.startedAt);
+  const firstVisible = Date.parse(occurredAt);
+  if (
+    !Number.isFinite(start) ||
+    !Number.isFinite(firstVisible) ||
+    firstVisible < start
+  )
+    return;
+  return firstVisible - start;
+}
+
 export function turnDurationMilliseconds(
   timing: ConversationTurnTiming,
   now = Date.now(),

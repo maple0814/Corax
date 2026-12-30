@@ -1,5 +1,6 @@
 import {
   orchestrationInput,
+  isNativeSlashCommand,
   remoteRef,
   routePrompt,
   unsupportedNativeCommand,
@@ -31,7 +32,7 @@ export function composerAgent(
       plan,
       !textOnly && compactReady && text.trim() === "/compact",
     ) ||
-    (textOnly && /^\s*\/skill(?:\s|$)/.test(text));
+    (textOnly && isNativeSlashCommand(text));
   const missing =
     textOnly &&
     !providers?.providers.some((p) =>

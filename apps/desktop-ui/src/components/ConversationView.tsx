@@ -5,7 +5,6 @@ import { Input } from "@base-ui/react/input";
 import { Form } from "@base-ui/react/form";
 import {
   nativePlanTask,
-  needsNativePrefix,
   supports,
   type AgentProfile,
   type AgentPolicy,
@@ -13,8 +12,9 @@ import {
 import { useTurnDetails, TurnDetails } from "../features/desk/DetailDensity.js";
 import { useDesk } from "../features/desk/use-desk.js";
 import { CoraxCommands } from "../features/workbench/CoraxCommands.js";
-import { isCommandMenu } from "../features/workbench/local-commands.js";
+import { composerCommands } from "../features/workbench/local-commands.js";
 import { composerAgent } from "../features/workbench/composer-agent.js";
+import { planLocksComposer } from "../features/workbench/plan-composer.js";
 import { revisionEvidence } from "../features/workbench/workflow-evidence.js";
 import { ComposerPermissions } from "../features/workbench/ComposerPermissions.js";
 import { ComposerRouting } from "../features/workbench/ComposerRouting.js";
@@ -64,7 +64,7 @@ import type {
 } from "../features/conversation/timeline.js";
 import { ConversationTurnWork } from "../features/conversation/ConversationTurnWork.js";
 import { turnLiveActivity } from "../features/conversation/turn-live-activity.js";
-import { ConversationTurnContext } from "../features/conversation/ConversationTurnContext.js";
+import { ConversationMetrics } from "../features/conversation/ConversationMetrics.js";
 import { ConversationWorkGroup } from "../features/conversation/ConversationWorkGroup.js";
 import { visibleUserInput } from "../features/conversation/user-input-projection.js";
 import { UserInputComposerCard } from "../features/conversation/UserInputComposerCard.js";
@@ -74,7 +74,9 @@ import {
 } from "../features/conversation/message-copy.js";
 import { useTimestamp } from "../features/preferences/runtime.js";
 
+import { TaskStrip, type OpenAgent } from "./TaskStrip.js";
 type CommandProps = {
+  onOpenAgent?: OpenAgent;
   commandDialog?: React.RefObject<ModalHandle | null>;
   onCommandPanel?: (panel: import("../app/workbench.js").WorkPanel) => void;
 };
@@ -102,6 +104,7 @@ type Props = LocalizedView &
       secondExecutor?: string,
     ) => Promise<void>;
     providers?: ProviderSettings;
+    onManageProviders?: () => void;
     routingError?: import("../i18n/index.js").TranslationKey;
     models: ModelOption[];
     threadModel?: ModelSelection;
@@ -131,6 +134,7 @@ type Props = LocalizedView &
 export function ConversationView({
   commandDialog,
   onCommandPanel,
+  onOpenAgent,
   onExecutorChange,
   canCompact,
   main,
@@ -150,6 +154,7 @@ export function ConversationView({
   setDraft,
   sendTurn,
   providers,
+  onManageProviders,
   routingError,
   models,
   threadModel,
@@ -252,9 +257,7 @@ export function ConversationView({
           live={turnLiveActivity(row.timing, row.details, conversation)}
           t={t}
           language={language}
-        >
-          {row.details.map(renderDetailRow)}
-        </ConversationTurnWork>
+        />
       );
     }
     if (row.kind !== "message") return renderDetailRow(row);
@@ -281,6 +284,7 @@ export function ConversationView({
     <Composer
       commandDialog={commandDialog}
       onCommandPanel={onCommandPanel}
+      onOpenAgent={onOpenAgent}
       onExecutorChange={onExecutorChange}
       canCompact={canCompact}
       main={main}
@@ -295,6 +299,7 @@ export function ConversationView({
       canStop={canStop}
       stopTurn={stopTurn}
       providers={providers}
+      onManageProviders={onManageProviders}
       routingError={routingError}
       models={models}
       threadModel={threadModel}
@@ -305,6 +310,9 @@ export function ConversationView({
       onPrompts={onPrompts}
       promptsOpen={promptsOpen}
       promptDisabled={promptDisabled}
+      contextUsageVisible={!query}
+      metricsReady={observationsReady}
+      language={language}
       workspace={workspace}
       respondToUserInput={respondToUserInput}
       ref={composerRef}
@@ -399,20 +407,6 @@ export function ConversationView({
             )}
             {approvalStack}
           </Transcript>
-          {!query && (
-            <ConversationTurnContext
-              timings={conversation.turnTimings}
-              usages={conversation.turnUsages}
-              activeTurnId={
-                conversation.turnStatus === "running" ||
-                conversation.turnStatus === "interrupt_requested"
-                  ? conversation.turnId
-                  : undefined
-              }
-              t={t}
-              language={language}
-            />
-          )}
           {composer}
         </>
       )}
@@ -584,7 +578,7 @@ function EmptyConversation({
   );
 }
 
-type ComposerProps = Localized &
+type ComposerProps = LocalizedView &
   CommandProps & {
     onExecutorChange?: () => void;
     canCompact?: boolean;
@@ -595,6 +589,7 @@ type ComposerProps = Localized &
     setDraft: (value: string) => void;
     submit: (event: FormEvent<HTMLFormElement>) => void;
     providers?: ProviderSettings;
+    onManageProviders?: () => void;
     routingError?: import("../i18n/index.js").TranslationKey;
     models: ModelOption[];
     threadModel?: ModelSelection;
@@ -611,6 +606,8 @@ type ComposerProps = Localized &
     conversation: ConversationUiState;
     workspace?: Workspace;
     promptDisabled: boolean;
+    contextUsageVisible: boolean;
+    metricsReady: boolean;
     respondToUserInput: (
       inputId: string,
       answers: UserInputAnswers,
@@ -621,9 +618,11 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
     {
       commandDialog,
       onCommandPanel,
+      onOpenAgent,
       onExecutorChange,
       canCompact,
       t,
+      language,
       draft,
       setDraft,
       submit,
@@ -631,6 +630,7 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
       policy,
       profile,
       providers,
+      onManageProviders,
       routingError,
       models,
       threadModel,
@@ -648,6 +648,8 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
       promptDisabled,
       workspace,
       respondToUserInput,
+      contextUsageVisible,
+      metricsReady,
     },
     ref,
   ): ReactElement {
@@ -667,7 +669,6 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
       runnerReady,
       canStop,
     ]);
-    const menu = !!onCommandPanel && isCommandMenu(draft);
     const displayed = modelSelection ?? threadModel;
     const selectedModel = models.find((model) => model.id === displayed?.id);
     const userInput = visibleUserInput(conversation);
@@ -681,11 +682,10 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
     const {
       route,
       ordinaryNative,
-      plan,
       textOnly,
       missing,
       unsupported,
-      blocked,
+      blocked: agentBlocked,
       input,
       invalid,
       candidate,
@@ -697,23 +697,17 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
       policy,
       canCompact,
     );
-    const { enabled: planning, target, toggled, optOut, intent } = input;
-    const planHint = t(inPlan && !plan ? "removePlanHint" : "nativePlanHint");
-    const planEnabled =
-      runnerReady &&
-      !busy &&
-      intent !== "explicit" &&
-      (inPlan || route === "native" || menu);
-    const togglePlan = () => {
-      setDraft(
-        task === undefined
-          ? "/plan " + (menu ? "" : draft)
-          : needsNativePrefix(task)
-            ? t("selfPrefix") + task
-            : task,
-      );
-      if (ref && typeof ref !== "function") ref.current?.focus();
-    };
+    const planLocked = planLocksComposer(
+      conversation.plans?.at(-1),
+      conversation.workflows,
+      conversation.workflowIssues,
+      conversation.facts,
+    );
+    const blocked = agentBlocked || planLocked;
+    const suggestions = composerCommands(draft, main, providers, canCompact);
+    const menuQuery = onCommandPanel ? suggestions.query : undefined;
+    const menu = !!onCommandPanel && suggestions.prefix;
+    const { enabled: planning, target, intent } = input;
     const routing = planning && !invalid ? providers : undefined;
     const { unavailable: invalidModel, picker } = composerBinding({
       conversation,
@@ -737,22 +731,65 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
         : undefined;
     return (
       <div className="composer-dock">
+        <TaskStrip
+          t={t}
+          instances={conversation.instances}
+          connected={metricsReady}
+          onOpen={onOpenAgent}
+          plans={conversation.plans}
+        />
+        {onCommandPanel && (
+          <CoraxCommands
+            key={stopKey}
+            runStop={conversation.runStop}
+            t={t}
+            dialog={commands}
+            native={suggestions.native}
+            draftMenuQuery={menuQuery}
+            draft={draft}
+            openPanel={onCommandPanel}
+            busy={busy || planLocked}
+            ready={runnerReady}
+            canStop={canStop}
+            stopTurn={stopTurn}
+            status={conversation.turnStatus}
+            textOnly={textOnly}
+            write={(value) => {
+              setDraft(value);
+              if (ref && typeof ref !== "function") ref.current?.focus();
+            }}
+          />
+        )}
         <Form
           noValidate={false}
           className={`composer-surface ${busy ? "is-busy" : ""}`}
           onSubmit={(event) => {
             if (!menu && route !== "stop" && !blocked) return submit(event);
             event.preventDefault();
-            if (menu && runnerReady && !busy) commands.current?.showModal();
           }}
         >
           {conversation.runStop && (
-            <div className="composer-routing" role="status">
+            <div
+              className="composer-routing"
+              data-testid="composer-routing"
+              data-routing-state="run-stop"
+              role="status"
+            >
               {t(`runStop_${conversation.runStop}`)}
             </div>
           )}
+          {planLocked && (
+            <div className="composer-routing" role="status">
+              {t("planComposerLocked")}
+            </div>
+          )}
           {invalidModel && (
-            <div className="composer-routing" role="alert">
+            <div
+              className="composer-routing"
+              data-testid="composer-routing"
+              data-routing-state="model-unavailable"
+              role="alert"
+            >
               {t("modelChoiceUnavailable")}
               {modelSelection && picker.canFollow && (
                 <Button
@@ -765,12 +802,22 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
             </div>
           )}
           {(menu || route === "stop") && (
-            <div className="composer-routing" role="status">
+            <div
+              className="composer-routing"
+              data-testid="composer-routing"
+              data-routing-state={menu ? "command-open" : "command-idle"}
+              role="status"
+            >
               {t(menu ? "commandOpen" : "commandIdle")}
             </div>
           )}
           {!menu && (invalid || intent === "unknown") && (
-            <div className="composer-routing" role="status">
+            <div
+              className="composer-routing"
+              data-testid="composer-routing"
+              data-routing-state="invalid"
+              role="status"
+            >
               {t(
                 invalid
                   ? target === "invalid"
@@ -781,7 +828,18 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
             </div>
           )}
           {(inPlan || unsupported || route === "compact") && (
-            <div className="composer-routing" role="status">
+            <div
+              className="composer-routing"
+              data-testid="composer-routing"
+              data-routing-state={
+                route === "compact"
+                  ? "compact"
+                  : inPlan
+                    ? "plan"
+                    : "unsupported"
+              }
+              role="status"
+            >
               {t(
                 route === "compact" && !textOnly && supports(profile, "compact")
                   ? unsupported
@@ -798,7 +856,12 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
             (missing || (planning && !providers)) &&
             !unsupported &&
             !invalid && (
-              <div className="composer-routing" role="status">
+              <div
+                className="composer-routing"
+                data-testid="composer-routing"
+                data-routing-state={missing ? "missing" : "provider"}
+                role="status"
+              >
                 {missing
                   ? remote
                   : t(routingError ? "providerReview" : "providerLoading")}
@@ -837,8 +900,26 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                 <textarea
                   ref={ref}
                   value={draft}
+                  readOnly={planLocked}
                   onChange={(event) => setDraft(event.target.value)}
                   onKeyDown={(event) => {
+                    if (
+                      menu &&
+                      (event.key === "ArrowDown" || event.key === "ArrowUp")
+                    ) {
+                      const options = Array.from(
+                        document.querySelectorAll<HTMLButtonElement>(
+                          ".corax-commands .command-option:not(:disabled)",
+                        ),
+                      );
+                      const option =
+                        event.key === "ArrowDown" ? options[0] : options.at(-1);
+                      if (option) {
+                        event.preventDefault();
+                        option.focus();
+                        return;
+                      }
+                    }
                     if (shouldSend(event.nativeEvent, sendShortcut)) {
                       event.preventDefault();
                       event.currentTarget.form
@@ -889,37 +970,6 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                   profile={profile}
                 />
               )}
-              {!picker.unassigned && (plan || inPlan) && (
-                <Button
-                  type="button"
-                  className="native-plan-trigger"
-                  title={planHint}
-                  aria-label={planHint}
-                  aria-pressed={plan ? inPlan : undefined}
-                  disabled={!planEnabled}
-                  onClick={togglePlan}
-                >
-                  {t(plan ? "nativePlanMode" : "removePlan")}
-                </Button>
-              )}
-              <Button
-                type="button"
-                className="plan-trigger"
-                disabled={
-                  !runnerReady ||
-                  busy ||
-                  inPlan ||
-                  unsupported ||
-                  (!planning && (invalid || route !== "native"))
-                }
-                aria-pressed={planning}
-                onClick={() => {
-                  setDraft(optOut ? t("selfPrefix") + toggled : toggled);
-                  if (ref && typeof ref !== "function") ref.current?.focus();
-                }}
-              >
-                {t("planMode")}
-              </Button>
             </div>
             <div className="composer-trailing">
               <ComposerModel
@@ -927,9 +977,10 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                 t={t}
                 models={composerModels(models, providers)}
                 providers={providers}
+                onManageProviders={onManageProviders}
                 {...picker}
                 choose={setModelSelection}
-                disabled={!runnerReady || busy}
+                disabled={!runnerReady || busy || planLocked}
               />
               <Button
                 className="composer-icon-button"
@@ -983,8 +1034,9 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                   disabled={
                     !runnerReady ||
                     !draft.trim() ||
+                    menu ||
                     route === "stop" ||
-                    (blocked && !menu) ||
+                    blocked ||
                     (!!invalidModel &&
                       ["native", "plan", "orchestrate"].includes(route)) ||
                     (inPlan && !task)
@@ -1008,31 +1060,13 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
             <span>{t(workspace ? "localCheckout" : "chooseFolder")}</span>
             <Icon name="chevron" size={12} />
           </Button>
-          {onCommandPanel && (
-            <CoraxCommands
-              key={stopKey}
-              runStop={conversation.runStop}
+          {contextUsageVisible && (
+            <ConversationMetrics
+              conversation={conversation}
+              providers={providers}
+              ready={metricsReady}
               t={t}
-              dialog={commands}
-              native={{
-                plan,
-                planEnabled,
-                togglePlan,
-                inPlan,
-                compact: !!canCompact && !textOnly,
-              }}
-              draft={draft}
-              openPanel={onCommandPanel}
-              busy={busy}
-              ready={runnerReady}
-              canStop={canStop}
-              stopTurn={stopTurn}
-              status={conversation.turnStatus}
-              textOnly={textOnly}
-              write={(value) => {
-                setDraft(value);
-                if (ref && typeof ref !== "function") ref.current?.focus();
-              }}
+              language={language}
             />
           )}
           <span className="workspace-branch" title={workspace?.path}>

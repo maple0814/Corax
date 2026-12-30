@@ -3,6 +3,7 @@
   const one = (s) => document.querySelector(s);
   const all = (s) => [...document.querySelectorAll(s)];
   const send = WebSocket.prototype.send;
+  location.hash = "ack-loading";
   const { watchIntervention } =
     await import("/test/intervention-replay-window.ts");
   const probe = watchIntervention();
@@ -32,7 +33,6 @@
     await wait(name, () => location.hash === `#ack-${name}`);
   }
   try {
-    location.hash = "ack-loading";
     await wait(
       "connection",
       () => one(".connection-state.is-ready") && one("textarea:enabled"),
@@ -56,7 +56,7 @@
     const main = mainOption().title;
     mainOption().click();
     await wait("main_selected", () =>
-      one(".model-picker-button span")?.textContent.includes("gpt-6.3-astra"),
+      one(".model-picker-button")?.textContent.includes("gpt-6.3-astra"),
     );
     const draft = {
       summary: "Two independent read-only markers",
@@ -174,8 +174,8 @@
     const retry = () =>
       button(".instance-detail .attempt-actions", "停止后重试");
     const rail = (step) =>
-      all(".sidebar-agent-row:enabled").find((b) =>
-        b.querySelector("strong")?.textContent.includes(` · ${step} · `),
+      all(".composer-dock .task-chip:enabled").find((b) =>
+        b.getAttribute("aria-label")?.includes(` · ${step} · `),
       );
     await wait("rail", () => rail("guard") && rail("notify"));
     for (const target of [notify1, guard1]) {
@@ -201,8 +201,8 @@
         !retry(),
     );
     check(
-      all('.sidebar-agent-status[data-state="unknown"]').length === 2 &&
-        all(".sidebar-agent-row").every((row) =>
+      all('.task-state[data-state="unknown"]').length === 2 &&
+        all(".composer-dock .task-chip").every((row) =>
           row.textContent.includes("结果未知"),
         ),
       "rail_offline",
@@ -264,7 +264,7 @@
         !retry() &&
         !cmds("attempt.stop").length &&
         !cmds("run.cancel").length &&
-        !one(".sidebar-agent-row") &&
+        !one(".composer-dock .task-chip") &&
         detail() === guard1.callId,
       "result_scope",
     );

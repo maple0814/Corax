@@ -61,7 +61,9 @@ export function interventionAdapter(notify, delegation = false) {
       const worker = threads.size !== 0;
       if (
         threads.size >= 5 ||
-        !params.ephemeral ||
+        (worker
+          ? params.ephemeral !== true
+          : params.ephemeral !== false || params.threadSource !== "user") ||
         params.sandbox !== "read-only" ||
         (worker
           ? approvalPolicy !== "never" ||
@@ -73,7 +75,13 @@ export function interventionAdapter(notify, delegation = false) {
       const id = worker ? `worker-${threads.size}` : "main";
       threads.set(id, undefined);
       reply({
-        thread: { id, cwd, ephemeral: true, source: "vscode", turns: [] },
+        thread: {
+          id,
+          cwd,
+          ephemeral: params.ephemeral,
+          source: "vscode",
+          turns: [],
+        },
         cwd,
         sandbox: { type: "readOnly" },
         approvalPolicy,

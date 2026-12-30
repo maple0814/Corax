@@ -265,13 +265,15 @@ export async function verifyMainDefault(
         ?.getAttribute("aria-label");
     if (
       current().disabled ||
-      current().querySelector("span")?.textContent !== "选择模型" ||
+      current().querySelector(
+        ".model-picker-button > span:not(.agent-mark):not(.effort-label):not(.model-speed-label)",
+      )?.textContent !== "选择模型" ||
       current().title !== "选择模型" ||
       current().getAttribute("aria-label") !== "模型: 选择模型" ||
       messageLabel() !== "消息草稿，发送前请选择模型" ||
       !host.querySelector(".send-button:disabled") ||
       host.querySelector(
-        ".permission-control, .effort-bars, .effort-label, .native-plan-trigger",
+        ".permission-control, .effort-bars, .effort-label, .plan-trigger",
       )
     )
       throw new Error("default_unassigned_display");

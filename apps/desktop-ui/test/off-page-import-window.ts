@@ -33,19 +33,23 @@ export async function verifyOffPageImport(
       () =>
         api.conversation.sessionId === id && older()?.importedTitle === title,
     );
-    const [head, open] = requests.slice(before);
+    const [head, open, transcript] = requests.slice(before);
     if (
-      requests.length !== before + 2 ||
+      requests.length !== before + 3 ||
       head?.type !== "session.list" ||
       head.page?.limit !== 5 ||
       head.page.before ||
       open?.type !== "session.open" ||
       open.historySource !== "corax" ||
       open.sessionId !== id ||
+      transcript?.type !== "session.transcript" ||
+      transcript.sessionId !== id ||
       api.conversation.continuation !== "local" ||
       api.sessions.length !== 6
     )
-      throw new Error("import_sixth_requests");
+      throw new Error(
+        `import_sixth_requests_${requests.length - before}_${head?.type ?? "none"}_${open?.type ?? "none"}_${transcript?.type ?? "none"}`,
+      );
   };
   try {
     root.render(createElement(Form));

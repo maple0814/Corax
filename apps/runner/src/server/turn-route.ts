@@ -1,5 +1,6 @@
 import {
   executionChoice,
+  isNativeSlashCommand,
   nativePlanTask,
   routePrompt,
   type CoraxCommand,
@@ -15,6 +16,14 @@ export function turnRoute(
   command: Extract<CoraxCommand, { type: "turn.send" }>,
 ) {
   const route = routePrompt(command.text);
+  const localSkill = /^\s*\/skill(?:\s|$)/.test(command.text);
+  if (
+    command.main &&
+    command.main !== "codex" &&
+    isNativeSlashCommand(command.text) &&
+    !localSkill
+  )
+    return "capability_unavailable";
   switch (route) {
     case "native":
     case "orchestrate":

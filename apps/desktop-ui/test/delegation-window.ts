@@ -88,10 +88,9 @@ export function observeDelegation(
           !events.length
         )
           return;
-        failure =
-          paired && action
-            ? `rejected_${action}_${msg.error?.code}`
-            : "invalid_result";
+        failure = action
+          ? `rejected_${action}_${msg.error?.code}`
+          : "invalid_result";
       } else if (paired && msg.events) {
         // The cold seven-event page is distinct from the two subsequent gap checks.
         if (

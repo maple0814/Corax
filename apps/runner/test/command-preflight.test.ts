@@ -66,10 +66,10 @@ test("a rejected command consumes no message id, then quoted text resumes exactl
     messageId: randomUUID(),
   } as const;
   assert.equal(
-    (await r.send({ ...turn, text: "/permissions" })).error?.code,
+    (await r.send({ ...turn, text: "/model other" })).error?.code,
     "capability_unavailable",
   );
-  for (const text of ["> /permissions", "/tmp/report.md"]) {
+  for (const text of ["> /model other", "/tmp/report.md"]) {
     const input = {
       ...turn,
       text,

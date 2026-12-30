@@ -87,10 +87,18 @@ export function MainAgent({
               <p>{t("handoffNoExcerpt")}</p>
             )}
             {review.preview.truncated && <p>{t("nativeTruncated")}</p>}
-            <Button type="button" onClick={() => review.resolve(false)}>
+            <Button
+              type="button"
+              onClick={() => review.resolve(false)}
+              data-testid="handoff-cancel"
+            >
               {t("handoffCancel")}
             </Button>{" "}
-            <Button type="button" onClick={() => review.resolve(true)}>
+            <Button
+              type="button"
+              onClick={() => review.resolve(true)}
+              data-testid="handoff-send"
+            >
               {t("handoffSend")}
             </Button>
             {review.toolAvailable && (

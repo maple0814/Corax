@@ -67,18 +67,33 @@ export function acceptsIntervention(
   );
 }
 
+export function canClarify(c: ConversationUiState, row: Instance) {
+  const step = controllableStep(c, row);
+  const fact = row.fact;
+  const action = c.attemptActions?.get(row.key);
+  return !!(
+    c.sessionId &&
+    step &&
+    steerableStep(step) &&
+    fact?.steer &&
+    fact.nativeThread &&
+    fact.nativeTurn &&
+    fact.attempt &&
+    fact.stepId &&
+    !row.steering &&
+    (!action || action === "refused")
+  );
+}
+
 export function acceptsSteering(c: ConversationUiState, cmd: SteerCommand) {
   const row = c.instances?.find(
     (x) => x.key === attemptKey(cmd.runId, cmd.stepId, cmd.attempt),
   );
-  const step = controllableStep(c, row);
   return (
-    !!step &&
     !!row?.fact &&
-    !row.steering &&
+    canClarify(c, row) &&
     isSteerCommand(cmd) &&
     c.sessionId === cmd.sessionId &&
-    steerableStep(step) &&
     matchesSteering(row.fact, cmd)
   );
 }

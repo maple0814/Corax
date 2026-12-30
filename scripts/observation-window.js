@@ -135,9 +135,13 @@
       "child_scope",
     );
     const ids = ["main", "alpha", "beta"];
+    const detailIs = (identity) =>
+      all(".agent-monitor .instance-detail > small").some(
+        (node) => node.textContent === identity,
+      );
     const selected = (id) =>
       card(id)?.getAttribute("aria-pressed") === "true" &&
-      one(".instance-detail > small")?.textContent === id + " t-" + id;
+      detailIs(id + " t-" + id);
     const values = () =>
       all(".usage-inspector dd").map((x) =>
         Number(x.textContent.replace(/,/g, "")),
@@ -234,7 +238,7 @@
     await wait(
       "follow_usage",
       () =>
-        one(".instance-detail > small")?.textContent === "alpha t-next" &&
+        detailIs("alpha t-next") &&
         values().join() === "20,200,80" &&
         one(".usage-inspector meter")?.value === 10,
     );

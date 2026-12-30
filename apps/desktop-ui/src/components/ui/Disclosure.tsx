@@ -4,6 +4,7 @@ import { useState, type ComponentProps } from "react";
 export function Disclosure({
   open = false,
   children,
+  onToggle,
   ...props
 }: ComponentProps<"details">) {
   const [expanded, setExpanded] = useState(open);
@@ -20,7 +21,10 @@ export function Disclosure({
         <details
           {...props}
           open={expanded}
-          onToggle={(e) => setExpanded(e.currentTarget.open)}
+          onToggle={(e) => {
+            setExpanded(e.currentTarget.open);
+            onToggle?.(e);
+          }}
         />
       }
     >

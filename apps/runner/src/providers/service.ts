@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
 import {
+  classifyModelAgent,
   isRemoteRef,
   providerUrl,
   remoteRef,
   isProviderInfo,
+  isLocalProviderInfo,
   type ProviderCommand,
   type ProviderSettings,
+  type LocalProviderInfo,
+  type ReasoningLevel,
 } from "@corax/protocol";
 import { redactSensitiveText } from "../security/redaction.js";
 import { Retryable } from "../harness/worker.js";
@@ -14,19 +18,59 @@ import {
   catalog,
   completion,
   completionResult,
+  type PublishText,
   ProviderFailure,
 } from "./compatible.js";
 import { readHandoff, type ToolHandoff } from "./handoff-tool.js";
 import { nativeVault, type Vault } from "./credentials.js";
+import { Channels } from "../channels/service.js";
+import { existsSync } from "node:fs";
 export class Providers {
+  private bots?: Channels;
+  private channels() {
+    return (this.bots ??= new Channels(this.store().channels(), {
+      available: (ref) => !!this.resolve(ref),
+      answer: (ref, text, signal) => this.generate(ref, text, signal),
+    }));
+  }
+  restoreChannels() {
+    if (!this.databasePath || !existsSync(this.databasePath + ".channels"))
+      return;
+    try {
+      this.channels().restore();
+    } catch {
+      /* Surface storage failures through channel.manage/list. */
+    }
+  }
+  async manageChannels(command: import("@corax/protocol").ChannelCommand) {
+    try {
+      if (this.control.signal.aborted)
+        return {
+          ok: false,
+          error: { code: "channel_stale", message: "channel_stale" },
+        };
+      return await this.channels().command(command);
+    } catch {
+      return {
+        ok: false,
+        error: { code: "channel_storage", message: "channel_storage" },
+      };
+    }
+  }
   private db?: ProviderStore;
   private pending = false;
+  private discovery?: {
+    id: string;
+    candidates: LocalProviderInfo[];
+    expiresAt: number;
+  };
   private readonly control = new AbortController();
   constructor(
     private readonly history: string | undefined,
     private readonly vault: Vault = nativeVault,
     private readonly request = fetch,
     private readonly databasePath?: string,
+    private readonly discoverLocal?: () => Promise<LocalProviderInfo[]>,
   ) {}
   private store() {
     const source = this.history ?? this.databasePath;
@@ -44,10 +88,12 @@ export class Providers {
     return this.store().policy(next);
   }
   stop() {
+    this.bots?.stop();
     this.control.abort();
   }
   close() {
     this.stop();
+    this.discovery = undefined;
     this.db?.close();
     this.db = undefined;
   }
@@ -72,27 +118,57 @@ export class Providers {
       this.request,
     );
   }
-  async respond(ref: string, prompt: string, signal: AbortSignal) {
+  private chatBinding(ref: string, signal: AbortSignal, publish?: PublishText) {
     const selected = this.resolve(ref);
     if (!selected) throw new ProviderFailure("model_not_available");
     const { provider, model } = selected;
     const key = this.store().key(provider);
     const activeSignal = AbortSignal.any([signal, this.control.signal]);
-    const response = await completionResult(
-      provider.baseUrl,
-      key,
+    const check = () => {
+      activeSignal.throwIfAborted();
+      const active = this.resolve(ref);
+      if (
+        active?.provider.baseUrl !== provider.baseUrl ||
+        this.store().key(active.provider) !== key
+      )
+        throw new ProviderFailure("binding_changed");
+    };
+    const onDelta: PublishText | undefined = publish
+      ? (delta, sample) => {
+          check();
+          publish(delta, sample);
+        }
+      : undefined;
+    return {
+      base: provider.baseUrl,
       model,
-      prompt,
+      key,
       activeSignal,
+      check,
+      onDelta,
+      includeUsage: provider.meters?.[model]?.includeUsage,
+    };
+  }
+  async respond(
+    ref: string,
+    prompt: string,
+    signal: AbortSignal,
+    publish?: PublishText,
+    reasoningEffort?: ReasoningLevel,
+  ) {
+    const bound = this.chatBinding(ref, signal, publish);
+    const response = await completionResult(
+      bound.base,
+      bound.key,
+      bound.model,
+      prompt,
+      bound.activeSignal,
       this.request,
+      bound.onDelta,
+      bound.includeUsage,
+      reasoningEffort,
     );
-    activeSignal.throwIfAborted();
-    const active = this.resolve(ref);
-    if (
-      active?.provider.baseUrl !== provider.baseUrl ||
-      this.store().key(active.provider) !== key
-    )
-      throw new ProviderFailure("binding_changed");
+    bound.check();
     return response;
   }
   async handoff(ref: string, transfer: ToolHandoff, signal: AbortSignal) {
@@ -103,34 +179,25 @@ export class Providers {
     transfer: ToolHandoff,
     signal: AbortSignal,
   ) {
-    const selected = this.resolve(ref);
-    if (!selected) throw new ProviderFailure("model_not_available");
-    const { provider, model } = selected;
-    const key = this.store().key(provider);
-    const current = () => {
-      const active = this.resolve(ref);
-      if (
-        active?.provider.baseUrl !== provider.baseUrl ||
-        this.store().key(active.provider) !== key
-      )
-        throw new ProviderFailure("binding_changed");
-    };
-    const text = await readHandoff(
-      provider.baseUrl,
-      key,
-      model,
+    const bound = this.chatBinding(ref, signal, transfer.onDelta);
+    const response = await readHandoff(
+      bound.base,
+      bound.key,
+      bound.model,
       {
         ...transfer,
+        onDelta: bound.onDelta,
+        includeUsage: bound.includeUsage,
         onRead: (receipt) => {
-          current();
+          bound.check();
           transfer.onRead(receipt);
         },
       },
-      AbortSignal.any([signal, this.control.signal]),
+      bound.activeSignal,
       this.request,
     );
-    current();
-    return text;
+    bound.check();
+    return response;
   }
   async command(cmd: ProviderCommand, known: (id: string) => boolean) {
     const error = (code: string) => ({
@@ -141,6 +208,37 @@ export class Providers {
       return error("provider_busy");
     this.pending = true;
     try {
+      if (cmd.action === "discover-local") {
+        this.discovery = undefined;
+        if (!this.discoverLocal)
+          throw new ProviderFailure("provider_discovery_unavailable");
+        let candidates: LocalProviderInfo[];
+        try {
+          candidates = await this.discoverLocal();
+        } catch {
+          throw new ProviderFailure("provider_discovery_failed");
+        }
+        if (
+          this.control.signal.aborted ||
+          !Array.isArray(candidates) ||
+          candidates.length === 0 ||
+          candidates.length > 8 ||
+          !candidates.every(isLocalProviderInfo) ||
+          new Set(candidates.map((candidate) => candidate.id)).size !==
+            candidates.length
+        )
+          throw new ProviderFailure("provider_discovery_failed");
+        const discoveryId = randomUUID();
+        this.discovery = {
+          id: discoveryId,
+          candidates,
+          expiresAt: Date.now() + 5 * 60_000,
+        };
+        return {
+          ok: true,
+          providerDiscovery: { discoveryId, candidates },
+        };
+      }
       if (cmd.action === "probe") {
         const baseUrl = providerUrl(cmd.baseUrl);
         if (
@@ -166,6 +264,18 @@ export class Providers {
       }
       const store = this.store();
       const state = store.read();
+      if (cmd.action === "import-local") {
+        const discovery = this.discovery;
+        if (
+          !discovery ||
+          discovery.id !== cmd.discoveryId ||
+          discovery.expiresAt <= Date.now()
+        )
+          throw new ProviderFailure("provider_discovery_expired");
+        store.localProviders(discovery.candidates);
+        this.discovery = undefined;
+        return { ok: true, providers: store.read() };
+      }
       if (cmd.action === "cleanup") store.cleanup();
       if (cmd.action === "main") {
         if (cmd.main !== "codex") {
@@ -174,6 +284,44 @@ export class Providers {
           store.key(selected.provider);
         }
         store.main(cmd.main);
+      }
+      if (cmd.action === "window") {
+        const provider = state.providers.find((p) => p.id === cmd.id);
+        if (!provider?.models.includes(cmd.model))
+          throw new ProviderFailure("model_not_available");
+        const meters = { ...provider.meters };
+        const entry = { ...meters[cmd.model] };
+        if (cmd.window === null) delete entry.manualWindow;
+        else entry.manualWindow = cmd.window;
+        if (Object.keys(entry).length) meters[cmd.model] = entry;
+        else delete meters[cmd.model];
+        const updated = { ...provider, meters };
+        if (!isProviderInfo(updated))
+          throw new ProviderFailure("provider_invalid");
+        store.refresh(updated);
+      }
+      if (cmd.action === "reasoning-efforts") {
+        const provider = state.providers.find((item) => item.id === cmd.id);
+        if (!provider || !provider.models.includes(cmd.model))
+          throw new ProviderFailure("model_not_available");
+        const reasoningEfforts = { ...provider.reasoningEfforts };
+        if (cmd.capability) reasoningEfforts[cmd.model] = cmd.capability;
+        else delete reasoningEfforts[cmd.model];
+        const updated = {
+          ...provider,
+          ...(Object.keys(reasoningEfforts).length
+            ? { reasoningEfforts }
+            : { reasoningEfforts: undefined }),
+        };
+        if (!isProviderInfo(updated))
+          throw new ProviderFailure("provider_invalid");
+        store.refresh(updated);
+      }
+      if (cmd.action === "classify") {
+        const provider = state.providers.find((item) => item.id === cmd.id);
+        if (!provider || !provider.models.includes(cmd.model))
+          throw new ProviderFailure("model_not_available");
+        store.classify(provider, cmd.model, cmd.agentId);
       }
       if (cmd.action === "roles") {
         if (
@@ -202,6 +350,19 @@ export class Providers {
     } finally {
       this.pending = false;
     }
+  }
+
+  private classifyModels(
+    models: string[],
+    existing?: import("@corax/protocol").ProviderInfo,
+  ) {
+    const classifications: NonNullable<
+      import("@corax/protocol").ProviderInfo["modelAgents"]
+    > = {};
+    for (const model of models)
+      classifications[model] =
+        existing?.modelAgents?.[model] ?? classifyModelAgent(model);
+    return classifications;
   }
   private async update(
     store: ProviderStore,
@@ -249,9 +410,24 @@ export class Providers {
       (key.length >= 6 && (name.includes(key) || baseUrl.includes(key)))
     )
       throw new ProviderFailure("provider_invalid");
+    const meters: Record<string, import("@corax/protocol").ModelMeter> =
+      Object.create(null);
     let models: string[];
     try {
-      models = await catalog(baseUrl, key, this.control.signal, this.request);
+      models = await catalog(
+        baseUrl,
+        key,
+        this.control.signal,
+        this.request,
+        undefined,
+        {},
+        (id, entry) => (meters[id] = entry),
+      );
+      if (old && !save?.key)
+        for (const model of models) {
+          const manualWindow = old.meters?.[model]?.manualWindow;
+          if (manualWindow) meters[model] = { ...meters[model], manualWindow };
+        }
     } catch (e) {
       if (e instanceof ProviderFailure || e instanceof Retryable) throw e;
       throw new ProviderFailure("provider_network");
@@ -262,6 +438,17 @@ export class Providers {
       name,
       baseUrl,
       models,
+      modelAgents: this.classifyModels(models, old),
+      ...(old && !save?.key && old.reasoningEfforts
+        ? {
+            reasoningEfforts: Object.fromEntries(
+              Object.entries(old.reasoningEfforts).filter(([model]) =>
+                models.includes(model),
+              ),
+            ),
+          }
+        : {}),
+      ...(Object.keys(meters).length ? { meters } : {}),
     };
     if (!isProviderInfo(provider))
       throw new ProviderFailure("provider_response");

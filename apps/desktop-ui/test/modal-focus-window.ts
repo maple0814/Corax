@@ -21,7 +21,7 @@ export async function verifyModalFocus(
 ) {
   await frame();
   const background = document.querySelector<HTMLElement>(
-    ".command-trigger:enabled",
+    ".composer-surface textarea:enabled",
   );
   const control = [
     ...popup.querySelectorAll<HTMLButtonElement>("button:enabled"),
@@ -100,8 +100,26 @@ export async function verifyModalReturn(
   document.querySelector<HTMLElement>(".startup-splash")?.click();
   await wait("splash_closed", () => !document.querySelector(".startup-splash"));
   await verifyOverlappingPortals(wait);
+  const commandBox = document.querySelector<HTMLTextAreaElement>(
+    ".composer-surface textarea",
+  )!;
+  commandBox.focus();
+  Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    "value",
+  )!.set!.call(commandBox, "/");
+  commandBox.dispatchEvent(new Event("input", { bubbles: true }));
+  const commandDialog = () =>
+    document.querySelector<HTMLElement>(".corax-commands");
+  await wait("commands_open", () => !!commandDialog());
+  await frame();
+  if (document.activeElement !== commandBox)
+    throw Error("commands_stole_focus");
+  escape();
+  await wait("commands_close", () => !commandDialog());
+  await wait("commands_return", () => document.activeElement === commandBox);
+
   for (const [label, selector, dialog] of [
-    ["commands", ".command-trigger", ".corax-commands"],
     ["settings", ".sidebar-settings-button", ".settings-page"],
   ]) {
     const button = document.querySelector<HTMLElement>(selector)!;

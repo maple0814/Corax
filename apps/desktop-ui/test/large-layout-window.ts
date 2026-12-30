@@ -163,13 +163,12 @@ export async function verifyLargeLayout({
       ["model", ".model-picker-button"],
       ["send", ".send-button"],
       ["permissions", ".permission-control .composer-mode"],
-      ["native", ".native-plan-trigger"],
-      ["orchestrate", ".plan-trigger"],
     ] as const)
       await control(name, selector);
     if (
       root.scrollWidth > innerWidth + 1 ||
       composer()?.value !== draft ||
+      composer()?.form?.querySelector(".plan-trigger") ||
       getComputedStyle(field).fontSize !== "20px" ||
       getComputedStyle(root).fontSize !== "20px"
     )
@@ -182,19 +181,26 @@ export async function verifyLargeLayout({
       '.surface-options [data-panel="agents"][aria-pressed="true"]',
     );
     for (const id of [
+      "agents",
+      "plans",
       "context",
       "workflow",
+      "trajectory",
       "implementation",
       "evidence",
       "activity",
-      "agents",
     ]) {
       const selector = `.surface-options button[data-panel="${id}"]`;
       await click(id, selector);
       await control(id + "_active", selector + '[aria-pressed="true"]');
+      const label = await control(id + "_label", selector + " .surface-label");
+      await control(id + "_intro", `.desk-panel-intro[data-panel="${id}"]`);
       if (
         find(".surface-options")!.scrollWidth >
           find(".surface-options")!.clientWidth + 1 ||
+        getComputedStyle(label).display === "none" ||
+        !find(`.desk-panel-intro[data-panel="${id}"] h2`)?.textContent ||
+        !find(`.desk-panel-intro[data-panel="${id}"] p`)?.textContent ||
         composer()?.value !== draft
       )
         throw new Error("layout_panel_overflow_or_draft");

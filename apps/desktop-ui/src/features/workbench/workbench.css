@@ -369,10 +369,30 @@
   background: var(--color-accent);
 }
 
+.agent-monitor .instance-entry-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
 .agent-monitor .instance-entry {
+  flex: 1;
+  min-width: 0;
   background: var(--color-canvas);
   border-radius: 9px;
   padding: 10px 12px;
+}
+.agent-monitor .instance-entry-ask,
+.agent-monitor .instance-entry-stop {
+  align-self: center;
+  flex: 0 0 auto;
+  padding: 7px 8px;
+}
+.agent-monitor .instance-entry-ask {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 9%, var(--color-canvas));
+}
+.agent-monitor .instance-entry-stop {
+  color: var(--color-danger);
 }
 .agent-monitor .instance-entry[aria-pressed="true"] {
   background: color-mix(in srgb, var(--color-accent) 6%, var(--color-canvas));

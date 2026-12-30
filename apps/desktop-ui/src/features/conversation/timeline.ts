@@ -62,14 +62,30 @@ export function conversationTimeline(
       seq: activity.execution!.firstSeq,
       order: 0,
     }));
-  const lastActivityByTurn = new Map<string, number>();
+  const progressRows = progress.map((entry) => ({
+    kind: "progress" as const,
+    key: `progress:${entry.id}`,
+    progress: entry,
+    seq: entry.firstSeq,
+    order: 0.5,
+  }));
+  const lastWorkSeqByTurn = new Map<string, number>();
   for (const row of activityRows) {
     const turnId = row.activity.execution?.turnId;
     if (turnId)
-      lastActivityByTurn.set(
+      lastWorkSeqByTurn.set(
         turnId,
-        Math.max(lastActivityByTurn.get(turnId) ?? 0, row.seq),
+        Math.max(lastWorkSeqByTurn.get(turnId) ?? 0, row.seq),
       );
+  }
+  for (const row of progressRows) {
+    lastWorkSeqByTurn.set(
+      row.progress.turnId,
+      Math.max(
+        lastWorkSeqByTurn.get(row.progress.turnId) ?? 0,
+        row.progress.lastSeq,
+      ),
+    );
   }
   const messageRows = messages.map((message, index) => ({
     kind: "message" as const,
@@ -78,17 +94,10 @@ export function conversationTimeline(
     seq:
       message.firstSeq ??
       (message.role === "assistant" && message.replyTurnId
-        ? (lastActivityByTurn.get(message.replyTurnId) ??
+        ? (lastWorkSeqByTurn.get(message.replyTurnId) ??
             Number.MAX_SAFE_INTEGER) + 0.5
         : -1 + index / Math.max(1, messages.length)),
     order: index + 1,
-  }));
-  const progressRows = progress.map((entry) => ({
-    kind: "progress" as const,
-    key: `progress:${entry.id}`,
-    progress: entry,
-    seq: entry.firstSeq,
-    order: 0.5,
   }));
   const ordered = [...messageRows, ...activityRows, ...progressRows]
     .sort((a, b) => a.seq - b.seq || a.order - b.order)
@@ -147,7 +156,10 @@ export function conversationTimeline(
   const collapsedTurns = new Set(
     hideTerminalWork
       ? turnTimings
-          .filter((timing) => timing.outcome === "completed")
+          .filter(
+            (timing) =>
+              timing.outcome !== undefined || timing.terminalSeq !== undefined,
+          )
           .map((timing) => timing.turnId)
       : [],
   );
@@ -177,9 +189,11 @@ export function conversationTimeline(
             activities: row.activities,
           };
     detailsByTurn.set(turnId, [...(detailsByTurn.get(turnId) ?? []), detail]);
+    visibleRows.push(row);
   }
 
   for (const timing of turnTimings) {
+    if (collapsedTurns.has(timing.turnId)) continue;
     visibleRows.push({
       kind: "turnWork",
       key: `turn-work:${timing.turnId}:${timing.firstSeq}`,
@@ -190,5 +204,9 @@ export function conversationTimeline(
       seq: timing.firstSeq,
     });
   }
-  return visibleRows.sort((a, b) => a.seq - b.seq);
+  return visibleRows.sort(
+    (a, b) =>
+      a.seq - b.seq ||
+      Number(a.kind !== "turnWork") - Number(b.kind !== "turnWork"),
+  );
 }

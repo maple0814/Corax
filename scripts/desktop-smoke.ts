@@ -1151,14 +1151,17 @@ async function withWorkspace(
     }
     if (!cleanupDevInstance(instance).removed)
       throw new Error("probe_cleanup_failed");
-  } catch {
+  } catch (error) {
     retainFailure(instance, "smoke");
-    throw new Error("probe_cleanup_failed");
+    if (error instanceof Error && error.message === "desktop_smoke_failed")
+      throw error;
+    throw new Error("probe_cleanup_failed", { cause: error });
   }
   if (failed) throw new Error("desktop_smoke_failed");
 }
 
-main().catch(() => {
+main().catch((error: unknown) => {
   console.error("Corax desktop smoke incomplete");
+  if (error instanceof Error) console.error(error.message);
   process.exitCode = 1;
 });

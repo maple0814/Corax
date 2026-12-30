@@ -8,7 +8,9 @@ import type { Density } from "../desk/use-desk.js";
 export function conversationActivityMode(
   density: Density,
 ): "summary" | "individual" {
-  return density === "brief" ? "summary" : "individual";
+  return density === "detailed" || density === "full"
+    ? "individual"
+    : "summary";
 }
 
 export function conversationActivityStatusCounts(
@@ -28,6 +30,11 @@ export function conversationActivityStatusCounts(
     ).length,
     unknown: activities.filter(
       (activity) => activity.detail === "turnStateUnknown",
+    ).length,
+    completed: activities.filter(
+      (activity) =>
+        activity.execution?.tool.status === "completed" &&
+        activity.detail !== "turnStateUnknown",
     ).length,
   };
 }
@@ -62,51 +69,32 @@ export function ConversationWorkGroup({
       </div>
     );
   }
-  const { running, failed, declined, unknown } =
+  const { running, completed, failed, declined, unknown } =
     conversationActivityStatusCounts(activities);
-  const single = activities.length === 1 ? activities[0] : undefined;
-  const singleTool = single?.execution?.tool;
-  const singleStatus = singleTool
-    ? t(
-        single.detail === "turnStateUnknown"
-          ? "turnStateUnknown"
-          : singleTool.status === "running"
-            ? "activityRunning"
-            : singleTool.status === "failed"
-              ? "activityFailed"
-              : singleTool.status === "declined"
-                ? "activityDeclined"
-                : "activityCompleted",
-      )
-    : undefined;
-  const singleSummary = singleTool
-    ? singleTool.kind === "command"
-      ? singleTool.command
-      : singleTool.kind === "file"
-        ? t("activityFiles")
-        : singleTool.kind === "computer_use" && singleTool.appName
-          ? t("computerUseApp").replace("{name}", singleTool.appName)
-          : t(
-              singleTool.kind === "computer_use"
-                ? "computerUseActivity"
-                : "agentToolActivity",
-            )
-    : "";
-  const summary = single
-    ? [singleStatus, singleSummary].filter(Boolean).join(" · ")
-    : [
-        t("toolCallsCount").replace("{count}", String(activities.length)),
-        ...(running
-          ? [t("toolCallsRunning").replace("{count}", String(running))]
-          : []),
-        ...(failed
-          ? [t("toolCallsFailed").replace("{count}", String(failed))]
-          : []),
-        ...(declined
-          ? [t("toolCallsDeclined").replace("{count}", String(declined))]
-          : []),
-        ...(unknown ? [t("turnStateUnknown")] : []),
-      ].join(" · ");
+  const commandsOnly = activities.every(
+    (activity) => activity.execution?.tool.kind === "command",
+  );
+  const summary = [
+    t(commandsOnly ? "toolCommandsCount" : "toolCallsCount").replace(
+      "{count}",
+      String(activities.length),
+    ),
+    ...(running
+      ? [t("toolCallsRunning").replace("{count}", String(running))]
+      : []),
+    ...(completed
+      ? [t("toolCallsCompleted").replace("{count}", String(completed))]
+      : []),
+    ...(failed
+      ? [t("toolCallsFailed").replace("{count}", String(failed))]
+      : []),
+    ...(declined
+      ? [t("toolCallsDeclined").replace("{count}", String(declined))]
+      : []),
+    ...(unknown
+      ? [t("toolCallsUnknown").replace("{count}", String(unknown))]
+      : []),
+  ].join(" · ");
   const status = failed
     ? "failed"
     : declined
@@ -118,13 +106,15 @@ export function ConversationWorkGroup({
           : "completed";
 
   return (
-    <section className="conversation-work-group" data-status={status}>
+    <section
+      className="conversation-work-group"
+      data-status={status}
+      data-density={density}
+    >
       <Disclosure className="conversation-work-disclosure" open={false}>
-        <DisclosureTitle
-          aria-label={`${t(single?.label ?? "toolCalls")} · ${summary}`}
-        >
+        <DisclosureTitle aria-label={`${t("toolCalls")} · ${summary}`}>
           <Icon name="right" size={13} />
-          <strong>{t(single?.label ?? "toolCalls")}</strong>
+          <strong>{t("toolCalls")}</strong>
           <small>{summary}</small>
         </DisclosureTitle>
         <div
@@ -139,6 +129,7 @@ export function ConversationWorkGroup({
               t={t}
               language={language}
               placement="conversation"
+              expanded
             />
           ))}
         </div>

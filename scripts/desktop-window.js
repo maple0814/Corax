@@ -796,6 +796,86 @@
       heading.textContent = previous;
       select(".sidebar-settings-button").click();
       await wait(() => select(".settings-page"));
+      checkpoint = "channel_settings";
+      select('.settings-section-link[href="#channels"]').click();
+      await wait(() => all("#channels .channel-platforms button").length === 4);
+      const platforms = all("#channels .channel-platforms button");
+      check(platforms.length === 4, "channel_count");
+      for (const [index, kind] of [
+        "feishu",
+        "lark",
+        "dingtalk",
+        "telegram",
+      ].entries()) {
+        platforms[index].click();
+        await wait(() =>
+          select(
+            `#channels [data-kind="${kind}"] .channel-identity [role=switch]`,
+          ),
+        );
+        const toggle = select("#channels .channel-identity [role=switch]");
+        check(
+          toggle.getAttribute("aria-checked") === "false" &&
+            !select(
+              "#channels .channel-pair-action, #channels .channel-manual-trigger, #channels .channel-field",
+            ),
+          "channel_hidden_before_enable",
+        );
+        toggle.click();
+        await wait(() => select(`#${kind}-channel-users`)?.offsetWidth);
+        const scan = kind === "feishu" || kind === "lark";
+        check(
+          Boolean(select("#channels .channel-pair-action")) === scan,
+          "channel_pairing_platform",
+        );
+        if (scan) {
+          check(
+            !select(`#${kind}-channel-secret`),
+            "channel_secret_in_popover",
+          );
+          select("#channels .channel-manual-trigger").click();
+          await wait(() => select(`#${kind}-channel-secret`)?.offsetWidth);
+          check(
+            !select(".ui-backdrop") &&
+              all("dialog[open]").length === 1 &&
+              all(".settings-backdrop").length === 1,
+            "channel_single_backdrop",
+          );
+        }
+        check(
+          select(`#${kind}-channel-secret`).type === "password" &&
+            !select(`#${kind}-channel-secret`).value,
+          "channel_secret",
+        );
+        check(
+          select(`#${kind}-channel-users`)?.offsetWidth &&
+            select(`#${kind}-channel-groups`)?.offsetWidth,
+          "channel_access",
+        );
+
+        if (scan) {
+          select(".channel-modal-close").click();
+          await wait(() => !select(".channel-credential-dialog"));
+        }
+        check(
+          select("#channels").scrollWidth <=
+            select("#channels").clientWidth + 1,
+          "channel_width",
+        );
+        if (kind === "telegram") {
+          select("#channels .channel-save").click();
+          await wait(
+            () =>
+              select("#channels [role=alert]")?.textContent.includes(
+                "Bot Token",
+              ),
+            2500,
+            true,
+          );
+        }
+        toggle.click();
+        await wait(() => !select("#channels .channel-field"));
+      }
       checkpoint = "storage_settings";
       select('.settings-section-link[href="#storage"]').click();
       await wait(() => all("#storage .storage-path").length === 4);
@@ -1049,21 +1129,21 @@
       select('.settings-section-link[href="#providers"]').click();
       await wait(() => select("#providers .provider-add:enabled"));
       select("#providers .provider-add").click();
-      await wait(() => select("#providers input[name=key]"));
+      await wait(() => select(".provider-modal input[name=key]"));
       check(
-        select("#providers input[name=key]").type === "password" &&
-          select("#providers input[name=baseUrl]") &&
-          select("#providers input[name=name]"),
+        select(".provider-modal input[name=key]").type === "password" &&
+          select(".provider-modal input[name=baseUrl]") &&
+          select(".provider-modal input[name=name]"),
         "provider_fields_missing",
       );
-      select("#providers input[name=name]").value = "Local";
-      select("#providers input[name=baseUrl]").value =
+      select(".provider-modal input[name=name]").value = "Local";
+      select(".provider-modal input[name=baseUrl]").value =
         "http://remote.invalid/v1";
-      select("#providers input[name=key]").value = crypto.randomUUID();
-      select("#providers form button[type=submit]").click();
-      await wait(() => select("#providers form [role=alert]"));
-      select("#providers form button[type=button]").click();
-      await wait(() => !select("#providers input[name=key]"));
+      select(".provider-modal input[name=key]").value = crypto.randomUUID();
+      select(".provider-modal form button[type=submit]").click();
+      await wait(() => select(".provider-modal form [role=alert]"));
+      select(".provider-modal form .provider-quiet").click();
+      await wait(() => !select(".provider-modal input[name=key]"));
       select('.settings-section-link[href="#roles"]').click();
       checkpoint = "planner_options";
       await wait(

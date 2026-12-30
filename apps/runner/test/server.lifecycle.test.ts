@@ -1003,6 +1003,7 @@ test("model selection is validated, forwarded, and included in request replay id
         name: "GPT test",
         efforts: ["medium", "high"],
         defaultEffort: "medium",
+        serviceTiers: [{ id: "priority", name: "Fast", description: "" }],
         isDefault: true,
       },
     ];
@@ -1018,11 +1019,11 @@ test("model selection is validated, forwarded, and included in request replay id
       type: "turn.send",
       sessionId: session.sessionId,
       text: "use selected model",
-      selection: { id: "gpt-test", effort: "high" },
+      selection: { id: "gpt-test", effort: "high", serviceTier: "priority" },
     });
     assert.equal(selected.ok, true);
     assert.deepEqual(fixture.codex.selections, [
-      { id: "gpt-test", effort: "high" },
+      { id: "gpt-test", effort: "high", serviceTier: "priority" },
     ]);
     const conflict = await sendCommand(fixture, "selected-turn", {
       type: "turn.send",
@@ -1030,6 +1031,13 @@ test("model selection is validated, forwarded, and included in request replay id
       text: "use selected model",
       selection: { id: "gpt-test", effort: "medium" },
     });
+    const speedConflict = await sendCommand(fixture, "selected-turn", {
+      type: "turn.send",
+      sessionId: session.sessionId,
+      text: "use selected model",
+      selection: { id: "gpt-test", effort: "high", serviceTier: "default" },
+    });
+    assert.equal(speedConflict.error?.code, "request_id_conflict");
     assert.equal(conflict.ok, false);
     assert.equal(conflict.error?.code, "request_id_conflict");
   } finally {

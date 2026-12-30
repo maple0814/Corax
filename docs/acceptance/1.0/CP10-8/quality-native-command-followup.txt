@@ -1,0 +1,10 @@
+check_id: CP10-8-quality-native-command-followup
+requirement: 按当前原生斜杠命令边界复验 Runner 测试和完整开发质量门禁。
+scope: 修正过时的 /review 与 /permissions 拒绝预期；让远程 API 的 Corax /skill 返回专用 skill_unavailable，而不是被通用原生命令拒绝覆盖。
+out_of_scope: 不调用真实 Provider 或模型，不运行真实 F1/F2/F3，不把开发质量门禁视为任一 CP 阶段或正式发行通过。
+environment_and_version: macOS arm64; Corax 0.9.0; Node 24.14.1; Codex CLI 0.177.4; 未冻结工作树。
+command_or_manual_steps: 定向 `node --disable-warning=ExperimentalWarning --import tsx --test apps/runner/test/command-preflight.test.ts apps/runner/test/provider-handoff.test.ts apps/runner/test/workbench-wire.test.ts apps/runner/test/native-command-routing.test.ts`; `npm run quality:check`; `npm run rust:check`; `git diff --check`。
+observed_result: 定向 Runner 测试 16/16 通过。`npm run quality:check` 退出 0：Node 测试 1412/1412、ESLint、Prettier、Runner/Desktop TypeScript、生产构建、敏感扫描 1685 个版本控制或非忽略文件无发现、npm audit 0 vulnerabilities。Vite 主 chunk 为 1299.67 kB，保留超过 500 kB 的构建提示。`npm run rust:check` 与 `git diff --check` 通过。未发起真实 Provider 或模型请求。完整桌面 smoke 因当前开发进程占用 4173/4310 端口未运行。
+evidence_path_or_hash: `/tmp/corax-quality-current.log` SHA-256 `343d82df68744c077e82cd0be467fda1508d9d89ba33f5660fe461582a8ced8a`; 本记录路径 `docs/acceptance/1.0/CP10-8/quality-native-command-followup.txt`。
+status: pass
+notes: 仅更新当前未冻结工作树的 CP10-8 开发质量门禁证据。CP10-0 至 CP10-8 完整阶段仍为 0/9；CP10-1 完整 local-history desktop smoke 及真实客户端 History 可见性、真实 F2/F3、第二真实运行时和双平台发行门禁仍未关闭。

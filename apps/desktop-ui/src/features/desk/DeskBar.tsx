@@ -185,6 +185,7 @@ export function DeskBar({
         <Button
           type="button"
           className="activity-drawer-close icon-button"
+          data-testid="activity-drawer-close"
           onClick={() => setPanel()}
           aria-label={t("close")}
           title={t("close")}
@@ -206,7 +207,7 @@ export function DeskBar({
               onClick={() => setPanel(id)}
             >
               <Icon name={icon} size={16} />
-              <span>{t(short)}</span>
+              <span className="surface-label">{t(short)}</span>
             </Button>
           );
         })}

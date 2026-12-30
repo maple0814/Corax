@@ -16,6 +16,7 @@ export const sections = {
   keybindings: ["keybindings", "keyboard"],
   storage: ["storageTitle", "computer"],
   providers: ["providerTitle", "robot"],
+  channels: ["channelsTitle", "chat"],
   orchestration: ["agentPolicy", "layers"],
   roles: ["roleTitle", "layers"],
   memory: ["memoryTitle", "clock"],
@@ -28,11 +29,15 @@ const groups = [
     "appSettings",
     ["general", "appearance", "monitor", "keybindings", "storage"],
   ],
-  ["corax", ["providers", "orchestration", "roles", "extensions", "memory"]],
+  [
+    "corax",
+    ["providers", "channels", "orchestration", "roles", "extensions", "memory"],
+  ],
   ["workspaceTools", ["project", "history"]],
   ["aboutApp", ["about"]],
 ] as const;
 const targets: Partial<Record<SettingsSection, TranslationKey[]>> = {
+  channels: ["channelFeishu", "channelLark", "channelDing", "channelTelegram"],
   monitor: [...monitorFields],
   storage: ["storageLocations", "storageClear"],
   general: [

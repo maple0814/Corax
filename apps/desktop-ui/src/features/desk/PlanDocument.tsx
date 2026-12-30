@@ -1,4 +1,5 @@
 import { Disclosure, DisclosureTitle } from "../../components/ui/Disclosure.js";
+import { PanelEmpty } from "../../components/PanelEmpty.js";
 import type { ConversationUiState } from "../../app/conversation-state.js";
 import type { LocalizedView } from "../../app/workbench.js";
 import { AssignmentDiff } from "../workbench/WorkflowRevision.js";
@@ -23,7 +24,9 @@ export function Plans({ c, t, language }: DocumentProps) {
   return (
     <div className="desk-doc">
       <h3>{t("deskHistory")}</h3>
-      {!c.plans?.length && <p>{t("deskEmptyPlan")}</p>}
+      {!c.plans?.length && (
+        <PanelEmpty icon="compose">{t("deskEmptyPlan")}</PanelEmpty>
+      )}
       {c.plans
         ?.slice()
         .reverse()

@@ -26,7 +26,7 @@ import {
   type ProviderCommand,
 } from "@corax/protocol";
 import { Providers } from "../src/providers/service.js";
-import { completion } from "../src/providers/compatible.js";
+import { completion, responseReceipt } from "../src/providers/compatible.js";
 import type { Vault } from "../src/providers/credentials.js";
 import {
   startFixture,
@@ -176,6 +176,73 @@ test("provider command and URL boundaries refuse ambiguous credentials, remote H
   );
 });
 
+test("compatible API receipts retain an explicitly reported cached input count", () => {
+  assert.deepEqual(
+    responseReceipt({
+      model: "model-a",
+      usage: {
+        prompt_tokens: 100,
+        completion_tokens: 20,
+        total_tokens: 120,
+        prompt_tokens_details: { cached_tokens: 75, ignored: "field" },
+      },
+    }),
+    {
+      model: "model-a",
+      usage: { input: 100, output: 20, total: 120, cachedInput: 75 },
+    },
+  );
+  assert.throws(
+    () =>
+      responseReceipt({
+        model: "model-a",
+        usage: {
+          prompt_tokens: 100,
+          completion_tokens: 20,
+          total_tokens: 120,
+          prompt_tokens_details: { cached_tokens: 101 },
+        },
+      }),
+    /provider_response/,
+  );
+});
+
+test("provider classification persists a user override per model", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "corax-provider-classification-"));
+  const vaultState = memoryVault();
+  const service = new Providers(
+    join(root, "history.sqlite"),
+    vaultState.vault,
+    async (url) =>
+      String(url).endsWith("/models")
+        ? catalog("gpt-6.2-sol", "claude-4.5-sonnet")
+        : reply("ok"),
+  );
+  t.after(() => {
+    service.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const saved = await service.command(connection("shared"), () => false);
+  assert(saved.ok);
+  const provider = service.settings().providers[0]!;
+  assert.equal(provider.modelAgents?.["gpt-6.2-sol"]?.agentId, "codex");
+  const classified = await service.command(
+    {
+      type,
+      action: "classify",
+      id: provider.id,
+      model: "gpt-6.2-sol",
+      agentId: "claude-code",
+    },
+    () => false,
+  );
+  assert(classified.ok);
+  const next = service.settings().providers[0]!;
+  assert.equal(next.modelAgents?.["gpt-6.2-sol"]?.agentId, "claude-code");
+  assert.equal(next.modelAgents?.["gpt-6.2-sol"]?.source, "user");
+  assert.equal(next.modelAgents?.["gpt-6.2-sol"]?.status, "confirmed");
+});
+
 test("provider probe reads a model catalog without persisting settings or credentials", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "corax-provider-probe-"));
   const vaultState = memoryVault();
@@ -215,6 +282,113 @@ test("provider probe reads a model catalog without persisting settings or creden
   assert.equal(requests, 1);
   assert.equal(vaultState.entries.size, 0);
   assert.deepEqual(readdirSync(root), []);
+});
+
+test("local Codex discovery is preview-only until explicit import and persists globally", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "corax-local-provider-discovery-"));
+  const database = join(root, "providers.sqlite");
+  const vaultState = memoryVault();
+  const candidate = {
+    id: "codex" as const,
+    name: "Codex",
+    executable: "/usr/local/bin/codex",
+    version: "0.177.4",
+    models: ["gpt-5-codex", "vendor/claude-test[1m]"],
+    modelAgents: {
+      "vendor/claude-test[1m]": {
+        agentId: "unknown" as const,
+        source: "system-rule" as const,
+        status: "unknown" as const,
+      },
+      "gpt-5-codex": {
+        agentId: "codex" as const,
+        source: "runtime" as const,
+        status: "confirmed" as const,
+      },
+    },
+  };
+  const providers = new Providers(
+    undefined,
+    vaultState.vault,
+    fetch,
+    database,
+    async () => [candidate],
+  );
+  t.after(() => {
+    providers.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const preview = await providers.command(
+    { type, action: "discover-local" },
+    () => true,
+  );
+  if (!preview.ok || !("providerDiscovery" in preview))
+    throw new Error("discovery_failed");
+  const discovery = preview.providerDiscovery;
+  if (!discovery) throw new Error("discovery_missing");
+  assert.equal(providers.settings().local, undefined);
+  const imported = await providers.command(
+    {
+      type,
+      action: "import-local",
+      discoveryId: discovery.discoveryId,
+    },
+    () => true,
+  );
+  if (!imported.ok || !("providers" in imported))
+    throw new Error("import_failed");
+  const importedProviders = imported.providers;
+  if (!importedProviders?.local) throw new Error("import_missing");
+  assert.deepEqual(importedProviders.local, candidate);
+  providers.close();
+  const reopened = new Providers(undefined, vaultState.vault, fetch, database);
+  t.after(() => reopened.close());
+  assert.deepEqual(reopened.settings().local, candidate);
+});
+
+test("failed local rediscovery invalidates the preview without an API error or import", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "corax-local-reload-"));
+  let model = "gpt-test[1m]";
+  const provider = new Providers(
+    undefined,
+    memoryVault().vault,
+    fetch,
+    join(root, "settings.sqlite"),
+    async () => [
+      {
+        id: "codex",
+        name: "Codex",
+        executable: "/bin/codex",
+        version: "0.177.4",
+        models: [model],
+      },
+    ],
+  );
+  t.after(() => {
+    provider.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const discover = () =>
+    provider.command({ type, action: "discover-local" }, () => true);
+  const first = await discover();
+  assert.ok("providerDiscovery" in first && first.providerDiscovery);
+  model = "remote:reserved";
+  const failed = await discover();
+  assert.ok(
+    "error" in failed && failed.error.code === "provider_discovery_failed",
+  );
+  const stale = await provider.command(
+    {
+      type,
+      action: "import-local",
+      discoveryId: first.providerDiscovery.discoveryId,
+    },
+    () => true,
+  );
+  assert.ok(
+    "error" in stale && stale.error.code === "provider_discovery_expired",
+  );
+  assert.equal(provider.settings().local, undefined);
 });
 
 test("catalog errors and credential echo are rejected, rotation and removal survive cleanup failure and reopen", async (t) => {
@@ -1140,3 +1314,146 @@ for (const scenario of [
     ]);
     assert.equal(f.codex.turnStarts, 0);
   });
+
+test("catalog capabilities and manual windows survive reopen and refresh but not credential replacement", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "corax-meter-"));
+  const { vault } = memoryVault();
+  let chats = 0;
+  const request: typeof fetch = async (url, init) => {
+    if (String(url).endsWith("/models"))
+      return Response.json({
+        data: [
+          {
+            id: "model-a",
+            context_length: 1234,
+            supports_stream_options: false,
+          },
+          { id: "model-b", max_output_tokens: 800 },
+        ],
+      });
+    chats++;
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.stream, true);
+    assert.equal(body.stream_options, undefined);
+    return reply("ok");
+  };
+  const create = () =>
+    new Providers(
+      join(root, "history.sqlite"),
+      vault,
+      request,
+      join(root, "settings.sqlite"),
+    );
+  let service = create();
+  t.after(() => {
+    service.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const cmd = connection("meter");
+  assert((await service.command(cmd, () => false)).ok);
+  const { id, meters } = service.settings().providers[0];
+  assert.deepEqual(meters, {
+    "model-a": { catalogWindow: 1234, includeUsage: false },
+  });
+  const set = {
+    type,
+    action: "window",
+    model: "model-b",
+    id,
+    window: 4000,
+  } as const;
+  assert(isProviderCommand(set));
+  assert(!isProviderCommand({ ...set, window: 0 }));
+  assert(!isProviderCommand({ ...set, window: 1.5 }));
+  assert((await service.command(set, () => false)).ok);
+  service.close();
+  service = create();
+  assert(
+    (await service.command({ type, action: "refresh", id }, () => false)).ok,
+  );
+  assert.equal(
+    service.settings().providers[0].meters?.["model-b"].manualWindow,
+    4000,
+  );
+  await service.respond(
+    remoteRef(id, "model-a"),
+    "ok",
+    new AbortController().signal,
+    () => {},
+  );
+  assert.equal(chats, 1);
+  assert(
+    (await service.command({ ...cmd, id, key: randomUUID() }, () => false)).ok,
+  );
+  assert.equal(service.settings().providers[0].meters?.["model-b"], undefined);
+});
+
+test("API reasoning is stored per model, preserved on refresh, and sent only when selected", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "corax-provider-reasoning-"));
+  const { vault } = memoryVault();
+  const bodies: Record<string, unknown>[] = [];
+  const request: typeof fetch = async (url, init) => {
+    if (String(url).endsWith("/models"))
+      return Response.json({
+        data: [{ id: "reasoning-model" }, { id: "plain-model" }],
+      });
+    bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+    return reply("ok");
+  };
+  let service = new Providers(
+    join(root, "history.sqlite"),
+    vault,
+    request,
+    join(root, "settings.sqlite"),
+  );
+  t.after(() => {
+    service.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  const saved = await service.command(connection("reasoning"), () => false);
+  assert(saved.ok && "providers" in saved && saved.providers);
+  const id = saved.providers.providers[0].id;
+  const configure = {
+    type,
+    action: "reasoning-efforts",
+    id,
+    model: "reasoning-model",
+    capability: { efforts: ["low", "high"], defaultEffort: "high" },
+  } as const;
+  assert(isProviderCommand(configure));
+  assert((await service.command(configure, () => false)).ok);
+  const missing = await service.command(
+    { ...configure, model: "missing-model" },
+    () => false,
+  );
+  assert(!missing.ok && "error" in missing);
+  assert.equal(missing.error.code, "model_not_available");
+  service.close();
+  service = new Providers(
+    join(root, "history.sqlite"),
+    vault,
+    request,
+    join(root, "settings.sqlite"),
+  );
+  assert(
+    (await service.command({ type, action: "refresh", id }, () => false)).ok,
+  );
+  assert.deepEqual(
+    service.settings().providers[0].reasoningEfforts?.["reasoning-model"],
+    { efforts: ["low", "high"], defaultEffort: "high" },
+  );
+  await service.respond(
+    remoteRef(id, "reasoning-model"),
+    "answer",
+    new AbortController().signal,
+    undefined,
+    "high",
+  );
+  await service.respond(
+    remoteRef(id, "plain-model"),
+    "answer",
+    new AbortController().signal,
+  );
+  assert.equal(bodies[0].reasoning_effort, "high");
+  assert.equal(Object.hasOwn(bodies[1], "reasoning_effort"), false);
+});

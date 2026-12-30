@@ -74,7 +74,10 @@ export async function verifyOldestRecovery(
   const one = (selector: string) =>
     host.querySelector<HTMLButtonElement>(selector);
   const rows = () => host.querySelectorAll<HTMLButtonElement>(".thread-item");
-  const warning = () => one('.composer-routing[role="alert"]');
+  const warning = () =>
+    one(
+      '[data-testid="composer-routing"][data-routing-state="model-unavailable"]',
+    );
   const partial = () =>
     one(".message-incomplete")?.textContent === t("replyUnconfirmed") &&
     one(".message-incomplete")
@@ -108,7 +111,8 @@ export async function verifyOldestRecovery(
       api.sessionPage.more ||
       api.sessions[144]?.id !== oldest ||
       new Set(api.sessions.map((r) => r.id)).size !== 145 ||
-      runner.pages.requests.length !== 8
+      runner.pages.requests.filter((request) => request.type === "session.list")
+        .length !== 8
     )
       throw Error("oldest_pages");
     rows()[144].click();

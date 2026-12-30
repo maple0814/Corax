@@ -1,0 +1,33 @@
+# CP11-PA · 本机 Codex 目录兼容性回归
+
+日期：2026-12-29
+
+## 发现
+
+本机 `codex 0.177.4` 的受管 `app-server` `initialize` / `model/list` 返回 30 个公开模型。其中 1 个合法的 Codex 原生模型 ID 含方括号。旧代码把本机目录交给 OpenAI 兼容 API 的 `isRemoteModel` 校验，导致整份候选以 `provider_response` 拒绝，桌面显示“返回的数据不符合 OpenAI 兼容接口要求”。
+
+## 修复
+
+- 本机目录与分类映射键使用 Codex 原生 `isNativeModel` 合同；通用 OpenAI 兼容目录仍使用严格的 `isRemoteModel`，不放宽远端接口边界。
+- 发现失败、连接不可用和过期导入分别使用 `provider_discovery_failed`、`provider_discovery_unavailable`、`provider_discovery_expired`。
+- 新的本机读取会先清理旧预览；失败后旧 discovery ID 不能继续导入。
+- 只有本机 Provider、没有通用连接时不再重复弹出首次配置引导。
+
+## 实测
+
+使用隔离 Corax 数据根和 Provider-only Runner：
+
+1. 受管 Codex `0.177.4` 返回 30 个模型，30 个分类映射全部通过原生目录校验；其中含方括号的模型被保留。
+2. `discover-local` 只返回预览，Provider SQLite 仍无 `local`。
+3. `import-local` 后全局 SQLite 写入完整候选。
+4. 关闭 Runner、重开同一隔离 Provider SQLite，读回 30 个模型和分类与导入前逐项一致。
+5. discovery 进程 manifest 状态为 `removed`，实例目录清理成功。
+6. Codex smoke：2 轮流式输出通过，`streamedTextValidated=true`。
+
+## 回归门禁
+
+- 定向协议、Provider 测试：通过（38 项）。
+- `npm run quality:check`：通过，**1398/1398**，失败/跳过/todo 为零；敏感扫描 1658 个文件无发现，npm audit 0 vulnerabilities。
+- `npm run rust:check`：通过。
+
+该证据只覆盖本机 Codex discovery 和协议/UI 状态修复，不代表 Claude Code 运行时、Windows 或 1.1 正式发行门禁通过。

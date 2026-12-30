@@ -365,6 +365,16 @@ fn uninstall_root(root: &Path, remove_data: bool) -> Result<UninstallResult, Str
             });
         }
     };
+    // Preserve credential ownership records until the user disconnects all bots.
+    let channels = root.join("data/providers/settings.sqlite.channels");
+    if !matches!(channels.symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+        return Ok(UninstallResult {
+            status: "blocked".into(),
+            data_root: root_string,
+            removed: Vec::new(),
+            retained: vec!["channel_credentials_pending".into()],
+        });
+    }
     let managed: BTreeSet<&str> = manifest.managed_paths.iter().map(String::as_str).collect();
     let mut removed = Vec::new();
     let mut retained = Vec::new();

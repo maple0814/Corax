@@ -113,13 +113,14 @@
     const option = () =>
       all(".model-picker-option:enabled").find((btn) => btn.title === model);
     await wait("catalog", option);
-    const label = option().querySelector("span")?.textContent;
+    const label = option().getAttribute("aria-label");
     check(label?.startsWith("Codex "), "not_native");
     option().click();
     await wait(
       "selected",
       () =>
-        !option() && one(".model-picker-button span")?.textContent === label,
+        !option() &&
+        one(".model-picker-button")?.title.startsWith(`${label} · `),
     );
   }
   async function switchTo(previous) {
@@ -261,8 +262,46 @@
     } else {
       check(!bodies().length && !one(".thread-item"), "not_empty");
       await choose(models[0]);
+      const { verifyActiveMeter } =
+        await import("/test/active-meter-window.ts");
+      await verifyActiveMeter();
       const head = await ask(first, "RECORDED");
+      const triggers = all(".conversation-metric-trigger");
+      check(
+        triggers.map((el) => el.dataset.panel).join(",") ===
+          "session,tokens,context" && !one(".conversation-metric-panel"),
+        "meter_order",
+      );
+      for (const trigger of triggers) {
+        trigger.click();
+        await wait("meter_" + trigger.dataset.panel, () => {
+          const panel = one(".conversation-metric-panel");
+          if (
+            !panel ||
+            panel.dataset.panel !== trigger.dataset.panel ||
+            all(".conversation-metric-panel").length !== 1
+          )
+            return false;
+          const rect = panel.getBoundingClientRect();
+          return (
+            rect.width > 0 &&
+            rect.left >= 0 &&
+            rect.right <= innerWidth + 1 &&
+            rect.top >= 0 &&
+            rect.bottom <= innerHeight + 1 &&
+            rect.height <= innerHeight / 2 + 1
+          );
+        });
+      }
+      triggers[2].click();
+      await wait("meter_closed", () => !one(".conversation-metric-panel"));
       await ask(second);
+      check(
+        one(
+          '.conversation-metric-trigger[data-panel="session"] .conversation-metric-value',
+        )?.textContent === "—",
+        "meter_stopped",
+      );
       await ask(third, a);
       checkHistory();
       const before = current(),

@@ -15,6 +15,30 @@ const SECRET_ASSIGNMENT_KEYS = [
   "secret",
 ];
 
+// The first alphabetic run of a credential label must stay together even
+// if a provider splits it across chunks, e.g. "auth" + "orization:".
+const sensitiveWords = [
+  ...SECRET_ASSIGNMENT_KEYS.map((key) => key.split("[")[0]),
+  "authorization",
+  "cookie",
+  "bearer",
+  "proxy",
+  "set",
+  "sk",
+  "ghp",
+  "github_pat",
+  "xox",
+  "AIza",
+  "eyJ",
+].map((label) => label.toLowerCase());
+
+export function couldStartSecret(word: string) {
+  const lower = word.toLowerCase();
+  return sensitiveWords.some(
+    (label) => label.startsWith(lower) || lower.startsWith(label),
+  );
+}
+
 // A whitespace boundary after one of these is not safe to publish yet:
 // the value (or the end of a PEM block) may arrive in a later delta.
 export const sensitivePrefix = new RegExp(

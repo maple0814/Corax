@@ -762,3 +762,46 @@ test("a cancelled shell restart cannot connect or rebind a newly selected worksp
   assert.equal(client.workspace, "/another");
   assert.equal(client.instanceId, "dev-other");
 });
+
+test("an added project cannot fall back to the primary connection or cross workspace boundaries", async (t) => {
+  const { client: primary, connect, sockets } = setup(t);
+  await connect();
+  const primaryAlive = primary.connectionGuard();
+  const slot = { key: "dev-" + "b".repeat(32), path: "/project-b" };
+  const extra = new CoraxRunnerClient(slot);
+  const calls: unknown[] = [];
+  const reply = {
+    ...ready,
+    secretBearing: true,
+    token: "1".repeat(48),
+    workspace: "/workspace",
+    scope: "workspace",
+    instanceId: slot.key,
+    port: 4311,
+    codexVersion: "0.177.4",
+  };
+  Object.assign(window, {
+    __TAURI_INTERNALS__: {
+      invoke: async (command: string, args: unknown) => {
+        assert.equal(command, "project_bootstrap");
+        calls.push(args);
+        return reply;
+      },
+    },
+  });
+  await assert.rejects(extra.connect(), /workspace_selection_failed/);
+  reply.workspace = slot.path;
+  reply.port = 4310;
+  await assert.rejects(extra.connect(), /workspace_selection_failed/);
+  assert.equal(sockets.length, 1);
+  reply.port = 4311;
+  await extra.connect();
+  assert.equal(extra.workspace, slot.path);
+  assert.equal(primary.workspace, "/workspace");
+  extra.disconnect();
+  await extra.connect(undefined, true);
+  assert.deepEqual(calls.at(-1), { key: slot.key, previous: slot.key });
+  extra.disconnect();
+  assert.ok(primaryAlive());
+  primary.disconnect();
+});

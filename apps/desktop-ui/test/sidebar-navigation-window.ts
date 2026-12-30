@@ -6,8 +6,10 @@ import {
   ActivityDrawer,
   type MonitorHandle,
 } from "../src/components/ActivityDrawer.js";
+import { TaskStrip } from "../src/components/TaskStrip.js";
 import { Sidebar } from "../src/components/Sidebar.js";
 import { DeskContext, useSessionDesk } from "../src/features/desk/use-desk.js";
+import { panels } from "../src/features/desk/resources.js";
 import { PreferencesContext } from "../src/features/preferences/runtime.js";
 import { defaultPreferences } from "../src/features/preferences/model.js";
 import {
@@ -54,15 +56,23 @@ function Probe({ language, conversation, show, replaying }: Props) {
         open,
         busy: true,
         width: 244,
-        replaying,
         setWidth: unexpected,
-        onOpenAgent: (item) => monitor.current?.open(item),
+
         onToggle: () => toggle((current) => !current),
         onNew: unexpected,
         onSettings: unexpected,
         onProjectSettings: unexpected,
         onSelectSession: unexpected,
         onSelectWorkspace: unexpected,
+      }),
+      h(TaskStrip, {
+        t,
+        instances: conversation.instances,
+        connected: !replaying,
+        onOpen: (item) => {
+          toggle(false);
+          monitor.current?.open(item);
+        },
       }),
       h(ActivityDrawer, {
         monitorRef: monitor,
@@ -93,7 +103,7 @@ export function verifySidebarNavigation(conversation: ConversationUiState) {
   document.body.append(host);
   const root = createRoot(host);
   const rows = () => [
-    ...host.querySelectorAll<HTMLButtonElement>(".sidebar-agent-row"),
+    ...host.querySelectorAll<HTMLButtonElement>(".task-chip"),
   ];
   try {
     for (const language of ["zh-CN", "en-US"] as const) {
@@ -108,14 +118,10 @@ export function verifySidebarNavigation(conversation: ConversationUiState) {
           ),
         );
       render(false, false);
-      if (
-        rows().length !== 1 ||
-        !rows()[0].textContent?.includes(translate(language, "instance_main"))
-      )
-        throw Error("sidebar_native_filter");
+      if (rows().length !== 0) throw Error("sidebar_native_filter");
       render(true, true);
       if (
-        rows().length !== 2 ||
+        rows().length !== 1 ||
         rows().some(
           (row) =>
             !row
@@ -140,6 +146,49 @@ export function verifySidebarNavigation(conversation: ConversationUiState) {
         detail()?.querySelector("small")?.textContent !== "child c2"
       )
         throw Error("sidebar_child_focus");
+      const panelIds = Object.keys(panels) as (keyof typeof panels)[];
+      const panelButtons = () =>
+        host.querySelectorAll<HTMLButtonElement>(
+          ".surface-options [data-panel]",
+        );
+      if (panelButtons().length !== panelIds.length)
+        throw Error("workbench_panel_count");
+      for (const id of panelIds) {
+        const button = host.querySelector<HTMLButtonElement>(
+          `.surface-options [data-panel="${id}"]`,
+        );
+        const [, , label, description] = panels[id];
+        if (
+          !button ||
+          button.querySelector(".surface-label")?.textContent !==
+            translate(language, label) ||
+          getComputedStyle(button.querySelector(".surface-label")!).display ===
+            "none"
+        )
+          throw Error(`workbench_panel_label_${id}`);
+        flushSync(() => button.click());
+        const intro = host.querySelector<HTMLElement>(".desk-panel-intro");
+        if (
+          button.getAttribute("aria-pressed") !== "true" ||
+          intro?.querySelector("h2")?.textContent !==
+            translate(language, label) ||
+          intro.querySelector("p")?.textContent !==
+            translate(language, description)
+        )
+          throw Error(`workbench_panel_intro_${id}`);
+        if (
+          ["plans", "implementation", "evidence", "activity"].includes(id) &&
+          !host.querySelector(".work-panel-empty")
+        )
+          throw Error(`workbench_panel_empty_${id}`);
+      }
+      flushSync(() =>
+        host
+          .querySelector<HTMLButtonElement>(
+            '.surface-options [data-panel="agents"]',
+          )
+          ?.click(),
+      );
       render(true, false, {
         ...conversation,
         instances: conversation.instances?.map((x) =>

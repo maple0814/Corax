@@ -329,7 +329,12 @@ input.on("line", (line) => {
       });
   } else if (
     method === "thread/start" &&
-    params.ephemeral === true &&
+    (process.env.CORAX_SMOKE_CASE === "observation"
+      ? params.ephemeral === false &&
+        params.threadSource === "user" &&
+        params.cwd === process.cwd() &&
+        params.approvalPolicy === "on-request"
+      : params.ephemeral === true) &&
     params.sandbox === "read-only"
   )
     reply({
@@ -337,7 +342,7 @@ input.on("line", (line) => {
         id: "main",
         cwd: process.cwd(),
         source: "vscode",
-        ephemeral: true,
+        ephemeral: params.ephemeral,
         turns: [],
       },
       model: "fixture",

@@ -411,13 +411,20 @@
     const field = one("textarea:enabled");
     check(field.value === "CORAX_HISTORY_F1", "draft_after_refresh");
     await wait("submit", () => one(".send-button[type=submit]:enabled"));
-    await wait("native_mode", () => one(".native-plan-trigger:enabled"));
-    one(".native-plan-trigger").click();
+    check(
+      !one(".native-plan-trigger, .plan-trigger, .command-trigger"),
+      "composer_command_buttons_removed",
+    );
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    ).set.call(field, "/plan CORAX_HISTORY_F1");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
     await wait(
       "select_plan",
       () =>
         field.value === "/plan CORAX_HISTORY_F1" &&
-        one(".plan-trigger:disabled"),
+        one(".send-button[type=submit]:enabled"),
     );
     one(".send-button[type=submit]").click();
     await wait(
@@ -533,7 +540,6 @@
     const permissions = async (english) => {
       const mode = one(".composer-mode");
       const hint = one(".main-agent > span");
-      const remove = one(".native-plan-trigger:enabled");
       check(
         active() === remote &&
           one("textarea:enabled").getAttribute("aria-label") ===
@@ -550,11 +556,7 @@
           picker() &&
           !one(".effort-bars, .effort-label") &&
           !submit() &&
-          one(".plan-trigger:disabled") &&
-          remove?.textContent === (english ? "Remove /plan" : "移除 /plan") &&
-          !remove.hasAttribute("aria-pressed") &&
-          remove.title === remove.getAttribute("aria-label") &&
-          remove.title.includes(english ? "unavailable" : "不支持") &&
+          !one(".native-plan-trigger, .plan-trigger") &&
           one(".composer-routing").textContent.includes(
             english ? "does not support" : "不支持",
           ),
@@ -655,11 +657,7 @@
         !matching("agent.handoff").length,
       "quick_overwrite",
     );
-    one(".native-plan-trigger:enabled").click();
-    await wait(
-      "text_plan_draft",
-      () => one("textarea").value === "/plan " + retained,
-    );
+    await edit("/plan " + retained);
     await selectMain(remote);
     await permissions(false);
     await lang(1, "en-US");
@@ -709,13 +707,10 @@
     await selectMain(remote);
     check(!one(".permission-menu"), "profile_carry_over");
     await lang(0, "zh-CN");
-    one(".native-plan-trigger:enabled").click();
+    await edit(retained);
     await wait(
       "text_remove_plan",
-      () =>
-        !one(".native-plan-trigger") &&
-        one("textarea").value === retained &&
-        submit(),
+      () => one("textarea").value === retained && submit(),
     );
     await edit("/skill review");
     check(
@@ -734,7 +729,7 @@
     await edit(retained);
     await selectMain("codex");
     check(
-      one(".native-plan-trigger:enabled")?.title.includes("Codex") &&
+      !one(".native-plan-trigger, .plan-trigger") &&
         one(".composer-mode").title.includes("Codex") &&
         one("textarea").getAttribute("aria-label") === "给 Codex 发消息" &&
         one("textarea").value === retained &&
@@ -746,7 +741,7 @@
     );
     async function review(target, draft) {
       if (active() !== target) await selectMain(target);
-      if (target !== "codex") check(!one(".native-plan-trigger"), "text_mode");
+      check(!one(".native-plan-trigger, .plan-trigger"), "text_mode");
       await wait("editable", () => one("textarea:enabled"));
       const box = one("textarea:enabled");
       Object.getOwnPropertyDescriptor(
@@ -970,7 +965,7 @@
     );
     await closePolicy();
     await edit("/plan @codex 检查 A");
-    one(".native-plan-trigger:enabled").click();
+    await edit("这次自己做：@codex 检查 A");
     await wait(
       "plan_literal",
       () =>
@@ -980,7 +975,7 @@
     await edit("请委派：检查 A");
     check(
       submit() &&
-        one('.plan-trigger[aria-pressed="true"]') &&
+        !one(".native-plan-trigger, .plan-trigger") &&
         one('.composer-routing [role="status"]')?.textContent ===
           "委派给独立执行者",
       "explicit_request",
@@ -1003,12 +998,11 @@
       "suggest_routing",
     );
     await edit("@codex 分别检查 A");
-    one(".plan-trigger").click();
+    await edit("这次自己做：分别检查 A");
     await wait(
       "opt_out",
       () =>
         one("textarea:enabled")?.value === "这次自己做：分别检查 A" &&
-        one('.plan-trigger[aria-pressed="false"]') &&
         !one(".composer-routing"),
     );
     check(
@@ -1023,16 +1017,10 @@
       "missing_candidate",
     );
     await edit("@codex CORAX_SUGGEST");
-    await wait(
-      "explicit",
-      () => submit() && one('.plan-trigger[aria-pressed="true"]'),
-    );
-    one(".plan-trigger").click();
-    await wait(
-      "toggle",
-      () =>
-        one("textarea:enabled")?.value === "CORAX_SUGGEST" &&
-        !one(".composer-routing"),
+    await wait("explicit", () => submit());
+    check(
+      !one(".native-plan-trigger, .plan-trigger"),
+      "explicit_no_mode_button",
     );
     await edit("@codex CORAX_SUGGEST");
     await wait("submit_enabled", submit);

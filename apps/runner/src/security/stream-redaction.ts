@@ -1,6 +1,19 @@
-import { redactSensitiveText, sensitivePrefix } from "./redaction.js";
+import {
+  couldStartSecret,
+  redactSensitiveText,
+  sensitivePrefix,
+} from "./redaction.js";
 
-const maxPending = 16_384;
+const nativeBoundary = /[\s，。！？；]/u;
+const chatBoundary = /[\s，。！？；\p{Script=Han}]/u;
+
+function publicWord(word: string, key: string) {
+  if (!/^[A-Za-z]{1,64}$/.test(word) || couldStartSecret(word)) return false;
+  for (let i = 0; i < word.length; i++) {
+    if (key.startsWith(word.slice(i))) return false;
+  }
+  return true;
+}
 const maxItems = 32;
 type Item = { pending: string; held: boolean; truncated: boolean };
 type Publish = (delta: string, itemId?: string) => void;
@@ -10,7 +23,14 @@ export class StreamRedaction {
   private readonly items = new Map<string | undefined, Item>();
   private overflow = false;
 
-  constructor(private readonly publish: Publish) {}
+  constructor(
+    private readonly publish: Publish,
+    private readonly providerKey?: string,
+  ) {}
+
+  private get maxPending() {
+    return this.providerKey ? 65536 : 16_384;
+  }
 
   push(delta: string, itemId?: string): void {
     if (!delta || this.overflow) return;
@@ -27,31 +47,39 @@ export class StreamRedaction {
       return;
     }
     this.items.set(itemId, item);
-    if (item.pending.length + delta.length > maxPending) {
+    if (item.pending.length + delta.length > this.maxPending) {
       item.truncated = true;
       item.pending = "";
       this.publish("[TRUNCATED]", itemId);
       return;
     }
     item.pending += delta;
-    if (item.held || !/[\s，。！？；]/u.test(delta)) return;
+    if (item.held) return;
+    const boundaryChar = this.providerKey ? chatBoundary : nativeBoundary;
+    if (!boundaryChar.test(delta)) {
+      if (this.providerKey && publicWord(item.pending, this.providerKey)) {
+        this.publish(item.pending, itemId);
+        item.pending = "";
+      }
+      return;
+    }
     const suspect = item.pending.search(sensitivePrefix);
     const prefix = suspect < 0 ? item.pending : item.pending.slice(0, suspect);
     let boundary = prefix.length;
-    while (boundary && !/[\s，。！？；]/u.test(prefix.charAt(boundary - 1)))
+    while (boundary && !boundaryChar.test(prefix.charAt(boundary - 1)))
       boundary--;
     item.held = suspect >= 0;
     if (boundary <= 0) return;
     const complete = item.pending.slice(0, boundary);
     item.pending = item.pending.slice(boundary);
-    this.publish(redactSensitiveText(complete, maxPending), itemId);
+    this.publish(redactSensitiveText(complete, this.maxPending), itemId);
   }
 
   finish(itemId?: string): void {
     const item = this.items.get(itemId);
     this.items.delete(itemId);
     if (item?.pending)
-      this.publish(redactSensitiveText(item.pending, maxPending), itemId);
+      this.publish(redactSensitiveText(item.pending, this.maxPending), itemId);
   }
 
   finishAll(): void {

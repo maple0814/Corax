@@ -57,7 +57,10 @@ export function projectApiResponse(rows: Instance[], event: CoraxEvent) {
         end.model !== first.model ||
         start.usage?.input !== first.usage?.input ||
         start.usage?.output !== first.usage?.output ||
-        start.usage?.total !== first.usage?.total)
+        start.usage?.total !== first.usage?.total ||
+        start.usage?.cachedInput !== first.usage?.cachedInput ||
+        start.usage?.reasoning !== first.usage?.reasoning ||
+        start.usage?.window !== first.usage?.window)
     )
       return rows;
   } else if (receipt.responses.length !== 1) return rows;

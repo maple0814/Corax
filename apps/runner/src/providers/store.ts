@@ -6,15 +6,23 @@ import {
   defaultPolicy,
   type AgentPolicy,
   isProviderInfo,
+  isLocalProviderInfo,
   isProviderSettings,
   type ProviderSettings,
   type ProviderInfo,
+  type LocalProviderInfo,
+  type ModelAgentId,
 } from "@corax/protocol";
 import { DatabaseAssets } from "../persistence/database-assets.js";
 import { text } from "../persistence/sqlite-values.js";
 import { Credentials, type Credential, type Vault } from "./credentials.js";
 import { ProviderFailure } from "./compatible.js";
+import { ChannelStore } from "../channels/store.js";
 export class ProviderStore {
+  private readonly channelStore: () => ChannelStore;
+  channels() {
+    return this.channelStore();
+  }
   private readonly db: DatabaseSync;
   private readonly credentials: Credentials;
   constructor(history: string, vault: Vault, databasePath?: string) {
@@ -23,6 +31,7 @@ export class ProviderStore {
     const assets = new DatabaseAssets(path);
     this.credentials = new Credentials(path, vault);
     this.db = new DatabaseSync(path);
+    this.channelStore = () => new ChannelStore(this.db, path, vault);
     try {
       this.db.exec(
         `PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS connection(id TEXT PRIMARY KEY, body TEXT NOT NULL, phase TEXT NOT NULL CHECK (phase IN ('planned','active','removing')));CREATE TABLE IF NOT EXISTS roles(singleton INTEGER PRIMARY KEY CHECK(singleton=1), plan TEXT NOT NULL, exec TEXT NOT NULL);`,
@@ -31,6 +40,12 @@ export class ProviderStore {
       this.db.exec(
         `CREATE TABLE IF NOT EXISTS agent_policy(singleton INTEGER PRIMARY KEY CHECK(singleton=1),body TEXT NOT NULL);
          CREATE TABLE IF NOT EXISTS main_agent(singleton INTEGER PRIMARY KEY CHECK(singleton=1),target TEXT NOT NULL);`,
+      );
+      this.db.exec(
+        `CREATE TABLE IF NOT EXISTS local_provider(singleton INTEGER PRIMARY KEY CHECK(singleton=1),body TEXT NOT NULL);`,
+      );
+      this.db.exec(
+        `CREATE TABLE IF NOT EXISTS local_providers(singleton INTEGER PRIMARY KEY CHECK(singleton=1),body TEXT NOT NULL);`,
       );
     } catch (error) {
       this.db.close();
@@ -75,8 +90,34 @@ export class ProviderStore {
     const main = this.db
       .prepare("SELECT target FROM main_agent WHERE singleton=1")
       .get();
+    const localRow = this.db
+      .prepare("SELECT body FROM local_provider WHERE singleton=1")
+      .get();
+    const local = localRow
+      ? (JSON.parse(text(localRow, "body")) as unknown)
+      : undefined;
+    if (local !== undefined && !isLocalProviderInfo(local))
+      throw new ProviderFailure("provider_storage");
+    const localsRow = this.db
+      .prepare("SELECT body FROM local_providers WHERE singleton=1")
+      .get();
+    const storedLocals: unknown = localsRow
+      ? JSON.parse(text(localsRow, "body"))
+      : undefined;
+    if (
+      storedLocals !== undefined &&
+      (!Array.isArray(storedLocals) ||
+        storedLocals.length === 0 ||
+        storedLocals.length > 8 ||
+        !storedLocals.every(isLocalProviderInfo))
+    )
+      throw new ProviderFailure("provider_storage");
+    const localProviders = (storedLocals ?? (local ? [local] : undefined)) as
+      LocalProviderInfo[] | undefined;
     const view = {
       ...(main ? { main: text(main, "target") } : {}),
+      ...(local ? { local } : {}),
+      ...(localProviders ? { localProviders } : {}),
       plan: roles?.plan ?? "",
       exec: roles?.exec ?? "",
       providers: rows
@@ -98,6 +139,44 @@ export class ProviderStore {
     this.db
       .prepare("INSERT OR REPLACE INTO roles VALUES(1,?,?)")
       .run(plan, exec);
+  }
+  classify(provider: ProviderInfo, model: string, agentId: ModelAgentId) {
+    const next = {
+      ...provider,
+      modelAgents: {
+        ...(provider.modelAgents ?? {}),
+        [model]: {
+          agentId,
+          source: "user" as const,
+          status: "confirmed" as const,
+        },
+      },
+    };
+    this.db
+      .prepare("UPDATE connection SET body=? WHERE id=? AND phase='active'")
+      .run(JSON.stringify(next), provider.id);
+  }
+  local(provider: LocalProviderInfo) {
+    this.localProviders([provider]);
+  }
+  localProviders(providers: readonly LocalProviderInfo[]) {
+    if (
+      providers.length === 0 ||
+      providers.length > 8 ||
+      !providers.every(isLocalProviderInfo) ||
+      new Set(providers.map((provider) => provider.id)).size !==
+        providers.length
+    )
+      throw new ProviderFailure("provider_invalid");
+    this.db
+      .prepare("INSERT OR REPLACE INTO local_providers VALUES(1,?)")
+      .run(JSON.stringify(providers));
+    const codex = providers.find((provider) => provider.id === "codex");
+    if (codex)
+      this.db
+        .prepare("INSERT OR REPLACE INTO local_provider VALUES(1,?)")
+        .run(JSON.stringify(codex));
+    else this.db.exec("DELETE FROM local_provider WHERE singleton=1");
   }
   key(provider: ProviderInfo) {
     try {

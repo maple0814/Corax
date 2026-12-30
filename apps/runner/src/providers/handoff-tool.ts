@@ -1,4 +1,8 @@
-import { record, type ApiResponseReceipt } from "@corax/protocol";
+import {
+  record,
+  type ApiResponseReceipt,
+  type ReasoningLevel,
+} from "@corax/protocol";
 import { redactSensitiveText } from "../security/redaction.js";
 import {
   chatResponse,
@@ -7,6 +11,7 @@ import {
   singleChoice,
   responseReceipt,
   type CompletionResult,
+  type PublishText,
 } from "./compatible.js";
 
 const name = "corax_read_handoff";
@@ -82,6 +87,9 @@ export type ToolHandoff = {
   question: string;
   summary: string;
   onRead: (firstResponse: ApiResponseReceipt) => void;
+  onDelta?: PublishText;
+  includeUsage?: boolean;
+  reasoningEffort?: ReasoningLevel;
 };
 
 export async function readHandoff(
@@ -94,9 +102,11 @@ export async function readHandoff(
 ): Promise<CompletionResult> {
   const common = {
     model,
-    stream: false,
     tools: [tool],
     parallel_tool_calls: false,
+    ...(transfer.reasoningEffort
+      ? { reasoning_effort: transfer.reasoningEffort }
+      : {}),
   } as const;
   const first = await chatResponse(
     base,
@@ -128,6 +138,8 @@ export async function readHandoff(
     },
     signal,
     request,
+    transfer.onDelta,
+    transfer.includeUsage,
   );
   signal.throwIfAborted();
   const { choice, message } = assistant(last, model);

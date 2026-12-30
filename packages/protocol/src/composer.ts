@@ -1,3 +1,5 @@
+import { isRemoteRef } from "./model-ref.js";
+
 const levels = [
   "none",
   "minimal",
@@ -9,18 +11,55 @@ const levels = [
   "ultra",
 ] as const;
 export type ReasoningLevel = (typeof levels)[number];
-export type ModelSelection = { id: string; effort?: ReasoningLevel };
+export type ModelSelection = {
+  id: string;
+  effort?: ReasoningLevel;
+  serviceTier?: string;
+};
+export type ModelReasoningCapability = {
+  efforts: ReasoningLevel[];
+  defaultEffort?: ReasoningLevel;
+};
+export type ModelServiceTier = {
+  id: string;
+  name: string;
+  description: string;
+};
+export const MAX_SERVICE_TIERS = 16;
 export type ModelOption = {
   id: string;
   name: string;
   efforts: ReasoningLevel[];
   defaultEffort?: ReasoningLevel;
+  serviceTiers?: ModelServiceTier[];
+  defaultServiceTier?: string;
   isDefault: boolean;
 };
 export const MAX_MODELS = 100;
 
 export function isReasoningLevel(value: unknown): value is ReasoningLevel {
   return levels.some((level) => level === value);
+}
+
+export function isModelReasoningCapability(
+  value: unknown,
+): value is ModelReasoningCapability {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    "efforts" in value &&
+    Array.isArray(value.efforts) &&
+    value.efforts.length > 0 &&
+    value.efforts.length <= levels.length &&
+    value.efforts.every(isReasoningLevel) &&
+    new Set(value.efforts).size === value.efforts.length &&
+    (!("defaultEffort" in value) ||
+      (isReasoningLevel(value.defaultEffort) &&
+        value.efforts.includes(value.defaultEffort))) &&
+    Object.keys(value).every(
+      (key) => key === "efforts" || key === "defaultEffort",
+    )
+  );
 }
 
 // Native model labels must never select an API adapter or a remote memory owner.
@@ -41,8 +80,49 @@ export function selectableModel(
     (model) =>
       model.id === selection.id &&
       (selection.effort === undefined
-        ? !model.efforts.length
-        : model.efforts.includes(selection.effort)),
+        ? isRemoteRef(selection.id) || !model.efforts.length
+        : model.efforts.includes(selection.effort)) &&
+      (selection.serviceTier === undefined ||
+        (!!model.serviceTiers?.length &&
+          (selection.serviceTier === "default" ||
+            model.serviceTiers.some(
+              (tier) => tier.id === selection.serviceTier,
+            )))),
+  );
+}
+
+export function isServiceTierId(value: unknown): value is string {
+  return (
+    typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(value)
+  );
+}
+
+export function isModelServiceTier(value: unknown): value is ModelServiceTier {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    "id" in value &&
+    isServiceTierId(value.id) &&
+    value.id !== "default" &&
+    "name" in value &&
+    isLabel(value.name) &&
+    "description" in value &&
+    typeof value.description === "string" &&
+    value.description.length <= 512 &&
+    !/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(value.description)
+  );
+}
+
+function validTiers(value: object) {
+  if (!("serviceTiers" in value)) return !("defaultServiceTier" in value);
+  const tiers = value.serviceTiers;
+  return (
+    Array.isArray(tiers) &&
+    tiers.length <= MAX_SERVICE_TIERS &&
+    tiers.every(isModelServiceTier) &&
+    new Set(tiers.map((tier) => tier.id)).size === tiers.length &&
+    (!("defaultServiceTier" in value) ||
+      tiers.some((tier) => tier.id === value.defaultServiceTier))
   );
 }
 
@@ -63,7 +143,10 @@ export function isModelSelection(value: unknown): value is ModelSelection {
     "id" in value &&
     isLabel(value.id) &&
     (!("effort" in value) || isReasoningLevel(value.effort)) &&
-    Object.keys(value).every((key) => key === "id" || key === "effort")
+    (!("serviceTier" in value) || isServiceTierId(value.serviceTier)) &&
+    Object.keys(value).every(
+      (key) => key === "id" || key === "effort" || key === "serviceTier",
+    )
   );
 }
 
@@ -81,6 +164,7 @@ export function isModelOption(value: unknown): value is ModelOption {
     return false;
   const { efforts } = value;
   return (
+    validTiers(value) &&
     efforts.length <= levels.length &&
     efforts.every(isReasoningLevel) &&
     new Set(efforts).size === efforts.length &&

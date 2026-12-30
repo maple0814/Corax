@@ -49,6 +49,10 @@ export class TurnService {
   private readonly publicReceipts = new WeakMap<Session, PublicReceipt>();
   private readonly activity = new WeakMap<Session, TurnActivity>();
 
+  isRemote(session: Session): boolean {
+    return this.remote.has(session);
+  }
+
   release(session: Session): void {
     this.starts.release(session);
     session.compaction = undefined;
@@ -210,36 +214,52 @@ export class TurnService {
     prompt: string,
     generate: RemoteTurn,
   ) {
-    const signal = AbortSignal.any([
-      control.signal,
-      AbortSignal.timeout(90000),
-    ]);
+    const signal = control.signal;
+    const itemId = randomUUID();
+    let streamed = false;
+    const assertActive = () => {
+      signal.throwIfAborted();
+      if (
+        this.remote.get(session) !== control ||
+        session.activeTurnId !== turnId ||
+        session.status !== "running"
+      )
+        throw new ProviderFailure("binding_changed");
+    };
     let response: CompletionResult | undefined;
     let code = "provider_network";
     try {
-      response = await generate(prompt, signal, (firstResponse) => {
-        signal.throwIfAborted();
-        const agent = session.turnAgent;
-        if (
-          this.remote.get(session) !== control ||
-          session.activeTurnId !== turnId ||
-          session.status !== "running" ||
-          !agent?.handoffTool ||
-          !agent.handoff
-        )
-          throw new ProviderFailure("binding_changed");
-        this.emit(
-          "item.completed",
-          session,
-          {
-            method: "corax.read_handoff.v1",
-            handoff: agent.handoff,
-            firstResponse,
-          },
-          { turnId, itemId: randomUUID() },
-        );
-      });
-      signal.throwIfAborted();
+      response = await generate(
+        prompt,
+        signal,
+        (firstResponse) => {
+          assertActive();
+          const agent = session.turnAgent;
+          if (!agent?.handoffTool || !agent.handoff)
+            throw new ProviderFailure("binding_changed");
+          this.emit(
+            "item.completed",
+            session,
+            {
+              method: "corax.read_handoff.v1",
+              handoff: agent.handoff,
+              firstResponse,
+            },
+            { turnId, itemId: randomUUID() },
+          );
+        },
+        (delta, apiSample) => {
+          assertActive();
+          this.emit(
+            "message.delta",
+            session,
+            { delta, ...(apiSample ? { apiSample } : {}) },
+            { turnId, itemId },
+          );
+          streamed = true;
+        },
+      );
+      assertActive();
     } catch (error) {
       response = undefined;
       if (error instanceof ProviderFailure) code = error.message;
@@ -259,12 +279,12 @@ export class TurnService {
         { version: 1, kind: "api", responses: response.responses },
         { turnId },
       );
-    if (output && !signal.aborted)
+    if (output && !streamed && !signal.aborted)
       this.emit(
         "message.delta",
         session,
         { delta: output },
-        { turnId, itemId: randomUUID() },
+        { turnId, itemId },
       );
     const status = control.signal.aborted
       ? "interrupted"

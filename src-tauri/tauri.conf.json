@@ -25,7 +25,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:4310 ws://127.0.0.1:4310; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:4310 ws://127.0.0.1:4310 ws://127.0.0.1:4311 ws://127.0.0.1:4312 ws://127.0.0.1:4313 ws://127.0.0.1:4314 ws://127.0.0.1:4315 ws://127.0.0.1:4316 ws://127.0.0.1:4317; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
     }
   },
   "bundle": {

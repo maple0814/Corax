@@ -16,7 +16,8 @@ import {
   commandBinding,
   commandPanel,
 } from "../features/workbench/local-commands.js";
-import { useConversation } from "./use-conversation.js";
+import { ProjectHost, type ProjectNavigation } from "./ProjectHost.js";
+import type { useConversation } from "./use-conversation.js";
 import { sessionLabel } from "./session-labels.js";
 import { useSidebarNavigation } from "./use-sidebar-navigation.js";
 import { useMonitorNotice } from "../features/workbench/use-monitor-notice.js";
@@ -54,10 +55,40 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { uninstallApi } from "../runner/uninstall.js";
 
 function App(): ReactElement {
-  const { preferences, storageFailed, updates } = usePreferences();
-  useDesktopAppearance(preferences);
+  const shared = usePreferences();
+  useDesktopAppearance(shared.preferences);
+  return (
+    <PreferencesContext value={shared.preferences}>
+      <StartupSplash />
+      <ProjectHost
+        render={(api, projects, channels) => (
+          <Workbench
+            key={projects.active}
+            {...shared}
+            conversationApi={api}
+            projects={projects}
+            channels={channels}
+          />
+        )}
+      />
+    </PreferencesContext>
+  );
+}
+function Workbench({
+  preferences,
+  storageFailed,
+  updates,
+  conversationApi,
+  projects,
+  channels,
+}: ReturnType<typeof usePreferences> & {
+  conversationApi: ReturnType<typeof useConversation>;
+  projects: ProjectNavigation;
+  channels: ReturnType<typeof useConversation>["manageChannel"];
+}): ReactElement {
   const { language } = preferences.general;
   const [settings, setSettings] = useState<SettingsSection>();
+  const providerOnboardingShown = useRef(false);
   const settingsOpen = !!settings;
   const { isCompact, sidebarOpen, closeSidebar, toggleSidebar } =
     useSidebarNavigation(settingsOpen);
@@ -76,11 +107,11 @@ function App(): ReactElement {
     (key: Parameters<typeof translate>[1]) => translate(language, key),
     [language],
   );
-  const conversationApi = useConversation();
+
   const {
     runnerState,
     failure,
-    workspaceFailure,
+    workspaceFailure: selectionFailure,
     workspaceSelecting,
     dismissFailure,
     dispatch,
@@ -105,6 +136,23 @@ function App(): ReactElement {
     selectWorkspace,
     newConversation,
   } = conversationApi;
+  const workspaceFailure = projects.failure ?? selectionFailure;
+  const addProject = async () => {
+    setPromptOpen(false);
+    if (isCompact) closeSidebar();
+    await projects.add();
+  };
+  useEffect(() => {
+    if (conversationApi.runnerState === "ready" && projects.rows.length > 1)
+      void conversationApi.manageProvider({
+        type: "provider.manage",
+        action: "list",
+      });
+  }, [
+    conversationApi.runnerState,
+    conversationApi.manageProvider,
+    projects.rows.length,
+  ]);
   const workspace = useMemo(
     () =>
       selectedWorkspace
@@ -127,7 +175,8 @@ function App(): ReactElement {
       : t("conversation")
     : t("newThread");
   const chooseProject = async () => {
-    if (isBusy || workspaceSelecting) return;
+    if (isBusy || workspaceSelecting || projects.pending) return;
+    if (projects.active !== "main") return addProject();
     if (await selectWorkspace()) {
       setSearchOpen(false);
       setSearchQuery("");
@@ -141,6 +190,20 @@ function App(): ReactElement {
   const runnerReady = runnerState === "ready" && Boolean(workspace);
   const providerRunnerReady =
     runnerState === "ready" && conversationApi.providerRunnerReady;
+  useEffect(() => {
+    if (
+      providerOnboardingShown.current ||
+      !providerRunnerReady ||
+      !conversationApi.providers ||
+      (conversationApi.providers.localProviders?.length ??
+        (conversationApi.providers.local ? 1 : 0)) > 0 ||
+      conversationApi.providers.pending ||
+      conversationApi.providers.providers.length > 0
+    )
+      return;
+    providerOnboardingShown.current = true;
+    setSettings("providers");
+  }, [providerRunnerReady, conversationApi.providers]);
   useMonitorNotice(
     conversation.monitorNotice,
     preferences.general,
@@ -234,7 +297,6 @@ function App(): ReactElement {
   ]);
   return (
     <PreferencesContext value={preferences}>
-      <StartupSplash />
       <DeskContext value={desk}>
         <div
           style={{ "--sidebar-width": `${width}px` } as React.CSSProperties}
@@ -277,8 +339,10 @@ function App(): ReactElement {
                 onSettings: () => setSettings("general"),
                 onProjectSettings: showProject,
                 onSelectWorkspace: () => void chooseProject(),
+                projects,
+                onAddProject: addProject,
                 replaying: conversationApi.replaying,
-                onOpenAgent: (item) => monitor.current?.open(item),
+
                 workspaceSelecting,
                 busy:
                   isBusy || workspaceSelecting || runnerState === "connecting",
@@ -319,11 +383,13 @@ function App(): ReactElement {
                     if (isCompact) closeSidebar();
                   },
                   onChoose: () => void chooseProject(),
+                  additionalProject: projects.active !== "main",
                   uninstall: uninstallApi,
                   onExit: () => void getCurrentWindow().close(),
                   busy: isBusy || workspaceSelecting,
                   models,
                   providers: conversationApi.providers,
+                  providerDiscovery: conversationApi.providerDiscovery,
                   manageProvider:
                     runnerReady || providerRunnerReady
                       ? conversationApi.manageProvider
@@ -334,6 +400,8 @@ function App(): ReactElement {
                       : undefined,
                   providerError: conversationApi.providerError,
                   providerBusy: conversationApi.providerBusy,
+                  channelApi:
+                    runnerReady || providerRunnerReady ? channels : undefined,
                   agentAuth: runnerReady
                     ? conversationApi.requestAgentAuth
                     : undefined,
@@ -369,7 +437,8 @@ function App(): ReactElement {
                   busy: isBusy || workspaceSelecting,
                   onNew: newThread,
                   onProject: showProject,
-                  onChoose: () => void chooseProject(),
+                  onChoose: () => void addProject(),
+                  adding: projects.pending,
                   onPanel: () => (panel ? setPanel() : desk.resume()),
                   panelOpen: !!panel,
                   onPrompts: () => setPromptOpen(!promptOpen),
@@ -396,6 +465,7 @@ function App(): ReactElement {
                   <Button
                     type="button"
                     onClick={() => {
+                      projects.dismiss();
                       dismissFailure();
                       dispatch({ type: "clear_error" });
                     }}
@@ -448,6 +518,7 @@ function App(): ReactElement {
                 </div>
               )}
               <ConversationView
+                onOpenAgent={(item) => monitor.current?.open(item)}
                 commandDialog={commandDialog}
                 canCompact={conversationApi.canCompact}
                 onExecutorChange={conversationApi.onExecutorChange}
@@ -463,6 +534,7 @@ function App(): ReactElement {
                     : conversationApi.providers
                 }
                 routingError={conversationApi.providerError}
+                onManageProviders={() => setSettings("providers")}
                 exportReport={conversationApi.exportReport}
                 reviewPlan={conversationApi.reviewPlan}
                 {...{

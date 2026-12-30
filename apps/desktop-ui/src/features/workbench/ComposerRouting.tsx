@@ -52,14 +52,20 @@ export function ComposerRouting({
             )
           : t("policyPending");
   return (
-    <div className="composer-routing">
+    <div
+      className="composer-routing"
+      data-testid="composer-routing"
+      data-routing-state="active"
+    >
       <span>
         {t("mainAgent")} · {mainLabel}
       </span>
       <span>
         {intent === "suggest" && `${t("suggestDraft")} · `}
         {intent === "auto" && `${t("autoDraft")} · `}
-        <span role="status">{hint}</span>
+        <span role="status" data-testid="composer-routing-status">
+          {hint}
+        </span>
         {candidate && (
           <label>
             <CheckboxControl
@@ -78,7 +84,9 @@ export function ComposerRouting({
         )}
         {(unavailable ||
           (second && !options.some((o) => o.value === second))) && (
-          <span role="alert">{t("executorMissing")}</span>
+          <span role="alert" data-testid="composer-routing-alert">
+            {t("executorMissing")}
+          </span>
         )}
         {selected && (options.length > 0 || second) && (
           <Dropdown

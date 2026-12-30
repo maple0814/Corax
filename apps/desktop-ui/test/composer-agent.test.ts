@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { defaultPolicy, remoteRef, routePrompt } from "@corax/protocol";
 import {
   commandPanel,
+  commandMenuQuery,
+  isCommandMenu,
   taskBody,
 } from "../src/features/workbench/local-commands.js";
 import {
@@ -40,24 +42,24 @@ test("the permission menu distinguishes ordinary native turns from read-only mod
   assert(ordinary("普通问题"));
 });
 
-test("unknown commands block new chat and handoff even with an automatic policy", () => {
+test("native slash commands pass through only to Codex while Corax-owned commands stay blocked", () => {
   for (const recipient of ["codex", main]) {
     const state = (text: string) =>
       composerAgent(text, recipient, true, settings, {
         ...defaultPolicy,
         mode: "auto",
       });
-    for (const text of [
-      "/model other",
-      " \n/resume",
-      "/new-chat /corax stop",
-    ]) {
+    for (const text of ["/model other", " \n/resume"]) {
       assert(state(text).unsupported);
       assert(!canSubmitAgent(state(text)));
       assert(canSubmitAgent(state("> " + text)));
     }
+    const nativeCommand = state("/review this change");
+    assert.equal(nativeCommand.route, "native");
+    assert.equal(canSubmitAgent(nativeCommand), recipient === "codex");
     assert(canSubmitAgent(state("/tmp/readme.md")));
   }
+  assert(canSubmitAgent(composerAgent("/new-chat /corax stop", "codex", true)));
 });
 
 test("compaction needs an eligible live Codex conversation and a standalone command", () => {
@@ -185,7 +187,6 @@ test("stop is never an ordinary idle submission, even with no model catalog", ()
 test("command menu only wraps plain drafts and resolves the same four local views as typing", () => {
   for (const draft of [
     "/plan task",
-    " /compact",
     "/review",
     "/skill review",
     "/unknown",
@@ -198,7 +199,8 @@ test("command menu only wraps plain drafts and resolves the same four local view
     assert.equal(taskBody(draft), undefined, draft);
   for (const draft of ["", "  保留原文\n", "> /plan task", "explain @codex"])
     assert.equal(taskBody(draft), draft);
-  assert.equal(taskBody("  /corax "), "");
+  assert.equal(taskBody(" /compact"), "");
+  assert.equal(taskBody("  /corax "), undefined);
   for (const [cmd, panel] of Object.entries({
     status: "activity",
     agents: "agents",
@@ -213,6 +215,15 @@ test("command menu only wraps plain drafts and resolves the same four local view
     "> /corax status",
   ])
     assert.equal(commandPanel(routePrompt(draft)), undefined);
+  assert.equal(commandMenuQuery("/"), "");
+  assert.equal(commandMenuQuery("/comp"), "comp");
+  assert.equal(commandMenuQuery("/review task"), undefined);
+  assert.equal(commandMenuQuery("/tmp/report.ts"), undefined);
+  assert.equal(isCommandMenu("/compact"), true);
+  assert.equal(isCommandMenu("/review"), false);
+  assert.equal(isCommandMenu("/unknown"), false);
+  assert.equal(taskBody("/compact"), "");
+  assert.equal(taskBody("/review"), undefined);
 });
 
 test("two selected executors require explicit delegation and both exact catalog identities", () => {

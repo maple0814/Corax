@@ -62,6 +62,8 @@ export async function startRunnerServer(options: {
   workspace: string;
   requestedPort?: number;
   desktopToken?: string;
+  privateProject?: boolean;
+  restoreChannels?: boolean;
   codex?: CodexAppServerPort;
   assetWriter?: AssetManifestWriter;
   persistence?: PersistenceStore;
@@ -191,10 +193,16 @@ export async function startRunnerServer(options: {
 
   const { server, websocket } = createBridge({
     desktop,
+    privateProject: options.privateProject,
     token,
     clients,
     sessions,
     execute: async (command) => {
+      if (options.privateProject && command.type === "channel.manage")
+        return {
+          ok: false,
+          error: { code: "channel_stale", message: "channel_stale" },
+        };
       if (command.type !== "agent.auth") return sessions.execute(command);
       return (
         (desktop &&
@@ -353,5 +361,7 @@ export async function startRunnerServer(options: {
     return closePromise;
   };
 
+  if (!options.privateProject && (desktop || options.restoreChannels))
+    sessions.restoreChannels();
   return { host: "127.0.0.1", port, token, close };
 }

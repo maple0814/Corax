@@ -236,7 +236,9 @@ export function NativeHistory({
       >
         <header>
           <strong>{heading}</strong>
-          <Button onClick={closeDialog}>{t("close")}</Button>
+          <Button onClick={closeDialog} data-testid="workbench-dialog-close">
+            {t("close")}
+          </Button>
         </header>
         {failure && <p role="alert">{t(failure)}</p>}
         {failure && !page && listing && (

@@ -1,0 +1,25 @@
+# 桌面渠道 · 0167 验收记录
+
+对应 [范围及接入步骤](../../PLAN_1.1-channels.md) 和 [0167 决策](../../decisions/0167-desktop-channels.md)。测试在 macOS arm64、Node 24.14.1、Codex app-server 0.177.4 上运行。构建版本沿用仓库 0.9.0，1.1 是功能计划编号。工作树构建 `Corax.app/Contents/Resources/asset-manifest.json` SHA-256：`0b976586f59dddab702c720d30649703ca9bd600c39c799d7294c5fdac71d911`。
+
+[脱敏日志节选及每轮原始输出摘要](channels-0167.txt)，SHA-256：`6f8f5b8d32b04afdd1fb347d8275405b761ce3bc2a4bb6ded4823f8bce3a84f0`。下表方括号标识对应日志段。自动化测试使用临时数据库、内存凭据库、模拟平台和模型，桥测试使用本机受鉴权 WebSocket 和 FakeCodex。窗口使用独立数据目录和真实 Tauri WebView；Codex 冒烟沿用本机默认模型，未记录具体模型版本。没有使用真实机器人凭据或给联系人发消息。
+
+| 操作与预期                                                                                                                                                        | 状态    | 实际结果与证据                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run quality:check`：静态检查、测试、构建、敏感扫描、依赖审计                                                                                                 | pass    | 首轮 1457/1457 [quality]，加入桥测试和连接生命周期调整后 1458/1458，无跳过 [quality2]。未发现敏感信息；审计报告 minimatch 一项 moderate，未达到 high 阻断阈值。                       |
+| `node --import tsx --test apps/runner/test/channel*.test.ts`：隔离配置与凭据、换项目、删除重试、扫码取消/品牌、访问规则、停用及重放                               | pass    | 6 项渠道测试通过 [test-channels2, quality2]；同一消息仅回复一次，停用后的延迟答案不发送；同一请求 ID 的冲突被拒绝，未开启工作区会话。                                                 |
+| `cargo check --offline --manifest-path src-tauri/Cargo.toml` 和 `npm run tauri:build`：编译及打包预检                                                             | pass    | 初次 [cargo, package] 和复验 [cargo2, package2] 均通过，最终清单 11 项。针对改动路径的 `git diff --check` 无输出 [git2]。                                                             |
+| `npm run codex:smoke -- --workspace .`：两轮收发                                                                                                                  | pass    | 两轮完成，文本验证成功，每轮仅 1 个 delta [codex:smoke]。                                                                                                                             |
+| `npm run desktop:smoke`：完整冷启动、重启、退出                                                                                                                   | blocked | 4173 和 4310 被开发实例占用 [desktop, desktop-2]，保留原进程。                                                                                                                        |
+| 隔离副本用 14173/14310 执行 `node --import tsx scripts/desktop-smoke.ts`，保持原窗口断言                                                                          | fail    | 首次窗口脚本仍校验原端口 [isolated-smoke]。同步端口后通过设置检查，之后在首轮对话 `stream_not_rendered` 失败，未执行重启段 [isolated-smoke2]。                                        |
+| 渠道专项窗口：在隔离副本只跑冷启动与设置，依次调整至 320、768、1440 px，每个宽度逐一切换四平台，检查可见输入、密码遮蔽、空白名单表单、空 Bot Token 提示及横向溢出 | pass    | 首次专项增加了宽度步骤但原驱动仍等待对话 [channel-window]；仅在副本同步专项阶段顺序后全通过，退出码 0，进程已退出、端口关闭、实例清理成功 [channel-window2]。此项不替代完整窗口门禁。 |
+| 飞书、Lark、钉钉、Telegram 真实账号授权、在线订阅及回发，系统凭据库实际写入与清理，带账号重启恢复                                                                 | not_run | 需要各平台测试账号、凭据库及可用模型；未以模拟结果代替。                                                                                                                              |
+| Windows 原生窗口、安装、卸载与双平台发行                                                                                                                          | not_run | 本次仅在 macOS 构建验证。                                                                                                                                                             |
+
+## 2026-12-30 · 渠道布局与浮层复验
+
+macOS arm64，Node 24.14.1，Corax 0.9.0。截图来自实际设置组件与隔离的渠道 API 替身：[未启用](channel-layout/off.png)、[启用后](channel-layout/enabled.png)、[凭据浮层](channel-layout/manual.png)、[320px](channel-layout/feishu320.png)。[脱敏日志和截图摘要](channel-layout/checks.txt)，SHA-256：`fe72763c594348923663513af3c0f3e42bd2517736354e2c4fa23cb4aa46088c`。
+
+- pass：Playwright 操作桌面开发界面，320、768、1440 px 四品牌的分段栏、机器人卡和访问卡边界相同，横向溢出为零。首次 320×640 时浮层需内滚，调整后两品牌表单可完整显示。检查 Esc 关闭及回焦、取消编辑、空凭据、应用、仅保存、断开、模拟扫码取消与回填、保存并启用、停用失败与重试。无真实平台调用。
+- pass：`npm run quality:check` 1461/1461，审计 1 项 moderate；`npm run typecheck`、`cargo check --offline --manifest-path src-tauri/Cargo.toml`、`npm run codex:smoke -- --workspace .`（默认模型，两轮）通过。末次浮层定位与仅保存调整后，渠道和 i18n 定向 8/8、ESLint、Prettier、差异检查、包含桌面 TypeScript 与 Vite 构建的 `npm run tauri:build` 通过；初次打包在 runtime 阶段失败，单跑 runtime 及完整重试通过。
+- fail：`npm run desktop:smoke`（Codex 0.177.4）在 macOS WebView 通过四渠道检查，随后首轮对话在 `stream_not_rendered` 失败，进程及端口清理成功，未到重启检查。末次浮层调整仅在开发界面复验。真实机器人授权、收发与 Windows 窗口为 not_run。

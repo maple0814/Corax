@@ -12,14 +12,29 @@ import { sameProject } from "../../runner/workspace.js";
 // All addresses are scoped by the owning window's conversation key. They are
 // never serialized into URLs, requests, local preferences or the DOM.
 export const panels = {
-  agents: ["robot", "instanceTitle", "panelAgents"],
-  plans: ["compose", "deskPlans", "deskPlans"],
-  context: ["layers", "contextSources", "panelContext"],
-  workflow: ["workflow", "flowTitle", "panelFlow"],
-  trajectory: ["clock", "deskTrail", "deskTrail"],
-  implementation: ["diagram", "diagramTitle", "panelDiagram"],
-  evidence: ["changes", "panelEvidence", "panelChanges"],
-  activity: ["activity", "activity", "activity"],
+  agents: ["robot", "instanceTitle", "panelAgents", "deskPanelAgentsDetail"],
+  plans: ["compose", "deskPlans", "deskPlans", "deskPanelPlansDetail"],
+  context: [
+    "layers",
+    "contextSources",
+    "panelContext",
+    "deskPanelContextDetail",
+  ],
+  workflow: ["workflow", "flowTitle", "panelFlow", "deskPanelWorkflowDetail"],
+  trajectory: ["clock", "deskTrail", "deskTrail", "deskPanelTrajectoryDetail"],
+  implementation: [
+    "diagram",
+    "diagramTitle",
+    "panelDiagram",
+    "deskPanelImplementationDetail",
+  ],
+  evidence: [
+    "changes",
+    "panelEvidence",
+    "panelChanges",
+    "deskPanelEvidenceDetail",
+  ],
+  activity: ["activity", "activity", "activity", "deskPanelActivityDetail"],
 } as const;
 export type Revision = Pick<PlanRevision, "revisionId" | "hash">;
 export type Run = Revision & { runId: string };

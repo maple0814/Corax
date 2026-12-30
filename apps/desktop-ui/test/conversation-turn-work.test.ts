@@ -6,8 +6,12 @@ import type {
   ConversationTurnTiming,
   ConversationUiState,
 } from "../src/app/conversation-state.js";
-import { ConversationTurnContext } from "../src/features/conversation/ConversationTurnContext.js";
+import {
+  ConversationTurnContext,
+  TurnUsageSummary,
+} from "../src/features/conversation/ConversationTurnContext.js";
 import { ConversationTurnWork } from "../src/features/conversation/ConversationTurnWork.js";
+import { ConversationMetrics } from "../src/features/conversation/ConversationMetrics.js";
 import {
   turnLiveActivity,
   type TurnLiveActivity,
@@ -40,16 +44,13 @@ const started = {
   startedAt: timing.startedAt,
 };
 
-function renderWork(live?: TurnLiveActivity, withDetails = false) {
+function renderWork(live?: TurnLiveActivity) {
   return renderToStaticMarkup(
     React.createElement(ConversationTurnWork, {
       timing: live ? started : timing,
       live,
       language: "en-US",
       t: (key) => translate("en-US", key),
-      children: withDetails
-        ? [React.createElement("span", { key: "detail" }, "details")]
-        : [],
     }),
   );
 }
@@ -63,6 +64,20 @@ function renderContext(
       timings: [timing],
       usages: usage ? [usage] : [],
       activeTurnId: active ? timing.turnId : undefined,
+      language: "en-US",
+      t: (key) => translate("en-US", key),
+    }),
+  );
+}
+
+function renderUsageSummary(
+  usage: ConversationTurnUsage | undefined,
+  active = false,
+) {
+  return renderToStaticMarkup(
+    React.createElement(TurnUsageSummary, {
+      usage,
+      active,
       language: "en-US",
       t: (key) => translate("en-US", key),
     }),
@@ -86,26 +101,122 @@ function event(
   };
 }
 
-test("renders native input, cumulative total and context window separately", () => {
-  const markup = renderContext({
+test("renders the context ratio bar and keeps cumulative native usage available", () => {
+  const usage: ConversationTurnUsage = {
     turnId: "turn-1",
     source: "native",
     usage: { input: 85, total: 105, window: 100 },
     sampledAt: "2026-12-28T02:00:11.000Z",
-  });
+  };
+  const markup = renderUsageSummary(usage);
 
-  assert.match(markup, /Turn usage/);
+  assert.match(markup, /Context/);
+  assert.match(markup, /85\/100 \(85%\)/);
   assert.match(markup, /Native report/);
-  assert.match(markup, />Input<\/small><strong>85<\/strong>/);
-  assert.match(markup, />Cumulative<\/small><strong>105<\/strong>/);
-  assert.match(markup, />Context limit<\/small><strong>100<\/strong>/);
+  assert.match(markup, /Input · 85/);
+  assert.match(markup, /Cumulative · 105/);
   assert.match(markup, /aria-valuenow="85"/);
   assert.match(markup, /15 remaining/);
   assert.doesNotMatch(markup, />Output<\/small>/);
+  assert.match(renderContext(usage), /composer-context-ring/);
+  assert.match(renderContext(usage), /Context · 85\/100 \(85%\)/);
+});
+
+test("shows three live metric readings and keeps their cards closed until selected", () => {
+  const markup = renderToStaticMarkup(
+    React.createElement(ConversationMetrics, {
+      conversation: {
+        ...initialConversationState,
+        turnStatus: "running",
+        turnId: "turn-1",
+        turnCount: 1,
+        turnTimings: [started],
+        meter: { native: new Map(), main: "main:turn-1" },
+        instances: [
+          {
+            key: "main:turn-1",
+            turn: "turn-1",
+            thread: "native-1",
+            role: "main",
+            state: "running",
+            start: timing.startedAt,
+            updated: timing.startedAt,
+            usage: {
+              input: 80,
+              total: 120,
+              window: 256,
+              cumulativeInput: 80,
+              cumulativeOutput: 40,
+              cumulativeCachedInput: 60,
+            },
+          },
+        ],
+      },
+      ready: true,
+      t: (key) => translate("en-US", key),
+      language: "en-US",
+    }),
+  );
+  assert.equal(
+    (markup.match(/class="conversation-metric-trigger"/g) ?? []).length,
+    3,
+  );
+  assert.match(
+    markup,
+    /data-panel="session"[\s\S]*data-panel="tokens"[\s\S]*data-panel="context"/,
+  );
+  assert.match(markup, /aria-label="Token usage · 120 tok"/);
+  assert.match(markup, /aria-label="Context used · 31%"/);
+  assert.match(markup, /aria-label="Current response · —"/);
+  assert.match(markup, />120 tok<\/span>/);
+  assert.match(markup, />31%<\/span>/);
+  assert.doesNotMatch(markup, /tok\/s/);
+  assert.doesNotMatch(markup, /Cache hit rate/);
+  assert.doesNotMatch(markup, /System prompt/);
+  assert.doesNotMatch(markup, /1 turns · 0 tool calls/);
+});
+
+test("keeps the token entry available when a replay has no turn timing", () => {
+  const markup = renderToStaticMarkup(
+    React.createElement(ConversationMetrics, {
+      ready: true,
+      conversation: {
+        ...initialConversationState,
+        turnUsages: [
+          {
+            turnId: "turn-1",
+            source: "api",
+            responses: [
+              {
+                model: "service/snapshot-1",
+                usage: { input: 10, output: 5, total: 15 },
+              },
+            ],
+            sampledAt: timing.endedAt!,
+          },
+        ],
+      },
+      t: (key) => translate("en-US", key),
+      language: "en-US",
+    }),
+  );
+  assert.match(markup, /aria-label="Token usage · —"/);
+  assert.doesNotMatch(markup, /15 tokens/);
+});
+
+test("formats the floating context reading with a compact ratio", () => {
+  const usage: ConversationTurnUsage = {
+    turnId: "turn-1",
+    source: "native",
+    usage: { input: 102_600, total: 174_800, window: 256_500 },
+    sampledAt: "2026-12-28T02:00:11.000Z",
+  };
+  assert.match(renderUsageSummary(usage), /102\.6k\/256\.5k \(40%\)/);
+  assert.match(renderContext(usage), /Context · 102\.6k\/256\.5k \(40%\)/);
 });
 
 test("keeps native context ratio unavailable when the provider omits its window", () => {
-  const markup = renderContext({
+  const markup = renderUsageSummary({
     turnId: "turn-1",
     source: "native",
     usage: { input: 85, total: 105, window: null },
@@ -117,7 +228,7 @@ test("keeps native context ratio unavailable when the provider omits its window"
 });
 
 test("does not call a conflicting native context window unavailable", () => {
-  const markup = renderContext({
+  const markup = renderUsageSummary({
     turnId: "turn-1",
     source: "native",
     usage: { input: 101, total: 105, window: 100 },
@@ -129,7 +240,7 @@ test("does not call a conflicting native context window unavailable", () => {
 });
 
 test("renders API input, output and total for each response", () => {
-  const markup = renderContext({
+  const markup = renderUsageSummary({
     turnId: "turn-1",
     source: "api",
     responses: [
@@ -151,8 +262,12 @@ test("renders API input, output and total for each response", () => {
 });
 
 test("distinguishes pending active usage from unavailable completed usage", () => {
+  assert.match(
+    renderUsageSummary(undefined, true),
+    /Waiting for usage receipt/,
+  );
+  assert.match(renderUsageSummary(undefined, false), /Usage not reported/);
   assert.match(renderContext(undefined, true), /Waiting for usage receipt/);
-  assert.match(renderContext(undefined, false), /Usage not reported/);
 });
 
 test("keeps the turn usage summary outside the expandable turn activity", () => {
@@ -161,10 +276,32 @@ test("keeps the turn usage summary outside the expandable turn activity", () => 
   assert.doesNotMatch(renderWork(), /<summary|<details/);
   assert.doesNotMatch(renderWork({ kind: "answer" }), /Thinking|<summary/);
   assert.doesNotMatch(renderWork(), /Turn usage/);
-  assert.match(renderContext(undefined), /conversation-context-footer/);
+  assert.match(renderContext(undefined), /composer-context-usage/);
 });
 
-test("live work follows public deltas, parallel commands, and the reply without exposing output", () => {
+test("does not invent API context capacity or render an occupancy ring", () => {
+  const usage: ConversationTurnUsage = {
+    turnId: "turn-1",
+    source: "api",
+    responses: [
+      {
+        model: "service/snapshot-1",
+        usage: { input: 102600, output: 3000, total: 105600 },
+      },
+    ],
+    sampledAt: "2026-12-28T02:00:11.000Z",
+  };
+  const trigger = renderContext(usage);
+  assert.match(trigger, /Context limit was not reported/);
+  assert.doesNotMatch(trigger, /aria-valuenow/);
+  assert.match(renderUsageSummary(usage), /API receipt/);
+  assert.match(
+    renderUsageSummary(usage),
+    />Input<\/small><strong>102,600<\/strong>/,
+  );
+});
+
+test("turn duration avoids repeating public progress and command rows", () => {
   let state: ConversationUiState = {
     ...initialConversationState,
     sessionId: "session-1",
@@ -194,8 +331,9 @@ test("live work follows public deltas, parallel commands, and the reply without 
       state.turnTimings,
       true,
     ).find((candidate) => candidate.kind === "turnWork");
-    assert.ok(row && row.kind === "turnWork");
-    return turnLiveActivity(row.timing, row.details, state);
+    return row?.kind === "turnWork"
+      ? turnLiveActivity(row.timing, row.details, state)
+      : undefined;
   }
   const command = (command: string, status: string) => ({
     kind: "command",
@@ -209,32 +347,41 @@ test("live work follows public deltas, parallel commands, and the reply without 
     publicProgress: true,
     delta: "Checking tests",
   });
-  assert.match(renderWork(progress, true), /Checking tests/);
-  send("activity.updated", "one", command("npm test", "running"));
+  assert.equal(progress?.kind, "progress");
+  assert.doesNotMatch(renderWork(progress), /Checking tests/);
+  const firstTool = send(
+    "activity.updated",
+    "one",
+    command("npm test", "running"),
+  );
+  assert.equal(firstTool?.kind, "tool");
   const parallel = send(
     "activity.updated",
     "two",
     command("npm run build", "running"),
   );
-  assert.match(renderWork(parallel, true), /npm run build.*2 running/);
+  assert.equal(parallel?.kind, "tool");
+  assert.doesNotMatch(renderWork(parallel), /npm run build|2 running/);
   const remaining = send(
     "activity.updated",
     "two",
     command("npm run build", "completed"),
   );
-  assert.match(renderWork(remaining, true), /Running.*npm test/);
-  assert.doesNotMatch(renderWork(remaining, true), /2 running|Thinking/);
+  assert.equal(remaining?.kind, "tool");
+  assert.doesNotMatch(renderWork(remaining), /npm test|2 running|Thinking/);
   const failed = send("activity.updated", "one", command("npm test", "failed"));
-  assert.match(renderWork(failed, true), /Failed.*npm test/);
+  assert.equal(failed?.kind, "tool");
+  assert.doesNotMatch(renderWork(failed), /npm test|Failed/);
   const continued = send("message.delta", "note", {
     publicProgress: true,
     delta: " again",
   });
-  assert.match(renderWork(continued, true), /Checking tests again/);
+  assert.equal(continued?.kind, "progress");
+  assert.doesNotMatch(renderWork(continued), /Checking tests again/);
   const reply = send("message.delta", "reply", { delta: "Final response" });
   assert.equal(reply?.kind, "answer");
   assert.doesNotMatch(
-    renderWork(reply, true),
+    renderWork(reply),
     /Thinking|Checking tests|Final response/,
   );
   assert.equal(send("turn.completed", "end", {}), undefined);
@@ -337,11 +484,13 @@ test("unconfirmed file activity never counts as running or borrows another turn'
       turnStatus: "running",
     },
   );
-  const markup = renderWork(live, true);
-  assert.match(markup, /Status needs confirmation.*src\/main.ts/);
+  assert.ok(live?.kind === "tool");
+  assert.equal(live.unknown, true);
+  assert.equal(live.running, 0);
+  const markup = renderWork(live);
   assert.doesNotMatch(
     markup,
-    /running tools|Editing files|not a label|Other turn/,
+    /src\/main\.ts|running tools|Editing files|not a label|Other turn/,
   );
 });
 

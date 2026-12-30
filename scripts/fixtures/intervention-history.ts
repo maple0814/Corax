@@ -32,7 +32,8 @@ export function verifyIntervention(
       "conversation",
       "thread",
       "turn",
-      "agent_binding WHERE persistence='temporary'",
+      "agent_binding",
+      "agent_binding WHERE persistence='persistent'",
     ])
       assert.equal(value(`SELECT count(*) FROM ${table}`), 1);
     const log = db

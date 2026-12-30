@@ -29,6 +29,9 @@ const paths = {
   paperclip:
     "m20 11-8.7 8.7a5.7 5.7 0 0 1-8-8L12 3a4 4 0 1 1 5.7 5.7L9 17.4a2.1 2.1 0 0 1-3-3l8-8",
   layers: "m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5",
+  database:
+    "M4 5.5C4 3.6 7.6 2 12 2s8 1.6 8 3.5S16.4 9 12 9 4 7.4 4 5.5Zm0 0v6c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5v-6M4 11.5v6c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5v-6",
+  gauge: "M4.9 19.1a10 10 0 1 1 14.2 0M12 13l5-5m-5 11v.1",
   copy: "M8 8h12v13H8Zm-4 8H3V3h12v2",
   code: "m8 6-5 6 5 6m8-12 5 6-5 6m-2-14-4 16",
   back: "M20 12H4m7-7-7 7 7 7",
@@ -47,6 +50,7 @@ const paths = {
   right: "m9 6 6 6-6 6",
   left: "m15 6-6 6 6 6",
   plus: "M5 12h14M12 5v14",
+  star: "m12 2.5 2.9 6 6.6.9-4.8 4.7 1.1 6.6-5.8-3.1-5.8 3.1 1.1-6.6-4.8-4.7 6.6-.9Z",
   close: "m6 6 12 12M6 18 18 6",
   up: "M12 20V4m-7 7 7-7 7 7",
   down: "M12 4v16m-7-7 7 7 7-7",
@@ -65,13 +69,9 @@ const paths = {
     "M12 4.3a3.1 3.1 0 0 0-5.9 1.3A3.5 3.5 0 0 0 4.5 12a3.5 3.5 0 0 0 2 6.4 3.1 3.1 0 0 0 5.5 1.3m0-15.4a3.1 3.1 0 0 1 5.9 1.3 3.5 3.5 0 0 1 1.6 6.4 3.5 3.5 0 0 1-2 6.4 3.1 3.1 0 0 1-5.5 1.3M12 4.3v15.4m-5.3-11a2 2 0 0 0 2 2m-1.8 4.5a2 2 0 0 0 2-2m8.4-4.5a2 2 0 0 1-2 2m1.8 4.5a2 2 0 0 1-2-2",
 };
 
-export function Icon({
-  name,
-  size = 17,
-}: {
-  name: keyof typeof paths;
-  size?: number;
-}) {
+export type IconName = keyof typeof paths;
+
+export function Icon({ name, size = 17 }: { name: IconName; size?: number }) {
   return (
     <svg
       width={size}

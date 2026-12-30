@@ -445,6 +445,60 @@ test("decodes the bounded Codex model catalog without exposing raw provider fiel
   }
 });
 
+test("speed is a turn-only override for Fast and Standard, including an omitted follow-up", async () => {
+  const fake = makeFakeCodex();
+  const capture = join(fake.root, "requests.jsonl");
+  const server = new CodexAppServer({
+    cwd: fake.root,
+    executable: fake.executable,
+    env: { PATH: process.env.PATH, CORAX_CAPTURE_PATH: capture },
+  });
+  try {
+    await server.start();
+    const thread = await server.startThread(fake.root);
+    await server.startTurn(
+      thread.id,
+      "fast",
+      { id: "fixture", effort: "high", serviceTier: "priority" },
+      server.nativePlan ? "plan" : undefined,
+    );
+    await server.startTurn(thread.id, "standard", {
+      id: "fixture",
+      effort: "low",
+      serviceTier: "default",
+    });
+    await server.startTurn(thread.id, "follow");
+    const requests = readFileSync(capture, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    assert(requests.every((r) => !("serviceTier" in r.params)));
+    assert(
+      requests
+        .filter((r) => r.method !== "turn/start")
+        .every((r) => !("serviceTierForTurn" in r.params)),
+    );
+    const turns = requests
+      .filter((r) => r.method === "turn/start")
+      .map((r) => r.params);
+    assert.deepEqual(
+      turns.map((t) => t.serviceTierForTurn),
+      ["priority", "default", undefined],
+    );
+    assert.equal(
+      turns[0].effort ?? turns[0].collaborationMode?.settings.reasoning_effort,
+      "high",
+    );
+    assert.equal(
+      turns[1].effort ?? turns[1].collaborationMode?.settings.reasoning_effort,
+      "low",
+    );
+  } finally {
+    await server.stop();
+    rmSync(fake.root, { recursive: true, force: true });
+  }
+});
+
 for (const mode of ["mode_error", "duplicate_mode"]) {
   test(`${mode} does not advertise or dispatch native compact`, async () => {
     const fake = makeFakeCodex();

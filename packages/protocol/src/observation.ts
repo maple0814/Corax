@@ -1,7 +1,17 @@
 import { digestText, planId, record, shortText } from "./plan.js";
 import { isReporterModel } from "./policy.js";
 import { isApiObservation, type ApiObservation } from "./api-observation.js";
-export type Usage = { input: number; total: number; window: number | null };
+export type Usage = {
+  input: number;
+  total: number;
+  window: number | null;
+  output?: number;
+  cachedInput?: number;
+  cumulativeInput?: number;
+  cumulativeOutput?: number;
+  cumulativeCachedInput?: number;
+  cumulativeReasoning?: number;
+};
 export type ObservationOrigin = {
   runId: string;
   stepId: string;
@@ -51,11 +61,36 @@ export const nativeKey = (v: unknown): v is string =>
 export function isUsage(v: unknown): v is Usage {
   return (
     record(v) &&
-    Object.keys(v).length === 3 &&
+    Object.keys(v).every((key) =>
+      [
+        "input",
+        "total",
+        "window",
+        "output",
+        "cachedInput",
+        "cumulativeInput",
+        "cumulativeOutput",
+        "cumulativeCachedInput",
+        "cumulativeReasoning",
+      ].includes(key),
+    ) &&
     count(v.input) &&
     count(v.total) &&
     v.total >= v.input &&
-    (v.window === null || (count(v.window) && v.window > 0))
+    (v.window === null || (count(v.window) && v.window > 0)) &&
+    (v.output === undefined || count(v.output)) &&
+    (v.cachedInput === undefined ||
+      (count(v.cachedInput) && v.cachedInput <= v.input)) &&
+    (v.cumulativeInput === undefined || count(v.cumulativeInput)) &&
+    (v.cumulativeOutput === undefined || count(v.cumulativeOutput)) &&
+    (v.cumulativeReasoning === undefined ||
+      (count(v.cumulativeReasoning) &&
+        count(v.cumulativeOutput) &&
+        v.cumulativeReasoning <= v.cumulativeOutput)) &&
+    (v.cumulativeCachedInput === undefined ||
+      (count(v.cumulativeCachedInput) &&
+        v.cumulativeInput !== undefined &&
+        v.cumulativeCachedInput <= v.cumulativeInput))
   );
 }
 function isOrigin(v: unknown): v is ObservationOrigin {

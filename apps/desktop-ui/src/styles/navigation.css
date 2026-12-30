@@ -168,84 +168,28 @@ textarea::placeholder {
   height: 26px;
   opacity: 0;
 }
-.sidebar-agents {
-  margin: 0 3px 10px;
-  padding: 8px 4px 5px;
-  border: 1px solid
-    color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--color-accent) 5%, transparent);
-}
-.sidebar-agents-heading {
+.project-actions,
+.project-add {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 7px 5px;
-  color: var(--color-muted);
-  font-size: 0.78rem;
+  gap: 4px;
 }
-.sidebar-agents-heading strong {
-  font-weight: 600;
+.project-add {
+  padding: 5px 7px;
+  border-radius: 6px;
+  color: var(--color-ink);
+  font-size: inherit;
 }
-.sidebar-agents-heading span {
-  min-width: 18px;
-  padding: 1px 5px;
-  border-radius: 999px;
-  color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.sidebar-agent-row {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-  gap: 8px;
-  padding: 6px 7px;
-  border-radius: 7px;
-  text-align: start;
-}
-.sidebar-agent-row:hover,
-.sidebar-agent-row:focus-visible {
+.project-add:hover,
+.project-row[aria-current="true"] {
   background: var(--hover);
 }
-.sidebar-agent-status {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-muted);
-}
-.sidebar-agent-status[data-state="running"],
-.sidebar-agent-status[data-state="waiting"],
-.sidebar-agent-status[data-state="stopping"] {
-  background: var(--color-accent);
-}
-.sidebar-agent-status[data-state="unknown"] {
-  background: var(--color-warning);
-}
-.sidebar-agent-copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 2px;
-}
-.sidebar-agent-copy strong,
-.sidebar-agent-copy small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sidebar-agent-copy strong {
-  color: var(--color-ink);
-  font-size: 0.82rem;
-  font-weight: 560;
-}
-.sidebar-agent-copy small {
+.project-inactive {
   color: var(--color-muted);
-  font-size: 0.74rem;
+}
+.project-row .thread-status {
+  margin-inline-start: auto;
+  flex: none;
 }
 .project-heading:is(:hover, :focus-within) .project-gear {
   opacity: 1;

@@ -52,6 +52,25 @@ export function decodeUsage(raw: unknown): Usage | undefined {
     input: raw.last.inputTokens,
     total: raw.total.totalTokens,
     window: raw.modelContextWindow ?? null,
+    ...(raw.last.outputTokens === undefined
+      ? {}
+      : { output: raw.last.outputTokens }),
+    ...(raw.last.cachedInputTokens === undefined
+      ? {}
+      : { cachedInput: raw.last.cachedInputTokens }),
+    ...(raw.total.inputTokens === undefined
+      ? {}
+      : { cumulativeInput: raw.total.inputTokens }),
+    ...(raw.total.outputTokens === undefined
+      ? {}
+      : { cumulativeOutput: raw.total.outputTokens }),
+    ...(raw.total.reasoningOutputTokens === undefined ||
+    raw.total.outputTokens === undefined
+      ? {}
+      : { cumulativeReasoning: raw.total.reasoningOutputTokens }),
+    ...(raw.total.cachedInputTokens === undefined
+      ? {}
+      : { cumulativeCachedInput: raw.total.cachedInputTokens }),
   };
   return isUsage(result) ? result : undefined;
 }
@@ -63,7 +82,13 @@ export class AgentObserver {
   private readonly childTurns = new Set<string>();
   private readonly latest = new Map<
     string,
-    { thread: string; total: number; compacted: boolean; items?: Set<string> }
+    {
+      thread: string;
+      total: number;
+      usage?: Usage;
+      compacted: boolean;
+      items?: Set<string>;
+    }
   >();
   constructor(
     private readonly sessions: ReadonlyMap<string, Session>,
@@ -503,11 +528,30 @@ export class AgentObserver {
       });
     } else {
       const usage = decodeUsage(p.tokenUsage);
-      if (!usage || (last && usage.total <= last.total)) return true;
+      if (!usage || (last && usage.total < last.total)) return true;
+      if (last?.total === usage.total) {
+        const prior = last.usage;
+        if (!prior || last.compacted) return true;
+        const fields = Object.keys(usage) as (keyof Usage)[];
+        if (
+          !fields.some((k) => usage[k] != null && prior[k] == null) ||
+          fields.some(
+            (k) =>
+              prior[k] != null && usage[k] != null && prior[k] !== usage[k],
+          )
+        )
+          return true;
+        Object.assign(usage, {
+          ...prior,
+          ...usage,
+          window: usage.window ?? prior.window,
+        });
+      }
       this.record(owner, { ...base, kind: "usage", usage });
       this.latest.set(key, {
         thread: id,
         total: usage.total,
+        usage,
         compacted: false,
         items: last?.items,
       });

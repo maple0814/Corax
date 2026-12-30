@@ -93,6 +93,31 @@ test("one tool item is emitted once for multiple assistant items in its turn", (
   );
 });
 
+test("assistant fallback order follows progress when its message has no sequence", () => {
+  const rows = conversationTimeline(
+    [
+      { ...message("user", "user"), firstSeq: 1 },
+      message("answer", "assistant", "turn-1"),
+    ],
+    [],
+    [
+      {
+        id: "progress-1",
+        turnId: "turn-1",
+        itemId: "commentary-1",
+        firstSeq: 2,
+        lastSeq: 5,
+        text: "Checking the final file.",
+      },
+    ],
+  );
+
+  assert.deepEqual(
+    rows.map((row) => (row.kind === "message" ? row.message.id : row.kind)),
+    ["user", "progress", "answer"],
+  );
+});
+
 test("recorded sequence interleaves assistant fragments and independent tool items", () => {
   const rows = conversationTimeline(
     [
@@ -203,7 +228,7 @@ test("work groups stop at messages, public progress and turn boundaries", () => 
   );
 });
 
-test("turn work owns its progress and tools while keeping the final answer visible", () => {
+test("turn duration stays ahead of event-ordered progress, tools and the answer", () => {
   const progress: ConversationProgress = {
     id: "progress-1",
     turnId: "turn-1",
@@ -232,7 +257,7 @@ test("turn work owns its progress and tools while keeping the final answer visib
 
   assert.deepEqual(
     rows.map((row) => row.kind),
-    ["message", "turnWork", "message"],
+    ["message", "turnWork", "progress", "activityGroup", "message"],
   );
   const work = rows[1];
   assert.equal(work?.kind, "turnWork");
@@ -240,8 +265,9 @@ test("turn work owns its progress and tools while keeping the final answer visib
     work?.kind === "turnWork" ? work.details.map((row) => row.kind) : [],
     ["progress", "activityGroup"],
   );
+  const last = rows.at(-1);
   assert.equal(
-    rows[2]?.kind === "message" ? rows[2].message.id : undefined,
+    last?.kind === "message" ? last.message.id : undefined,
     "answer",
   );
 });
@@ -278,7 +304,7 @@ test("turn work does not absorb progress or tools outside the recorded turn", ()
   assert.equal(work?.kind === "turnWork" ? work.details.length : -1, 0);
 });
 
-test("terminal work hides completed details when detail rows are hidden", () => {
+test("terminal completed turns hide work rows and keep conversation messages", () => {
   const timing: ConversationTurnTiming = {
     turnId: "turn-1",
     firstSeq: 2,
@@ -288,19 +314,32 @@ test("terminal work hides completed details when detail rows are hidden", () => 
     outcome: "completed",
   };
   const rows = conversationTimeline(
-    [{ ...message("user", "user"), firstSeq: 1 }],
+    [
+      { ...message("user", "user"), firstSeq: 1 },
+      { ...message("answer", "assistant", "turn-1"), firstSeq: 6 },
+    ],
     [command("tool", "turn-1", "item-1", 3)],
-    [],
+    [
+      {
+        id: "progress-1",
+        turnId: "turn-1",
+        itemId: "commentary-1",
+        firstSeq: 4,
+        lastSeq: 4,
+        text: "Checking files.",
+      },
+    ],
     [timing],
     true,
   );
 
-  const work = rows.find((row) => row.kind === "turnWork");
-  assert.equal(work?.kind, "turnWork");
-  assert.deepEqual(work?.kind === "turnWork" ? work.details : [], []);
+  assert.deepEqual(
+    rows.map((row) => (row.kind === "message" ? row.message.id : row.kind)),
+    ["user", "answer"],
+  );
 });
 
-test("terminal work hides only completed details and keeps unresolved details visible", () => {
+test("failed, interrupted and ended turns hide work and keep their messages", () => {
   for (const outcome of ["failed", "interrupted", undefined] as const) {
     const timing: ConversationTurnTiming = {
       turnId: `turn-${outcome ?? "unknown"}`,
@@ -310,21 +349,31 @@ test("terminal work hides only completed details and keeps unresolved details vi
       ...(outcome === undefined ? {} : { outcome }),
     };
     const rows = conversationTimeline(
-      [{ ...message("user", "user"), firstSeq: 1 }],
+      [
+        { ...message("user", "user"), firstSeq: 1 },
+        {
+          ...message("answer", "assistant", timing.turnId),
+          firstSeq: 6,
+        },
+      ],
       [command("tool", timing.turnId, "item-1", 3)],
-      [],
+      [
+        {
+          id: "progress-1",
+          turnId: timing.turnId,
+          itemId: "commentary-1",
+          firstSeq: 4,
+          lastSeq: 4,
+          text: "Checking files.",
+        },
+      ],
       [timing],
       true,
     );
-    const work = rows.find((row) => row.kind === "turnWork");
-
-    assert.equal(work?.kind, "turnWork", `expected work row for ${outcome}`);
     assert.deepEqual(
-      work?.kind === "turnWork"
-        ? work.details.map((detail) => detail.kind)
-        : [],
-      ["activityGroup"],
-      `expected details to remain visible for ${outcome}`,
+      rows.map((row) => (row.kind === "message" ? row.message.id : row.kind)),
+      ["user", "answer"],
+      `expected only conversation messages for ${outcome}`,
     );
   }
 });

@@ -38,6 +38,7 @@ import {
 import type { ConversationUiState } from "../app/conversation-state.js";
 import {
   paneSizes,
+  type Localized,
   type LocalizedView,
   type WorkPanel,
 } from "../app/workbench.js";
@@ -46,11 +47,27 @@ import { closeUnconfirmed } from "../features/activity/projection.js";
 import { HistoryDetails } from "./HistoryDetails.js";
 import { PaneDivider } from "./PaneDivider.js";
 import { Icon } from "./Icon.js";
+import { PanelEmpty } from "./PanelEmpty.js";
 
 export type MonitorHandle = {
   open: (item: Instance) => void;
   openByKey: (key: string) => boolean;
 };
+
+function PanelIntro({ panel, t }: Localized & { panel: WorkPanel }) {
+  const [icon, , label, description] = panels[panel];
+  return (
+    <header className="desk-panel-intro" data-panel={panel}>
+      <span className="desk-panel-intro-icon">
+        <Icon name={icon} size={17} />
+      </span>
+      <div>
+        <h2>{t(label)}</h2>
+        <p>{t(description)}</p>
+      </div>
+    </header>
+  );
+}
 
 type Props = LocalizedView & {
   monitorRef?: Ref<MonitorHandle>;
@@ -214,10 +231,6 @@ export function ActivityDrawer({
         selected={selected}
         select={choose}
       />
-
-      {panel === "context" && !conversation.sessionId && (
-        <p>{t("contextUnrecorded")}</p>
-      )}
     </>
   );
   const activity = () => (
@@ -232,9 +245,9 @@ export function ActivityDrawer({
       )}
       <div className="activity-list">
         {items.length === 0 ? (
-          <div className="activity-empty">
+          <PanelEmpty icon={panel === "evidence" ? "changes" : "activity"}>
             {t(panel === "evidence" ? "noEvidence" : "activityEmpty")}
-          </div>
+          </PanelEmpty>
         ) : (
           items.map((activity) => (
             <ActivityEntry
@@ -293,6 +306,7 @@ export function ActivityDrawer({
       style={{ "--monitor-width": `${width}px` } as React.CSSProperties}
       className={`activity-drawer ${wide ? "is-maximized" : ""} ${open ? "is-open" : ""} ${active ? "is-active" : ""}`}
       aria-label={t("workPanels")}
+      data-testid="activity-drawer"
     >
       {open && !wide && (
         <PaneDivider side="right" t={t} width={width} setWidth={setWidth} />
@@ -331,10 +345,17 @@ export function ActivityDrawer({
             record ? desk?.current?.id : panel === "context" ? "agents" : panel,
           ])}
         >
+          {panel && <PanelIntro panel={panel} t={t} />}
           {record ? (
-            <RecordView {...docProps} address={record} />
+            <div className="work-panel-content" data-panel={panel}>
+              <RecordView {...docProps} address={record} />
+            </div>
           ) : (
-            panel && views[panel]()
+            panel && (
+              <div className="work-panel-content" data-panel={panel}>
+                {views[panel]()}
+              </div>
+            )
           )}
         </div>
       </div>

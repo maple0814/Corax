@@ -111,7 +111,12 @@ export function UninstallCoraxPanel({ t, api, busy, onExit }: Props) {
                 </label>
               </RadioGroup>
             </Fieldset.Root>
-            {removeData && <p role="alert">{t("uninstallCoraxWarning")}</p>}
+            {removeData && (
+              <>
+                <p role="alert">{t("uninstallCoraxWarning")}</p>
+                <p>{t("channelUninstall")}</p>
+              </>
+            )}
             <div className="settings-dialog-actions">
               <Button
                 type="button"
@@ -136,7 +141,11 @@ export function UninstallCoraxPanel({ t, api, busy, onExit }: Props) {
         {result && (
           <>
             <p role={result.status === "blocked" ? "alert" : "status"}>
-              {t(resultKey(result.status))}
+              {t(
+                result.retained.includes("channel_credentials_pending")
+                  ? "channelUninstall"
+                  : resultKey(result.status),
+              )}
             </p>
             <p dir="ltr">
               {t("uninstallCoraxResult")

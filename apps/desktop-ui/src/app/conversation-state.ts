@@ -58,6 +58,8 @@ export type ConversationActivity = {
     itemId: string;
     firstSeq: number;
     statusSeq: number;
+    startedAt?: string;
+    endedAt?: string;
     tool: Exclude<ActivityItem, { kind: "output" | "diagnostic" }>;
     output: string;
     truncated: boolean;
@@ -111,6 +113,7 @@ export type ConversationUiState = {
     | { eventId: string; kind: "child"; instanceKey: string };
   implementations?: import("@corax/protocol").Implementation[];
   opinions?: import("@corax/protocol").Opinion[];
+  meter?: import("../features/conversation/session-meter.js").SessionMeter;
   instances?: import("../features/workbench/agent-projection.js").Instance[];
   assessments?: import("@corax/protocol").WorkflowAssessment[];
   workflowIssues?: import("@corax/protocol").WorkflowIssue[];
@@ -144,8 +147,18 @@ export type ConversationUiState = {
   context?: RecordedContext;
   activeContext?: RecordedContext;
   runs: RecentRun[];
+  orchestrationPending?: boolean;
+  orchestrationTurnIds: string[];
   turnId?: string;
   turnStatus: TurnUiStatus;
+  turnCount: number;
+  turnElapsedMilliseconds: number;
+  firstResponseCount: number;
+  firstResponseTotalMilliseconds: number;
+  firstResponseTurnIds: string[];
+  toolCallCount: number;
+  recordedToolItemKeys: string[];
+  toolDurationMilliseconds: number;
   turnTimings: ConversationTurnTiming[];
   turnUsages: ConversationTurnUsage[];
   sessionCreationUnknown: boolean;
@@ -223,6 +236,7 @@ export type ConversationAction =
       continuation: "replay" | "rebuild" | undefined;
       rebuildPending?: true;
     }
+  | { type: "meter_paused" }
   | { type: "runner_changed" }
   | {
       type: "transcript_page";
@@ -235,7 +249,16 @@ export type ConversationAction =
 export const initialConversationState: ConversationUiState = {
   historyReadOnly: false,
   runs: [],
+  orchestrationTurnIds: [],
   turnStatus: "idle",
+  turnCount: 0,
+  turnElapsedMilliseconds: 0,
+  firstResponseCount: 0,
+  firstResponseTotalMilliseconds: 0,
+  firstResponseTurnIds: [],
+  toolCallCount: 0,
+  recordedToolItemKeys: [],
+  toolDurationMilliseconds: 0,
   turnTimings: [],
   turnUsages: [],
   sessionCreationUnknown: false,

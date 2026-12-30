@@ -371,7 +371,10 @@ export class CodexAppServer extends EventEmitter {
   async listModels(): Promise<ModelOption[]> {
     this.assertReady();
     const response = await this.request("model/list", {});
-    return decodeModels(response.result?.data ?? response.result?.models);
+    return decodeModels(
+      response.result?.data ?? response.result?.models,
+      this.spawned?.version === "0.177.4",
+    );
   }
 
   async startCompact(threadId: string): Promise<void> {
@@ -406,6 +409,8 @@ export class CodexAppServer extends EventEmitter {
     references?: ContextReferences,
   ): Promise<Started> {
     this.assertReady();
+    if (selection?.serviceTier && this.spawned?.version !== "0.177.4")
+      throw new NativeFailure("capability_unavailable");
     this.ownership.beforeTurn(threadId);
     const operation = this.modes.prepare(
       this.ownership,
@@ -431,6 +436,9 @@ export class CodexAppServer extends EventEmitter {
       ...(operation
         ? { collaborationMode: operation.collaborationMode }
         : { model: selection?.id, effort: selection?.effort }),
+      ...(selection?.serviceTier
+        ? { serviceTierForTurn: selection.serviceTier }
+        : {}),
     });
     this.ownership.acceptTurn(
       threadId,

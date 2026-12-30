@@ -36,6 +36,7 @@ export class OldestClient extends LocalClient {
   override async command(
     cmd: CoraxCommand,
   ): Promise<CoraxCommandResultEnvelope> {
+    if (cmd.type === "session.transcript") return this.pages.command(cmd);
     if (cmd.type === "session.list") {
       const page = await this.pages.command(cmd);
       return {

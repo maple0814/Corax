@@ -1,0 +1,16 @@
+CP10-2/7 · Claude Code → api2/model2，专项 pass；单窗口 F2 blocked
+macOS arm64 · Node 24.14.1 · Corax 0.9.0，5bd545d + 工作树 · Claude Code 2.1.335 · deepseek-v4.1-flash
+前置：已初始化用户根、私有 .env、固定无工具支付样例；见决策 0161。以下批次各自独立，未自动改投。
+1. node --import tsx scripts/claude-f2.ts：真实 CLI + 合成上游，V1 预期失败，V2 3/3，清理通过。无真实模型。
+2. 同入口 --live：api2 /v1/messages 一次 403，CLI exit 1，completed=0，rejected=3（包含首次拒绝），清理通过。直连 fail，拒绝原因未知。
+3. 同入口 --live-chat 初次：api2 Chat Completions 用量 140/283，CLI exit 0。候选未通过逐字校验；V2 目录为空，未执行 V2，清理报错。核对 manifest、进程和端口移除回执、目录身份、V1 字节及完整文件清单后单独回收；本批 fail。
+4. 修订后 node --import tsx scripts/claude-f2.ts --live-chat：真实 CLI + 回环 Messages 转 Chat Completions，一次真实 api2 转发，精确模型匹配，用量 161/228，回环 200、拒绝 0、完成 1，CLI 和探针 exit 0，进程组、监听及实例清理通过。通过 revise/reviewPlan/admit 验证未批、拒绝、错绑、重复审批；测试客户端审阅。模型给出单行候选，按封闭语法归一后与独立预期逐字比对。外层在两个目录创建固定样例并用 testPayment 运行预置字节，不执行任意模型代码。
+node --test --test-reporter=tap payment.test.mjs（固定模块加载器）：V1 signature、first 通过，duplicate 预期 duplicate 实际 ok，exit 1；V2 三项通过 exit 0。
+service.mjs SHA256 V1 2c05f7a9bff521a493565060c3221bcb360086dcfc643612898c6928d67d1c83 V2 6304f17e0ccd42d80c197d3c21bf563f0dee71ad880a6d5c033ca717077f8c39
+另验 node --import tsx --test apps/runner/test/f2-payment.test.ts 3/3（通知失败只入队一次、报告恢复、Git 两版；原生通知为替身），claude-f2.test.ts 2/2。不是同一窗口、真实文件工具、生产 Runner 派发、人工审批、双实例停止重试、图反馈与备份重开证据；不关闭第二运行时、完整 F2 或发行门禁。
+SHA256
+6905c3b3c3bcaca96e0ee5939588dc6354855017f82ecd4d56720223bb5cf773  scripts/claude-f2.ts
+9927595167f6315e58524d8b4c136b96939fa704d274b643799bd469eab5a706  scripts/fixtures/claude-f2-route.ts
+8003b353e576be5a6c65570a7ffc3419655849cc9df464aeab80011b758db724  scripts/fixtures/claude-f2-chat.ts
+a6f51c149b9b1846473b90628c13b2909e9965649aa65de604efd07a05551794  scripts/fixtures/claude-f2-assets.ts
+9391ec94f9c6789fb19e71f88d2e1de1575dfa02d9d356f34ee7d2bbd641c004  apps/runner/test/claude-f2.test.ts

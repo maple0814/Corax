@@ -231,8 +231,7 @@
     .done-heading,
     .floating-menu button,
     .composer-mode,
-    .model-picker-button,
-    .plan-trigger
+    .model-picker-button
   ) {
   font-size: 0.95rem;
 }

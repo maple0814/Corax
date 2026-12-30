@@ -128,28 +128,56 @@ export function projectActivity(
       itemId,
       firstSeq: execution?.firstSeq ?? event.seq,
       statusSeq: event.seq,
+      ...(execution?.startedAt || payload.status === "running"
+        ? { startedAt: execution?.startedAt ?? occurredAt }
+        : {}),
+      ...(execution?.startedAt && payload.status !== "running"
+        ? { endedAt: occurredAt }
+        : {}),
       tool: payload,
       output: execution?.output ?? "",
       truncated: execution?.truncated ?? false,
     },
   };
   if (!previous) return observe(state, turnId, entry);
+  const toolDurationMilliseconds =
+    execution?.tool.status === "running" &&
+    payload.status !== "running" &&
+    execution.startedAt
+      ? elapsedMilliseconds(execution.startedAt, occurredAt)
+      : 0;
   return {
     ...state,
+    toolDurationMilliseconds:
+      state.toolDurationMilliseconds + toolDurationMilliseconds,
     activities: activities.map((candidate) =>
       candidate === previous ? entry : candidate,
     ),
   };
 }
 
-// Only keep a count with the originating native instance. The bounded activity
-// list remains the sole owner of the command, file and output previews.
+function elapsedMilliseconds(startedAt: string, endedAt: string) {
+  const start = Date.parse(startedAt);
+  const end = Date.parse(endedAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return 0;
+  return end - start;
+}
+
+// The bounded activity list is the owner of recorded command, file and output
+// previews. Tool metrics derive their count from its item identities so native
+// and API turns use the same source.
 function observe(
   state: ConversationUiState,
   turnId: string,
   entry: ConversationActivity,
 ): ConversationUiState {
   const activities = prependActivity(state.activities, entry);
+  const toolItemKey = entry.execution
+    ? `${entry.execution.turnId}:${entry.execution.itemId}`
+    : undefined;
+  const hasRecordedTool =
+    toolItemKey !== undefined &&
+    state.recordedToolItemKeys.includes(toolItemKey);
   const instances = state.instances?.map((item) => {
     if (
       item.role !== "main" ||
@@ -162,7 +190,20 @@ function observe(
       ? { ...item, observedTools: (item.observedTools ?? 0) + 1 }
       : { ...item, activityLimited: true };
   });
-  return { ...state, activities, instances };
+  return {
+    ...state,
+    activities,
+    instances,
+    ...(toolItemKey && !hasRecordedTool
+      ? {
+          toolCallCount: state.toolCallCount + 1,
+          recordedToolItemKeys: [
+            ...state.recordedToolItemKeys,
+            toolItemKey,
+          ].slice(-4_096),
+        }
+      : {}),
+  };
 }
 
 export function closeUnconfirmed(

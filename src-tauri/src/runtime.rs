@@ -8,7 +8,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
 use crate::corax_root;
-use crate::runtime_validation::{validate_manifest, validate_ready, verify, INVALID, VERSION};
+use crate::runtime_validation::{validate_manifest, validate_port_ready, verify, INVALID, VERSION};
 const FAILED: &str = "runner_start_failed";
 
 fn random(size: usize) -> Result<String, String> {
@@ -84,7 +84,7 @@ pub fn command(
     ))
 }
 
-pub fn handshake(child: &mut Child, frame: Value) -> Result<Value, String> {
+pub fn handshake(child: &mut Child, frame: Value, port: u16) -> Result<Value, String> {
     let stdout = child.stdout.take().ok_or(FAILED)?;
     let stderr = child.stderr.take().ok_or(FAILED)?;
     let (tx, rx) = mpsc::channel();
@@ -124,13 +124,14 @@ pub fn handshake(child: &mut Child, frame: Value) -> Result<Value, String> {
     let ready = rx
         .recv_timeout(Duration::from_secs(15))
         .map_err(|_| FAILED)??;
-    validate_ready(
+    validate_port_ready(
         &ready,
         child.id(),
         frame["instanceId"].as_str().ok_or(FAILED)?,
+        port,
     )?;
     Ok(
-        json!({"protocolVersion":1,"version":VERSION,"instanceId":frame["instanceId"],"workspace":frame["workspace"],"token":frame["token"],"secretBearing":true,"port":4310,"codexVersion":ready["codexVersion"],"retained":ready["retained"],"scope": if frame["providerOnly"].as_bool().unwrap_or(false) { "corax" } else { "workspace" }}),
+        json!({"protocolVersion":1,"version":VERSION,"instanceId":frame["instanceId"],"workspace":frame["workspace"],"token":frame["token"],"secretBearing":true,"port":port,"codexVersion":ready["codexVersion"],"retained":ready["retained"],"scope": if frame["providerOnly"].as_bool().unwrap_or(false) { "corax" } else { "workspace" }}),
     )
 }
 

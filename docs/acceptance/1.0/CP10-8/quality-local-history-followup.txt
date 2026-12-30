@@ -1,0 +1,7 @@
+# CP10-8 · local-history 复验后的开发质量门禁
+
+2026-12-29 22:30 +0800 · macOS arm64 · Corax 0.9.0 · 当前未提交工作树。
+
+`npm run desktop:smoke -- --local-history` 退出 0，随后完整 `npm run quality:check` 退出 0：lint、Prettier/cargo fmt、测试 **1,412/1,412**、Runner/Desktop TypeScript、Vite 生产构建、敏感扫描 **1,688** 个文件无发现、`npm audit` 0 vulnerabilities。另行执行 `npm run rust:check` 通过，`git diff --check` 通过。
+
+Vite 仍报告主 bundle 约 1.3 MB 的既有 chunk-size warning；不影响本次构建退出码。该记录只证明当前开发质量门禁，不代表真实 Provider、Codex 客户端 History UI、F2/F3、Windows 或 CP10-8/1.0 正式发行门禁通过；CP10-0 至 CP10-8 总状态仍为 **0/9**。

@@ -16,7 +16,9 @@ export type NativeReceipt = {
 };
 
 function selection(value: unknown) {
-  return isModelSelection(value) && isNativeModel(value.id) ? value : undefined;
+  if (!isModelSelection(value) || !isNativeModel(value.id)) return;
+  // The speed override belongs to the recorded turn, even during offline replay.
+  return { id: value.id, ...(value.effort ? { effort: value.effort } : {}) };
 }
 
 // Only the first accepted start owns the main instance. A model label in

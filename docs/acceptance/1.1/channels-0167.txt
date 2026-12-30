@@ -1,0 +1,102 @@
+[quality] original-sha256=61922d277595aa6a884431e56b0c19d27b9adcddbac76778579eff8b0b90f4f4
+✔ four platforms verify independently; app settings survive project switch without storing credentials in SQLite or returning them (97.25ms)
+✔ failed cleanup leaves a retryable intent, a committed replacement and an uninstall guard; stale edits are refused (29.188042ms)
+✔ pairing rejects the wrong tenant and canceled attempts; device code never reaches the result (1.564083ms)
+✔ allowed Telegram text receives one reply; blocked, replayed and canceled turns never send (98.760167ms)
+✔ platform decoding, host isolation, bounded fragment assembly and mention rules (1.81325ms)
+ℹ tests 1457
+ℹ pass 1457
+ℹ fail 0
+ℹ skipped 0
+Sensitive scan passed: 1744 version-controlled or non-ignored files checked; no findings
+1 moderate severity vulnerability
+
+[cargo] original-sha256=8478d21e1cad1533d607c89c3a47f10a8846825cb8fcb3c1d76212ef6c0ce41c
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.48s
+
+[package] original-sha256=44fc4fd465f210fab73336e3380b0f9cab48027e7c2de29136f486c69407fc35
+    Finished `release` profile [optimized] target(s) in 38.94s
+{"sha256": "b69bf1343ed76d590b195363aab14f6f055fa973560c788dd3947dc2ec15d01b", "assets": 11, "version": "0.9.0", "platform": "darwin", "arch": "arm64"}
+
+[codex:smoke] original-sha256=b84652f8b15e0fc3a79cb90d908394cfdaec7af9845909bb7928e50599912dac
+{"status":"ok","codex":"app-server","transport":"stdio","turns":2,"deltaCounts":[1,1],"streamedTextValidated":true,"stderr":"empty"}
+
+[desktop] original-sha256=6074d9f39d394472ffcf0518aa6b6094fcf55371138fd10fc8bbcde152d84666
+desktop_smoke_failed
+
+[desktop-2] original-sha256=75ae9313a700c24aa92904b297d4521f16a9ee2f42a10d1ecc5b9d66288a1d52
+desktop_smoke_failed
+
+[isolated-smoke] original-sha256=d424893e019f360ba186e827764a0d3c5b72e82acc2d2ce8c43705e08d2e6458
+cold ready
+cold reason assertion_failed
+cold failed
+cold { exit: 0, gone: true, portsClosed: true, removed: true }
+desktop_smoke_failed
+
+[isolated-smoke2] original-sha256=558b2dc65a2a15125c701f8ad6296234c5a05dc51fda54b3f1675bd5896a3e53
+cold ready
+cold width320
+cold width768
+cold width1440
+cold first
+cold reason stream_not_rendered
+cold failed
+cold { exit: 0, gone: true, portsClosed: true, removed: true }
+desktop_smoke_failed
+
+[channel-window] original-sha256=092456788f34474f96eee1ad211fec93f5b41bef46e7e8b93d121c7eb8c1e614
+cold ready
+cold width320
+cold width768
+cold width1440
+cold reason unexpected_stage_before_first
+cold failed
+cold { exit: 0, gone: true, portsClosed: true, removed: true }
+desktop_smoke_failed
+
+[channel-window2] original-sha256=01b401292af5ff723d89859a997714440a6ee21fb5315df76ae30d2b44e568b9
+cold ready
+cold width320
+cold width768
+cold width1440
+cold width320
+cold width768
+cold width1440
+cold passed
+cold { exit: 0, gone: true, portsClosed: true, removed: true }
+
+[test-channels2] original-sha256=a9e1266d7665fef56533e7929cde3745572f97aa4cd422aed064632ace0dc69c
+✔ channel management crosses the authenticated bridge without starting a conversation (94.85125ms)
+✔ four platforms verify independently; app settings survive project switch without storing credentials in SQLite or returning them (27.185459ms)
+✔ failed cleanup leaves a retryable intent, a committed replacement and an uninstall guard; stale edits are refused (18.658417ms)
+✔ pairing rejects the wrong tenant and canceled attempts; device code never reaches the result (0.899792ms)
+✔ allowed Telegram text receives one reply; blocked, replayed and canceled turns never send (23.215583ms)
+✔ platform decoding, host isolation, bounded fragment assembly and mention rules (0.5195ms)
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+ℹ skipped 0
+
+[quality2] original-sha256=521d84485110f490b4f2ac0652f23dbcb34ff32bd98f39f7ac23b1a9725855d9
+✔ platform decoding, host isolation, bounded fragment assembly and mention rules (1.429958ms)
+✔ channel management crosses the authenticated bridge without starting a conversation (228.130333ms)
+✔ four platforms verify independently; app settings survive project switch without storing credentials in SQLite or returning them (46.888875ms)
+✔ failed cleanup leaves a retryable intent, a committed replacement and an uninstall guard; stale edits are refused (23.701541ms)
+✔ pairing rejects the wrong tenant and canceled attempts; device code never reaches the result (0.97625ms)
+✔ allowed Telegram text receives one reply; blocked, replayed and canceled turns never send (92.6515ms)
+ℹ tests 1458
+ℹ pass 1458
+ℹ fail 0
+ℹ skipped 0
+Sensitive scan passed: 1747 version-controlled or non-ignored files checked; no findings
+1 moderate severity vulnerability
+
+[cargo2] original-sha256=29688b651004d901f051d7fdb538c69c8dba3c91518aa96d1f8d20957704ab93
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.56s
+
+[package2] original-sha256=cc038a68fa450b9788c60c0e068e5fca0f36123724e507c1b4838deddc6e4186
+    Finished `release` profile [optimized] target(s) in 20.97s
+{"sha256": "0b976586f59dddab702c720d30649703ca9bd600c39c799d7294c5fdac71d911", "assets": 11, "version": "0.9.0", "platform": "darwin", "arch": "arm64"}
+
+[git2] original-sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855

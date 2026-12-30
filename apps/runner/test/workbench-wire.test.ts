@@ -74,7 +74,7 @@ test("v1 frames cannot grant a capability, change a live session or dispatch an 
       (await raw({ command })).error?.code,
       "invalid_command_envelope",
     );
-  for (const text of ["/plan inspect", "/review", "/compact"])
+  for (const text of ["/plan inspect", "/compact"])
     assert.equal(
       (await raw({ command: { ...ordinary, text } })).error?.code,
       "capability_unavailable",

@@ -14,15 +14,14 @@ export async function verifyCommandMenu(
 ) {
   if (!import.meta.env.DEV || import.meta.env.VITE_CORAX_WINDOW_TEST !== "1")
     throw new Error("command_scope");
-  const trigger =
-    document.querySelector<HTMLButtonElement>(".command-trigger")!;
   const opened = () =>
-    document.querySelector<HTMLDialogElement>(".corax-commands[open]");
+    document.querySelector<HTMLElement>('[data-testid="command-palette"]');
   const cmd = (name: string) =>
     Array.from(
       opened()?.querySelectorAll<HTMLButtonElement>(":scope > button") ?? [],
     ).find((b) => b.querySelector("code")?.textContent === "/corax " + name);
   const edit = async (value: string) => {
+    box.focus();
     Object.getOwnPropertyDescriptor(
       HTMLTextAreaElement.prototype,
       "value",
@@ -34,7 +33,7 @@ export async function verifyCommandMenu(
         box.value === value &&
         (value !== "/corax" ||
           document
-            .querySelector(".composer-routing")
+            .querySelector('[data-testid="composer-routing"]')
             ?.textContent?.includes("打开 Corax")),
     );
   };
@@ -43,50 +42,126 @@ export async function verifyCommandMenu(
     "menu_idle",
     () =>
       document
-        .querySelector(".composer-routing")
+        .querySelector('[data-testid="composer-routing"]')
         ?.textContent?.includes("没有可停止") &&
       box.form?.querySelector("button[type=submit]:disabled"),
   );
   box.form!.requestSubmit();
   if (box.value !== "/corax stop" || opened())
     throw new Error("idle_stop_lost");
-  await edit("/corax");
-  for (const mode of ["composing", "legacy"]) {
-    if (key(box, "Enter", mode).defaultPrevented || opened())
-      throw new Error("command_ime");
-  }
-  key(box, "Enter");
-  await wait(
-    "command_open",
-    () =>
-      opened()?.getAttribute("aria-label") === "Corax 命令" &&
-      cmd("stop")?.disabled,
-  );
-  if (opened()!.querySelectorAll(":scope > button").length !== 8)
-    throw new Error("command_count");
-  for (const name of ["orchestrate", "delegate", "parallel"]) {
-    if (name !== "orchestrate") {
-      await edit("检查付款流程");
-      await wait(
-        "menu_plain",
-        () => !document.querySelector(".composer-routing"),
+  const openMenu = async (preserveDraft = false) => {
+    if (preserveDraft) {
+      const mac = navigator.platform.startsWith("Mac");
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "p",
+          metaKey: mac,
+          ctrlKey: !mac,
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
       );
-      trigger.click();
-      await wait("menu_task", () => cmd(name));
+    } else {
+      await edit("/");
     }
-    cmd(name)!.click();
     await wait(
-      "menu_fill",
-      () =>
-        !opened() &&
-        box.value ===
-          "/corax " +
-            name +
-            " " +
-            (name === "orchestrate" ? "" : "检查付款流程") &&
-        document.activeElement === box,
+      "command_open",
+      () => opened()?.getAttribute("aria-label") === "Corax 命令",
     );
-  }
+    if (!preserveDraft && document.activeElement !== box)
+      throw new Error("command_focus");
+  };
+  const closeMenu = () =>
+    opened()!
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="command-palette-close"]',
+      )!
+      .click();
+  await openMenu();
+  const commandCodes = Array.from(
+    opened()!.querySelectorAll<HTMLButtonElement>("button code"),
+  ).map((item) => item.textContent);
+  if (
+    commandCodes.includes("/plan") ||
+    commandCodes.some((name) =>
+      ["/corax orchestrate", "/corax delegate", "/corax parallel"].includes(
+        name ?? "",
+      ),
+    ) ||
+    !opened()!.textContent?.includes("Agent 原生命令") ||
+    !opened()!.textContent?.includes("Corax 命令") ||
+    commandCodes[0] !== "/goal" ||
+    commandCodes[1] !== "/compact" ||
+    !opened()!.textContent?.includes("/corax orchestrate")
+  )
+    throw new Error("command_layers");
+  const options = () => [
+    ...(opened()?.querySelectorAll<HTMLButtonElement>(
+      "button.command-option",
+    ) ?? []),
+  ];
+  await wait("codex_commands_visible", () => {
+    const [goal, compact] = options();
+    return [goal, compact].every((item) => {
+      const rect = item?.getBoundingClientRect();
+      return (
+        rect?.width &&
+        rect.height &&
+        item.contains(
+          document.elementFromPoint(
+            rect.x + rect.width / 2,
+            rect.y + rect.height / 2,
+          ),
+        )
+      );
+    });
+  });
+  await wait("command_menu_layout", () => {
+    const menu = opened();
+    const menuRect = menu?.getBoundingClientRect();
+    const composerRect = box.getBoundingClientRect();
+    const description = menu?.querySelector<HTMLElement>(
+      ".command-option-description",
+    );
+    return !!(
+      menuRect &&
+      Math.abs(
+        menuRect.left +
+          menuRect.width / 2 -
+          (composerRect.left + composerRect.width / 2),
+      ) < 2 &&
+      menuRect.bottom <= composerRect.top &&
+      description &&
+      getComputedStyle(description).textAlign === "right"
+    );
+  });
+  await edit("/comp");
+  await wait(
+    "compact_only",
+    () =>
+      options().length === 1 &&
+      options()[0].disabled &&
+      options()[0].querySelector("code")?.textContent === "/compact",
+  );
+  await edit("/go");
+  await wait(
+    "goal_only",
+    () =>
+      options().length === 1 &&
+      !options()[0].disabled &&
+      options()[0].querySelector("code")?.textContent === "/goal",
+  );
+  if (
+    document.activeElement !== box ||
+    box.form?.querySelector("button[type=submit]:enabled")
+  )
+    throw Error("goal_prefix");
+  options()[0].click();
+  await wait(
+    "goal_fill",
+    () => !opened() && box.value === "/goal " && document.activeElement === box,
+  );
   const unknown = "/model other";
   await edit(unknown);
   await wait(
@@ -96,8 +171,7 @@ export async function verifyCommandMenu(
         .querySelector(".composer-routing")
         ?.textContent?.includes("「> 」") &&
       box.form?.querySelector("button[type=submit]:disabled") &&
-      box.form?.querySelector(".native-plan-trigger:disabled") &&
-      box.form?.querySelector(".plan-trigger:disabled"),
+      !box.form?.querySelector(".plan-trigger"),
   );
   key(box, "Enter");
   box.form!.requestSubmit();
@@ -108,34 +182,57 @@ export async function verifyCommandMenu(
     await wait(
       "quoted_command",
       () =>
-        !document.querySelector(".composer-routing") &&
+        !document.querySelector('[data-testid="composer-routing"]') &&
         box.form?.querySelector("button[type=submit]:enabled"),
     );
   }
-  await edit("/review");
-  await wait("menu_native", () =>
-    document
-      .querySelector(".composer-routing")
-      ?.textContent?.includes("不支持"),
+  await edit("/sta");
+  await wait("menu_filter", () =>
+    opened()?.textContent?.includes("/corax status"),
   );
-  trigger.click();
-  await wait("menu_unsupported", () => cmd("orchestrate"));
+  const filtered = Array.from(
+    opened()!.querySelectorAll<HTMLButtonElement>("button code"),
+  ).map((item) => item.textContent);
   if (
-    !cmd("orchestrate")?.disabled ||
-    !cmd("delegate")?.disabled ||
-    !cmd("parallel")?.disabled
+    filtered.length !== 1 ||
+    filtered[0] !== "/corax status" ||
+    document.activeElement !== box
   )
-    throw new Error("menu_native_wrapped");
-  opened()!.querySelector<HTMLButtonElement>("header button")!.click();
+    throw new Error("command_filter_focus");
+  closeMenu();
+  await edit("/review");
+  await wait(
+    "native_passthrough",
+    () =>
+      !opened() &&
+      !document.querySelector('[data-testid="composer-routing"]') &&
+      !!box.form?.querySelector("button[type=submit]:enabled"),
+  );
+  await openMenu();
+  if (
+    Array.from(opened()!.querySelectorAll("button code")).some((item) =>
+      [
+        "/plan",
+        "/corax orchestrate",
+        "/corax delegate",
+        "/corax parallel",
+      ].includes(item.textContent ?? ""),
+    )
+  )
+    throw new Error("native_plan_button_retained");
+  closeMenu();
   await edit("保留原文");
-  await wait("menu_clean", () => !document.querySelector(".composer-routing"));
+  await wait(
+    "menu_clean",
+    () => !document.querySelector('[data-testid="composer-routing"]'),
+  );
   for (const [name, panel] of Object.entries({
     agents: "agents",
     status: "activity",
     summary: "implementation",
     workflow: "workflow",
   })) {
-    trigger.click();
+    await openMenu(true);
     await wait("menu_view", () => cmd(name));
     cmd(name)!.click();
     await wait(
@@ -150,7 +247,9 @@ export async function verifyCommandMenu(
     );
     if (String(box.value) !== "保留原文") throw new Error("menu_draft");
     document
-      .querySelector<HTMLButtonElement>(".activity-drawer-close")!
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="activity-drawer-close"]',
+      )!
       .click();
     await wait(
       "menu_close",
@@ -190,6 +289,7 @@ async function verifyStopConfirmation(wait: Wait) {
           busy: true,
           status: "running",
           textOnly: false,
+          draftMenuQuery: undefined,
           stopTurn: async () => {
             calls.push(id);
           },
@@ -198,17 +298,16 @@ async function verifyStopConfirmation(wait: Wait) {
     );
   const stop = () =>
     document.querySelector<HTMLButtonElement>(
-      "dialog[open] .command-stop:enabled",
+      ".corax-commands .command-stop:enabled",
     )!;
   try {
     render("A");
-    await wait("command_english", () =>
-      document.querySelector(
-        '.corax-commands:not([open])[aria-label="Corax commands"]',
-      ),
-    );
+    await wait("command_mounted", () => dialog.current?.isConnected);
     const first = dialog.current!;
     first.showModal();
+    await wait("command_english", () =>
+      host.querySelector('.corax-commands[aria-label="Corax commands"]'),
+    );
     await wait("command_show", stop);
     stop().click();
     await wait("menu_armed", () =>

@@ -1,0 +1,85 @@
+off.png f6c2627ba8ab671b91d598c27c2b93b94d5ebbd88249b4deb342d480ac167c54
+
+enabled.png da595f00a0d4dacad54759a43072143a988776fa80123be7c77bd1443bafcdc8
+
+manual.png a410533dfc6507425413e913f9cf59f8d6e88330facc12de7efb347002056ec8
+
+feishu320.png 0a4bd8626abec85c1cd29ff8451122622acadb6874255097d2a5cd47b2aa16c4
+
+[quality] sha256=cef4a83146a0cc58209849adebd44d040159f0df23ca3e194608cf73bd305e53
+All matched files use Prettier code style!
+ℹ tests 1461
+ℹ pass 1461
+ℹ fail 0
+ℹ skipped 0
+✓ built in 10.15s
+Sensitive scan passed: 1759 version-controlled or non-ignored files checked; no findings
+1 moderate severity vulnerability
+
+[desktop-error3] sha256=3b9c0dfc61ac1c66103d8c76fd7adf0965e39fac84a790aaa263fbdaa9921368
+cold ready
+cold width320
+cold width768
+cold width1440
+cold first
+cold reason stream_not_rendered
+cold failed
+cold { exit: 0, gone: true, portsClosed: true, removed: true }
+
+[step4] sha256=3d4df826534d75a434a263c047347431548a5ad60ba4e991b28bd61f59a45678
+{"status":"ok","codex":"app-server","transport":"stdio","turns":2,"deltaCounts":[2,2],"streamedTextValidated":true,"stderr":"empty"}
+
+[step3] sha256=d8e7be27693f18bdd0bb2bc7fac7ff672e29e0751c2e6f3e6d114e7550864c9f
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.78s
+
+[final-visual] sha256=105b25e7f482572f450c86dc0d687ce5dbeb22f96174a71af703239340cc3499
+popup { x: 333, y: 317, width: 390, height: 313.84375 }
+focus channel-manual-trigger
+1440 feishu [ [ 416, 1264, 0 ], [ 416, 1264, 0 ], [ 416, 1264, 0 ] ]
+bounds { x: 433, y: 317, width: 390, height: 313.84375 } { x: 321, y: 89, width: 1038, height: 690 } [ 312, 312 ]
+1440 lark [ [ 416, 1264, 0 ], [ 416, 1264, 0 ], [ 416, 1264, 0 ] ]
+bounds { x: 433, y: 317, width: 390, height: 313.84375 } { x: 321, y: 89, width: 1038, height: 690 } [ 312, 312 ]
+1440 dingtalk [ [ 416, 1264, 0 ], [ 416, 1264, 0 ], [ 416, 1264, 0 ] ]
+1440 telegram [ [ 416, 1264, 0 ], [ 416, 1264, 0 ], [ 416, 1264, 0 ] ]
+768 feishu [ [ 289, 719, 0 ], [ 289, 719, 0 ], [ 289, 719, 0 ] ]
+bounds { x: 302, y: 316, width: 390, height: 313.84375 } { x: 265, y: 81, width: 478, height: 706 } [ 312, 312 ]
+768 lark [ [ 289, 719, 0 ], [ 289, 719, 0 ], [ 289, 719, 0 ] ]
+bounds { x: 302, y: 316, width: 390, height: 313.84375 } { x: 265, y: 81, width: 478, height: 706 } [ 312, 312 ]
+768 dingtalk [ [ 289, 719, 0 ], [ 289, 719, 0 ], [ 289, 719, 0 ] ]
+768 telegram [ [ 289, 719, 0 ], [ 289, 719, 0 ], [ 289, 719, 0 ] ]
+320 feishu [ [ 66, 310, 0 ], [ 66, 310, 0 ], [ 66, 310, 0 ] ]
+bounds { x: 68, y: 292, width: 244, height: 340.40625 } { x: 56, y: 80, width: 264, height: 560 } [ 338, 338 ]
+320 lark [ [ 66, 310, 0 ], [ 66, 310, 0 ], [ 66, 310, 0 ] ]
+bounds { x: 68, y: 292, width: 244, height: 340.40625 } { x: 56, y: 80, width: 264, height: 560 } [ 338, 338 ]
+320 dingtalk [ [ 66, 310, 0 ], [ 66, 310, 0 ], [ 66, 310, 0 ] ]
+320 telegram [ [ 66, 310, 0 ], [ 66, 310, 0 ], [ 66, 310, 0 ] ]
+PASS [
+  'list',    'list',
+  'save',    'remove',
+  'begin',   'poll',
+  'cancel',  'list',
+  'begin',   'poll',
+  'poll',    'save',
+  'disable', 'disable'
+]
+
+
+[package] sha256=d2c1f47063c546629b38fa8db736bc4549aa5d26ee5756ca5982486b3b050901
+✓ built in 5.68s
+package-preflight: {"path":"/Users/xuhuachen/Documents/GitHub/omni/src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/asset-manifest.json","sha256":"2d381c9eea4873a64e8bd37702450e79bfa6f9fc1ac0aea6f05e936af303d2a7","assets":11,"version":"0.9.0","platform":"darwin","arch":"arm64"}
+    Finished `release` profile [optimized] target(s) in 26.89s
+
+[targeted] sha256=c7886d81ea8f7b554c0a5e3e5b3131225552f5a379d7fd6fd08f3912ebdc0b19
+ℹ tests 8
+ℹ pass 8
+ℹ fail 0
+ℹ skipped 0
+
+[lint] sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+
+[diff] sha256=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+
+[format] sha256=17aa973d3f004560237d9a95171210b0671deff23d61628eecf7322ff5938f20
+All matched files use Prettier code style!

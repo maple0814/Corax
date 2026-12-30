@@ -1,0 +1,7 @@
+# CP10-1 · 完整 local-history 桌面 smoke 复验
+
+2026-12-29 22:23 +0800 · macOS arm64 · Corax 0.9.0 · 当前未提交工作树。命令 `npm run desktop:smoke -- --local-history` 退出 0。
+
+窗口阶段为 `waiting_for_app → ready → first → width320 → width768 → width1440 → width320 → width768 → width1440 → passed`。本次通过原先在 follow-model、off-page import、model recovery 和 145 条旧历史路径中失败的完整窗口脚本；最近五条与分页用例最终覆盖到 145 条记录，旧组打开、重放恢复、两种语言及 320/768/1440 宽度均通过。运行时输出报告 Codex CLI `0.177.4`。Runner 和 Codex 子进程退出、端口关闭、隔离实例移除均为通过；workspace History 按 user_data 规则保留。
+
+本场景由固定桌面窗口与合成客户端驱动，不发真实 Provider/模型请求，也不代表 Codex 桌面 App 的原生 History UI 可见性、真实 Provider 回执、真实副作用矩阵、第二运行时、Windows 或 CP10-1 整阶段通过。既有独立 UI smoke 失败记录保留为当时证据；本记录只更新当前完整 `--local-history` 合成路径结果。CP10-0 至 CP10-8 总状态仍为 **0/9**。

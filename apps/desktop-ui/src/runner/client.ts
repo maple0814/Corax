@@ -30,6 +30,7 @@ function runnerBaseUrl(): string {
 export const packaged = Boolean(import.meta.env?.PROD);
 
 export class CoraxRunnerClient {
+  constructor(readonly projectSlot?: import("./workspace.js").OpenProject) {}
   retained = 0;
   private socket: WebSocket | undefined;
   private bootstrap:
@@ -143,6 +144,28 @@ export class CoraxRunnerClient {
   ): Promise<void> {
     this.stateListener?.("connecting");
     const target = reconnect ? this.reconnectTarget : undefined;
+    if (this.projectSlot) {
+      const { key, path } = this.projectSlot;
+      const bootstrap = await invoke<unknown>("project_bootstrap", {
+        key,
+        previous: target?.instanceId ?? null,
+      });
+      if (
+        !isBootstrap(bootstrap) ||
+        bootstrap.scope !== "workspace" ||
+        !sameProject(path, bootstrap.workspace) ||
+        bootstrap.port < 4311 ||
+        bootstrap.port > 4317
+      )
+        throw Error("workspace_selection_failed");
+      if (signal.aborted || generation !== this.connectGeneration)
+        throw Error("connection_superseded");
+      this.reconnectTarget = {
+        workspace: path,
+        instanceId: bootstrap.instanceId,
+      };
+      return this.openWebSocket(generation, signal, bootstrap);
+    }
     if (target) {
       let instanceId: unknown;
       try {
@@ -363,6 +386,9 @@ export class CoraxRunnerClient {
         localClose,
         ...(command.type === "agent.auth"
           ? { authAction: command.action }
+          : {}),
+        ...(command.type === "channel.manage"
+          ? { channelAction: command.action }
           : {}),
         ...(command.type === "provider.manage"
           ? { providerAction: command.action }

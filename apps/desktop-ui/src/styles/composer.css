@@ -180,9 +180,7 @@
 .composer-mode,
 .model-picker-button,
 .composer-icon-button,
-.composer-context,
-.composer-footer .native-plan-trigger,
-.composer-footer .plan-trigger {
+.composer-context {
   font-size: 13px;
   padding: 0 8px;
   height: 30px;
@@ -226,10 +224,6 @@
 .composer-footer button:not(:disabled):is(:hover, [aria-expanded="true"]) {
   background: var(--hover);
 }
-.composer-footer :is(.plan-trigger, .native-plan-trigger)[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-  color: var(--color-accent);
-}
 .composer-icon-button,
 .composer-context {
   display: grid;
@@ -240,6 +234,46 @@
 }
 .composer-context span {
   color: var(--color-muted);
+}
+.composer-context-usage {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.composer-context-ring {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: var(--color-muted);
+  background: transparent;
+  cursor: pointer;
+}
+.composer-context-ring:hover,
+.composer-context-ring[aria-expanded="true"] {
+  color: var(--color-ink);
+  background: var(--hover);
+}
+.composer-context-ring:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.composer-context-ring-track,
+.composer-context-ring-value {
+  fill: none;
+  stroke-width: 3;
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+.composer-context-ring-track {
+  stroke: var(--color-border-strong);
+}
+.composer-context-ring-value {
+  stroke: var(--color-accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 160ms ease;
 }
 .composer-footer .composer-send {
   background: var(--color-accent);
@@ -280,10 +314,12 @@
   flex: none;
 }
 .composer-context-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   min-height: 38px;
-  padding: 3px 6px;
-  justify-content: space-between;
-  gap: 12px;
+  padding: 3px 14px;
+  align-content: center;
+  column-gap: 12px;
   color: var(--color-muted);
   font-size: 0.86rem;
 }
@@ -293,7 +329,19 @@
 .workspace-branch,
 .checkout-button {
   gap: 4px;
-  max-width: 50%;
+  min-width: 0;
+  max-width: none;
+}
+.checkout-button {
+  grid-column: 1;
+  justify-self: start;
+  width: min(150px, 100%);
+}
+.workspace-branch {
+  grid-column: 3;
+  justify-self: end;
+  width: min(100%, 180px);
+  justify-content: flex-end;
 }
 .checkout-button:hover {
   color: var(--color-ink);
@@ -304,8 +352,7 @@
   max-height: 60px;
   overflow: auto;
 }
-.permission-menu,
-.model-picker-menu {
+.permission-menu {
   max-height: min(380px, 55vh, var(--available-height));
   overflow: auto;
 }
@@ -326,74 +373,6 @@
   margin: 6px 0 0;
   line-height: 1.5;
 }
-.model-picker-menu {
-  width: min(525px, var(--available-width));
-  display: flex;
-  padding: 0;
-  overflow: hidden;
-}
-.model-picker-option {
-  min-width: 0;
-  overflow: hidden;
-}
-.model-picker-option span {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-.model-picker-option :is(svg:first-child, svg:last-child) {
-  flex: none;
-}
-.models-column {
-  flex: 1;
-  min-width: 0;
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-}
-.models-column label {
-  padding: 3px 6px 10px;
-  border-bottom: 1px solid var(--color-accent);
-  color: var(--color-muted);
-}
-.model-picker-search {
-  color: var(--color-ink);
-  width: 100%;
-  min-width: 0;
-  background: none;
-  border: none;
-  outline: none;
-}
-.model-list {
-  overflow: auto;
-  min-height: 0;
-  padding-top: 5px;
-}
-.model-list p {
-  color: var(--color-muted);
-  padding: 5px;
-  font-size: 12px;
-}
-.model-effort-options {
-  width: 36%;
-  border-left: 1px solid var(--color-border);
-  padding: 8px;
-  overflow: auto;
-}
-.model-effort-options strong {
-  display: block;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--color-muted);
-  border-bottom: 1px solid var(--color-border);
-  padding: 6px 8px 10px;
-  margin-bottom: 5px;
-}
-.model-effort-options small,
-.model-picker-option svg:last-child,
-.model-effort-options button svg {
-  margin-left: auto;
-}
-
 .prompt-popover {
   position: absolute;
   top: 48px;
@@ -431,6 +410,7 @@
   }
   .composer-context-bar {
     padding-inline: 5px;
+    column-gap: 5px;
   }
 }
 @container dock (max-width:520px) {
@@ -443,8 +423,6 @@
   .composer-leading {
     gap: 2px;
   }
-  .composer-footer .plan-trigger,
-  .composer-footer .native-plan-trigger,
   .model-picker-button,
   .composer-mode {
     padding: 0 4px;
@@ -463,27 +441,8 @@
   .composer-footer .composer-send {
     margin: 0;
   }
-  .model-effort-options {
-    width: 39%;
-    padding: 4px;
-  }
-  .model-effort-options small {
-    display: none;
-  }
-
-  .model-picker-menu button {
-    padding-inline: 5px;
-    gap: 4px;
-  }
 }
 @container dock (max-width:345px) {
-  .composer-footer:has(.native-plan-trigger) {
-    flex-wrap: wrap;
-  }
-  .composer-footer:has(.native-plan-trigger) .composer-trailing {
-    flex: 1 1 128px;
-    justify-content: flex-end;
-  }
   .composer-icon-button,
   .model-picker-button svg:first-child {
     display: none;
@@ -498,4 +457,58 @@
   .model-picker-button span {
     max-width: 105px;
   }
+}
+
+.task-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  overscroll-behavior-inline: contain;
+  padding: 3px 2px 7px;
+}
+.task-chip {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 7px;
+  max-width: min(100%, 260px);
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 0.82rem;
+}
+.task-chip:hover,
+.task-chip:focus-visible {
+  background: var(--hover);
+  border-color: var(--color-accent);
+}
+.task-chip strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 550;
+  min-width: 0;
+}
+.task-chip small {
+  color: var(--color-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 48%;
+}
+.task-state {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--color-accent);
+}
+.task-state:is(
+  [data-state="unknown"],
+  [data-state="stopping"],
+  [data-state="waiting"]
+) {
+  background: var(--color-warning);
 }

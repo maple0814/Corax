@@ -77,6 +77,9 @@ async function check(language: Language, retry: boolean) {
   const buttons = () => [
     ...host.querySelectorAll<HTMLButtonElement>(".attempt-actions button"),
   ];
+  const listStops = () => [
+    ...host.querySelectorAll<HTMLButtonElement>(".instance-entry-stop"),
+  ];
   const select = (step: string, number: number) => {
     const label = translate(language, "workflowAttempt").replace(
       "{number}",
@@ -92,9 +95,20 @@ async function check(language: Language, retry: boolean) {
   };
   try {
     render();
-    if (detail() !== "first one" || buttons().length !== 2)
+    if (
+      detail() !== "first one" ||
+      buttons().length !== 2 ||
+      listStops().length !== 2 ||
+      listStops().some(
+        (button) =>
+          button.getAttribute("aria-label") !==
+          `${translate(language, "stopAttempt")}: ${button.parentElement?.querySelector("strong")?.textContent}`,
+      ) ||
+      listStops()[0]?.getAttribute("aria-label") !==
+        `${translate(language, "stopAttempt")}: ${host.querySelector(".instance-detail")?.getAttribute("aria-label")}`
+    )
       throw Error("intervention_initial");
-    flushSync(() => buttons()[retry ? 1 : 0].click());
+    flushSync(() => (retry ? buttons()[1].click() : listStops()[0]?.click()));
     const [cmd] = sent;
     if (
       sent.length !== 1 ||
