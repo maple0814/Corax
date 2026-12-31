@@ -1,3 +1,14 @@
+import { Outbox } from "../features/composer/Outbox.js";
+import type { DeskControl } from "../features/composer/desk-control.js";
+import { ReferenceMenu, mention } from "../features/composer/ReferenceMenu.js";
+import {
+  DeskExtras,
+  SteerButton,
+  SentMaterials,
+} from "../features/composer/DeskExtras.js";
+import type { OutboxControl } from "../features/composer/use-outbox.js";
+import { AttachFiles, Materials } from "../features/composer/DraftMaterials.js";
+import type { MaterialsControl } from "../features/composer/use-materials.js";
 import { ConnectionPrompt } from "../features/onboarding/ConnectionPrompt.js";
 import { Field } from "@base-ui/react/field";
 import type { ModalHandle } from "../components/ui/Modal.js";
@@ -22,6 +33,7 @@ import { ComposerRouting } from "../features/workbench/ComposerRouting.js";
 import { useReturnDraft } from "../features/plan/use-return-draft.js";
 import { ComposerModel } from "./ComposerModel.js";
 import { composerBinding } from "../features/workbench/composer-models.js";
+import { SavedActions } from "../features/bookmarks/SavedActions.js";
 import { MessageActions } from "./MessageActions.js";
 import { transcriptKey } from "../features/conversation/imported-messages.js";
 import { modelName } from "../features/providers/RolePicker.js";
@@ -50,6 +62,7 @@ import {
   PreferencesContext,
   shouldSend,
 } from "../features/preferences/runtime.js";
+import { AnswerFiles } from "../features/studio/OpenSource.js";
 import { MessageContent } from "./MessageContent.js";
 import { StopButton } from "./StopButton.js";
 import { Icon } from "./Icon.js";
@@ -70,9 +83,13 @@ import {
   answerSummaries,
   type AnswerSummary,
 } from "../features/conversation/answer-summary.js";
+import { TurnChanges } from "../features/composer/TurnChanges.js";
 import { AnswerMeta } from "../features/conversation/AnswerMeta.js";
 import { TaskStrip, type OpenAgent } from "./TaskStrip.js";
 type CommandProps = {
+  actions?: DeskControl;
+  outbox?: OutboxControl;
+  materials?: MaterialsControl;
   chatPermission?: import("../features/workbench/use-chat-permission.js").ChatPermissionControl;
   onOpenAgent?: OpenAgent;
   commandDialog?: React.RefObject<ModalHandle | null>;
@@ -122,6 +139,8 @@ type Props = LocalizedView &
     ) => Promise<CoraxCommandResultEnvelope>;
     onLoadOlder?: () => Promise<void>;
     onWorkspace: () => void;
+    onStartUnassociated?: () => void;
+    unassociated?: boolean;
     onContext: () => void;
     onPrompts: () => void;
     promptsOpen: boolean;
@@ -133,6 +152,9 @@ type Props = LocalizedView &
   };
 
 export function ConversationView({
+  actions,
+  outbox,
+  materials,
   chatPermission,
   commandDialog,
   onCommandPanel,
@@ -170,6 +192,8 @@ export function ConversationView({
   respondToUserInput,
   onLoadOlder = async () => undefined,
   onWorkspace,
+  onStartUnassociated = () => undefined,
+  unassociated = false,
   onContext,
   onPrompts,
   promptsOpen,
@@ -310,12 +334,17 @@ export function ConversationView({
         runnerReady={runnerReady}
         draft={draft}
         setDraft={setDraft}
+        actions={actions}
+        materials={observationsReady ? materials : undefined}
         focusComposer={() => composerRef.current?.focus()}
       />
     );
   };
   const composer = (
     <Composer
+      actions={actions}
+      outbox={outbox}
+      materials={materials}
       commandDialog={commandDialog}
       onCommandPanel={onCommandPanel}
       onOpenAgent={onOpenAgent}
@@ -388,8 +417,10 @@ export function ConversationView({
         <div className="empty-stage">
           <EmptyConversation
             t={t}
-            workspace={workspace}
+            workspace={unassociated ? undefined : workspace}
             onWorkspace={onWorkspace}
+            onStartUnassociated={onStartUnassociated}
+            unassociated={unassociated}
             prompt={
               <ConnectionPrompt
                 t={t}
@@ -460,6 +491,8 @@ export function ConversationView({
 }
 
 function MessageBlock({
+  actions,
+  materials,
   message,
   run,
   t,
@@ -473,6 +506,8 @@ function MessageBlock({
   setDraft,
   focusComposer,
 }: LocalizedView & {
+  materials?: MaterialsControl;
+  actions?: DeskControl;
   message: ConversationMessage;
   run?: Parameters<typeof TurnDetails>[0]["run"];
   query: string;
@@ -485,9 +520,36 @@ function MessageBlock({
   focusComposer: () => void;
 }): ReactElement {
   const key = transcriptKey(message);
-  const canEdit = message.role === "user" && !busy && runnerReady && !draft;
+  const saved =
+    message.role === "user"
+      ? actions?.snapshot?.references.find((x) => x.id === message.id)?.items
+      : undefined;
+  const fork =
+    actions &&
+    summary &&
+    !busy &&
+    runnerReady &&
+    message.firstSeq &&
+    !message.streaming &&
+    !message.incomplete &&
+    !message.delivery &&
+    !message.compaction
+      ? actions.fork
+      : undefined;
+  const older =
+    message.role === "user" &&
+    !saved &&
+    actions?.snapshot?.older?.includes(message.id);
+  const canEdit =
+    !older &&
+    message.role === "user" &&
+    !busy &&
+    runnerReady &&
+    !draft &&
+    !materials?.items.length;
   const onEdit = canEdit
     ? () => {
+        if (saved) materials?.add(saved);
         setDraft(message.text);
         focusComposer();
       }
@@ -496,6 +558,9 @@ function MessageBlock({
     <article
       className={`message message-block message-${message.role}`}
       data-message-id={message.imported ? key : message.id}
+      data-source-id={message.id}
+      data-message-seq={message.firstSeq}
+      tabIndex={-1}
     >
       <div className="message-label">
         <span className="sr-only">
@@ -524,6 +589,15 @@ function MessageBlock({
           </span>
         )}
       </div>
+      {older && (
+        <Button
+          type="button"
+          onClick={() => void actions?.loadReferences(message.id)}
+        >
+          {t("deskLoadRefs")}
+        </Button>
+      )}
+      {saved && <SentMaterials t={t} items={saved} add={materials?.add} />}
       {run && (
         <TurnDetails
           run={run}
@@ -558,12 +632,86 @@ function MessageBlock({
             t={t}
             text={summary?.text ?? message.text}
             copyable={!!summary}
+            extra={
+              summary &&
+              !message.compaction &&
+              !message.delivery &&
+              !message.incomplete && (
+                <SavedActions
+                  tools={actions?.tools}
+                  text={summary.text}
+                  t={t}
+                  bookmark={actions?.bookmarks?.action(message)}
+                  answer={
+                    message.role === "assistant" &&
+                    (message.imported ||
+                      summary.timing?.outcome === "completed")
+                      ? summary.text
+                      : undefined
+                  }
+                  edit={
+                    fork &&
+                    message.role === "user" &&
+                    !message.imported &&
+                    !message.text.trimStart().startsWith("/")
+                      ? () => void fork(message, "edit")
+                      : undefined
+                  }
+                />
+              )
+            }
+            onFork={fork ? () => void fork(message, "branch") : undefined}
+            onAnswer={
+              fork &&
+              message.role === "assistant" &&
+              !message.imported &&
+              summary?.timing?.outcome === "completed"
+                ? () => void fork(message, "answer")
+                : undefined
+            }
+            onQuote={
+              materials &&
+              summary &&
+              !message.delivery &&
+              !message.incomplete &&
+              !message.compaction
+                ? () => {
+                    materials.add([
+                      {
+                        version: 1,
+                        kind: "message",
+                        label: t(
+                          message.role === "user" ? "you" : "assistantReply",
+                        ),
+                        text: summary.text,
+                      },
+                    ]);
+                    focusComposer();
+                  }
+                : undefined
+            }
             onEdit={onEdit}
           />
           {summary?.timing && (
             <AnswerMeta t={t} language={language} summary={summary} />
           )}
         </div>
+      )}
+      {actions?.reviewGroup &&
+        message.role === "assistant" &&
+        !message.streaming &&
+        !message.imported &&
+        summary?.timing?.outcome && (
+          <TurnChanges
+            key={summary.timing.turnId}
+            actions={actions}
+            group={actions.reviewGroup}
+            turn={summary.timing.turnId}
+            t={t}
+          />
+        )}
+      {message.role === "assistant" && summary && !message.streaming && (
+        <AnswerFiles t={t} text={summary.text} />
       )}
     </article>
   );
@@ -574,11 +722,15 @@ function EmptyConversation({
   t,
   workspace,
   onWorkspace,
+  onStartUnassociated,
+  unassociated,
   busy,
 }: Localized & {
   workspace?: Workspace;
   prompt: ReactElement;
   onWorkspace: () => void;
+  onStartUnassociated: () => void;
+  unassociated: boolean;
   busy: boolean;
 }): ReactElement {
   return (
@@ -599,7 +751,7 @@ function EmptyConversation({
             {t("heroAfter")}
           </>
         ) : (
-          t("startingPrompt")
+          t(unassociated ? "unassociatedConversation" : "startingPrompt")
         )}
       </h1>
       {prompt}
@@ -609,8 +761,24 @@ function EmptyConversation({
         disabled={busy}
         onClick={onWorkspace}
       >
-        {t(workspace ? "changeFolder" : "projectPrompt")}
+        {t(
+          workspace
+            ? "changeFolder"
+            : unassociated
+              ? "addProject"
+              : "projectPrompt",
+        )}
       </Button>
+      {!workspace && !unassociated && (
+        <Button
+          type="button"
+          className="empty-project empty-unassociated"
+          disabled={busy}
+          onClick={onStartUnassociated}
+        >
+          {t("startWithoutProject")}
+        </Button>
+      )}
     </div>
   );
 }
@@ -653,6 +821,9 @@ type ComposerProps = LocalizedView &
 const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
   function Composer(
     {
+      actions,
+      outbox,
+      materials,
       chatPermission,
       commandDialog,
       onCommandPanel,
@@ -742,7 +913,25 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
       conversation.workflowIssues,
       conversation.facts,
     );
-    const blocked = agentBlocked || planLocked;
+    const imageBlocked =
+      !!materials?.items.some((i) => i.kind === "image") &&
+      (main !== "codex" ||
+        profile?.runtimeVersion !== "0.177.4" ||
+        !(selectedModel ?? models.find((m) => m.isDefault))?.images);
+    const showReferences =
+      !!actions && !!materials && runnerReady && mention(draft) !== undefined;
+    const unsupportedMaterials =
+      !!materials?.items.length &&
+      (route !== "native" ||
+        input.intent !== "native" ||
+        draft.trimStart().startsWith("/"));
+    const blocked =
+      agentBlocked ||
+      planLocked ||
+      materials?.blocked ||
+      unsupportedMaterials ||
+      imageBlocked ||
+      showReferences;
     const suggestions = composerCommands(draft, main, providers, canCompact);
     const menuQuery = onCommandPanel ? suggestions.query : undefined;
     const menu = !!onCommandPanel && suggestions.prefix;
@@ -770,6 +959,8 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
         : undefined;
     return (
       <div className="composer-dock">
+        {actions && <DeskExtras api={actions} t={t} busy={busy} />}
+        {outbox && <Outbox t={t} queue={outbox} />}
         <TaskStrip
           t={t}
           instances={conversation.instances}
@@ -801,8 +992,22 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
         )}
         <Form
           noValidate={false}
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+          }}
+          onDrop={(e) => {
+            if (!e.dataTransfer.types.includes("Files")) return;
+            e.preventDefault();
+            if (runnerReady && materials)
+              void materials.files(Array.from(e.dataTransfer.files));
+          }}
           className={`composer-surface ${busy ? "is-busy" : ""}`}
           onSubmit={(event) => {
+            if (busy) {
+              event.preventDefault();
+              if (!blocked && !menu && !invalidModel) outbox?.enqueue();
+              return;
+            }
             if (!menu && route !== "stop" && !blocked) return submit(event);
             event.preventDefault();
           }}
@@ -933,6 +1138,32 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
               respond={respondToUserInput}
             />
           )}
+          {showReferences && (
+            <ReferenceMenu
+              key={conversation.sessionId}
+              api={actions}
+              conversation={conversation}
+              draft={draft}
+              setDraft={setDraft}
+              materials={materials}
+              t={t}
+              focus={() => {
+                if (ref && typeof ref !== "function") ref.current?.focus();
+              }}
+            />
+          )}
+          {imageBlocked && (
+            <div role="alert" className="composer-routing">
+              {t("deskImages")}
+            </div>
+          )}
+          {materials && (
+            <Materials
+              t={t}
+              control={materials}
+              unsupported={unsupportedMaterials}
+            />
+          )}
           <Field.Root render={<div style={{ display: "contents" }} />}>
             <Field.Control
               render={
@@ -940,8 +1171,32 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                   ref={ref}
                   value={draft}
                   readOnly={planLocked}
+                  onPaste={(e) => {
+                    if (
+                      !planLocked &&
+                      e.clipboardData.files.length &&
+                      materials
+                    ) {
+                      e.preventDefault();
+                      void materials.files(Array.from(e.clipboardData.files));
+                    }
+                  }}
                   onChange={(event) => setDraft(event.target.value)}
                   onKeyDown={(event) => {
+                    if (showReferences && event.key === "Escape") {
+                      event.preventDefault();
+                      setDraft(draft.slice(0, draft.lastIndexOf("@")));
+                      return;
+                    }
+                    if (showReferences && event.key === "ArrowDown") {
+                      event.preventDefault();
+                      event.currentTarget.form
+                        ?.querySelector<HTMLButtonElement>(
+                          ".reference-menu button",
+                        )
+                        ?.focus();
+                      return;
+                    }
                     if (
                       menu &&
                       (event.key === "ArrowDown" || event.key === "ArrowUp")
@@ -974,7 +1229,9 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                       : runnerReady
                         ? t(
                             busy
-                              ? "waitForTurn"
+                              ? outbox?.available
+                                ? "queueDraft"
+                                : "runningDraft"
                               : textOnly
                                 ? "textPlaceholder"
                                 : "messagePlaceholderReady",
@@ -982,10 +1239,10 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                         : t(
                             workspace
                               ? "messagePlaceholderConnecting"
-                              : "notConnected",
+                              : "chatEntryHint",
                           )
                   }
-                  disabled={!runnerReady || busy}
+                  disabled={!runnerReady || (!!busy && !conversation.sessionId)}
                   aria-label={t(
                     picker.unassigned
                       ? "messageUnassigned"
@@ -1000,6 +1257,11 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
           </Field.Root>
           <div className="composer-footer">
             <div className="composer-leading">
+              {materials &&
+                runnerReady &&
+                (!busy || conversation.sessionId) && (
+                  <AttachFiles control={materials} t={t} />
+                )}
               {!picker.unassigned && (
                 <ComposerPermissions
                   key={`${main}:${conversation.sessionId}:${profile?.instanceId}`}
@@ -1024,6 +1286,11 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                 models={models}
                 providers={providers}
                 onManageProviders={onManageProviders}
+                runtimeChoice={
+                  metricsReady && !conversation.historyReadOnly
+                    ? chatPermission
+                    : undefined
+                }
                 {...picker}
                 choose={setModelSelection}
                 disabled={!runnerReady || busy || planLocked}
@@ -1055,6 +1322,22 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
               >
                 <Icon name="layers" size={16} />
               </Button>
+              {actions?.steer && !blocked && (
+                <SteerButton t={t} run={actions.steer} />
+              )}
+              {busy && outbox?.available && !!draft.trim() && (
+                <Button
+                  className="composer-icon-button"
+                  type="submit"
+                  title={t("queueAdd")}
+                  aria-label={t("queueAdd")}
+                  disabled={
+                    !outbox.canQueue || blocked || !!invalidModel || menu
+                  }
+                >
+                  <Icon name="clock" size={16} />
+                </Button>
+              )}
               {busy ? (
                 <StopButton
                   key={stopKey}
@@ -1115,10 +1398,31 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
               language={language}
             />
           )}
-          <span className="workspace-branch" title={workspace?.path}>
-            <Icon name="branch" size={14} />
-            <span>{workspace?.gitBranch ?? t("branchUnknown")}</span>
-          </span>
+          {workspace && actions && runnerReady && (
+            <Button
+              className="checkout-button"
+              type="button"
+              onClick={() => actions.review()}
+              title={t(
+                conversation.sessionId ? "deskReview" : "deskChooseTree",
+              )}
+              aria-label={t(
+                conversation.sessionId ? "deskReview" : "deskChooseTree",
+              )}
+            >
+              <Icon
+                name={conversation.sessionId ? "changes" : "branch"}
+                size={15}
+              />
+              {t(conversation.sessionId ? "deskReview" : "deskChooseTree")}
+            </Button>
+          )}
+          {workspace && (
+            <span className="workspace-branch" title={workspace?.path}>
+              <Icon name="branch" size={14} />
+              <span>{workspace.gitBranch ?? t("branchUnknown")}</span>
+            </span>
+          )}
         </div>
       </div>
     );

@@ -156,7 +156,12 @@ export function UserInputComposerCard({
   }
 
   return (
-    <section className="user-input-card" aria-label={t("userInputRequired")}>
+    <section
+      className="user-input-card"
+      data-input-id={request.inputId}
+      data-turn-id={request.turnId}
+      aria-label={t("userInputRequired")}
+    >
       <div className="user-input-card-heading">
         <strong>{question.header}</strong>
         {request.questions.length > 1 && (

@@ -21,6 +21,10 @@ import { composingKey } from "../features/preferences/keyboard.js";
 import { Icon, BrandMark } from "./Icon.js";
 import type { ProjectNavigation } from "../app/ProjectHost.js";
 import { workspaceInfo } from "../app/workbench.js";
+import { MessageShelf } from "../features/bookmarks/MessageShelf.js";
+import type { Bookmarks } from "../features/bookmarks/use-bookmarks.js";
+import { Inbox } from "../features/inbox/Inbox.js";
+import { Collections } from "../features/sessions/Collections.js";
 import { SessionActions } from "../features/sessions/SessionActions.js";
 import { SessionPreviewTooltip } from "../features/sessions/SessionPreviewTooltip.js";
 import { ThreadAge } from "../features/sessions/ThreadAge.js";
@@ -45,6 +49,10 @@ type SidebarProps = LocalizedView &
     compact: boolean;
     onToggle: () => void;
     onNew: () => void;
+    onGlobalSearch?: () => void;
+    bookmarks?: Bookmarks;
+    onInbox?: () => void;
+    dueTasks?: { count: number; open: () => void };
     onSelectSession: (sessionId: string, threadId?: string) => void;
     onPreviewSession?: (
       sessionId: string,
@@ -70,8 +78,11 @@ type SidebarProject = Omit<
     | "ready"
     | "sessions"
     | "sessionPage"
+    | "library"
+    | "selectedId"
     | "sessionTitlesSupported"
     | "previewSession"
+    | "unassociated"
   >,
   "previewSession"
 > & { previewSession?: ProjectNavigation["rows"][number]["previewSession"] };
@@ -120,6 +131,10 @@ export function Sidebar({
   compact,
   onToggle,
   onNew,
+  onGlobalSearch,
+  onInbox,
+  dueTasks,
+  bookmarks,
   onSelectSession,
   onPreviewSession,
   onRenameSession,
@@ -138,9 +153,10 @@ export function Sidebar({
   const { general } = useContext(PreferencesContext);
   const [filter, setFilter] = useState("");
   const { query, matches } = historyFilter(filter, language);
+  const activeRow = projects?.rows.find((row) => row.key === projects.active);
   const lookup = useMessageLookup(
     filter,
-    open ? workspace?.path : undefined,
+    open ? (activeRow?.path ?? workspace?.path) : undefined,
     onSearchMessages,
   );
   const searching = !!lookup.state;
@@ -161,6 +177,7 @@ export function Sidebar({
     ? {
         key: "main",
         path: workspace.path,
+        unassociated: false,
         busy,
         dirty: false,
         ready: connection.tone === "ready",
@@ -182,10 +199,14 @@ export function Sidebar({
       : [];
   const renderProjectGroup = (row: SidebarProject) => {
     const key = row.key;
-    const active = !!workspace && key === (projects?.active ?? "main");
-    const projectName = active
-      ? (workspace?.name ?? workspaceInfo(row.path).name)
-      : workspaceInfo(row.path).name;
+    const active =
+      key === (projects?.active ?? "main") &&
+      (!!workspace || !!row.unassociated);
+    const projectName = row.unassociated
+      ? t("unassociatedConversation")
+      : active
+        ? (workspace?.name ?? workspaceInfo(row.path).name)
+        : workspaceInfo(row.path).name;
     const projectBusy = active ? busy : row.busy;
     const page = row.sessionPage;
     const moreOpen = moreOpenByProject[key] ?? false;
@@ -193,7 +214,7 @@ export function Sidebar({
     const projectRows = sidebarSessions(
       row.sessions,
       general,
-      selectedSession,
+      selectedSession ?? row.selectedId,
       !!query,
     )
       .map((session) => ({
@@ -213,8 +234,13 @@ export function Sidebar({
           ].join(" "),
         ),
       );
+    const pins = projectRows.filter((r) => r.session.marks?.pinned);
     const { visibleRows, hiddenActivity, hiddenCurrent, hasOverflow } =
-      visibleSessions(projectRows, selectedSession, moreOpen);
+      visibleSessions(
+        projectRows.filter((r) => !r.session.marks?.pinned),
+        selectedSession,
+        moreOpen,
+      );
     const showProjectSessions = !searching && (!active || expanded || !!query);
     const renameSession = active
       ? onRenameSession
@@ -233,6 +259,17 @@ export function Sidebar({
           key={session.id}
           enabled={
             !!renameSession && row.sessionTitlesSupported === true && row.ready
+          }
+          library={row.library}
+          managing={page.busy}
+          session={session}
+          archiveBlocked={
+            projectBusy ||
+            (row.dirty &&
+              session.id === (active ? selectedSession : row.selectedId)) ||
+            page.busy ||
+            !!notice ||
+            !!projects?.pending
           }
           title={session.title ?? title}
           onRename={(nextTitle) =>
@@ -254,6 +291,7 @@ export function Sidebar({
               type="button"
               disabled={
                 projects?.pending ||
+                page.busy ||
                 projectBusy ||
                 (!active && !row.ready) ||
                 selected
@@ -261,11 +299,32 @@ export function Sidebar({
               aria-current={selected ? "page" : undefined}
               onClick={() =>
                 active
-                  ? onSelectSession(session.id)
-                  : projects?.selectSession(key, session.id)
+                  ? onSelectSession(session.id, session.threadId)
+                  : projects?.selectSession(key, session.id, session.threadId)
               }
             >
+              {session.marks?.pinned && (
+                <span className="library-pin" title={t("sessionPinned")}>
+                  <Icon name="pin" size={14} />
+                </span>
+              )}
+              {session.unreadSeq && (
+                <span
+                  className="session-unread"
+                  role="img"
+                  aria-label={t("sessionUnread")}
+                  title={t("sessionUnread")}
+                />
+              )}
+              {session.hasDraft && (
+                <span className="session-draft">{t("sessionDraft")}</span>
+              )}
               <strong>{title}</strong>
+              {session.marks?.favorite && (
+                <span className="library-star" title={t("sessionFavorite")}>
+                  <Icon name="star" size={13} />
+                </span>
+              )}
               {notice ? (
                 <span
                   className="thread-notice"
@@ -301,14 +360,14 @@ export function Sidebar({
             className={`project-row${active ? "" : " project-inactive"}`}
             aria-current={active ? "true" : undefined}
             type="button"
-            title={row.path}
+            title={row.unassociated ? t("unassociatedConversation") : row.path}
             aria-expanded={active ? expanded || !!query : undefined}
             disabled={active ? !!query : projects?.pending}
             onClick={() =>
               active ? setExpanded(!expanded) : projects?.activate(key)
             }
           >
-            <Icon name="folder" size={16} />
+            <Icon name={row.unassociated ? "chat" : "folder"} size={16} />
             <span>{projectName}</span>
             {row.busy && (
               <span
@@ -342,7 +401,7 @@ export function Sidebar({
               <Icon name="close" size={14} />
             </Button>
           )}
-          {active && (
+          {active && !row.unassociated && (
             <Button
               className="icon-button project-gear"
               type="button"
@@ -370,6 +429,10 @@ export function Sidebar({
               onSelectSession(id, thread);
             }}
           />
+        )}
+        {showProjectSessions && pins.map(renderThread)}
+        {showProjectSessions && !!pins.length && !!visibleRows.length && (
+          <div className="pin-divider" />
         )}
         {showProjectSessions && visibleRows.map(renderThread)}
         {showProjectSessions && (hasOverflow || page.more) && (
@@ -493,6 +556,19 @@ export function Sidebar({
               }
             }}
           />
+          {!filter && onGlobalSearch && (
+            <Button
+              type="button"
+              className="global-search-key"
+              aria-label={t("globalSearch")}
+              title={t("globalSearch")}
+              onClick={onGlobalSearch}
+            >
+              <kbd>
+                {navigator.platform.startsWith("Mac") ? "⌘K" : "Ctrl+K"}
+              </kbd>
+            </Button>
+          )}
           {filter && (
             <Button
               className="icon-button clear-thread-filter"
@@ -513,7 +589,7 @@ export function Sidebar({
             setFilter("");
             onNew();
           }}
-          disabled={busy || !workspace}
+          disabled={busy || (!workspace && !activeRow?.unassociated)}
           aria-label={t("newConversation")}
           title={t("newConversation")}
         >
@@ -521,6 +597,44 @@ export function Sidebar({
         </Button>
       </div>
       <div className="sidebar-threads">
+        {!query && projects && (
+          <Inbox
+            dueTasks={dueTasks}
+            t={t}
+            projects={projects}
+            onChoose={() => {
+              setExpanded(true);
+              onInbox?.();
+            }}
+          />
+        )}
+        {!query && activeRow && projects && bookmarks && (
+          <MessageShelf
+            key={activeRow.path}
+            api={bookmarks}
+            c={conversation}
+            projects={projects}
+            t={t}
+            onChoose={onInbox}
+          />
+        )}
+        {!query && (
+          <Collections
+            t={t}
+            projects={projectRows}
+            pending={!!projects?.pending}
+            open={(key, id, thread) => {
+              setExpanded(true);
+              if (key === (projects?.active ?? "main")) {
+                if (
+                  id !== conversation.sessionId ||
+                  thread !== conversation.threadId
+                )
+                  onSelectSession(id, thread);
+              } else projects?.selectSession(key, id, thread);
+            }}
+          />
+        )}
         <div className="project-tools">
           <strong>{t("projects")}</strong>
           <div className="project-actions">
@@ -553,6 +667,25 @@ export function Sidebar({
             </Button>
           </div>
         </div>
+        {!query &&
+          workspace &&
+          projects?.withoutProject &&
+          !projects.rows.some((r) => r.unassociated) && (
+            <Button
+              type="button"
+              className="project-row project-inactive"
+              disabled={
+                projects.pending ||
+                projects.rows.some(
+                  (r) => r.key === "main" && (r.dirty || r.busy),
+                )
+              }
+              onClick={() => void projects.withoutProject?.()}
+            >
+              <Icon name="chat" size={16} />
+              <span>{t("unassociatedConversation")}</span>
+            </Button>
+          )}
         {projectGroups}
       </div>
       <div className="sidebar-bottom">

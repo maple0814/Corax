@@ -4,6 +4,7 @@ import type { RecordedContext } from "../features/workbench/recorded-context.js"
 import type { LocalizedView } from "../app/workbench.js";
 
 const sources = {
+  materials: "composerMaterials",
   skill: "contextSkillSource",
   memory: "memoryTitle",
   request: "contextRequest",

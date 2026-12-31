@@ -1,3 +1,9 @@
+import { useBookmarks } from "../features/bookmarks/use-bookmarks.js";
+import { branchOrigin } from "../features/composer/branch-origin.js";
+import { InboxFocus } from "../features/inbox/InboxFocus.js";
+import { GlobalSearch } from "../features/global-search/GlobalSearch.js";
+import { SearchLocation } from "../features/global-search/SearchLocation.js";
+import { currentLocation, visit } from "../features/global-search/visit.js";
 import { Link } from "../components/ui/Link.js";
 import { Dialog } from "@base-ui/react/dialog";
 import type { ModalHandle } from "../components/ui/Modal.js";
@@ -10,6 +16,7 @@ import {
   useState,
   type ReactElement,
 } from "react";
+import { ReadingContext } from "../features/sessions/use-resume-state.js";
 import { DeskContext, useSessionDesk } from "../features/desk/use-desk.js";
 import { routePrompt } from "@corax/protocol";
 import {
@@ -29,6 +36,10 @@ import {
   type MonitorHandle,
 } from "../components/ActivityDrawer.js";
 import { followupDraft } from "../features/workbench/followup-draft.js";
+import { TreePicker } from "../features/worktrees/TreePicker.js";
+import { SourceContext } from "../features/studio/OpenSource.js";
+import { Studio, useStudio } from "../features/studio/Studio.js";
+import { ReviewPanel } from "../features/composer/ReviewPanel.js";
 import { ConversationView } from "../components/ConversationView.js";
 import { Icon } from "../components/Icon.js";
 import { SettingsPage } from "../components/SettingsPage.js";
@@ -110,6 +121,11 @@ function Workbench({
   const { isCompact, sidebarOpen, closeSidebar, toggleSidebar } =
     useSidebarNavigation(settingsOpen);
   const [width, setWidth] = useState(paneSizes.left.initial);
+  const [palette, setPalette] = useState(false);
+  const showPalette = useCallback(() => {
+    setPromptOpen(false);
+    setPalette(true);
+  }, []);
   const [promptOpen, setPromptOpen] = useState(false);
   const commandDialog = useRef<ModalHandle>(null);
   const monitor = useRef<MonitorHandle>(null);
@@ -118,6 +134,15 @@ function Workbench({
     setPromptOpen(false);
     commandDialog.current?.showModal();
   }, []);
+  const [reviewOpen, review] = useState<
+    false | { scope: string; turn?: string; file?: string }
+  >(false);
+  const reviewScope = JSON.stringify([
+    conversationApi.workspace,
+    conversationApi.conversation.sessionId,
+    conversationApi.conversation.threadId,
+  ]);
+  const [pickingTree, pickTree] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const t = useCallback(
@@ -152,7 +177,20 @@ function Workbench({
     reconnect,
     selectWorkspace,
     newConversation,
+    startUnassociated,
+    unassociated,
   } = conversationApi;
+  const studio = useStudio(
+    conversationApi,
+    preferences.general,
+    updates.general,
+  );
+  const bookmarks = useBookmarks(
+    conversationApi.workspaceDesk,
+    !!conversationApi.historyScope && runnerState === "ready",
+    conversation,
+    JSON.stringify(sessions.map((s) => [s.id, s.marks?.archived])),
+  );
   const workspaceFailure = projects.failure ?? selectionFailure;
   const addProject = async () => {
     setPromptOpen(false);
@@ -172,12 +210,12 @@ function Workbench({
   ]);
   const workspace = useMemo(
     () =>
-      selectedWorkspace
+      selectedWorkspace && !unassociated
         ? workspaceInfo(selectedWorkspace, codexVersion, gitBranch)
         : undefined,
-    [codexVersion, gitBranch, selectedWorkspace],
+    [codexVersion, gitBranch, selectedWorkspace, unassociated],
   );
-  const desk = useSessionDesk(selectedWorkspace, conversation);
+  const desk = useSessionDesk(conversationApi.historyScope, conversation);
   const { panel, setPanel } = desk;
   const maximized = !!panel && desk.state.wide;
   const connection = connectionInfo(runnerState, conversation);
@@ -193,7 +231,7 @@ function Workbench({
     : t("newThread");
   const chooseProject = async () => {
     if (isBusy || workspaceSelecting || projects.pending) return;
-    if (projects.active !== "main") return addProject();
+    if (unassociated || projects.active !== "main") return addProject();
     if (await selectWorkspace()) {
       setSearchOpen(false);
       setSearchQuery("");
@@ -204,7 +242,8 @@ function Workbench({
   };
   const showProject = () =>
     workspace ? setSettings("project") : void chooseProject();
-  const runnerReady = runnerState === "ready" && Boolean(workspace);
+  const runnerReady =
+    runnerState === "ready" && Boolean(conversationApi.historyScope);
   const providerRunnerReady =
     runnerState === "ready" && conversationApi.providerRunnerReady;
   useMonitorNotice(
@@ -273,6 +312,7 @@ function Workbench({
       if (!action) return;
       if (event.key !== "Escape") event.preventDefault();
       if (action === "settings") setSettings("general");
+      else if (action === "palette") showPalette();
       else if (action === "new") newThread();
       else if (action === "find") showSearch();
       else if (action === "sidebar") closeSidebar();
@@ -296,408 +336,653 @@ function Workbench({
     maximized,
     desk.maximize,
     showCommands,
+    showPalette,
     mac,
   ]);
   return (
     <PreferencesContext value={preferences}>
       <DeskContext value={desk}>
-        <div
-          style={{ "--sidebar-width": `${width}px` } as React.CSSProperties}
-          className={`corax-shell ${navigator.platform.startsWith("Mac") ? "macos" : ""} ${sidebarOpen ? "sidebar-open" : "sidebar-closed"}`}
+        <SourceContext
+          value={
+            runnerReady && selectedWorkspace
+              ? { call: conversationApi.workspaceDesk, root: selectedWorkspace }
+              : undefined
+          }
         >
-          <Link className="skip-link" href="#conversation">
-            {t("skipToConversation")}
-          </Link>
-          <div className="navigation-slot" inert={maximized}>
-            <Sidebar
-              key={selectedWorkspace}
-              {...{
-                t,
-                language,
-                workspace,
-                conversation,
-                providers: conversationApi.providers,
-                sessions,
-                sessionPage: conversationApi.sessionPage,
-                onMoreSessions: conversationApi.loadMoreSessions,
-                onRenameSession: conversationApi.renameSession,
-                sessionTitlesSupported: conversationApi.sessionTitlesSupported,
-                onSearchMessages:
-                  runnerState === "ready"
-                    ? conversationApi.searchMessages
-                    : undefined,
-                open: sidebarOpen,
-                onToggle: toggleSidebar,
-                onNew: newThread,
-                connection,
-                width,
-                setWidth,
-                onSelectSession: (sessionId: string, threadId?: string) => {
-                  setSearchOpen(false);
-                  setSearchQuery("");
-                  if (isCompact) closeSidebar();
-                  void openSession(sessionId, threadId);
-                },
-                onPreviewSession: conversationApi.previewSession,
-                compact: isCompact,
-                onSettings: () => setSettings("general"),
-                onProjectSettings: showProject,
-                onSelectWorkspace: () => void chooseProject(),
-                projects,
-                onAddProject: addProject,
-                replaying: conversationApi.replaying,
-
-                workspaceSelecting,
-                busy:
-                  isBusy || workspaceSelecting || runnerState === "connecting",
+          {palette && (
+            <GlobalSearch
+              tools={
+                runnerReady && selectedWorkspace && !workspaceSelecting
+                  ? conversationApi.workspaceDesk
+                  : undefined
+              }
+              t={t}
+              projects={projects}
+              enabled={runnerReady && !isBusy && !workspaceSelecting}
+              close={() => setPalette(false)}
+              choose={(item) => {
+                setPalette(false);
+                if (item.product)
+                  return studio.open({
+                    page: "library",
+                    product: item.product,
+                  });
+                if (item.file)
+                  return studio.open({ page: "terminal", file: item.file });
+                if (item.action) {
+                  switch (item.action) {
+                    case "studioterminal":
+                      return studio.open({ page: "terminal" });
+                    case "studiolibrary":
+                      return studio.open({ page: "library" });
+                    case "studiotasks":
+                      return studio.open({ page: "tasks" });
+                    case "studioextensions":
+                      return studio.open({ page: "extensions" });
+                    case "newConversation":
+                      return newThread();
+                    case "addProject":
+                      return void addProject();
+                    case "settings":
+                      return setSettings("general");
+                    case "globalFind":
+                      return showSearch();
+                    case "globalCommands":
+                      return showCommands();
+                  }
+                }
+                setSearchOpen(false);
+                setSearchQuery("");
+                setPanel(undefined);
+                if (isCompact) closeSidebar();
+                if (item.project) {
+                  projects.setVisit?.();
+                  projects.activate(item.project);
+                }
+                if (item.target)
+                  visit(
+                    projects,
+                    item.target,
+                    currentLocation(projects, conversation),
+                  );
               }}
-            />
-          </div>
-          {isCompact && sidebarOpen && (
-            <Button
-              className="sidebar-backdrop"
-              type="button"
-              onClick={closeSidebar}
-              aria-label={t("closeNavigation")}
             />
           )}
-          <main
-            className={`corax-main ${panel ? "with-panel" : ""}`}
-            id="conversation"
-            tabIndex={-1}
+          <div
+            style={{ "--sidebar-width": `${width}px` } as React.CSSProperties}
+            className={`corax-shell ${navigator.platform.startsWith("Mac") ? "macos" : ""} ${sidebarOpen ? "sidebar-open" : "sidebar-closed"}`}
           >
-            {settingsOpen && (
-              <SettingsPage
+            <Link className="skip-link" href="#conversation">
+              {t("skipToConversation")}
+            </Link>
+            <div className="navigation-slot" inert={maximized}>
+              <Sidebar
+                key={conversationApi.historyScope}
                 {...{
                   t,
                   language,
-                  generalPreferences: preferences.general,
-                  appearancePreferences: preferences.appearance,
-                  updateGeneral: updates.general,
-                  updateAppearance: updates.appearance,
-                  resetAppearance: updates.resetAppearance,
-                  preferencesStorageFailed: storageFailed,
-                  active: settings,
-                  policyApi: runnerReady ? conversationApi : undefined,
-                  storage: conversationApi.storage,
-                  onSelect: setSettings,
                   workspace,
-                  onBack: () => {
-                    setSettings(undefined);
-                    if (isCompact) closeSidebar();
-                  },
-                  onChoose: () => void chooseProject(),
-                  additionalProject: projects.active !== "main",
-                  uninstall: uninstallApi,
-                  onExit: () => void getCurrentWindow().close(),
-                  busy: isBusy || workspaceSelecting,
-                  models,
-                  modelCatalog: conversationApi.catalog,
-                  displayedModelId:
-                    conversationApi.mainAgent.selected === "codex"
-                      ? (modelSelection ?? conversationApi.threadModel)?.id
-                      : conversationApi.mainAgent.selected,
+                  conversation,
                   providers: conversationApi.providers,
-                  openSetup,
-                  providerDiscovery: conversationApi.providerDiscovery,
-                  manageProvider:
-                    runnerReady || providerRunnerReady
-                      ? conversationApi.manageProvider
+                  sessions,
+                  sessionPage: conversationApi.sessionPage,
+                  onMoreSessions: conversationApi.loadMoreSessions,
+                  onRenameSession: conversationApi.renameSession,
+                  sessionTitlesSupported:
+                    conversationApi.sessionTitlesSupported,
+                  onSearchMessages:
+                    runnerState === "ready"
+                      ? conversationApi.searchMessages
                       : undefined,
-                  probeProvider:
-                    runnerReady || providerRunnerReady
-                      ? conversationApi.probeProvider
-                      : undefined,
-                  providerError: conversationApi.providerError,
-                  providerBusy: conversationApi.providerBusy,
-                  channelApi:
-                    runnerReady || providerRunnerReady ? channels : undefined,
-                  agentAuth: runnerReady
-                    ? conversationApi.requestAgentAuth
+                  open: sidebarOpen,
+                  onToggle: toggleSidebar,
+                  onGlobalSearch: showPalette,
+                  bookmarks,
+                  dueTasks: studio.due
+                    ? {
+                        count: studio.count,
+                        open: () => studio.open({ page: "tasks" }),
+                      }
                     : undefined,
-                  agentAuthScope: conversationApi.historyRunnerId,
-                  workspaceFailure,
-                  apiEnabled: conversationApi.apiEnabled,
-                  extension: runnerReady
-                    ? conversationApi.extension
-                    : undefined,
-                  memory: runnerReady ? conversationApi.memory : undefined,
-                  memoryModel:
-                    conversationApi.mainAgent.selected === "codex"
-                      ? modelSelection?.id
-                      : undefined,
-                  sessionId: conversation.sessionId,
-                  backup: runnerReady
-                    ? conversationApi.backupHistory
-                    : undefined,
-                  codexVersion,
-                }}
-              />
-            )}
-            <div className="work-column" inert={maximized}>
-              <WorkspaceHeader
-                {...{
-                  t,
-                  language,
-                  workspace,
-                  connection,
-                  conversation,
-                  sidebarOpen,
-                  title,
-                  busy: isBusy || workspaceSelecting,
-                  onNew: newThread,
-                  onProject: showProject,
-                  onChoose: () => void addProject(),
-                  adding: projects.pending,
-                  onPanel: () => (panel ? setPanel() : desk.resume()),
-                  panelOpen: !!panel,
-                  onPrompts: () => setPromptOpen(!promptOpen),
-                  promptDisabled:
-                    !runnerReady ||
-                    isBusy ||
-                    workspaceSelecting ||
-                    conversation.historyReadOnly,
-                  onReconnect: reconnect,
-                  onMobileMenu: toggleSidebar,
-                  onSearch: showSearch,
-                }}
-              />
-              {(conversation.error ||
-                workspaceFailure ||
-                (workspace && failure)) && (
-                <div className="error-banner" role="alert">
-                  <Icon name="activity" size={16} />
-                  <span>
-                    {conversation.error
-                      ? t(conversation.error)
-                      : t(workspaceFailure ?? failure ?? "commandFailed")}
-                  </span>
-                  <Button
-                    type="button"
-                    onClick={() => {
-                      projects.dismiss();
-                      dismissFailure();
-                      dispatch({ type: "clear_error" });
-                    }}
-                    aria-label={t("dismissError")}
-                  >
-                    <Icon name="close" size={15} />
-                  </Button>
-                </div>
-              )}
-              {runnerReady && (
-                <div className="agent-controls">
-                  <MainAgent
-                    model={conversationApi.mainAgent}
-                    providers={conversationApi.providers}
-                    t={t}
-                    disabled={isBusy || conversation.historyReadOnly}
-                  />
-                  <NativeHistory
-                    key={JSON.stringify([
-                      selectedWorkspace,
-                      conversationApi.historyRunnerId,
-                      conversationApi.profile?.instanceId,
-                      conversation.sessionId,
-                      conversation.threadId,
-                      conversation.continuation,
-                    ])}
-                    api={conversationApi}
-                    t={t}
-                  />
-                </div>
-              )}
-              {conversation.historyReadOnly && (
-                <div className="history-readonly-notice" role="status">
-                  {t(
-                    conversation.selectionBlocked
-                      ? "historySelectionNeeded"
-                      : conversation.rebuildPending
-                        ? "rebuildUncertain"
-                        : "historyReadOnlyNotice",
-                  )}
-                  {conversation.selectionBlocked && conversation.sessionId && (
-                    <Button
-                      type="button"
-                      disabled={!runnerReady || isBusy || workspaceSelecting}
-                      onClick={() => void openSession(conversation.sessionId!)}
-                    >
-                      {t("historyRetryOpen")}
-                    </Button>
-                  )}
-                </div>
-              )}
-              <ConversationView
-                onSetup={onSetup}
-                progressFailed={progressFailed}
-                onOpenAgent={(item) => monitor.current?.open(item)}
-                commandDialog={commandDialog}
-                canCompact={conversationApi.canCompact}
-                onExecutorChange={conversationApi.onExecutorChange}
-                chatPermission={conversationApi.chatPermission}
-                main={conversationApi.mainAgent.selected}
-                policy={conversationApi.policy}
-                profile={conversationApi.profile}
-                onWorkspace={() => void chooseProject()}
-                onContext={() => setPanel("context")}
-                onCommandPanel={setPanel}
-                providers={
-                  conversationApi.providerBusy
-                    ? undefined
-                    : conversationApi.providers
-                }
-                routingError={conversationApi.providerError}
-                onManageProviders={() => setSettings("providers")}
-                exportReport={conversationApi.exportReport}
-                reviewPlan={conversationApi.reviewPlan}
-                {...{
-                  t,
-                  language,
-                  conversation,
-                  workspace,
-                  runnerReady: runnerReady && !conversation.historyReadOnly,
-                  replaying: conversationApi.replaying,
-                  busy: isBusy || workspaceSelecting,
-                  canStop,
-                  draft,
-                  setDraft,
-                  retryTurn: conversationApi.retryTurn,
-                  sendTurn: async (
-                    text,
-                    selection,
-                    executor,
-                    secondExecutor,
-                  ) => {
-                    const route = routePrompt(text);
-                    if (route === "stop") return;
-                    const destination = commandPanel(route);
-                    if (destination) {
-                      setPanel(destination);
-                      setDraft("");
-                      return;
-                    }
-                    await sendTurn(text, selection, executor, secondExecutor);
-                  },
-                  models: conversationApi.catalog,
-                  threadModel: conversationApi.threadModel,
-                  modelSelection,
-                  setModelSelection,
-                  stopTurn,
-                  respondToApproval,
-                  respondToUserInput,
-                  onLoadOlder: conversationApi.loadTranscriptOlder,
-                  onPrompts: () => setPromptOpen((value) => !value),
-                  promptsOpen: promptOpen,
-                  onClearSearch: () => {
+                  onInbox: () => {
                     setSearchOpen(false);
                     setSearchQuery("");
+                    setPanel(undefined);
+                    if (isCompact) closeSidebar();
                   },
-                  searchQuery: searchOpen ? searchQuery : "",
-                  searchOpen,
-                  onSearchChange: setSearchQuery,
-                  promptDisabled:
-                    !runnerReady ||
+                  onNew: newThread,
+                  connection,
+                  width,
+                  setWidth,
+                  onSelectSession: (sessionId: string, threadId?: string) => {
+                    setSearchOpen(false);
+                    setSearchQuery("");
+                    if (isCompact) closeSidebar();
+                    void openSession(sessionId, threadId);
+                  },
+                  onPreviewSession: conversationApi.previewSession,
+                  compact: isCompact,
+                  onSettings: () => setSettings("general"),
+                  onProjectSettings: showProject,
+                  onSelectWorkspace: () => void chooseProject(),
+                  projects,
+                  onAddProject: addProject,
+                  replaying: conversationApi.replaying,
+
+                  workspaceSelecting,
+                  busy:
                     isBusy ||
                     workspaceSelecting ||
-                    conversation.historyReadOnly,
+                    runnerState === "connecting",
                 }}
               />
-              <Dialog.Root
-                modal={false}
-                open={promptOpen}
-                onOpenChange={setPromptOpen}
-              >
-                {/* Do not depend on an exit animation frame in a covered WebView. */}
-                {promptOpen && (
-                  <Dialog.Portal>
-                    <Dialog.Popup
-                      className="prompt-popover"
-                      id="quick-prompts"
-                      aria-label={t("prompts")}
-                    >
-                      <div className="prompt-popover-heading">
-                        <span>{t("prompts")}</span>
-                        <Button
-                          type="button"
-                          onClick={() => setPromptOpen(false)}
-                          aria-label={t("close")}
-                        >
-                          <Icon name="close" size={15} />
-                        </Button>
-                      </div>
-                      {draft && (
-                        <div className="prompt-popover-heading" role="status">
-                          {t("followupOccupied")}
-                        </div>
-                      )}
-                      {(
-                        [
-                          "summarizeWorkspace",
-                          "findImprovement",
-                          "explainRunning",
-                        ] as const
-                      ).map((key) => (
-                        <Button
-                          type="button"
-                          key={key}
-                          disabled={
-                            !runnerReady ||
-                            isBusy ||
-                            workspaceSelecting ||
-                            conversation.historyReadOnly ||
-                            !!draft
-                          }
-                          onClick={() => {
-                            setPromptOpen(false);
-                            void sendTurn(t(key));
-                          }}
-                        >
-                          {t(key)}
-                          <Icon name="right" size={14} />
-                        </Button>
-                      ))}
-                      <Button type="button" onClick={showCommands}>
-                        {t("commandOpen")}
-                        <kbd>{commandBinding(mac).name}</kbd>
-                      </Button>
-                    </Dialog.Popup>
-                  </Dialog.Portal>
-                )}
-              </Dialog.Root>
             </div>
-            <ActivityDrawer
-              monitorRef={monitor}
-              providers={conversationApi.providers}
-              workspace={selectedWorkspace}
-              followup={
-                !workspaceSelecting
-                  ? followupDraft(draft, setDraft, () => setPanel(undefined))
-                  : undefined
-              }
-              diagram={runnerReady ? conversationApi.diagram : undefined}
-              adjust={
-                runnerReady && !isBusy && !conversation.historyReadOnly
-                  ? conversationApi.adjust
-                  : undefined
-              }
-              api={{
-                connected: runnerReady,
-                replaying: conversationApi.replaying,
-                threshold: conversationApi.policy?.threshold ?? 80,
-                intervene: conversationApi.intervene,
-                steer: conversationApi.steer,
-              }}
-              {...{
-                t,
-                language,
-                conversation,
-                panel,
-                setPanel,
-                active: isBusy,
-              }}
-            />
-          </main>
-        </div>
+            {isCompact && sidebarOpen && (
+              <Button
+                className="sidebar-backdrop"
+                type="button"
+                onClick={closeSidebar}
+                aria-label={t("closeNavigation")}
+              />
+            )}
+            <main
+              className={`corax-main ${panel ? "with-panel" : ""}`}
+              id="conversation"
+              tabIndex={-1}
+            >
+              {settingsOpen && (
+                <SettingsPage
+                  {...{
+                    t,
+                    language,
+                    generalPreferences: preferences.general,
+                    appearancePreferences: preferences.appearance,
+                    updateGeneral: updates.general,
+                    updateAppearance: updates.appearance,
+                    resetAppearance: updates.resetAppearance,
+                    preferencesStorageFailed: storageFailed,
+                    active: settings,
+                    policyApi: runnerReady ? conversationApi : undefined,
+                    storage: conversationApi.storage,
+                    onSelect: setSettings,
+                    workspace,
+                    onBack: () => {
+                      setSettings(undefined);
+                      if (isCompact) closeSidebar();
+                    },
+                    onChoose: () => void chooseProject(),
+                    additionalProject: projects.active !== "main",
+                    uninstall: uninstallApi,
+                    onExit: () => void getCurrentWindow().close(),
+                    busy: isBusy || workspaceSelecting,
+                    models,
+                    modelCatalog: conversationApi.catalog,
+                    displayedModelId:
+                      conversationApi.mainAgent.selected === "codex"
+                        ? (modelSelection ?? conversationApi.threadModel)?.id
+                        : conversationApi.mainAgent.selected,
+                    providers: conversationApi.providers,
+                    openSetup,
+                    providerDiscovery: conversationApi.providerDiscovery,
+                    manageProvider:
+                      runnerReady || providerRunnerReady
+                        ? conversationApi.manageProvider
+                        : undefined,
+                    probeProvider:
+                      runnerReady || providerRunnerReady
+                        ? conversationApi.probeProvider
+                        : undefined,
+                    providerError: conversationApi.providerError,
+                    providerBusy: conversationApi.providerBusy,
+                    channelApi:
+                      runnerReady || providerRunnerReady ? channels : undefined,
+                    agentAuth: runnerReady
+                      ? conversationApi.requestAgentAuth
+                      : undefined,
+                    agentAuthScope: conversationApi.historyRunnerId,
+                    workspaceFailure,
+                    apiEnabled: conversationApi.apiEnabled,
+                    extension: runnerReady
+                      ? conversationApi.extension
+                      : undefined,
+                    memory: runnerReady ? conversationApi.memory : undefined,
+                    memoryModel:
+                      conversationApi.mainAgent.selected === "codex"
+                        ? modelSelection?.id
+                        : undefined,
+                    sessionId: conversation.sessionId,
+                    backup: runnerReady
+                      ? conversationApi.backupHistory
+                      : undefined,
+                    codexVersion,
+                  }}
+                />
+              )}
+              <div className="work-column" inert={maximized}>
+                <WorkspaceHeader
+                  {...{
+                    t,
+                    language,
+                    workspace,
+                    unassociated,
+                    connection,
+                    conversation,
+                    sidebarOpen,
+                    title,
+                    busy: isBusy || workspaceSelecting,
+                    onNew: newThread,
+                    onProject: showProject,
+                    onChoose: () => void addProject(),
+                    adding: projects.pending,
+                    tools:
+                      runnerReady && selectedWorkspace
+                        ? {
+                            active: !!studio.active,
+                            due: studio.due,
+                            open: () =>
+                              studio.open(
+                                studio.active
+                                  ? undefined
+                                  : { page: studio.due ? "tasks" : "terminal" },
+                              ),
+                          }
+                        : undefined,
+                    onPanel: () => (panel ? setPanel() : desk.resume()),
+                    panelOpen: !!panel,
+                    onPrompts: () => setPromptOpen(!promptOpen),
+                    promptDisabled:
+                      !runnerReady ||
+                      isBusy ||
+                      workspaceSelecting ||
+                      conversation.historyReadOnly,
+                    onReconnect: reconnect,
+                    onMobileMenu: toggleSidebar,
+                    onSearch: showSearch,
+                  }}
+                />
+                {projects.inboxTarget &&
+                  projects.inboxTarget.key === projects.active && (
+                    <InboxFocus
+                      key={JSON.stringify(projects.inboxTarget)}
+                      projects={projects}
+                      target={projects.inboxTarget}
+                      c={conversation}
+                      ready={
+                        runnerReady &&
+                        !conversationApi.replaying &&
+                        !conversation.selectionBlocked
+                      }
+                      t={t}
+                    />
+                  )}
+                {projects.visit &&
+                  projects.visit.target.key === projects.active && (
+                    <SearchLocation
+                      key={JSON.stringify(projects.visit)}
+                      projects={projects}
+                      journey={projects.visit}
+                      t={t}
+                      conversation={conversation}
+                      ready={
+                        runnerReady &&
+                        !conversationApi.replaying &&
+                        !conversation.selectionBlocked
+                      }
+                      loadOlder={conversationApi.loadTranscriptOlder}
+                    />
+                  )}
+                {(conversation.error ||
+                  workspaceFailure ||
+                  (conversationApi.historyScope && failure)) && (
+                  <div className="error-banner" role="alert">
+                    <Icon name="activity" size={16} />
+                    <span>
+                      {conversation.error
+                        ? t(conversation.error)
+                        : t(workspaceFailure ?? failure ?? "commandFailed")}
+                    </span>
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        projects.dismiss();
+                        dismissFailure();
+                        dispatch({ type: "clear_error" });
+                      }}
+                      aria-label={t("dismissError")}
+                    >
+                      <Icon name="close" size={15} />
+                    </Button>
+                  </div>
+                )}
+                {runnerReady && (
+                  <div className="agent-controls">
+                    <MainAgent
+                      materials={conversationApi.materials.items}
+                      model={conversationApi.mainAgent}
+                      providers={conversationApi.providers}
+                      t={t}
+                      disabled={isBusy || conversation.historyReadOnly}
+                    />
+                    {!unassociated && (
+                      <NativeHistory
+                        key={JSON.stringify([
+                          selectedWorkspace,
+                          conversationApi.historyRunnerId,
+                          conversationApi.profile?.instanceId,
+                          conversation.sessionId,
+                          conversation.threadId,
+                          conversation.continuation,
+                        ])}
+                        api={conversationApi}
+                        t={t}
+                      />
+                    )}
+                  </div>
+                )}
+                {conversation.historyReadOnly && (
+                  <div className="history-readonly-notice" role="status">
+                    {t(
+                      conversation.selectionBlocked
+                        ? "historySelectionNeeded"
+                        : conversation.rebuildPending
+                          ? "rebuildUncertain"
+                          : "historyReadOnlyNotice",
+                    )}
+                    {conversation.selectionBlocked &&
+                      conversation.sessionId && (
+                        <Button
+                          type="button"
+                          disabled={
+                            !runnerReady || isBusy || workspaceSelecting
+                          }
+                          onClick={() =>
+                            void openSession(conversation.sessionId!)
+                          }
+                        >
+                          {t("historyRetryOpen")}
+                        </Button>
+                      )}
+                  </div>
+                )}
+                {conversationApi.resume.failed && (
+                  <div className="history-readonly-notice" role="status">
+                    {t("resumeNotSaved")}
+                  </div>
+                )}
+                <ReadingContext
+                  value={
+                    settingsOpen ||
+                    palette ||
+                    !!projects.visit ||
+                    conversationApi.replaying
+                      ? undefined
+                      : conversationApi.resume.reading
+                  }
+                >
+                  <ConversationView
+                    actions={{
+                      ...conversationApi.deskControl,
+                      bookmarks,
+                      tools: studio.open,
+                      parent: branchOrigin(
+                        projects,
+                        conversation,
+                        conversationApi.deskControl.snapshot?.parent,
+                        () => {
+                          setSearchQuery("");
+                          setSearchOpen(false);
+                        },
+                      ),
+                      reviewGroup: conversation.sessionId,
+                      review: (turn, file) =>
+                        conversation.sessionId
+                          ? review({ scope: reviewScope, turn, file })
+                          : pickTree(true),
+                    }}
+                    onSetup={onSetup}
+                    progressFailed={progressFailed}
+                    onOpenAgent={(item) => monitor.current?.open(item)}
+                    commandDialog={commandDialog}
+                    canCompact={conversationApi.canCompact}
+                    onExecutorChange={conversationApi.onExecutorChange}
+                    outbox={conversationApi.outbox}
+                    materials={conversationApi.materials}
+                    chatPermission={conversationApi.chatPermission}
+                    main={conversationApi.mainAgent.selected}
+                    policy={conversationApi.policy}
+                    profile={conversationApi.profile}
+                    onWorkspace={() => void chooseProject()}
+                    onStartUnassociated={() => void startUnassociated()}
+                    unassociated={unassociated}
+                    onContext={() => setPanel("context")}
+                    onCommandPanel={setPanel}
+                    providers={
+                      conversationApi.providerBusy
+                        ? undefined
+                        : conversationApi.providers
+                    }
+                    routingError={conversationApi.providerError}
+                    onManageProviders={() => setSettings("providers")}
+                    exportReport={conversationApi.exportReport}
+                    reviewPlan={conversationApi.reviewPlan}
+                    {...{
+                      t,
+                      language,
+                      conversation,
+                      workspace,
+                      runnerReady: runnerReady && !conversation.historyReadOnly,
+                      replaying: conversationApi.replaying,
+                      busy: isBusy || workspaceSelecting,
+                      canStop,
+                      draft,
+                      setDraft,
+                      retryTurn: conversationApi.retryTurn,
+                      sendTurn: async (
+                        text,
+                        selection,
+                        executor,
+                        secondExecutor,
+                      ) => {
+                        const route = routePrompt(text);
+                        if (route === "stop") return;
+                        const destination = commandPanel(route);
+                        if (destination) {
+                          setPanel(destination);
+                          setDraft("");
+                          return;
+                        }
+                        await sendTurn(
+                          text,
+                          selection,
+                          executor,
+                          secondExecutor,
+                        );
+                      },
+                      models: conversationApi.catalog,
+                      threadModel: conversationApi.threadModel,
+                      modelSelection,
+                      setModelSelection,
+                      stopTurn,
+                      respondToApproval,
+                      respondToUserInput,
+                      onLoadOlder: conversationApi.loadTranscriptOlder,
+                      onPrompts: () => setPromptOpen((value) => !value),
+                      promptsOpen: promptOpen,
+                      onClearSearch: () => {
+                        setSearchOpen(false);
+                        setSearchQuery("");
+                      },
+                      searchQuery: searchOpen ? searchQuery : "",
+                      searchOpen,
+                      onSearchChange: setSearchQuery,
+                      promptDisabled:
+                        !runnerReady ||
+                        isBusy ||
+                        workspaceSelecting ||
+                        conversation.historyReadOnly,
+                    }}
+                  />
+                </ReadingContext>
+                <Dialog.Root
+                  modal={false}
+                  open={promptOpen}
+                  onOpenChange={setPromptOpen}
+                >
+                  {/* Do not depend on an exit animation frame in a covered WebView. */}
+                  {promptOpen && (
+                    <Dialog.Portal>
+                      <Dialog.Popup
+                        className="prompt-popover"
+                        id="quick-prompts"
+                        aria-label={t("prompts")}
+                      >
+                        <div className="prompt-popover-heading">
+                          <span>{t("prompts")}</span>
+                          <Button
+                            type="button"
+                            onClick={() => setPromptOpen(false)}
+                            aria-label={t("close")}
+                          >
+                            <Icon name="close" size={15} />
+                          </Button>
+                        </div>
+                        {draft && (
+                          <div className="prompt-popover-heading" role="status">
+                            {t("followupOccupied")}
+                          </div>
+                        )}
+                        {(
+                          [
+                            "summarizeWorkspace",
+                            "findImprovement",
+                            "explainRunning",
+                          ] as const
+                        ).map((key) => (
+                          <Button
+                            type="button"
+                            key={key}
+                            disabled={
+                              !runnerReady ||
+                              isBusy ||
+                              workspaceSelecting ||
+                              conversation.historyReadOnly ||
+                              !!draft
+                            }
+                            onClick={() => {
+                              setPromptOpen(false);
+                              void sendTurn(t(key));
+                            }}
+                          >
+                            {t(key)}
+                            <Icon name="right" size={14} />
+                          </Button>
+                        ))}
+                        <Button type="button" onClick={showCommands}>
+                          {t("commandOpen")}
+                          <kbd>{commandBinding(mac).name}</kbd>
+                        </Button>
+                      </Dialog.Popup>
+                    </Dialog.Portal>
+                  )}
+                </Dialog.Root>
+                {studio.active && selectedWorkspace && !settingsOpen && (
+                  <Studio
+                    key={JSON.stringify([
+                      reviewScope,
+                      studio.active.page,
+                      studio.active.source?.anchor,
+                      studio.active.command,
+                      studio.active.file,
+                      studio.active.product,
+                    ])}
+                    api={conversationApi}
+                    projects={projects}
+                    control={studio}
+                    target={studio.active}
+                    t={t}
+                    review={() => review({ scope: reviewScope })}
+                    manage={() => setSettings("extensions")}
+                  />
+                )}
+              </div>
+              {runnerReady &&
+                selectedWorkspace &&
+                pickingTree &&
+                !conversation.sessionId &&
+                projects.startTree && (
+                  <TreePicker
+                    key={selectedWorkspace}
+                    t={t}
+                    start={projects.startTree}
+                    path={selectedWorkspace}
+                    call={conversationApi.workspaceDesk}
+                    hasDraft={
+                      !!draft || !!conversationApi.materials.items.length
+                    }
+                    close={() => pickTree(false)}
+                  />
+                )}
+              {runnerReady &&
+                selectedWorkspace &&
+                reviewOpen &&
+                reviewOpen.scope === reviewScope && (
+                  <ReviewPanel
+                    editor={studio.editor}
+                    key={JSON.stringify(reviewOpen)}
+                    thread={conversation.threadId}
+                    initialTurn={reviewOpen.turn}
+                    initialFile={reviewOpen.file}
+                    group={conversation.sessionId}
+                    reports={conversation.implementations}
+                    turn={
+                      reviewOpen.turn ?? conversation.turnTimings.at(-1)?.turnId
+                    }
+                    path={selectedWorkspace}
+                    call={conversationApi.deskControl.call}
+                    t={t}
+                    busy={isBusy || workspaceSelecting}
+                    materials={conversationApi.materials}
+                    openTree={(path) => {
+                      review(false);
+                      void projects.openTree?.(path);
+                    }}
+                    close={() => review(false)}
+                  />
+                )}
+              <ActivityDrawer
+                monitorRef={monitor}
+                providers={conversationApi.providers}
+                workspace={selectedWorkspace}
+                followup={
+                  !workspaceSelecting
+                    ? followupDraft(draft, setDraft, () => setPanel(undefined))
+                    : undefined
+                }
+                diagram={runnerReady ? conversationApi.diagram : undefined}
+                adjust={
+                  runnerReady && !isBusy && !conversation.historyReadOnly
+                    ? conversationApi.adjust
+                    : undefined
+                }
+                api={{
+                  connected: runnerReady,
+                  replaying: conversationApi.replaying,
+                  threshold: conversationApi.policy?.threshold ?? 80,
+                  intervene: conversationApi.intervene,
+                  steer: conversationApi.steer,
+                }}
+                {...{
+                  t,
+                  language,
+                  conversation,
+                  panel,
+                  setPanel,
+                  active: isBusy,
+                }}
+              />
+            </main>
+          </div>
+        </SourceContext>
       </DeskContext>
     </PreferencesContext>
   );

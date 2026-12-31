@@ -20,7 +20,7 @@ export function Transcript({
   onLoadOlder: () => Promise<void>;
 }): ReactElement {
   const { viewport, pinned, jump, onScroll, preserveAnchor } =
-    useTranscriptScroll(filter, pageRevision);
+    useTranscriptScroll(filter, pageRevision, canLoadOlder, onLoadOlder);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   async function loadOlder() {

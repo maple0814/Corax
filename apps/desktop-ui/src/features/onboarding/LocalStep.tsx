@@ -32,7 +32,7 @@ function Source({
             aria-label={source.name}
           />
           <AgentMark
-            kind={source.id === "codex" ? "codex" : "claude"}
+            kind={source.id === "claude-code" ? "claude" : source.id}
             size={20}
           />
           <strong>{source.name}</strong>
@@ -47,7 +47,7 @@ function Source({
           <Icon name={open ? "chevron" : "right"} size={14} />
         </Button>
       </div>
-      {source.id === "claude-code" && <small>{t("setupUnsupported")}</small>}
+      {source.id !== "codex" && <small>{t("setupUnsupported")}</small>}
       {open && <ProviderModels t={t} models={source.models} />}
     </div>
   );

@@ -18,6 +18,12 @@ export class WindowSelection {
       this.projects.delete(this.projects.keys().next().value!);
   }
 
+  forget(workspace: string, id: string) {
+    const key = project(workspace);
+    if (this.projects.get(key)?.sessionId === id) this.projects.delete(key);
+    if (this.active?.key === key && this.active.sessionId === id)
+      this.active = { key };
+  }
   verify(workspace: string, list: SessionSummary[]) {
     const seen = new Set<string>();
     for (const item of list) {

@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   allowsHandoffTool,
+  modelConnection,
   type AgentPolicy,
   type ModelOption,
   type ModelSelection,
@@ -222,7 +223,11 @@ export function useMainAgent(
       rememberReturn({ target: selected, native }, scope);
     }
   }
-  async function authorize(native?: ModelSelection, claude = false) {
+  async function authorize(
+    native?: ModelSelection,
+    claude = false,
+    queued = false,
+  ) {
     if (!selected) return;
     const sessionId = conversation.sessionId;
     if (
@@ -241,7 +246,12 @@ export function useMainAgent(
       (command) => runner.command(command),
       runner.connectionGuard(),
       (value) => setReview(value ? { owner, value, native } : undefined),
-      !claude && !!draft.trim() && !!policy && allowsHandoffTool(draft, policy),
+      !queued &&
+        !claude &&
+        modelConnection(providers, selected)?.transport !== "anthropic" &&
+        !!draft.trim() &&
+        !!policy &&
+        allowsHandoffTool(draft, policy),
     );
     if (result === false) {
       reset(native);

@@ -77,7 +77,11 @@ export function ConversationTurnWork({
   );
 
   return (
-    <section className="conversation-turn-work" data-status={status}>
+    <section
+      className="conversation-turn-work"
+      data-status={status}
+      data-turn-id={timing.turnId}
+    >
       <div className="conversation-turn-work-row">{heading}</div>
       {failed && (
         <div className="answer-recovery">

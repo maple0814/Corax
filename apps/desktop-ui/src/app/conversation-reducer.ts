@@ -1,3 +1,4 @@
+import { signalFor } from "../features/notifications/projection.js";
 import { projectMeter } from "../features/conversation/session-meter.js";
 import { projectResume, refreshBinding } from "./binding-projection.js";
 import { settledModel } from "../features/workbench/turn-model.js";
@@ -249,7 +250,10 @@ function applyEvent(
         : projectTurnUsage(state.turnUsages, event, state.settledTurnIds),
     };
   }
-  if (event.type === "history.imported" && isImportedHistory(event.payload))
+  if (
+    (event.type === "history.imported" || event.type === "history.forked") &&
+    isImportedHistory(event.payload)
+  )
     return {
       ...recorded,
       importTruncated: state.importTruncated || event.payload.truncated,
@@ -977,6 +981,13 @@ function reduceConversation(
         !!action.live && action.direct !== false,
       );
       if (meter) next.meter = meter;
+      if (action.live && action.direct === true) {
+        const signal = signalFor(state, next, action.event);
+        if (signal)
+          next.desktopSignals = [...(state.desktopSignals ?? []), signal].slice(
+            -32,
+          );
+      }
     }
     return action.live && action.direct !== false
       ? withMonitorNotice(state, next, action.event)

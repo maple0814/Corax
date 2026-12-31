@@ -831,6 +831,11 @@
   font-size: 14px;
   color: var(--color-muted);
 }
+.empty-unassociated {
+  display: block;
+  margin: 12px auto 0;
+  color: var(--color-accent);
+}
 .empty-project:hover,
 .workspace-inline-name:hover {
   color: var(--color-accent);

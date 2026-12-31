@@ -4,6 +4,7 @@ import type { ProviderInfo, ProviderSettings } from "@corax/protocol";
 import type { Localized } from "../../app/workbench.js";
 import { Disclosure, DisclosureTitle } from "../../components/ui/Disclosure.js";
 import { Icon } from "../../components/Icon.js";
+import { presets, transportLabel } from "./transports.js";
 import { markForProvider } from "./agent-identity.js";
 import { providerLabel } from "./model-label.js";
 import { ProviderMark, ModelCount, ProviderModels } from "./ProviderModels.js";
@@ -66,10 +67,19 @@ function ApiRow({
         }}
       >
         <DisclosureTitle>
-          <ProviderMark kind={markForProvider(provider.name)} size={23} />
+          <ProviderMark
+            kind={
+              provider.transport
+                ? presets[provider.transport].mark
+                : markForProvider(provider.name)
+            }
+            size={23}
+          />
           <span className="provider-name">
             <strong>{providerLabel(provider, settings)}</strong>
-            <small title={baseUrl}>{baseUrl}</small>
+            <small title={baseUrl}>
+              {transportLabel(t, provider.transport)} · {baseUrl}
+            </small>
           </span>
           <ModelCount t={t} count={models.length} />
           <Icon name="right" size={15} />
@@ -170,17 +180,20 @@ function ApiRow({
                   "providerClassificationSaved",
                 )
               }
-              onReasoningEfforts={(model, capability) =>
-                run(
-                  {
-                    type: "provider.manage",
-                    action: "reasoning-efforts",
-                    id,
-                    model,
-                    capability,
-                  },
-                  "providerReasoningSaved",
-                )
+              onReasoningEfforts={
+                provider.transport === "anthropic"
+                  ? undefined
+                  : (model, capability) =>
+                      run(
+                        {
+                          type: "provider.manage",
+                          action: "reasoning-efforts",
+                          id,
+                          model,
+                          capability,
+                        },
+                        "providerReasoningSaved",
+                      )
               }
             />
           )}

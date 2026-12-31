@@ -1,0 +1,91 @@
+.inbox {
+  margin: 0 0 6px;
+  min-width: 0;
+}
+.inbox button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  text-align: start;
+  font: inherit;
+  color: var(--color-ink);
+  background: transparent;
+  border: 0;
+  padding: 7px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  min-width: 0;
+}
+.inbox button:enabled:hover,
+.inbox-toggle[aria-expanded="true"] {
+  background: var(--hover);
+}
+.inbox button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.inbox svg {
+  flex: none;
+  color: var(--color-muted);
+}
+.inbox-toggle strong {
+  flex: 1;
+  font-weight: 550;
+}
+.inbox-count {
+  min-width: 20px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-accent) 13%, transparent);
+  color: var(--color-accent);
+  padding: 2px 6px;
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.inbox-list {
+  max-height: min(38vh, 370px);
+  overflow: auto;
+  margin: 3px 0;
+}
+.inbox-entry > span {
+  flex: 1;
+  min-width: 0;
+}
+.inbox-entry strong,
+.inbox-entry small span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 450;
+}
+.inbox-entry small {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  color: var(--color-muted);
+  margin-top: 3px;
+  font-size: 12px;
+}
+.inbox-entry b {
+  font-weight: 500;
+  flex: none;
+  color: var(--color-accent);
+}
+.inbox-entry:is([data-kind="run"], [data-kind="failure"]) b {
+  color: var(--color-danger);
+}
+.inbox-list > small,
+.inbox .inbox-more {
+  display: block;
+  padding: 7px 10px;
+  color: var(--color-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+[data-inbox-focus]:focus {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}

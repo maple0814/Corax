@@ -1,12 +1,13 @@
 import { useContext } from "react";
 import { PreferencesContext } from "../features/preferences/runtime.js";
 import { uncertainSend } from "./conversation-state.js";
-import { supports } from "@corax/protocol";
+import { supports, modelConnection } from "@corax/protocol";
 import {
   composerSelection,
   composerModels,
   composerBinding,
 } from "../features/workbench/composer-models.js";
+import { remoteRef } from "@corax/protocol";
 import { remoteModelSelection } from "../features/workbench/model-selection.js";
 import { useThreadModel } from "../features/workbench/use-thread-model.js";
 import { draftScope } from "../features/workbench/draft-binding.js";
@@ -28,6 +29,14 @@ import type { AgentPolicy } from "@corax/protocol";
 import { selectedWorkspace } from "../runner/workspace.js";
 import { WindowSelection } from "./window-selection.js";
 import { reloadTarget } from "./import-selection.js";
+import { useDeskClient } from "../features/composer/desk-client.js";
+import { useDeskHistory } from "../features/composer/use-desk-history.js";
+import type { DeskControl } from "../features/composer/desk-control.js";
+import { useOutbox } from "../features/composer/use-outbox.js";
+import type { QueuedMessage } from "../features/composer/queue.js";
+import { useMaterials } from "../features/composer/use-materials.js";
+import { textOwner } from "./window-selection.js";
+import { useResumeState } from "../features/sessions/use-resume-state.js";
 import { useWindowDrafts } from "./use-window-drafts.js";
 import {
   latestUserRequest,
@@ -69,6 +78,7 @@ export function useConversation(
 }
 
 export function useRunnerConversation(runner: CoraxRunnerClient) {
+  const forkInFlight = useRef(false);
   const sendInFlightRef = useRef(false);
   const closing = useRef(false);
   const stopInFlight = useRef(false);
@@ -88,12 +98,14 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
   const [workspaceSelecting, setWorkspaceSelecting] = useState(false);
   const workspaceSelectionInFlight = useRef(false);
   const [workspace, setWorkspace] = useState<string>();
+  const [unassociated, setUnassociated] = useState(false);
   const [codexVersion, setCodexVersion] = useState<string>();
   const {
     gitBranch,
     policy,
     setPolicy,
     claudeProfile,
+    geminiProfile,
     receivedProfile,
     models,
     apiEnabled,
@@ -141,6 +153,8 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     loadMoreSessions,
     searchMessages,
     renameSession,
+    library,
+    organizing,
     sessionTitlesSupported,
     restore,
     restoring,
@@ -152,6 +166,18 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     setRunnerState,
     setFailure,
     selectionHistory,
+  );
+  const resume = useResumeState(
+    runner,
+    workspace,
+    conversation,
+    !!library &&
+      runnerState === "ready" &&
+      !conversation.selectionBlocked &&
+      sessions.some((row) => row.hasDraft !== undefined),
+    draft,
+    setDraft,
+    setSessions,
   );
   const { sessionId, turnId } = conversation;
   const runStop = useRunStop(
@@ -230,6 +256,10 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     },
   );
   const { modelSelection } = mainAgent;
+  const materials = useMaterials(
+    textOwner(workspace, runnerId, conversation) ?? scope,
+    () => edit((s) => s),
+  );
   const {
     general: { defaultPermission },
   } = useContext(PreferencesContext);
@@ -242,7 +272,9 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     profile,
     mainAgent.invalidateHandoff,
     claudeProfile,
+    geminiProfile,
     conversation.claudeSupervised,
+    modelConnection(providers, mainAgent.selected)?.transport,
   );
   const connect = useCallback(
     async (selected?: string, reconnect = false) => {
@@ -404,6 +436,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
                     : "couldNotConnect",
         );
       if (state !== "ready") return;
+      setUnassociated(runner.unassociated);
       const providerOnly = runner.providerScopeReady;
       const cold = instance.current !== runner.instanceId;
       resetProviders();
@@ -493,80 +526,89 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       reconnecting.current = false;
     });
   }, [connect, runner, restoring]);
-  const selectWorkspace = useCallback(async (): Promise<boolean> => {
-    if (
-      reconnecting.current ||
-      workspaceSelectionInFlight.current ||
-      closing.current ||
-      restoring.current ||
-      sendInFlightRef.current ||
-      isBusy
-    )
-      return false;
-    workspaceSelectionInFlight.current = true;
-    setWorkspaceSelecting(true);
-    setWorkspaceFailure(undefined);
-    const clearWorkspace = () => {
-      invalidate();
-      runner.disconnect();
-      instance.current = undefined;
-      dispatch({ type: "runner_changed" });
-      conversationRef.current = initialConversationState;
-      setSessions([]);
-      setWorkspace(undefined);
-      setCodexVersion(undefined);
-      resetContext();
-      setRunnerId(undefined);
-      setFailure(undefined);
-      setRunnerState("disconnected");
-    };
-    try {
-      const selected = selectedWorkspace(await runner.chooseWorkspace());
-      clearWorkspace();
-      return await connect(selected);
-    } catch (error) {
-      const code =
-        typeof error === "string"
-          ? error
-          : error instanceof Error
-            ? error.message
-            : "";
+  const changeScope = useCallback(
+    async (withoutProject: boolean): Promise<boolean> => {
       if (
-        ![
-          "workspace_selection_cancelled",
-          "workspace_invalid",
-          "workspace_selection_unavailable",
-          "workspace_selection_busy",
-        ].includes(code)
+        runner.projectSlot ||
+        reconnecting.current ||
+        workspaceSelectionInFlight.current ||
+        closing.current ||
+        restoring.current ||
+        sendInFlightRef.current ||
+        isBusy
       )
+        return false;
+      workspaceSelectionInFlight.current = true;
+      setWorkspaceSelecting(true);
+      setWorkspaceFailure(undefined);
+      const clearWorkspace = () => {
+        invalidate();
+        runner.disconnect();
+        instance.current = undefined;
+        dispatch({ type: "runner_changed" });
+        conversationRef.current = initialConversationState;
+        setSessions([]);
+        setWorkspace(undefined);
+        setUnassociated(false);
+        setCodexVersion(undefined);
+        resetContext();
+        setRunnerId(undefined);
+        setFailure(undefined);
+        setRunnerState("disconnected");
+      };
+      try {
+        let selected: string | undefined;
+        if (withoutProject) await runner.startUnassociatedConversation();
+        else selected = selectedWorkspace(await runner.chooseWorkspace());
         clearWorkspace();
-      if (code !== "workspace_selection_cancelled")
-        setWorkspaceFailure(
-          code === "workspace_invalid"
-            ? "workspaceInvalid"
-            : code === "runner_shutdown_incomplete"
-              ? "runnerShutdownIncomplete"
-              : code === "workspace_selection_unavailable"
-                ? "workspaceSelectionUnavailable"
-                : failureKey(code) === "commandFailed"
-                  ? "workspaceSelectionFailed"
-                  : failureKey(code),
-        );
-      return false;
-    } finally {
-      workspaceSelectionInFlight.current = false;
-      setWorkspaceSelecting(false);
-    }
-  }, [
-    connect,
-    runner,
-    setSessions,
-    invalidate,
-    resetProviders,
-    resetContext,
-    restoring,
-    isBusy,
-  ]);
+        return await connect(selected);
+      } catch (error) {
+        const code =
+          typeof error === "string"
+            ? error
+            : error instanceof Error
+              ? error.message
+              : "";
+        if (
+          ![
+            "workspace_selection_cancelled",
+            "workspace_invalid",
+            "workspace_selection_unavailable",
+            "workspace_selection_busy",
+          ].includes(code)
+        )
+          clearWorkspace();
+        if (code !== "workspace_selection_cancelled")
+          setWorkspaceFailure(
+            code === "workspace_invalid"
+              ? "workspaceInvalid"
+              : code === "runner_shutdown_incomplete"
+                ? "runnerShutdownIncomplete"
+                : code === "workspace_selection_unavailable"
+                  ? "workspaceSelectionUnavailable"
+                  : failureKey(code) === "commandFailed"
+                    ? "workspaceSelectionFailed"
+                    : failureKey(code),
+          );
+        return false;
+      } finally {
+        workspaceSelectionInFlight.current = false;
+        setWorkspaceSelecting(false);
+      }
+    },
+    [
+      connect,
+      runner,
+      setSessions,
+      invalidate,
+      resetProviders,
+      resetContext,
+      restoring,
+      isBusy,
+    ],
+  );
+  const selectWorkspace = useCallback(() => changeScope(false), [changeScope]);
+  const startUnassociated = useCallback(() => changeScope(true), [changeScope]);
   const invokeCommand = useCallback(
     async (commandType: RunnerCommandType, command: CoraxCommand) => {
       try {
@@ -602,13 +644,64 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     !!sessionId &&
     conversation.main === "codex" &&
     !modelSelection;
-  const sendTurn = useCallback(
+  const main = mainAgent.selected;
+  const local = main === "codex";
+  const remoteProvider = local
+    ? undefined
+    : providers?.providers.find((p) =>
+        p.models.some((m) => remoteRef(p.id, m) === main),
+      );
+  const queueModel = local
+    ? (modelSelection ?? threadModel ?? conversation.lastNativeSelection)
+    : main
+      ? remoteModelSelection(catalog, main, modelSelection)
+      : undefined;
+  const queueTarget =
+    runnerState === "ready" &&
+    !workspaceSelecting &&
+    !replaying &&
+    !permission.blocked &&
+    !!main &&
+    (!conversation.main || conversation.main === main) &&
+    (local
+      ? profile
+      : !providerBusy &&
+        remoteProvider &&
+        (!permission.claude || permission.nativeProfile)) &&
+    queueModel
+      ? JSON.stringify([
+          scope,
+          mainAgent.selected,
+          local
+            ? profile?.instanceId
+            : permission.claude
+              ? permission.nativeProfile?.instanceId
+              : remoteProvider?.id,
+          remoteProvider?.baseUrl,
+          queueModel.id,
+          queueModel.effort,
+          queueModel.serviceTier,
+          permission.forSend(true),
+          policy,
+          gitBranch,
+        ])
+      : undefined;
+  const currentTarget = useRef(queueTarget);
+  useLayoutEffect(() => {
+    currentTarget.current = queueTarget;
+    return () => {
+      currentTarget.current = undefined;
+    };
+  }, [queueTarget]);
+  const dispatchTurn = useCallback(
     async (
       text: string,
       choice: ModelSelection | undefined = modelSelection,
       executor?: string,
       secondExecutor?: string,
-    ): Promise<void> => {
+      queued?: QueuedMessage,
+    ): Promise<string | undefined> => {
+      if (organizing.current) return;
       const currentPlanState = conversationRef.current;
       if (
         planLocksComposer(
@@ -641,9 +734,20 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
           ? remoteModelSelection(catalog, mainAgent.selected, choice)
           : undefined;
       if (
+        (queued &&
+          (currentTarget.current !== queued.target ||
+            agent.route !== "native" ||
+            agent.input.intent !== "native" ||
+            text.trimStart().startsWith("/"))) ||
+        (!queued && materials.blocked) ||
+        (!queued &&
+          materials.items.length &&
+          (text.trimStart().startsWith("/") ||
+            agent.input.intent !== "native" ||
+            agent.route !== "native")) ||
         (agent.ordinaryNative && permission.blocked) ||
         !text.trim() ||
-        (draft && draft !== text) ||
+        (!queued && draft && draft !== text) ||
         !mainAgent.selected ||
         !canSubmitAgent(agent, executor, secondExecutor, providers) ||
         unavailable ||
@@ -676,26 +780,44 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       const unchanged = watchEdits();
       let target;
       try {
-        target = await mainAgent.authorize(selection, permission.claude);
+        target = await mainAgent.authorize(
+          selection,
+          permission.claude,
+          !!queued,
+        );
       } catch (e) {
         if (current()) {
           mainAgent.reset(selection);
           setFailure(failureKey(e instanceof Error ? e.message : undefined));
         }
       }
-      if (!target || !current() || !unchanged()) {
+      if (
+        !target ||
+        !current() ||
+        (queued
+          ? currentTarget.current !== queued.target ||
+            conversationRef.current.turnStatus !== "completed"
+          : !unchanged() || !materials.unchanged())
+      ) {
         sendInFlightRef.current = false;
         return;
       }
+      const attachments = queued?.materials ?? materials.items;
       const cleanText = text.trim();
-      const messageId = crypto.randomUUID();
+      const messageId = queued?.id ?? crypto.randomUUID();
       dispatch({
         type: "send_requested",
         message: { id: messageId, role: "user", text: cleanText },
       });
-      setDraft("");
+      if (!queued) {
+        setDraft("");
+        materials.clear();
+      }
+      let restoreKey = textOwner(workspace, runnerId, conversation);
+      let restoreMaterials = true;
       try {
         const created = sessionId ? undefined : await createSession();
+        if (created) restoreKey = textOwner(workspace, runnerId, created);
         const activeSessionId = sessionId ?? created?.sessionId;
         if (
           !activeSessionId ||
@@ -703,7 +825,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
           workspaceSelectionInFlight.current ||
           restoring.current
         ) {
-          if (unchanged()) refill(text, created);
+          if (!queued && unchanged()) refill(text, created);
           return;
         }
         const active = created
@@ -729,16 +851,23 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
               },
             },
           });
-          if (unchanged()) refill(text, created);
+          if (!queued && unchanged()) refill(text, created);
           return;
         }
-        mainAgent.sending(active, messageId, text, unchanged, selection);
+        mainAgent.sending(
+          active,
+          messageId,
+          text,
+          queued ? () => false : unchanged,
+          selection,
+        );
         const result = await invokeCommand("turn.send", {
           type: "turn.send",
           historySource: "corax",
           sessionId: activeSessionId,
           messageId,
           text: cleanText,
+          ...(attachments.length ? { materials: attachments } : {}),
           ...target,
           ...(requestedPermission ? { permission: requestedPermission } : {}),
           ...(executor ? { executor } : {}),
@@ -748,15 +877,30 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
             ? { selection: remoteSelection }
             : {}),
         });
+        restoreMaterials =
+          !!result && !result.ok && !uncertainSend(result.error?.code);
+        if (
+          restoreMaterials &&
+          attachments.length &&
+          result?.error?.code === "capability_unavailable"
+        )
+          setFailure("materialRejected");
         if (result?.ok && target.main === "codex" && selection)
           accepted(selection);
         if (result && !result.ok && !uncertainSend(result.error?.code))
           mainAgent.rejectSend(messageId);
+        return result?.ok ? result.turnId : undefined;
       } finally {
+        if (!queued && restoreMaterials && restoreKey) {
+          if (unchanged()) materials.restore(restoreKey);
+          else materials.keep(restoreKey);
+        }
         sendInFlightRef.current = false;
       }
     },
     [
+      materials,
+      conversation,
       createSession,
       draft,
       setDraft,
@@ -781,6 +925,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       runnerState,
       runner,
       restoring,
+      organizing,
       conversation.historyReadOnly,
       conversation.continuation,
       threadModel,
@@ -789,6 +934,40 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     ],
   );
 
+  const sendTurn = async (
+    text: string,
+    choice?: ModelSelection,
+    executor?: string,
+    secondExecutor?: string,
+  ) => {
+    await dispatchTurn(text, choice, executor, secondExecutor);
+  };
+  const call = useDeskClient(runner, scope);
+  const workspaceDesk = useDeskClient(
+    runner,
+    JSON.stringify([workspace, runnerId]),
+  );
+  const deskHistory = useDeskHistory(
+    call,
+    sessionId,
+    conversation.threadId,
+    runnerState === "ready" && !replaying,
+    conversation.turnCount * 2 +
+      Number(!!conversation.turnTimings.at(-1)?.outcome),
+  );
+  const outbox = useOutbox({
+    history: deskHistory,
+    owner: sessionId ? textOwner(workspace, runnerId, conversation) : undefined,
+    target: queueTarget,
+    model: queueModel,
+    policy,
+    conversation,
+    draft,
+    setDraft: edit,
+    materials,
+    send: (item) =>
+      dispatchTurn(item.text, item.model, undefined, undefined, item),
+  });
   const stopTurn = useCallback(async (): Promise<void> => {
     const current = conversationRef.current;
     if (
@@ -903,7 +1082,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     [runner, sessionId, turnId, workspace, runnerState, restoring],
   );
 
-  const newConversation = useCallback(async (): Promise<void> => {
+  const newConversation = useCallback(async (): Promise<boolean> => {
     const threadId = conversation.threadId;
     if (
       workspace !== runner.workspace ||
@@ -917,20 +1096,20 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       restoring.current ||
       runnerState !== "ready"
     )
-      return;
+      return false;
     if (
       conversation.historyReadOnly ||
       conversation.continuation === "resume"
     ) {
       runner.clearSelection();
       dispatch({ type: "reset" });
-      return;
+      return true;
     }
     if (sessionId) {
       const local = conversation.continuation === "local";
       if (local && !threadId) {
         setFailure("historyUnavailable");
-        return;
+        return false;
       }
       closing.current = true;
       try {
@@ -945,13 +1124,16 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
               }
             : { type: "session.close", sessionId },
         );
-        if (result?.ok) runner.clearSelection();
+        if (!result?.ok) return false;
+        runner.clearSelection();
+        return true;
       } finally {
         closing.current = false;
       }
     } else {
       runner.clearSelection();
       dispatch({ type: "reset" });
+      return true;
     }
   }, [
     runner,
@@ -970,6 +1152,8 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
 
   return {
     profile,
+    claudeProfile,
+    geminiProfile,
     canCompact,
     policy,
     diagram: async (command: import("@corax/protocol").DiagramCommand) => {
@@ -1021,6 +1205,136 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     },
     mainAgent,
     historyRunnerId: runner.instanceId,
+    workspaceDesk,
+    deskControl: {
+      ...deskHistory,
+      sessions,
+      async excerpt(s) {
+        const result = await runner.command({
+          type: "session.transcript",
+          sessionId: s.id,
+          threadId: s.threadId,
+        });
+        if (
+          !result.ok ||
+          !result.transcript ||
+          result.sessionId !== s.id ||
+          result.threadId !== s.threadId
+        )
+          throw Error("desk_scope");
+        const messages = result.transcript.messages
+          .filter((m) => !m.incomplete && !m.streaming)
+          .slice(-6)
+          .map((m) => ({ role: m.role, text: m.text }));
+        if (!messages.length) throw Error("desk_limit");
+        return JSON.stringify({
+          conversation: s.id,
+          through: result.transcript.throughSeq,
+          messages,
+        });
+      },
+      async fork(message, mode) {
+        if (mode !== "branch" && materials.atCapacity)
+          return setFailure("materialDraftLimit");
+        if (
+          !sessionId ||
+          !conversation.threadId ||
+          !message.firstSeq ||
+          forkInFlight.current ||
+          replaying ||
+          runnerState !== "ready" ||
+          workspaceSelectionInFlight.current ||
+          isBusy ||
+          restoring.current ||
+          sendInFlightRef.current ||
+          closing.current
+        )
+          return;
+        const current = runner.connectionGuard();
+        const thread = conversation.threadId;
+        const sameSource = () =>
+          current() &&
+          conversationRef.current.sessionId === sessionId &&
+          conversationRef.current.threadId === thread &&
+          !workspaceSelectionInFlight.current &&
+          !restoring.current &&
+          !sendInFlightRef.current &&
+          !closing.current;
+        if (!sameSource()) return;
+        forkInFlight.current = true;
+        try {
+          const result = await call({
+            kind: "fork",
+            anchor: {
+              group: sessionId,
+              thread,
+              message: message.id,
+              seq: message.firstSeq,
+            },
+            mode,
+          });
+          if (!sameSource()) return;
+          if (
+            result.group === sessionId ||
+            result.thread === thread ||
+            (mode !== "branch" && !result.prompt?.trim()) ||
+            (mode === "branch" &&
+              (result.prompt !== undefined || result.materials !== undefined))
+          )
+            throw Error("desk_scope");
+          if (result.materials) {
+            const key = textOwner(workspace, runnerId, {
+              sessionId: result.group,
+              threadId: result.thread,
+            });
+            if (key) materials.restore(key, result.materials);
+          }
+          if (result.prompt)
+            refill(result.prompt, {
+              sessionId: result.group,
+              threadId: result.thread,
+            });
+          await refreshSessions();
+          if (sameSource()) await openSession(result.group, result.thread);
+        } catch {
+          if (sameSource()) setFailure("deskForkFailed");
+        } finally {
+          forkInFlight.current = false;
+        }
+      },
+      steer:
+        outbox.available &&
+        main === "codex" &&
+        profile?.runtimeVersion === "0.177.4" &&
+        supports(profile, "steer") &&
+        sessionId &&
+        conversation.threadId &&
+        turnId &&
+        outbox.canQueue &&
+        !materials.items.length &&
+        draft.length <= 4096
+          ? async () => {
+              const unchanged = watchEdits();
+              try {
+                const result = await call({
+                  kind: "steer",
+                  group: sessionId,
+                  thread: conversation.threadId!,
+                  turn: turnId,
+                  instance: profile.instanceId,
+                  text: draft,
+                  id: crypto.randomUUID(),
+                });
+                if (result.status === "accepted") {
+                  if (unchanged()) setDraft("");
+                } else setFailure("deskSteerFailed");
+                deskHistory.reload();
+              } catch {
+                setFailure("deskSteerFailed");
+              }
+            }
+          : undefined,
+    } satisfies Omit<DeskControl, "review">,
     workbenchCommand: (command: import("@corax/protocol").ContinuityCommand) =>
       runner.command(command),
     reloadConversation: async (
@@ -1163,7 +1477,8 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       setFailure(undefined);
       setWorkspaceFailure(undefined);
     },
-    workspace,
+    workspace: unassociated ? undefined : workspace,
+    historyScope: workspace,
     gitBranch,
     models,
     catalog,
@@ -1184,18 +1499,22 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     },
     codexVersion,
     conversation: runStop.view,
+    resume,
     sessions,
     sessionPage,
     loadMoreSessions,
     previewSession,
     searchMessages,
     renameSession,
+    library,
     sessionTitlesSupported,
     dispatch,
     isBusy,
     canStop,
     draft,
     setDraft: edit,
+    materials,
+    outbox,
     onExecutorChange: mainAgent.invalidateHandoff,
     chatPermission: permission.control,
     retryTurn: async (failedId: string) => {
@@ -1263,6 +1582,8 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     stopTurn,
     reconnect,
     selectWorkspace,
+    startUnassociated,
+    unassociated,
     newConversation,
   };
 }

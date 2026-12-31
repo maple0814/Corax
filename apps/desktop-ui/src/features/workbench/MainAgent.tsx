@@ -1,7 +1,9 @@
+import { Disclosure, DisclosureTitle } from "../../components/ui/Disclosure.js";
 import { Button } from "@base-ui/react/button";
 import { Modal } from "../../components/ui/Modal.js";
 import {
   handoffTool,
+  type ContextReference,
   type ModelSelection,
   type ProviderSettings,
 } from "@corax/protocol";
@@ -12,10 +14,12 @@ import { nativeRecipient } from "./composer-models.js";
 
 export function MainAgent({
   model,
+  materials = [],
   t,
   providers,
   disabled,
 }: {
+  materials?: readonly ContextReference[];
   model: ReturnType<typeof useMainAgent>;
   t: Text;
   providers?: ProviderSettings;
@@ -86,6 +90,39 @@ export function MainAgent({
             ) : (
               <p>{t("handoffNoExcerpt")}</p>
             )}
+            {!!materials.length && (
+              <>
+                <strong>{t("studioSupplement")}</strong>
+                {materials.map((m, i) => (
+                  <Disclosure key={i}>
+                    <DisclosureTitle>{m.label}</DisclosureTitle>
+                    {m.kind === "image" ? (
+                      <img
+                        style={{ maxWidth: "100%" }}
+                        alt={m.label}
+                        src={m.text}
+                      />
+                    ) : (
+                      <pre>{m.text}</pre>
+                    )}
+                  </Disclosure>
+                ))}
+              </>
+            )}
+            <small>
+              {t("studioEstimate")} ≈{" "}
+              {Math.ceil(
+                new TextEncoder().encode(
+                  [
+                    review.preview.summary,
+                    ...materials
+                      .filter((m) => m.kind !== "image")
+                      .map((m) => m.text),
+                  ].join("\n"),
+                ).length / 3,
+              )}{" "}
+              · {t("studioTextEstimate")}
+            </small>
             {review.preview.truncated && <p>{t("nativeTruncated")}</p>}
             <Button
               type="button"

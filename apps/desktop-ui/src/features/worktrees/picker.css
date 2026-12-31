@@ -1,0 +1,105 @@
+dialog.tree-picker {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  z-index: 1001;
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 16px;
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  box-shadow: 0 18px 60px rgb(0 0 0 / 20%);
+  overflow: auto;
+}
+.tree-picker header,
+.tree-picker .tree-row,
+.tree-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tree-picker header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+.tree-picker header strong,
+.tree-row span {
+  flex: 1;
+  min-width: 0;
+}
+.tree-content {
+  padding: 14px 16px 18px;
+  overflow-wrap: anywhere;
+}
+.tree-content section {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+.tree-content button,
+.tree-controls input {
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: inherit;
+  padding: 9px 10px;
+}
+.tree-content button {
+  cursor: pointer;
+}
+.tree-content button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.tree-content .tree-row {
+  text-align: start;
+  width: 100%;
+  margin-top: 5px;
+}
+.tree-content .tree-current,
+.tree-content button:hover:enabled {
+  background: var(--hover);
+}
+.tree-current svg,
+.tree-content [role="status"] {
+  color: var(--color-accent);
+}
+.tree-row small,
+.tree-row code,
+.tree-content p {
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.tree-row small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.tree-content pre {
+  white-space: pre-wrap;
+  font-size: 12px;
+  user-select: text;
+}
+.tree-content [role="alert"] {
+  color: var(--color-danger);
+}
+.tree-controls {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.tree-controls input {
+  border-color: var(--color-border-strong);
+  flex: 1 1 170px;
+  min-width: 0;
+}
+.tree-controls .tree-primary {
+  background: var(--color-accent);
+  color: var(--color-on-accent, #fff);
+}
+.tree-controls .tree-primary:hover:enabled {
+  background: var(--color-accent);
+  filter: brightness(0.92);
+}

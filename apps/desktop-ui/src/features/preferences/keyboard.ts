@@ -39,6 +39,8 @@ export function workbenchShortcut(
     case ",":
       return "settings";
     case "k":
+      return "palette";
+    case "n":
       return "new";
     case "f":
       return "find";

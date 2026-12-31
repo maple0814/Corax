@@ -16,12 +16,14 @@ import "./memory.css";
 export type MemoryApi = (command: MemoryCommand) => Promise<MemoryRecord[]>;
 export function MemoryInspector({
   api,
+  unassociated = false,
   t,
   sessionId,
   model,
   providers,
 }: Localized & {
   api: MemoryApi;
+  unassociated?: boolean;
   sessionId?: string;
   model?: string;
   providers?: ProviderSettings;
@@ -62,7 +64,8 @@ export function MemoryInspector({
       </label>
       <p>{t("memoryTargetHint")}</p>
       <MemoryRecords
-        key={JSON.stringify([sessionId, executor])}
+        key={JSON.stringify([unassociated, sessionId, executor])}
+        unassociated={unassociated}
         api={api}
         t={t}
         executor={executor}
@@ -77,11 +80,24 @@ function MemoryRecords({
   t,
   sessionId,
   executor,
-}: Localized & { api: MemoryApi; sessionId?: string; executor?: string }) {
+  unassociated,
+}: Localized & {
+  unassociated: boolean;
+  api: MemoryApi;
+  sessionId?: string;
+  executor?: string;
+}) {
+  const [search, filter] = useState("");
   const [records, setRecords] = useState<MemoryRecord[]>([]);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(true);
-  const [scope, setScope] = useState<MemoryScope>("project");
+  const [scope, setScope] = useState<MemoryScope>(
+    unassociated ? "workspace" : "project",
+  );
+  const scopeLabel = (scope: MemoryScope) =>
+    unassociated && scope === "workspace"
+      ? t("unassociatedConversation")
+      : t(`memory_${scope}`);
   const [key, setKey] = useState("");
   const [value, setValue] = useState("");
   const [days, setDays] = useState(90);
@@ -93,11 +109,27 @@ function MemoryRecords({
     setBusy(true);
     setError(false);
     try {
-      const rows = await api(
+      let rows = await api(
         executor ? { ...cmd, executor } : { ...cmd, native: true },
       );
       if (seq !== version.current) return;
       setRecords(rows);
+      for (
+        let offset = 128;
+        offset <= 512 && rows.length === offset;
+        offset += 128
+      ) {
+        const page = await api(
+          executor
+            ? { type: "memory.list", executor, offset }
+            : { type: "memory.list", native: true, offset },
+        );
+        if (seq !== version.current) return;
+        const ids = new Set(rows.map((x) => x.id));
+        if (page.some((x) => ids.has(x.id))) throw Error("memory_changed");
+        rows = [...rows, ...page];
+        setRecords(rows);
+      }
       if (cmd.type === "memory.propose") {
         setValue("");
         setKey("");
@@ -129,10 +161,14 @@ function MemoryRecords({
           value={scope}
           onChange={setScope}
           options={memoryScopes
-            .filter((x) => x !== "run")
+            .filter(
+              (x) =>
+                x !== "run" &&
+                (!unassociated || x === "workspace" || x === "execution"),
+            )
             .map((value) => ({
               value,
-              label: t(`memory_${value}`),
+              label: scopeLabel(value),
               disabled: value === "execution" && !executor && !sessionId,
             }))}
         />
@@ -166,7 +202,7 @@ function MemoryRecords({
         <Button type="submit" disabled={busy}>
           {t("memoryAdd")}
         </Button>
-        {sessionId && (
+        {sessionId && !unassociated && (
           <Button
             type="button"
             disabled={busy}
@@ -177,33 +213,73 @@ function MemoryRecords({
         )}
       </Form>
       {error && <p role="alert">{t("memoryError")}</p>}
-      {records.map((x) => (
-        <article key={x.id}>
-          <strong>{x.key}</strong> · {t(`memory_${x.scope}`)} ·{" "}
-          {t(`memory_${x.state}`)}
-          <p>{x.value}</p>
-          <small>
-            {t(x.source === "user" ? "memoryUser" : "memoryProof")} ·{" "}
-            {new Date(x.created).toLocaleDateString()} →{" "}
-            {new Date(x.expires).toLocaleDateString()} · {x.provenance}
-          </small>
-          <div>
-            {(["confirm", "revoke", "delete"] as const).map((a) =>
-              (a === "confirm" && x.state !== "candidate") ||
-              (a === "revoke" &&
-                !["candidate", "active"].includes(x.state)) ? null : (
+      <Input
+        aria-label={t("search")}
+        placeholder={t("search")}
+        value={search}
+        onChange={(e) => filter(e.target.value)}
+      />
+      {records
+        .filter((x) =>
+          [
+            x.key,
+            x.value,
+            x.provenance,
+            scopeLabel(x.scope),
+            t(`memory_${x.state}`),
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(search.trim().toLowerCase()),
+        )
+        .map((x) => (
+          <article key={x.id}>
+            <strong>{x.key}</strong> · {scopeLabel(x.scope)} ·{" "}
+            {t(`memory_${x.state}`)}
+            <p>{x.value}</p>
+            <small>
+              {t(x.source === "user" ? "memoryUser" : "memoryProof")} ·{" "}
+              {new Date(x.created).toLocaleDateString()} →{" "}
+              {new Date(x.expires).toLocaleDateString()} · {x.provenance}
+            </small>
+            <div>
+              {x.scope !== "run" && (
                 <Button
                   disabled={busy}
-                  key={a}
-                  onClick={() => void act({ type: `memory.${a}`, id: x.id })}
+                  onClick={() => {
+                    setScope(x.scope);
+                    setKey(x.key);
+                    setValue(x.value);
+                    setDays(
+                      Math.max(
+                        1,
+                        Math.min(
+                          365,
+                          Math.ceil((x.expires - x.created) / 86400000),
+                        ),
+                      ),
+                    );
+                  }}
                 >
-                  {t(`memory_${a}`)}
+                  {t("studioRevise")}
                 </Button>
-              ),
-            )}
-          </div>
-        </article>
-      ))}
+              )}
+              {(["confirm", "revoke", "delete"] as const).map((a) =>
+                (a === "confirm" && x.state !== "candidate") ||
+                (a === "revoke" &&
+                  !["candidate", "active"].includes(x.state)) ? null : (
+                  <Button
+                    disabled={busy}
+                    key={a}
+                    onClick={() => void act({ type: `memory.${a}`, id: x.id })}
+                  >
+                    {t(`memory_${a}`)}
+                  </Button>
+                ),
+              )}
+            </div>
+          </article>
+        ))}
     </>
   );
 }

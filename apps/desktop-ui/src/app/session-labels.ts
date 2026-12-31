@@ -67,9 +67,5 @@ export function labelImport(
 }
 
 export function sessionLabel(row: SessionRow, t: Text) {
-  const handle = `${t("conversation")} ${row.number}`;
-  return (
-    row.title ??
-    (row.importedTitle ? `${row.importedTitle} · ${handle}` : handle)
-  );
+  return row.title ?? row.importedTitle ?? t("newThread");
 }

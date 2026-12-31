@@ -79,3 +79,140 @@
   opacity: 0.65;
   cursor: wait;
 }
+
+.session-context-item {
+  gap: 10px;
+  font-size: 13px;
+}
+.session-context-item svg {
+  color: var(--color-muted);
+}
+.session-context-item[data-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+.session-context-item[data-action="archive"] {
+  margin-top: 4px;
+  border-top: 1px solid var(--color-border);
+}
+.thread-actions-trigger[data-popup-open] {
+  opacity: 1;
+  background: var(--hover);
+}
+.library-pin,
+.library-star {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--color-muted);
+}
+.library-pin {
+  margin-inline-start: -22px;
+}
+.library-star svg,
+.library-item .icon-button[data-favorite="true"] svg {
+  fill: currentColor;
+}
+.library-star,
+.library-item .icon-button {
+  color: var(--color-accent);
+}
+.pin-divider {
+  height: 1px;
+  margin: 5px 12px 5px 30px;
+  background: var(--color-border);
+}
+.session-library {
+  margin: 0 0 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--color-border);
+}
+.library-choices,
+.library-item,
+.library-error {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.library-choices button,
+.library-item button,
+.library-more,
+.library-error button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  min-height: 30px;
+  padding: 5px 8px;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.library-choices button {
+  flex: 1;
+  white-space: nowrap;
+  justify-content: center;
+}
+.library-choices button[aria-expanded="true"],
+.session-library button:hover,
+.library-error button:hover {
+  background: var(--hover);
+  color: var(--color-ink);
+}
+.library-list {
+  margin: 8px 0 4px;
+}
+.library-list > strong,
+.library-list > small,
+.library-list > [role="alert"] {
+  display: block;
+  padding: 3px 8px;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.library-item > :first-child,
+.library-list > strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  display: block;
+  text-align: start;
+}
+.library-item > :first-child {
+  flex: 1;
+  color: var(--color-ink-soft);
+  padding: 6px 8px;
+}
+.library-item button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.library-error {
+  color: var(--color-danger);
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.library-item .icon-button {
+  flex: none;
+  justify-content: center;
+  width: 30px;
+}
+
+.session-unread {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+.session-draft {
+  flex: none;
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 500;
+}

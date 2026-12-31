@@ -12,6 +12,7 @@ import { Icon } from "./Icon.js";
 
 type Props = Localized & {
   workspace?: Workspace;
+  unassociated?: boolean;
   title: string;
   connection: Connection;
   sidebarOpen: boolean;
@@ -23,6 +24,7 @@ type Props = Localized & {
   onNew: () => void;
   onProject: () => void;
   onChoose: () => void;
+  tools?: { active: boolean; due: boolean; open: () => void };
   onPanel: () => void;
   panelOpen: boolean;
   onPrompts: () => void;
@@ -31,6 +33,7 @@ type Props = Localized & {
 export function WorkspaceHeader({
   t,
   workspace,
+  unassociated,
   title,
   connection,
   sidebarOpen,
@@ -42,6 +45,7 @@ export function WorkspaceHeader({
   onNew,
   onProject,
   onChoose,
+  tools,
   onPanel,
   panelOpen,
   onPrompts,
@@ -69,8 +73,11 @@ export function WorkspaceHeader({
             onClick={onProject}
             title={workspace?.path ?? t("chooseWorkspace")}
           >
-            <Icon name="folder" size={15} />
-            <span>{workspace?.name ?? t("projects")}</span>
+            <Icon name={unassociated ? "chat" : "folder"} size={15} />
+            <span>
+              {workspace?.name ??
+                t(unassociated ? "unassociatedConversation" : "projects")}
+            </span>
           </Button>
           <span className="divider">/</span>
           <strong title={title}>{title}</strong>
@@ -80,12 +87,12 @@ export function WorkspaceHeader({
           role="status"
           title={t(connection.detail)}
         >
-          {workspace && connection.tone !== "ready"
+          {(workspace || unassociated) && connection.tone !== "ready"
             ? t(connection.label)
             : null}
         </span>
         <div className="workspace-header-actions">
-          {connection.tone === "error" && workspace && (
+          {connection.tone === "error" && (workspace || unassociated) && (
             <Button
               type="button"
               className="header-reconnect icon-button"
@@ -105,6 +112,19 @@ export function WorkspaceHeader({
           >
             <Icon name="search" />
           </Button>
+          {tools && (
+            <Button
+              className={
+                "icon-button studio-trigger" + (tools.due ? " has-due" : "")
+              }
+              aria-expanded={tools.active}
+              title={t(tools.due ? "studioReady" : "studioTools")}
+              aria-label={t("studioTools")}
+              onClick={tools.open}
+            >
+              <Icon name="terminal" size={17} />
+            </Button>
+          )}
           <DetailDensity t={t} />
           <div className="toolbar-more" ref={container}>
             <Popover.Root open={menu} onOpenChange={(next) => setMenu(next)}>
@@ -132,7 +152,7 @@ export function WorkspaceHeader({
                 </Button>
                 <Button
                   type="button"
-                  disabled={busy || !workspace}
+                  disabled={busy || (!workspace && !unassociated)}
                   onClick={onNew}
                 >
                   <Icon name="compose" />
@@ -162,7 +182,7 @@ export function WorkspaceHeader({
                 )}
                 <Button
                   type="button"
-                  disabled={!workspace || busy}
+                  disabled={(!workspace && !unassociated) || busy}
                   onClick={onReconnect}
                 >
                   <Icon name="reconnect" />

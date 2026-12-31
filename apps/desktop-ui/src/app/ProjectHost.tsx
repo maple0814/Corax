@@ -7,6 +7,18 @@ import {
   useState,
   type ReactElement,
 } from "react";
+import {
+  useTreeArrival,
+  useTreeLaunch,
+  type Arrival,
+  type StartTree,
+  type TreeOutcome,
+} from "../features/worktrees/launch.js";
+import { useNotices } from "../features/notifications/use-notices.js";
+import type { NoticePort } from "../features/notifications/bridge.js";
+import { useInbox, type InboxState } from "../features/inbox/use-inbox.js";
+import type { InboxTarget } from "../features/inbox/items.js";
+import type { SearchVisit } from "../features/global-search/visit.js";
 import { invoke } from "@tauri-apps/api/core";
 import {
   decodeProject,
@@ -20,14 +32,15 @@ import type { TranslationKey } from "../i18n/index.js";
 
 type Api = ReturnType<typeof useRunnerConversation>;
 export type ProjectPort = {
+  notices?: NoticePort;
   list: () => Promise<unknown>;
-  add: () => Promise<unknown>;
+  add: (expected?: string) => Promise<unknown>;
   close: (key: string) => Promise<void>;
   client: (slot?: OpenProject) => CoraxRunnerClient;
 };
 const desktop: ProjectPort = {
   list: () => invoke("open_projects"),
-  add: () => invoke("add_project"),
+  add: (expected) => invoke("add_project", expected ? { expected } : {}),
   close: (key) => invoke("close_project", { key }),
   client: (slot) => new CoraxRunnerClient(slot),
 };
@@ -45,6 +58,12 @@ type ProjectRuntime = Pick<
   | "renameSession"
   | "previewSession"
 > & {
+  unassociated: boolean;
+  library?: Api["library"];
+  lookup?: Api["searchMessages"];
+  selectedId?: string;
+  selectedThread?: string;
+  inbox?: InboxState;
   busy: boolean;
   dirty: boolean;
   ready: boolean;
@@ -54,10 +73,17 @@ export type ProjectNavigation = {
   active: string;
   rows: Row[];
   pending: boolean;
+  visit?: SearchVisit;
+  inboxTarget?: InboxTarget;
+  goToInbox?: (target?: InboxTarget) => void;
+  setVisit?: (visit?: SearchVisit) => void;
   failure?: TranslationKey;
   add: () => Promise<void>;
+  withoutProject?: () => Promise<void>;
+  startTree?: StartTree;
+  openTree?: (path: string) => Promise<void>;
   activate: (key: string) => void;
-  selectSession: (key: string, sessionId: string) => void;
+  selectSession: (key: string, sessionId: string, threadId?: string) => void;
   loadMoreSessions: (key: string) => void;
   renameSession: (
     key: string,
@@ -82,7 +108,9 @@ function ProjectController({
   render,
   channels,
   report,
+  arrival,
 }: {
+  arrival?: Arrival;
   slot: OpenProject;
   port: ProjectPort;
   projects: ProjectNavigation;
@@ -91,8 +119,20 @@ function ProjectController({
   report: (key: string, runtime: ProjectRuntime) => void;
 }) {
   const api = useProject(port, slot);
+  useTreeArrival(arrival, api);
+  const inbox = useInbox(api);
+  useNotices(
+    projects,
+    slot.key,
+    slot.path,
+    api.conversation,
+    inbox.live,
+    api.runnerState === "ready" && !api.replaying,
+    port.notices,
+  );
   const visible = projects.active === slot.key;
-  const dirty = !!api.draft;
+  const dirty =
+    !!api.draft || !!api.materials.items.length || !!api.materials.pending;
   const page = api.sessionPage;
   useLayoutEffect(
     () =>
@@ -101,6 +141,12 @@ function ProjectController({
         dirty,
         ready: api.runnerState === "ready",
         sessions: api.sessions,
+        library: api.library,
+        lookup: api.searchMessages,
+        selectedId: api.conversation.sessionId,
+        selectedThread: api.conversation.threadId,
+        unassociated: api.unassociated,
+        inbox,
         sessionPage: {
           more: page.more,
           busy: page.busy,
@@ -118,6 +164,11 @@ function ProjectController({
       api.isBusy,
       api.runnerState,
       api.sessions,
+      api.library,
+      api.searchMessages,
+      api.conversation.sessionId,
+      api.conversation.threadId,
+      inbox,
       page.more,
       page.busy,
       page.failed,
@@ -141,13 +192,45 @@ export function ProjectHost({
   port?: ProjectPort;
 }) {
   const primary = useProject(port);
+  const primaryInbox = useInbox(primary);
+  const launch = useTreeLaunch();
+  useTreeArrival(
+    launch.arrival?.key === "main" ? launch.arrival : undefined,
+    primary,
+  );
+  const [inboxTarget, goToInbox] = useState<InboxTarget>();
   const [loading, setLoading] = useState(true);
+  const [visit, setVisit] = useState<SearchVisit>();
   const [slots, setSlots] = useState<OpenProject[]>([]);
   const [activity, setActivity] = useState<Record<string, ProjectRuntime>>({});
   const [active, activate] = useState("main");
   const [pendingSession, setPendingSession] = useState<
-    { key: string; sessionId: string } | undefined
+    { key: string; sessionId: string; threadId?: string } | undefined
   >();
+  useEffect(() => {
+    if (visit && (visit.target.key !== active || !rowsForVisit()))
+      setVisit(undefined);
+    function rowsForVisit() {
+      return (
+        visit &&
+        (active === "main"
+          ? visit.target.path === primary.historyScope
+          : slots.some((s) => s.key === active && s.path === visit.target.path))
+      );
+    }
+  }, [active, visit, primary.historyScope, slots]);
+  useEffect(() => {
+    if (
+      inboxTarget &&
+      (inboxTarget.key !== active ||
+        (active === "main"
+          ? primary.historyScope !== inboxTarget.path
+          : !slots.some(
+              (s) => s.key === active && s.path === inboxTarget.path,
+            )))
+    )
+      goToInbox(undefined);
+  }, [active, inboxTarget, primary.historyScope, slots]);
   const [pending, setPending] = useState(false);
   const [failure, fail] = useState<TranslationKey>();
   const inFlight = useRef(false);
@@ -175,13 +258,22 @@ export function ProjectHost({
     };
   }, [port]);
   const rows: Row[] = [
-    ...(primary.workspace
+    ...(primary.historyScope
       ? [
           {
             key: "main",
-            path: primary.workspace,
+            path: primary.historyScope,
             busy: primary.isBusy,
-            dirty: !!primary.draft,
+            dirty:
+              !!primary.draft ||
+              !!primary.materials.items.length ||
+              !!primary.materials.pending,
+            library: primary.library,
+            lookup: primary.searchMessages,
+            selectedId: primary.conversation.sessionId,
+            selectedThread: primary.conversation.threadId,
+            unassociated: primary.unassociated,
+            inbox: primaryInbox,
             ready: primary.runnerState === "ready",
             sessions: primary.sessions,
             sessionPage: primary.sessionPage,
@@ -199,6 +291,7 @@ export function ProjectHost({
         busy: true,
         dirty: false,
         ready: false,
+        unassociated: false,
         sessions: [],
         sessionPage: {
           more: false,
@@ -214,7 +307,62 @@ export function ProjectHost({
       }),
     })),
   ];
-  const change = async (key?: string) => {
+  async function selectDirectory(expected?: string) {
+    const slot = decodeProject(await port.add(expected));
+    if (expected && !sameProject(expected, slot.path))
+      throw Error("workspace_invalid");
+    if (slot.key === "main") {
+      if (!primary.workspace || !sameProject(primary.workspace, slot.path))
+        throw Error("workspace_invalid");
+    } else setSlots(mergeProjects(slots, [slot], primary.workspace));
+    return slot;
+  }
+  const startTree: StartTree = async (target) => {
+    if (
+      loading ||
+      inFlight.current ||
+      primary.workspaceSelecting ||
+      pendingSession ||
+      !primary.historyScope
+    )
+      return "treeBusy";
+    const source = rows.find((row) => row.key === active);
+    if (
+      !source?.ready ||
+      source.unassociated ||
+      source.busy ||
+      source.selectedId ||
+      sameProject(target.path, source.path)
+    )
+      return "treeBusy";
+    inFlight.current = true;
+    setPending(true);
+    fail(undefined);
+    try {
+      const slot = await selectDirectory(target.path);
+      if (slot.key === active) return "treeChanged";
+      const outcome: TreeOutcome = await launch.prepare(slot.key, target);
+      if (outcome === "opened") {
+        setVisit(undefined);
+        goToInbox(undefined);
+        activate(slot.key);
+      }
+      return outcome;
+    } catch (e) {
+      const code = e instanceof Error ? e.message : e;
+      return code === "workspace_selection_cancelled"
+        ? "cancelled"
+        : code === "project_limit"
+          ? "projectLimit"
+          : code === "workspace_invalid"
+            ? "treeChanged"
+            : "treeFailed";
+    } finally {
+      inFlight.current = false;
+      setPending(false);
+    }
+  };
+  const change = async (key?: string, expected?: string) => {
     if (loading || inFlight.current || primary.workspaceSelecting) return;
     inFlight.current = true;
     setPending(true);
@@ -224,6 +372,9 @@ export function ProjectHost({
         const row = rows.find((p) => p.key === key);
         if (!row || key === "main" || row.busy || row.dirty) return;
         await port.close(key);
+        setVisit((old) =>
+          old?.target.key === key || old?.back?.key === key ? undefined : old,
+        );
         setActivity((prev) => {
           const next = { ...prev };
           delete next[key];
@@ -234,15 +385,11 @@ export function ProjectHost({
         activate((prev) => (prev === key ? "main" : prev));
         return;
       }
-      if (!primary.workspace) {
+      if (!primary.historyScope) {
         await primary.selectWorkspace();
         return;
       }
-      const slot = decodeProject(await port.add());
-      if (slot.key === "main") {
-        if (!sameProject(primary.workspace, slot.path))
-          throw Error("workspace_invalid");
-      } else setSlots(mergeProjects(slots, [slot], primary.workspace));
+      const slot = await selectDirectory(expected);
       activate(slot.key);
     } catch (e) {
       if (e !== "workspace_selection_cancelled")
@@ -264,7 +411,13 @@ export function ProjectHost({
     const target = rows.find((row) => row.key === pendingSession.key);
     if (!target?.ready || target.busy) return;
     setPendingSession(undefined);
-    void target.openSession(pendingSession.sessionId);
+    if (
+      target.selectedId === pendingSession.sessionId &&
+      (pendingSession.threadId === undefined ||
+        target.selectedThread === pendingSession.threadId)
+    )
+      return;
+    void target.openSession(pendingSession.sessionId, pendingSession.threadId);
   }, [
     active,
     pendingSession,
@@ -275,10 +428,42 @@ export function ProjectHost({
   ]);
   const projects: ProjectNavigation = {
     active,
+    visit,
+    setVisit,
+    inboxTarget,
+    goToInbox,
     rows,
     pending: loading || pending || primary.workspaceSelecting,
     failure,
     add: () => change(),
+    withoutProject: async () => {
+      if (
+        loading ||
+        inFlight.current ||
+        primary.workspaceSelecting ||
+        primary.isBusy ||
+        rows.find((r) => r.key === "main")?.dirty
+      )
+        return;
+      if (!primary.unassociated) {
+        inFlight.current = true;
+        setPending(true);
+        try {
+          if (!(await primary.startUnassociated())) {
+            fail("workspaceSelectionFailed");
+            return;
+          }
+        } finally {
+          inFlight.current = false;
+          setPending(false);
+        }
+      }
+      setPendingSession(undefined);
+      fail(undefined);
+      activate("main");
+    },
+    startTree,
+    openTree: (path) => change(undefined, path),
     activate: (key) => {
       if (
         !loading &&
@@ -290,14 +475,14 @@ export function ProjectHost({
         activate(key);
       }
     },
-    selectSession: (key, sessionId) => {
+    selectSession: (key, sessionId, threadId) => {
       if (
         !loading &&
         !inFlight.current &&
         !primary.workspaceSelecting &&
         rows.some((row) => row.key === key && !row.busy)
       ) {
-        setPendingSession({ key, sessionId });
+        setPendingSession({ key, sessionId, threadId });
         activate(key);
       }
     },
@@ -314,6 +499,15 @@ export function ProjectHost({
     close: change,
     dismiss: () => fail(undefined),
   };
+  useNotices(
+    projects,
+    "main",
+    primary.historyScope,
+    primary.conversation,
+    primaryInbox.live,
+    primary.runnerState === "ready" && !primary.replaying,
+    port.notices,
+  );
   return (
     <>
       {active === "main" && render(primary, projects, primary.manageChannel)}
@@ -323,6 +517,9 @@ export function ProjectHost({
           slot={slot}
           port={port}
           report={report}
+          arrival={
+            launch.arrival?.key === slot.key ? launch.arrival : undefined
+          }
           projects={projects}
           render={render}
           channels={primary.manageChannel}

@@ -1,0 +1,92 @@
+.message-shelf {
+  min-width: 0;
+  margin: 2px 0;
+}
+.message-shelf button {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  border-radius: 8px;
+}
+.message-shelf button:hover:enabled {
+  background: var(--hover);
+}
+.message-shelf button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.message-shelf-toggle,
+.message-shelf-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.message-shelf-toggle {
+  padding: 7px 10px;
+}
+.message-shelf-toggle strong {
+  flex: 1;
+  font-weight: 550;
+}
+.message-shelf-list {
+  overflow: auto;
+  max-height: min(35vh, 340px);
+}
+.message-shelf-list > small,
+.message-shelf .shelf-more,
+.message-shelf .shelf-error {
+  display: block;
+  white-space: normal;
+  font-size: 12px;
+  color: var(--color-muted);
+  padding: 6px 10px;
+}
+.message-shelf .shelf-error {
+  color: var(--color-danger);
+}
+.shelf-jump {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+}
+.shelf-jump span,
+.shelf-jump small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shelf-jump small,
+.message-shelf-toggle :is(svg, small) {
+  color: var(--color-muted);
+}
+.message-shelf-row .icon-button {
+  flex: none;
+  width: 25px;
+  height: 25px;
+}
+.message-actions .icon-button[aria-pressed="true"] {
+  color: var(--color-accent);
+}
+.message-actions .icon-button[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.message-footer {
+  flex-wrap: wrap;
+}
+.message-footer .message-actions {
+  max-width: 100%;
+  flex-wrap: wrap;
+  min-height: 26px;
+  height: auto;
+}
+.message-actions .save-status {
+  flex-basis: 100%;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

@@ -39,7 +39,7 @@
   -webkit-mask-size: contain;
 }
 .agent-mark-codex {
-  color: var(--color-ink);
+  color: #0285ff;
 }
 .agent-mark-claude {
   color: #c76532;

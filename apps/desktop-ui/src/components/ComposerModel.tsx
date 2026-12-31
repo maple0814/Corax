@@ -1,3 +1,6 @@
+import { modelConnection } from "@corax/protocol";
+import type { ChatPermissionControl } from "../features/workbench/use-chat-permission.js";
+import { transportLabel } from "../features/providers/transports.js";
 import { displayFingerprint } from "../features/preferences/model.js";
 import { Popover } from "@base-ui/react/popover";
 import { FloatingPanel } from "./ui/FloatingPanel.js";
@@ -30,6 +33,7 @@ type Props = Localized & {
   disabled: boolean;
   lockedName?: string;
   providers?: ProviderSettings;
+  runtimeChoice?: ChatPermissionControl;
   onManageProviders?: () => void;
 };
 export function ComposerModel({
@@ -45,6 +49,7 @@ export function ComposerModel({
   lockedName,
   providers,
   onManageProviders,
+  runtimeChoice,
 }: Props) {
   const {
     general: { favoriteModels, hiddenModels },
@@ -55,6 +60,7 @@ export function ComposerModel({
   const [query, setQuery] = useState("");
   const [sourceId, setSourceId] = useState("all");
   const current = models.find((m) => m.id === displayed?.id);
+  const connection = modelConnection(providers, current?.id);
   const availableModels = models
     .filter(
       (m) =>
@@ -214,6 +220,38 @@ export function ComposerModel({
                     aria-label={t("searchModels")}
                   />
                 </label>
+                {connection && (
+                  <div className="model-runtime">
+                    <span>
+                      {runtimeChoice?.claude
+                        ? runtimeChoice.agent === "Gemini CLI"
+                          ? t("providerGemini")
+                          : t("providerClaude")
+                        : transportLabel(t, connection.transport)}
+                    </span>
+                    {runtimeChoice?.toggle && (
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          runtimeChoice.toggle?.();
+                          close();
+                        }}
+                      >
+                        {runtimeChoice.claude
+                          ? t(
+                              runtimeChoice.agent === "Gemini CLI"
+                                ? "geminiDisable"
+                                : "claudeDisable",
+                            )
+                          : t(
+                              runtimeChoice.agent === "Gemini CLI"
+                                ? "geminiEnable"
+                                : "claudeEnable",
+                            )}
+                      </Button>
+                    )}
+                  </div>
+                )}
                 <div className="model-list">
                   {canFollow && !activeSource && (
                     <Button

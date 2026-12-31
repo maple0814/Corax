@@ -1,3 +1,4 @@
+import { OpenSource } from "../studio/OpenSource.js";
 import { Button } from "@base-ui/react/button";
 import { DiagramReceipts } from "./DiagramReceipts.js";
 import type { VerifiedReport } from "./artifact-attempts.js";
@@ -54,6 +55,7 @@ export function DiagramNodeDetails({
         {diagramLabel(r, node, t)} · {file.path}:{action.line} ·{" "}
         {file.digest.slice(0, 12)}
       </strong>
+      <OpenSource t={t} file={file.path} line={action.line} />
       {record && open && file.step !== null ? (
         <DiagramReceipts t={t} record={record} open={open} file={file} />
       ) : (

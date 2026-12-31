@@ -1,7 +1,7 @@
 export type RunnerState = "connecting" | "ready" | "disconnected" | "error";
 
 import { SessionStream } from "./session-stream.js";
-import { sameProject } from "./workspace.js";
+import { sameProject, selectedWorkspace } from "./workspace.js";
 import { invoke } from "@tauri-apps/api/core";
 import {
   CORAX_PROTOCOL_VERSION,
@@ -38,13 +38,14 @@ export class CoraxRunnerClient {
         workspace: string;
         codexVersion: string;
         instanceId: string;
-        scope?: "corax" | "workspace";
+        scope?: "corax" | "workspace" | "unassociated";
       }
     | undefined;
   private connectAbort: AbortController | undefined;
   private connectGeneration = 0;
   private connectPromise: Promise<void> | undefined;
   private selectedProject?: string;
+  private expectUnassociated = false;
   // Keep only the last shell-confirmed identity across a lost socket, never its token.
   private reconnectTarget?: { workspace: string; instanceId: string };
   private readonly pending = new Map<string, PendingCommand>();
@@ -77,6 +78,7 @@ export class CoraxRunnerClient {
     this.replaying = reading;
     this.replayListener?.(reading);
   }
+  // Internal binding for history verification, including the managed cwd.
   get workspace(): string | undefined {
     return this.bootstrap?.scope === "corax"
       ? undefined
@@ -85,6 +87,20 @@ export class CoraxRunnerClient {
 
   get providerScopeReady(): boolean {
     return this.bootstrap?.scope === "corax";
+  }
+
+  get unassociated(): boolean {
+    return this.bootstrap?.scope === "unassociated";
+  }
+
+  async startUnassociatedConversation(): Promise<void> {
+    if (this.projectSlot) throw Error("workspace_selection_failed");
+    const path = selectedWorkspace(
+      await invoke<unknown>("start_unassociated_conversation"),
+    );
+    this.selectedProject = path;
+    this.expectUnassociated = true;
+    this.reconnectTarget = undefined;
   }
 
   get codexVersion(): string | undefined {
@@ -110,6 +126,7 @@ export class CoraxRunnerClient {
     if (this.connectPromise) return this.connectPromise;
     if (selected) {
       this.selectedProject = selected;
+      this.expectUnassociated = false;
       this.reconnectTarget = undefined;
     }
     if (this.socket?.readyState === WebSocket.OPEN && this.bootstrap) return;
@@ -250,7 +267,9 @@ export class CoraxRunnerClient {
       throw new Error("connection_superseded");
     if (
       (this.selectedProject &&
-        !sameProject(this.selectedProject, bootstrap.workspace)) ||
+        (this.expectUnassociated !== (bootstrap.scope === "unassociated") ||
+          bootstrap.scope === "corax" ||
+          !sameProject(this.selectedProject, bootstrap.workspace))) ||
       (this.reconnectTarget &&
         (this.reconnectTarget.instanceId !== bootstrap.instanceId ||
           !sameProject(this.reconnectTarget.workspace, bootstrap.workspace)))
@@ -299,6 +318,10 @@ export class CoraxRunnerClient {
         }
         verified = true;
         this.retained = bootstrap.retained ?? 0;
+        if (bootstrap.scope === "unassociated") {
+          this.expectUnassociated = true;
+          this.selectedProject = bootstrap.workspace;
+        }
         this.bootstrap = {
           workspace: bootstrap.workspace,
           codexVersion: bootstrap.codexVersion,
@@ -394,9 +417,11 @@ export class CoraxRunnerClient {
           ? { providerAction: command.action }
           : {}),
         threadId:
-          sessionId && this.stream?.sessionId === sessionId
-            ? this.stream.threadId
-            : undefined,
+          command.type === "session.transcript"
+            ? command.threadId
+            : sessionId && this.stream?.sessionId === sessionId
+              ? this.stream.threadId
+              : undefined,
       };
       this.pending.set(requestId, { resolve, reject, timer, target });
     });

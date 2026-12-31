@@ -65,6 +65,7 @@ export function PlanReview({
     <section
       data-message-id={JSON.stringify(["revision", r.revisionId, r.hash])}
       className="plan-sheet"
+      data-revision-id={r.revisionId}
       aria-label={t("reviewPlan")}
     >
       <header>

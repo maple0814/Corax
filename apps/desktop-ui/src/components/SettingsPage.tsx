@@ -414,6 +414,7 @@ export function SettingsPage({
                       memoryModel,
                       providers?.exec,
                     ])}
+                    unassociated={!workspace}
                     api={memory}
                     model={memoryModel}
                     providers={providers}

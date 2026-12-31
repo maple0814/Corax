@@ -40,7 +40,7 @@ export function ComposerPermissions({
         : undefined;
   const selected = active?.supervised ? "approval-required" : active?.mode;
   const label = active
-    ? (active.claude ? "Claude Code · " : "") +
+    ? (active.claude ? `${active.agent ?? "Claude Code"} · ` : "") +
       t(names[active.supervised ? "approval-required" : active.mode])
     : t(
         textOnly && !control?.claude
@@ -99,7 +99,15 @@ export function ComposerPermissions({
                   setOpen(false);
                 }}
               >
-                {t(control.claude ? "claudeDisable" : "claudeEnable")}
+                {t(
+                  control.claude
+                    ? control.agent === "Gemini CLI"
+                      ? "geminiDisable"
+                      : "claudeDisable"
+                    : control.agent === "Gemini CLI"
+                      ? "geminiEnable"
+                      : "claudeEnable",
+                )}
               </Button>
             )}
             {active?.supervised && (

@@ -180,6 +180,7 @@ export type ConversationUiState = {
   userInputs: ConversationUserInput[];
   turnApprovals?: { turnId: string; ids: string[] };
   error?: TranslationKey;
+  desktopSignals?: import("../features/notifications/projection.js").Signal[];
   lastSequence: number;
   seenEventIds: string[];
   retiredSessionIds: string[];

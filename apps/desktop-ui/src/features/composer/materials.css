@@ -1,0 +1,88 @@
+.draft-materials {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 10px 14px 0;
+  font-size: 12px;
+  max-height: min(25vh, 190px);
+  overflow: auto;
+  color: var(--color-ink);
+}
+.draft-chip {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.draft-chip button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 5px 7px;
+  color: inherit;
+}
+.draft-chip button:hover,
+.draft-chip button[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--color-focus) 12%, transparent);
+}
+.draft-chip button:focus-visible {
+  outline-offset: -2px;
+}
+.draft-chip span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  max-width: 24ch;
+}
+.draft-chip svg {
+  flex: none;
+}
+.draft-materials pre {
+  margin: 0;
+  padding: 8px;
+  flex-basis: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 100px;
+  overflow: auto;
+}
+.draft-materials [role="alert"] button {
+  text-decoration: underline;
+  color: inherit;
+}
+.composer-outbox {
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--color-ink);
+  max-height: min(22vh, 160px);
+  overflow: auto;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  margin: 4px 0;
+}
+.outbox-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.outbox-row span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.outbox-row button {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.outbox-row button:disabled {
+  opacity: 0.35;
+}

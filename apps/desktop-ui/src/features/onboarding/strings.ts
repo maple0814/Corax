@@ -4,15 +4,15 @@ export const zhOnboarding = {
   setupReview: "选择默认模型，或连接新的模型服务。",
   setupIntro: "连接你的 Agent，开始第一次对话。",
   setupLocal: "导入本机配置",
-  setupLocalHint: "读取 Codex 和 Claude Code 的模型目录",
-  setupApi: "添加通用 API",
-  setupApiHint: "使用 API 地址和密钥连接兼容服务",
+  setupLocalHint: "读取 Codex、Claude Code 和 Gemini CLI 的模型配置",
+  setupApi: "添加 API 连接",
+  setupApiHint: "Claude、Gemini、Grok 或自定义网关",
   setupRecommended: "推荐",
   setupSkip: "稍后配置",
   setupBack: "返回",
   setupStep: "第 {step} 步，共 3 步",
   setupApiTitle: "连接模型服务",
-  setupApiIntro: "填写 OpenAI 兼容服务的信息，先检查可用模型。",
+  setupApiIntro: "选择连接方式并填写密钥，先检查可用模型。",
   setupCheck: "测试并获取模型",
   setupSave: "保存并继续",
   setupLocalIntro: "勾选要导入的来源。只保存模型目录，不会复制登录凭据。",
@@ -39,7 +39,7 @@ export const zhOnboarding = {
   setupShow: "查看模型",
   setupRetry: "重试",
   setupLocalProject:
-    "此项目可读取当前 Codex 目录。重新启动 Corax 后可检查其他本机配置。",
+    "可读取 Codex、Claude Code 和 Gemini CLI 的模型配置。确认导入后，所有项目均可查看。",
 };
 export const enOnboarding: Record<keyof typeof zhOnboarding, string> = {
   setupTitle: "Welcome to Corax",
@@ -47,16 +47,16 @@ export const enOnboarding: Record<keyof typeof zhOnboarding, string> = {
   setupReview: "Choose a default model or connect another model service.",
   setupIntro: "Connect an agent to start your first conversation.",
   setupLocal: "Import local settings",
-  setupLocalHint: "Read model catalogs from Codex and Claude Code",
-  setupApi: "Add a compatible API",
-  setupApiHint: "Connect using an API base URL and key",
+  setupLocalHint: "Read model settings from Codex, Claude Code and Gemini CLI",
+  setupApi: "Add an API connection",
+  setupApiHint: "Claude, Gemini, Grok or a custom gateway",
   setupRecommended: "Recommended",
   setupSkip: "Set up later",
   setupBack: "Back",
   setupStep: "Step {step} of 3",
   setupApiTitle: "Connect a model service",
   setupApiIntro:
-    "Enter your OpenAI-compatible service details to check its models.",
+    "Choose a connection type and enter a key to check available models.",
   setupCheck: "Test and fetch models",
   setupSave: "Save and continue",
   setupLocalIntro:
@@ -88,5 +88,5 @@ export const enOnboarding: Record<keyof typeof zhOnboarding, string> = {
   setupShow: "View models",
   setupRetry: "Retry",
   setupLocalProject:
-    "You can read the current Codex catalog here. Restart Corax to check other local settings.",
+    "Read model settings from Codex, Claude Code and Gemini CLI. Confirmed imports are visible across projects.",
 };

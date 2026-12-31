@@ -20,6 +20,7 @@ export function useComposerContext(runner: CoraxRunnerClient) {
   const [gitBranch, setGitBranch] = useState<string>();
   const [policy, setPolicy] = useState<AgentPolicy>();
   const [claudeProfile, setClaudeProfile] = useState<AgentProfile>();
+  const [geminiProfile, setGeminiProfile] = useState<AgentProfile>();
   const [receivedProfile, setProfile] = useState<AgentProfile>();
   const [models, setModels] = useState<ModelOption[]>([]);
   const [apiEnabled, setApiEnabled] = useState(false);
@@ -28,6 +29,7 @@ export function useComposerContext(runner: CoraxRunnerClient) {
     setPolicy(undefined);
     setProfile(undefined);
     setClaudeProfile(undefined);
+    setGeminiProfile(undefined);
     setModels([]);
     setApiEnabled(false);
   }, []);
@@ -62,7 +64,8 @@ export function useComposerContext(runner: CoraxRunnerClient) {
       }
       if (current() && result.ok) accept(result);
     }
-    void read("workspace.status", (result) => setGitBranch(result.gitBranch));
+    if (!runner.unassociated)
+      void read("workspace.status", (result) => setGitBranch(result.gitBranch));
     void read("models.list", (result) => {
       if (!result.models) return;
       setApiEnabled(!!result.apiEnabled);
@@ -70,6 +73,7 @@ export function useComposerContext(runner: CoraxRunnerClient) {
     });
     void read("agent.profile", (result) => {
       setClaudeProfile(result.claudeProfile);
+      setGeminiProfile(result.geminiProfile);
       setProfile(currentCodexProfile(result.profile, runner.codexVersion));
     });
     void read("policy.get", (result) =>
@@ -81,6 +85,7 @@ export function useComposerContext(runner: CoraxRunnerClient) {
     policy,
     setPolicy,
     claudeProfile,
+    geminiProfile,
     receivedProfile,
     models,
     apiEnabled,

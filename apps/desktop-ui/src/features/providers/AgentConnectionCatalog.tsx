@@ -17,6 +17,7 @@ export function AgentConnectionCatalog({
   "t" | "agentAuth" | "agentAuthScope" | "agentAuthLocked"
 > & { local: LocalProviderInfo[] }) {
   const codex = local.find((item) => item.id === "codex");
+  const gemini = local.find((item) => item.id === "gemini");
   const claude = local.find((item) => item.id === "claude-code");
   return (
     <section
@@ -54,6 +55,23 @@ export function AgentConnectionCatalog({
             {claude && <ProviderModels t={t} models={claude.models} />}
           </div>
         </Disclosure>
+        {gemini && (
+          <Disclosure className="provider-row">
+            <DisclosureTitle>
+              <AgentMark kind="gemini" size={23} />
+              <span className="provider-name">
+                <strong>{gemini.name}</strong>
+                <small>{t("providerGeminiLocalStatus")}</small>
+              </span>
+              <ModelCount t={t} count={gemini.models.length} />
+              <Icon name="right" size={15} />
+            </DisclosureTitle>
+            <div className="provider-details">
+              <p>{t("providerGeminiLocalDescription")}</p>
+              <ProviderModels t={t} models={gemini.models} />
+            </div>
+          </Disclosure>
+        )}
       </div>
     </section>
   );

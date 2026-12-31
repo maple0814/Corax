@@ -28,7 +28,7 @@ export function LocalDiscovery({
 }) {
   const groups = groupsFor(discovery);
   const [selectedAgent, setSelectedAgent] = useState<ModelAgentId>(
-    groups[0]?.[0] ?? "unknown",
+    groups.find(([, rows]) => rows.length)?.[0] ?? "unknown",
   );
   useEffect(() => {
     if (!groups.some(([agent]) => agent === selectedAgent))
@@ -61,7 +61,7 @@ export function LocalDiscovery({
         {discovery.candidates.map((item) => (
           <span key={item.id}>
             <ProviderMark
-              kind={item.id === "codex" ? "codex" : "claude"}
+              kind={item.id === "claude-code" ? "claude" : item.id}
               size={17}
             />
             {item.name} · {item.version}

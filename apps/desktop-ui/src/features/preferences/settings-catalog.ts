@@ -8,8 +8,9 @@ export const monitorFields = [
   "showNativeChildren",
 ] as const;
 export const workbenchKeys = [
+  ["globalSearch", "K"],
   ["globalCommands", "Shift", "P"],
-  ["newConversation", "K"],
+  ["newConversation", "N"],
   ["globalFind", "F"],
   ["settings", ","],
 ] as const;

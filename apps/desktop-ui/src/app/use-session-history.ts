@@ -1,10 +1,16 @@
 import {
+  useMemo,
   useCallback,
   useRef,
   useState,
   type Dispatch,
   type RefObject,
 } from "react";
+import {
+  collectionPage,
+  organize,
+  type Library,
+} from "../features/sessions/library.js";
 import { labelImport, sessionRows, type SessionRow } from "./session-labels.js";
 import type { SearchMessages } from "./message-search.js";
 import type { HistoryTarget } from "./import-selection.js";
@@ -17,7 +23,7 @@ import type {
   ConversationUiState,
 } from "./conversation-state.js";
 import type { CoraxCommandResultEnvelope, SessionPage } from "@corax/protocol";
-import { HistoryPages, mergeHistory } from "./history-pages.js";
+import { HistoryPages, mergeHistory, newestFirst } from "./history-pages.js";
 
 type ListedSessions = {
   result: CoraxCommandResultEnvelope;
@@ -35,6 +41,9 @@ export function useSessionHistory(
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [sessionTitlesSupported, setSessionTitlesSupported] =
     useState<boolean>();
+  const [organized, setOrganized] = useState(false);
+  const organizing = useRef(false);
+  const [savingMarks, setSavingMarks] = useState(false);
   const generation = useRef(0);
   const restoreRequest = useRef(0);
   const listRequest = useRef(0);
@@ -57,6 +66,7 @@ export function useSessionHistory(
     paging.current = false;
     hasPaged.current = false;
     setSessionTitlesSupported(undefined);
+    setOrganized(false);
     setPage({ more: false, busy: false, failed: false });
   }, []);
   const listSessions = useCallback(
@@ -65,7 +75,17 @@ export function useSessionHistory(
       current: () => boolean,
     ): Promise<ListedSessions> => {
       const base = { type: "session.list" as const, page };
-      const titled = await runner.command({ ...base, includeTitles: true });
+      let titled = await runner.command({
+        ...base,
+        includeTitles: true,
+        shelf: "recent",
+      });
+      if (
+        !titled.ok &&
+        current() &&
+        titled.error?.code === "invalid_command_envelope"
+      )
+        titled = await runner.command({ ...base, includeTitles: true });
       if (titled.ok) return { result: titled, titlesSupported: true };
       if (
         titled.error?.code !== "invalid_command_envelope" &&
@@ -96,7 +116,15 @@ export function useSessionHistory(
     const result = listed.result;
     if (!result.ok || !result.sessions || runner.workspace !== workspace)
       throw new Error("history_unavailable");
-    const list = result.sessions;
+    const recent = result.sessions;
+    const list = [...recent, ...(result.pinnedSessions ?? [])].sort(
+      newestFirst,
+    );
+    if (
+      result.pinnedSessions &&
+      recent.some((r) => !r.marks || r.marks.archived || r.marks.pinned)
+    )
+      throw Error("history_unavailable");
     if (current()) {
       if (
         titleRequest === titleProbe.current &&
@@ -104,14 +132,15 @@ export function useSessionHistory(
       )
         setSessionTitlesSupported(listed.titlesSupported);
       selection.verify(workspace, list);
-      pages.current.record(list, result.nextSessionCursor);
+      pages.current.record(recent, result.nextSessionCursor);
+      setOrganized(result.pinnedSessions !== undefined);
       setSessions((previous) => mergeHistory(previous, list, true));
       const more = !!pages.current.next;
       const busy = paging.current;
       setPage((previous) => ({
         more,
         busy,
-        failed: previous.failed,
+        failed: previous.failed && hasPaged.current,
       }));
     }
     return list;
@@ -119,7 +148,17 @@ export function useSessionHistory(
   const loadMoreSessions = useCallback(async () => {
     const before = pages.current.next;
     const workspace = runner.workspace;
-    if (!before || paging.current || !workspace) return;
+    if (paging.current || organizing.current || !workspace) return;
+    if (!before) {
+      setPage((p) => ({ ...p, busy: true }));
+      try {
+        await refreshSessions();
+      } catch {
+        if (workspace === runner.workspace)
+          setPage((p) => ({ ...p, busy: false, failed: true }));
+      }
+      return;
+    }
     paging.current = true;
     const titleRequest = ++titleProbe.current;
     const epoch = generation.current;
@@ -152,7 +191,7 @@ export function useSessionHistory(
     } finally {
       if (epoch === generation.current) paging.current = false;
     }
-  }, [runner, selection, listSessions]);
+  }, [runner, selection, listSessions, refreshSessions]);
   const searchMessages = useCallback<SearchMessages>(
     async (query, before) => {
       const epoch = generation.current;
@@ -217,11 +256,62 @@ export function useSessionHistory(
     },
     [runner],
   );
+  const library = useMemo<Library | undefined>(
+    () =>
+      !organized
+        ? undefined
+        : {
+            list: (shelf, before) => collectionPage(runner, shelf, before),
+            async change(row, action) {
+              if (organizing.current || restoring.current || paging.current)
+                throw Error("desk_busy");
+              const epoch = generation.current;
+              organizing.current = true;
+              setSavingMarks(true);
+              try {
+                const marks = await organize(runner, row, action);
+                if (epoch !== generation.current) throw Error("desk_scope");
+                listRequest.current++;
+                if (marks.archived) {
+                  selection.forget(row.workspace, row.id);
+                  if (
+                    current.current.sessionId === row.id &&
+                    current.current.threadId === row.threadId &&
+                    !restoring.current
+                  ) {
+                    runner.clearSelection();
+                    dispatch({ type: "reset" });
+                  }
+                }
+                setSessions((prev) => {
+                  if (marks.archived)
+                    return prev.filter((r) => r.id !== row.id);
+                  const old = prev.find((r) => r.id === row.id);
+                  return mergeHistory(prev, [{ ...(old ?? row), marks }], true);
+                });
+                if (action !== "favorite" && action !== "unfavorite") {
+                  // Mark changes preserve every loaded row’s activity cursor.
+                  try {
+                    await refreshSessions();
+                  } catch {
+                    if (epoch === generation.current)
+                      setPage((p) => ({ ...p, failed: true, more: true }));
+                  }
+                }
+              } finally {
+                organizing.current = false;
+                setSavingMarks(false);
+              }
+            },
+          },
+    [organized, runner, selection, current, dispatch, refreshSessions],
+  );
   const restore = useCallback(
     async (
       target: HistoryTarget | { cold: boolean; replacement?: boolean },
     ) => {
-      if (restoring.current) return;
+      if (restoring.current || (organizing.current && !("cold" in target)))
+        return;
       restoring.current = true;
       const request = ++restoreRequest.current;
       setRunnerState("connecting");
@@ -297,13 +387,19 @@ export function useSessionHistory(
     ],
   );
   return {
+    library,
+    organizing,
     sessions,
     setSessions,
     refreshSessions,
     restore,
     restoring,
     invalidate,
-    sessionPage: { ...page, firstPageOnly: !hasPaged.current },
+    sessionPage: {
+      ...page,
+      busy: page.busy || savingMarks,
+      firstPageOnly: !hasPaged.current,
+    },
     loadMoreSessions,
     searchMessages,
     renameSession,

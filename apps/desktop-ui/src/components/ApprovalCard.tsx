@@ -64,9 +64,11 @@ function ApprovalCard({ t, approval, available, onDecision }: Props) {
       ? t("approvalApp")
       : approval.kind === "claude_tool"
         ? t("approvalClaude")
-        : approval.kind === "command"
-          ? t("approvalCommand")
-          : t("approvalFileChange");
+        : approval.kind === "native_tool"
+          ? t("approvalAgent")
+          : approval.kind === "command"
+            ? t("approvalCommand")
+            : t("approvalFileChange");
   const hint = approval.canAccept
     ? !offersDecision(approval, "cancel")
       ? "approvalAllowDecline"

@@ -10,6 +10,9 @@ import {
 import type { Localized } from "../../app/workbench.js";
 import type { TranslationKey } from "../../i18n/index.js";
 
+import { Dropdown } from "../../components/ui/Dropdown.js";
+import { AgentMark } from "../../components/AgentMark.js";
+import { presets, transportLabel, type Preset } from "./transports.js";
 import type { ProbeState } from "./provider-view.js";
 export type Editor = "new" | ProviderInfo;
 export function ProviderForm({
@@ -41,6 +44,8 @@ export function ProviderForm({
   const probeSuccess =
     probeState.state === "success" ? probeState.mode : undefined;
   const current = editor === "new" ? undefined : editor;
+  const [preset, select] = useState<Preset>(current?.transport ?? "compatible");
+  const protocol = preset === "compatible" ? {} : { transport: preset };
   const formRef = useRef<HTMLFormElement>(null);
   const [invalid, setInvalid] = useState(false);
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -52,6 +57,7 @@ export function ProviderForm({
     const cmd: ProviderCommand = {
       type: "provider.manage",
       action: "save",
+      ...protocol,
       ...(current ? { id: current.id } : {}),
       name: String(data.get("name")).trim(),
       baseUrl: String(data.get("baseUrl")).trim(),
@@ -74,6 +80,7 @@ export function ProviderForm({
     const cmd: ProviderCommand = {
       type: "provider.manage",
       action: "probe",
+      ...protocol,
       mode,
       baseUrl: String(data.get("baseUrl")).trim(),
       key: String(data.get("key")).trim(),
@@ -90,12 +97,50 @@ export function ProviderForm({
       className="provider-form"
       onInput={(e) => {
         setInvalid(false);
-        if (e.target instanceof HTMLInputElement && e.target.name !== "name")
-          onCredentialsChange();
+        if (!(e.target instanceof HTMLInputElement) || e.target.name === "name")
+          return;
+        if (e.target.name === "baseUrl")
+          e.currentTarget.querySelector<HTMLInputElement>("[name=key]")!.value =
+            "";
+        onCredentialsChange();
       }}
       autoComplete="off"
       onSubmit={submit}
     >
+      <label>
+        {t("providerTransport")}
+        <Dropdown<Preset>
+          value={preset}
+          label={t("providerTransport")}
+          disabled={busy}
+          options={(Object.keys(presets) as Preset[]).map((value) => ({
+            value,
+            label: transportLabel(t, value),
+            icon: <AgentMark size={16} kind={presets[value].mark} />,
+          }))}
+          onChange={(next) => {
+            const form = formRef.current;
+            if (!form || next === preset || busy) return;
+            const name = form.querySelector<HTMLInputElement>("[name=name]")!;
+            const base =
+              form.querySelector<HTMLInputElement>("[name=baseUrl]")!;
+            form.querySelector<HTMLInputElement>("[name=key]")!.value = "";
+            if (!name.value.trim() || name.value === presets[preset].name)
+              name.value = presets[next].name;
+            base.value = presets[next].baseUrl;
+            select(next);
+            setInvalid(false);
+            onCredentialsChange();
+          }}
+        />
+      </label>
+      {preset !== "compatible" && (
+        <p>
+          {t(
+            preset === "anthropic" ? "transportClaudeHint" : "transportApiHint",
+          )}
+        </p>
+      )}
       <label>
         {t("providerName")}
         <Input
@@ -129,7 +174,7 @@ export function ProviderForm({
           type="password"
           autoComplete="off"
           spellCheck={false}
-          required={!current}
+          required={!current || preset !== (current.transport ?? "compatible")}
           maxLength={1024}
           placeholder={current ? t("providerKeep") : undefined}
         />

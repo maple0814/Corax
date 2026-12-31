@@ -1,3 +1,4 @@
+import { OpenSource } from "../studio/OpenSource.js";
 import { Button } from "@base-ui/react/button";
 import { ResourceLink } from "../desk/Links.js";
 import { attemptAddress, fileAddress } from "../desk/resources.js";
@@ -49,7 +50,8 @@ export function AttemptEvidence({
         {!compact &&
           facts.map((f) => (
             <small key={f.index}>
-              #{f.index} · {f.model} · {attemptFactLabel(t, f)} {f.file}
+              #{f.index} · {f.model} · {attemptFactLabel(t, f)} {f.file}{" "}
+              {f.file && <OpenSource file={f.file} t={t} />}
             </small>
           ))}
         {typeof target === "string" ? (
