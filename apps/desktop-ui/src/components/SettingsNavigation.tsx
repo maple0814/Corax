@@ -3,85 +3,30 @@ import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
 import { useRef, useState, useEffect, useLayoutEffect } from "react";
 import type { Localized, SettingsSection } from "../app/workbench.js";
-import type { TranslationKey } from "../i18n/index.js";
 import { Icon } from "./Icon.js";
-import { monitorFields } from "../features/preferences/MonitorSettingsPanel.js";
 import { composingKey } from "../features/preferences/keyboard.js";
+import {
+  sections,
+  settingsResults,
+  type SettingsHit,
+} from "../features/preferences/settings-catalog.js";
 
-export const sections = {
-  project: ["projectInfo", "panel"],
-  general: ["general", "sliders"],
-  monitor: ["monitorSettings", "activity"],
-  appearance: ["appearance", "palette"],
-  keybindings: ["keybindings", "keyboard"],
-  storage: ["storageTitle", "computer"],
-  providers: ["providerTitle", "robot"],
-  channels: ["channelsTitle", "chat"],
-  orchestration: ["agentPolicy", "layers"],
-  roles: ["roleTitle", "layers"],
-  memory: ["memoryTitle", "clock"],
-  extensions: ["extensionTitle", "compose"],
-  history: ["localHistory", "folder"],
-  about: ["aboutApp", "info"],
-} as const;
-const groups = [
-  [
-    "appSettings",
-    ["general", "appearance", "monitor", "keybindings", "storage"],
-  ],
-  [
-    "corax",
-    ["providers", "channels", "orchestration", "roles", "extensions", "memory"],
-  ],
-  ["workspaceTools", ["project", "history"]],
-  ["aboutApp", ["about"]],
-] as const;
-const targets: Partial<Record<SettingsSection, TranslationKey[]>> = {
-  channels: ["channelFeishu", "channelLark", "channelDing", "channelTelegram"],
-  monitor: [...monitorFields],
-  storage: ["storageLocations", "storageClear"],
-  general: [
-    "language",
-    "timeFormat",
-    "sessionSort",
-    "showCompleted",
-    "sendShortcut",
-    "confirmStop",
-  ],
-  appearance: [
-    "colorScheme",
-    "accentPalette",
-    "contrast",
-    "glassOpacity",
-    "chatWidth",
-    "effortDisplay",
-    "reduceMotion",
-    "panelDuration",
-    "interfaceFont",
-    "interfaceSize",
-    "inputFont",
-    "inputSize",
-    "codeFont",
-    "codeSize",
-    "chatTextSize",
-    "codeWrap",
-  ],
-};
 export function SettingsNavigation({
   t,
   active,
   onSelect,
-  connected,
+  available,
 }: Localized & {
   active: SettingsSection;
-  onSelect: (next: SettingsSection, target?: TranslationKey) => void;
-  connected: boolean;
+  onSelect: (hit: SettingsHit, fromSearch: boolean) => void;
+  available: { memory: boolean; extensions: boolean };
 }) {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const [cursor, setCursor] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const restoreFocus = useRef(false);
   const compact = useRef<HTMLButtonElement>(null);
-  const restoreSearch = useRef(false);
   const nav = useRef<HTMLElement>(null);
   useEffect(() => {
     const shortcut = (e: KeyboardEvent) => {
@@ -89,51 +34,53 @@ export function SettingsNavigation({
         e.key !== "/" ||
         e.defaultPrevented ||
         composingKey(e) ||
-        e.ctrlKey ||
         e.metaKey ||
+        e.ctrlKey ||
         e.altKey ||
-        (e.target instanceof HTMLElement &&
-          e.target.matches("input,textarea,[role=combobox],[contenteditable]"))
+        !(e.target instanceof HTMLElement) ||
+        !nav.current?.closest(".settings-page")?.contains(e.target) ||
+        e.target.closest("input,textarea,[role=combobox],[contenteditable]")
       )
         return;
       e.preventDefault();
-      setExpanded(true);
-      input.current?.focus();
+      if (compact.current?.getClientRects().length) setExpanded(true);
+      else input.current?.focus();
     };
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
-  useLayoutEffect(() => {
-    if (expanded) input.current?.focus();
-    else if (restoreSearch.current) {
-      restoreSearch.current = false;
-      if (compact.current?.getClientRects().length) compact.current.focus();
-      else input.current?.focus();
-    }
-  }, [expanded]);
-  const term = query.trim().toLowerCase();
-  const match = (key: TranslationKey) => t(key).toLowerCase().includes(term);
-  const result = groups
-    .map(([heading, items]) => ({
-      heading,
-      items: items.flatMap((id) => {
-        if (!connected && (id === "extensions" || id === "memory")) return [];
-        const matches: (TranslationKey | undefined)[] = term
-          ? (targets[id]?.filter(match) ?? [])
-          : [];
-        if (match(sections[id][0])) matches.unshift(undefined);
-        return matches.map((target) => ({ id, target }));
-      }),
-    }))
-    .filter((group) => group.items.length);
+  const searching = !!query.trim();
+  const groups = settingsResults(query, available);
+  const results = groups.flatMap((group) => group.items);
+  const selected = Math.min(cursor, results.length - 1);
   const clear = () => {
+    setCursor(0);
     setQuery("");
     setExpanded(false);
   };
-  const dismissSearch = () => {
-    if (expanded) restoreSearch.current = true;
-    else input.current?.focus();
+  const dismiss = () => {
     clear();
+    if (expanded && window.matchMedia("(max-width: 767px)").matches)
+      restoreFocus.current = true;
+    else input.current?.focus();
+  };
+  useLayoutEffect(() => {
+    if (expanded) input.current?.focus();
+    else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      compact.current?.focus();
+    }
+  }, [expanded]);
+  useLayoutEffect(() => {
+    nav.current
+      ?.querySelector(
+        searching ? '[aria-selected="true"]' : '[aria-current="page"]',
+      )
+      ?.scrollIntoView({ block: "nearest" });
+  }, [active, searching, selected, query]);
+  const choose = (hit: SettingsHit) => {
+    clear();
+    onSelect(hit, searching || expanded);
   };
   return (
     <aside
@@ -144,17 +91,28 @@ export function SettingsNavigation({
         if (e.key === "Escape" && (query || expanded)) {
           e.preventDefault();
           e.stopPropagation();
-          dismissSearch();
+          dismiss();
+          return;
+        }
+        if (e.target === input.current && searching) {
+          if (!results.length) return;
+          if (e.key === "Enter") {
+            e.preventDefault();
+            choose(results[selected]);
+            return;
+          }
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            e.preventDefault();
+            setCursor(
+              (selected + (e.key === "ArrowDown" ? 1 : -1) + results.length) %
+                results.length,
+            );
+          }
           return;
         }
         const links = Array.from(nav.current?.querySelectorAll("a") ?? []);
         if (!links.length) return;
         const i = links.findIndex((link) => link === e.target);
-        if (i === -1 && e.key === "Enter" && e.target === input.current) {
-          e.preventDefault();
-          links[0]?.click();
-          return;
-        }
         if (i === -1 && e.target !== input.current) return;
         const next =
           e.key === "ArrowDown"
@@ -174,63 +132,127 @@ export function SettingsNavigation({
         }
       }}
     >
-      <Button
-        type="button"
-        ref={compact}
-        className="icon-button search-compact"
-        aria-label={t("searchSettings")}
-        title={t("searchSettings")}
-        onClick={() => setExpanded(true)}
-      >
-        <Icon name="search" />
-      </Button>
-      <label className="settings-search">
-        <Icon name="search" size={16} />
-        <Input
-          type="text"
-          ref={input}
-          placeholder={t("searchSettings")}
+      <div className="settings-search-bar">
+        <Button
+          type="button"
+          ref={compact}
+          className="icon-button search-compact"
           aria-label={t("searchSettings")}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {query || expanded ? (
-          <Button type="button" aria-label={t("close")} onClick={dismissSearch}>
-            <Icon name="close" size={14} />
-          </Button>
-        ) : (
-          <kbd>/</kbd>
-        )}
-      </label>
+          title={t("searchSettings")}
+          onClick={() => setExpanded(true)}
+        >
+          <Icon name="search" />
+        </Button>
+        <div className="settings-search">
+          <Icon name="search" size={16} />
+          <Input
+            type="text"
+            ref={input}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={searching && !!results.length}
+            aria-controls={searching ? "settings-results" : undefined}
+            aria-activedescendant={
+              searching && selected >= 0
+                ? `settings-result-${selected}`
+                : undefined
+            }
+            placeholder={t("searchSettings")}
+            aria-label={t("searchSettings")}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setCursor(0);
+            }}
+          />
+          {query || expanded ? (
+            <Button
+              type="button"
+              aria-label={t(query ? "settingsClear" : "close")}
+              onClick={dismiss}
+            >
+              <Icon name="close" size={14} />
+            </Button>
+          ) : (
+            <kbd>/</kbd>
+          )}
+        </div>
+      </div>
       <nav
         ref={nav}
         className="settings-section-list"
         aria-label={t("settings")}
       >
-        {result.map(({ heading, items }) => (
-          <div className="settings-group" key={heading}>
-            {heading !== "aboutApp" && <strong>{t(heading)}</strong>}
-            {items.map(({ id, target }) => (
-              <Link
-                key={target ?? id}
-                className={`settings-section-link ${!target && active === id ? "is-selected" : ""}`}
-                href={target ? `#pref-${target}` : `#${id}`}
-                title={t(target ?? sections[id][0])}
-                aria-label={t(target ?? sections[id][0])}
-                aria-current={!target && active === id ? "page" : undefined}
-                onClick={(e) => {
-                  e.preventDefault();
-                  clear();
-                  onSelect(id, target);
-                }}
-              >
-                <Icon name={sections[id][1]} size={16} />
-                <span>{t(target ?? sections[id][0])}</span>
-              </Link>
-            ))}
-          </div>
-        ))}
-        {!result.length && <p>{t("settingsNone")}</p>}
+        {searching ? (
+          <>
+            <div
+              id="settings-results"
+              role="listbox"
+              aria-label={t("settingsResultGroup")}
+            >
+              {results.map((hit, index) => {
+                const { id, target } = hit;
+                const section = sections[id];
+                const label = t(target ?? section.title);
+                return (
+                  <Link
+                    key={`${id}-${target ?? ""}`}
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={selected === index}
+                    id={`settings-result-${index}`}
+                    className="settings-section-link settings-result"
+                    href={target ? `#pref-${target}` : `#${id}`}
+                    title={label}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      choose(hit);
+                    }}
+                  >
+                    <Icon name={section.icon} size={16} />
+                    <span>
+                      {label}
+                      {target && <small>{t(section.title)}</small>}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+            {!results.length && <p role="status">{t("settingsNone")}</p>}
+          </>
+        ) : (
+          groups.map(({ heading, items, hidden }) => (
+            <div
+              className="settings-group"
+              key={heading}
+              role="group"
+              aria-label={t(heading)}
+            >
+              {!hidden && <strong>{t(heading)}</strong>}
+              {items.map(({ id }) => {
+                const section = sections[id];
+                const label = t(section.title);
+                return (
+                  <Link
+                    key={id}
+                    className={`settings-section-link ${active === id ? "is-selected" : ""}`}
+                    href={`#${id}`}
+                    title={label}
+                    aria-label={label}
+                    aria-current={active === id ? "page" : undefined}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      choose({ id });
+                    }}
+                  >
+                    <Icon name={section.icon} size={16} />
+                    <span>{label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          ))
+        )}
       </nav>
     </aside>
   );

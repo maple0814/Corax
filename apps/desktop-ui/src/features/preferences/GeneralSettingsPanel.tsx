@@ -1,8 +1,3 @@
-import { chatPermissionModes } from "@corax/protocol";
-import {
-  permissionNames,
-  permissionHints,
-} from "../workbench/permission-labels.js";
 import { Button } from "@base-ui/react/button";
 import type { LocalizedView } from "../../app/workbench.js";
 import type { GeneralPreferences } from "./model.js";
@@ -57,51 +52,32 @@ export function GeneralSettingsPanel({
           />
         </Row>
       </div>
-      <h2>{t("conversationActions")}</h2>
+      <h2>{t("conversationListSettings")}</h2>
       <div className="setting-card">
         <Row
-          title={t("sendShortcut")}
-          hint={t(
-            p.sendShortcut === "enter"
-              ? "composerHint"
-              : "composerHintModEnter",
-          )}
-          id="pref-sendShortcut"
+          title={t("sessionSort")}
+          hint={t("sessionSortHint")}
+          id="pref-sessionSort"
         >
           <Choice
-            label={t("sendShortcut")}
-            value={p.sendShortcut}
+            label={t("sessionSort")}
+            value={p.sessionSort}
             options={[
-              ["enter", t("sendWithEnter")],
-              ["mod-enter", t("sendWithModEnter")],
+              ["recent", t("sessionSortRecent")],
+              ["oldest", t("sessionSortOldest")],
             ]}
-            onChange={(sendShortcut) => update({ sendShortcut })}
+            onChange={(sessionSort) => update({ sessionSort })}
           />
         </Row>
         <Row
-          title={t("permissionDefault")}
-          hint={t(permissionHints[p.defaultPermission])}
-          id="pref-defaultPermission"
-        >
-          <Choice
-            label={t("permissionDefault")}
-            value={p.defaultPermission}
-            options={chatPermissionModes.map((mode) => [
-              mode,
-              t(permissionNames[mode]),
-            ])}
-            onChange={(defaultPermission) => update({ defaultPermission })}
-          />
-        </Row>
-        <Row
-          title={t("confirmStop")}
-          hint={t("confirmStopHint")}
-          id="pref-confirmStop"
+          title={t("showCompleted")}
+          hint={t("showCompletedHint")}
+          id="pref-showCompleted"
         >
           <Switch
-            label={t("confirmStop")}
-            checked={p.confirmStop}
-            onChange={(confirmStop) => update({ confirmStop })}
+            label={t("showCompleted")}
+            checked={p.showCompleted}
+            onChange={(showCompleted) => update({ showCompleted })}
           />
         </Row>
       </div>

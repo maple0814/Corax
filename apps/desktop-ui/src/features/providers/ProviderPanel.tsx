@@ -136,6 +136,7 @@ function Connections(
           <Button
             type="button"
             disabled={locked}
+            id="pref-providerDiscoverLocal"
             ref={discoverButton}
             onClick={async () => {
               const ok = await run({
@@ -150,6 +151,7 @@ function Connections(
           </Button>
           <Button
             className="provider-add provider-primary"
+            id="pref-providerAdd"
             type="button"
             disabled={locked}
             onClick={(event) => {

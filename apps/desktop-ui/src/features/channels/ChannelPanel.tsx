@@ -14,23 +14,23 @@ import { names } from "./ChannelMark.js";
 type Props = LocalizedView & {
   api?: ChannelApi;
   providers?: ProviderSettings;
-  target?: string;
+  searchHit?: { target?: string };
 };
 export function ChannelPanel(props: Props) {
-  const { t, api, target } = props;
+  const { t, api, searchHit } = props;
   const channel = useChannels(api);
   const [kind, select] = useState<ChannelKind>("feishu");
 
   const { data, run, busy, clear, cancel } = channel;
   const entry = data?.entries.find((e) => e.config.kind === kind);
   useEffect(() => {
-    const match = channelKinds.find((k) => names[k] === target);
+    const match = channelKinds.find((k) => names[k] === searchHit?.target);
     if (match) {
       cancel();
       clear();
       select(match);
     }
-  }, [target, cancel, clear]);
+  }, [searchHit, cancel, clear]);
 
   return (
     <section id="channels" className="settings-section-panel channels">

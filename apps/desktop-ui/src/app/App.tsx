@@ -392,6 +392,11 @@ function Workbench({
                   onExit: () => void getCurrentWindow().close(),
                   busy: isBusy || workspaceSelecting,
                   models,
+                  modelCatalog: conversationApi.catalog,
+                  displayedModelId:
+                    conversationApi.mainAgent.selected === "codex"
+                      ? (modelSelection ?? conversationApi.threadModel)?.id
+                      : conversationApi.mainAgent.selected,
                   providers: conversationApi.providers,
                   openSetup,
                   providerDiscovery: conversationApi.providerDiscovery,

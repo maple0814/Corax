@@ -59,7 +59,7 @@ export function PolicyPanel({ t, api }: Localized & { api?: PolicyApi }) {
             ["report", reportModes],
           ] as const
         ).map(([name, options]) => (
-          <label className="settings-row" key={name}>
+          <label className="settings-row" key={name} id={`pref-policy_${name}`}>
             <strong>{t(`policy_${name}`)}</strong>
             <Dropdown
               label={t(`policy_${name}`)}
@@ -77,7 +77,7 @@ export function PolicyPanel({ t, api }: Localized & { api?: PolicyApi }) {
           <p>{t("reporterManual")}</p>
         ) : (
           <>
-            <label className="settings-row">
+            <label className="settings-row" id="pref-policyReporter">
               <strong>{t("policyReporter")}</strong>
               <Dropdown
                 label={t("policyReporter")}
@@ -112,7 +112,7 @@ export function PolicyPanel({ t, api }: Localized & { api?: PolicyApi }) {
             )}
           </>
         )}
-        <label className="settings-row">
+        <label className="settings-row" id="pref-policyParallel">
           <strong>{t("policyParallel")}</strong>
           <Dropdown
             label={t("policyParallel")}
@@ -125,7 +125,7 @@ export function PolicyPanel({ t, api }: Localized & { api?: PolicyApi }) {
             }))}
           />
         </label>
-        <label className="settings-row">
+        <label className="settings-row" id="pref-policyThreshold">
           <strong>{t("policyThreshold")}</strong>
           <Dropdown
             label={t("policyThreshold")}

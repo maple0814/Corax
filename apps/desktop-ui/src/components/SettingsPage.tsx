@@ -17,10 +17,14 @@ import {
   MemoryInspector,
   type MemoryApi,
 } from "../features/memory/MemoryInspector.js";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { CORAX_VERSION } from "@corax/protocol";
 import type { ReactElement } from "react";
-import { SettingsNavigation, sections } from "./SettingsNavigation.js";
+import { SettingsNavigation } from "./SettingsNavigation.js";
+import { sections } from "../features/preferences/settings-catalog.js";
+import { useSettingsTarget } from "../features/preferences/use-settings-target.js";
+import { KeyboardSettingsPanel } from "../features/preferences/KeyboardSettingsPanel.js";
+import { defaultPreferences } from "../features/preferences/model.js";
 import { composingKey } from "../features/preferences/keyboard.js";
 import type {
   LocalizedView,
@@ -31,6 +35,9 @@ import { BrandMark, Icon } from "./Icon.js";
 import { StorageSettingsPanel } from "../features/preferences/StorageSettingsPanel.js";
 import type { StorageApi } from "../runner/storage.js";
 import { GeneralSettingsPanel } from "../features/preferences/GeneralSettingsPanel.js";
+import { ConversationSettingsPanel } from "../features/preferences/ConversationSettingsPanel.js";
+import { NotificationsSettingsPanel } from "../features/preferences/NotificationsSettingsPanel.js";
+import { StudioSettingsPanel } from "../features/preferences/StudioSettingsPanel.js";
 import { MonitorSettingsPanel } from "../features/preferences/MonitorSettingsPanel.js";
 import { AppearanceSettingsPanel } from "../features/preferences/AppearanceSettingsPanel.js";
 import { UninstallCoraxPanel } from "../features/preferences/UninstallCoraxPanel.js";
@@ -44,6 +51,8 @@ import { ChannelPanel } from "../features/channels/ChannelPanel.js";
 import type { ChannelApi } from "../features/channels/use-channels.js";
 type Props = LocalizedView &
   ProviderProps & {
+    modelCatalog?: ProviderProps["models"];
+    displayedModelId?: string;
     policyApi?: PolicyApi;
     channelApi?: ChannelApi;
     storage?: StorageApi;
@@ -81,6 +90,8 @@ export function SettingsPage({
   resetAppearance,
   preferencesStorageFailed,
   models,
+  modelCatalog,
+  displayedModelId,
   providers,
   openSetup,
   providerDiscovery,
@@ -112,26 +123,7 @@ export function SettingsPage({
   onExit,
 }: Props): ReactElement {
   useModalBackground(true);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [target, setTarget] = useState<string>();
-  useLayoutEffect(() => {
-    if (!target) return;
-    const row = dialog.current?.querySelector<HTMLElement>(`#pref-${target}`);
-    row?.scrollIntoView({ block: "center" });
-    const control =
-      row?.querySelector<HTMLElement>("button, input") ??
-      row?.nextElementSibling?.querySelector<HTMLElement>("button");
-    control?.focus({ preventScroll: true });
-    row?.classList.add("pref-highlight");
-    const timer = window.setTimeout(() => {
-      row?.classList.remove("pref-highlight");
-      setTarget(undefined);
-    }, 1500);
-    return () => {
-      window.clearTimeout(timer);
-      row?.classList.remove("pref-highlight");
-    };
-  }, [active, target]);
+  const { dialog, searchHit, setHit } = useSettingsTarget(active);
   const [snapshot, setSnapshot] = useState<string>();
   const [saving, setSaving] = useState(false);
   const save = async () => {
@@ -145,24 +137,14 @@ export function SettingsPage({
       setSaving(false);
     }
   };
-  const workspaceScope = ![
-    "general",
-    "monitor",
-    "appearance",
-    "keybindings",
-    "storage",
-    "providers",
-    "channels",
-    "roles",
-    "orchestration",
-    "about",
-  ].includes(active);
-  const coraxScope = [
-    "providers",
-    "roles",
-    "orchestration",
-    "channels",
-  ].includes(active);
+  const { scope, title } = sections[active];
+  const defaults = defaultPreferences.general;
+  const generalDefaults = {
+    language: defaults.language,
+    timeFormat: defaults.timeFormat,
+    sessionSort: defaults.sessionSort,
+    showCompleted: defaults.showCompleted,
+  };
   return (
     <Dialog.Root
       open
@@ -193,26 +175,45 @@ export function SettingsPage({
           <SettingsNavigation
             t={t}
             active={active}
-            onSelect={(next, key) => {
-              setTarget(key);
-              onSelect(next);
+            onSelect={(hit, fromSearch) => {
+              setHit(fromSearch ? hit : undefined);
+              onSelect(hit.id);
             }}
-            connected={!!memory || !!extension}
+            available={{ memory: !!memory, extensions: !!extension }}
           />
           <div className="settings-workspace">
             <header className="settings-toolbar" data-tauri-drag-region="">
-              <span>{t("settings")}</span>
+              <span className="settings-root-label">{t("settings")}</span>
               <Icon name="right" size={14} />
-              <h1>{t(sections[active][0])}</h1>
-              <Button
-                type="button"
-                className="icon-button settings-back-button"
-                onClick={onBack}
-                aria-label={t("leaveSettings")}
-                title={t("backToChat")}
-              >
-                <Icon name="close" size={18} />
-              </Button>
+              <h1 tabIndex={-1}>{t(title)}</h1>
+              <div className="settings-toolbar-actions">
+                {active === "general" && (
+                  <Button
+                    type="button"
+                    className="settings-reset"
+                    title={t("resetGeneral")}
+                    aria-label={t("resetGeneral")}
+                    disabled={Object.entries(generalDefaults).every(
+                      ([key, value]) =>
+                        generalPreferences[key as keyof GeneralPreferences] ===
+                        value,
+                    )}
+                    onClick={() => updateGeneral(generalDefaults)}
+                  >
+                    <Icon name="reconnect" size={15} />
+                    <span>{t("resetPage")}</span>
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  className="icon-button settings-back-button"
+                  onClick={onBack}
+                  aria-label={t("leaveSettings")}
+                  title={t("backToChat")}
+                >
+                  <Icon name="close" size={18} />
+                </Button>
+              </div>
             </header>
             <div className="settings-scroll" key={active}>
               <div className="settings-content">
@@ -222,7 +223,7 @@ export function SettingsPage({
                   </p>
                 )}
                 {workspaceFailure && <p role="alert">{t(workspaceFailure)}</p>}
-                {workspaceScope && (
+                {scope === "workspace" && (
                   <div className="scope-label">
                     {t("settingsScope")}
                     <Button
@@ -236,7 +237,7 @@ export function SettingsPage({
                     </Button>
                   </div>
                 )}
-                {coraxScope && (
+                {scope === "app" && (
                   <div className="scope-label">
                     {t("settingsScope")}
                     <span>{t("appScope")}</span>
@@ -246,7 +247,7 @@ export function SettingsPage({
                   <section className="settings-section-panel" id="project">
                     <h2>{t("projectInfo")}</h2>
                     <div className="setting-card">
-                      <div className="settings-row">
+                      <div className="settings-row" id="pref-projectPath">
                         <div>
                           <strong>{t("projectPath")}</strong>
                           <p>{workspace?.path ?? t("notConnected")}</p>
@@ -285,6 +286,33 @@ export function SettingsPage({
                     update={updateGeneral}
                   />
                 )}
+                {active === "conversation" && (
+                  <ConversationSettingsPanel
+                    t={t}
+                    language={language}
+                    preferences={generalPreferences}
+                    update={updateGeneral}
+                  />
+                )}
+                {active === "notifications" && (
+                  <NotificationsSettingsPanel
+                    t={t}
+                    language={language}
+                    preferences={generalPreferences}
+                    update={updateGeneral}
+                  />
+                )}
+                {active === "studio" && (
+                  <StudioSettingsPanel
+                    t={t}
+                    language={language}
+                    preferences={generalPreferences}
+                    update={updateGeneral}
+                    models={modelCatalog ?? models ?? []}
+                    displayedModelId={displayedModelId}
+                    providers={providers}
+                  />
+                )}
                 {active === "storage" && (
                   <>
                     <StorageSettingsPanel
@@ -312,28 +340,10 @@ export function SettingsPage({
                   />
                 )}
                 {active === "keybindings" && (
-                  <section id="keybindings" className="settings-section-panel">
-                    <h2>{t("keybindings")}</h2>
-                    <div className="setting-card">
-                      {(
-                        [
-                          ["newConversation", "K"],
-                          ["search", "F"],
-                          ["settings", ","],
-                        ] as const
-                      ).map(([key, binding]) => (
-                        <div key={key} className="settings-row">
-                          <strong>{t(key)}</strong>
-                          <kbd>
-                            {navigator.platform.startsWith("Mac")
-                              ? "⌘"
-                              : "Ctrl"}{" "}
-                            {binding}
-                          </kbd>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
+                  <KeyboardSettingsPanel
+                    t={t}
+                    shortcut={generalPreferences.sendShortcut}
+                  />
                 )}
                 {active === "appearance" && (
                   <AppearanceSettingsPanel
@@ -348,7 +358,7 @@ export function SettingsPage({
                     key={`${agentAuthScope}:${!!channelApi}`}
                     t={t}
                     language={language}
-                    target={target}
+                    searchHit={searchHit}
                     api={channelApi}
                     providers={providers}
                   />
@@ -380,7 +390,7 @@ export function SettingsPage({
                   <section className="settings-section-panel" id="history">
                     <h2>{t("localHistory")}</h2>
                     <div className="setting-card">
-                      <div className="settings-row">
+                      <div className="settings-row" id="pref-saveBackup">
                         <p>{t("backupHint")}</p>
                         <Button
                           type="button"

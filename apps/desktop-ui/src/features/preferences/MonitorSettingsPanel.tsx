@@ -2,11 +2,7 @@ import type { Localized } from "../../app/workbench.js";
 import type { GeneralPreferences } from "./model.js";
 import { Row, Switch } from "./Controls.js";
 
-export const monitorFields = [
-  "autoOpenMonitor",
-  "showEndedAgents",
-  "showNativeChildren",
-] as const;
+import { monitorFields } from "./settings-catalog.js";
 
 export function MonitorSettingsPanel({
   t,

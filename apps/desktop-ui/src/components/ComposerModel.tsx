@@ -1,3 +1,4 @@
+import { displayFingerprint } from "../features/preferences/model.js";
 import { Popover } from "@base-ui/react/popover";
 import { FloatingPanel } from "./ui/FloatingPanel.js";
 import { Button } from "@base-ui/react/button";
@@ -46,6 +47,7 @@ export function ComposerModel({
   onManageProviders,
 }: Props) {
   const {
+    general: { favoriteModels, hiddenModels },
     appearance: { effortDisplay },
   } = useContext(PreferencesContext);
   const [open, setOpen] = useState(false);
@@ -53,7 +55,18 @@ export function ComposerModel({
   const [query, setQuery] = useState("");
   const [sourceId, setSourceId] = useState("all");
   const current = models.find((m) => m.id === displayed?.id);
-  const sources = composerModelSources(models, providers, {
+  const availableModels = models
+    .filter(
+      (m) =>
+        m.id === current?.id ||
+        !hiddenModels.includes(displayFingerprint(m.id)),
+    )
+    .sort(
+      (a, b) =>
+        Number(favoriteModels.includes(displayFingerprint(b.id))) -
+        Number(favoriteModels.includes(displayFingerprint(a.id))),
+    );
+  const sources = composerModelSources(availableModels, providers, {
     codex: t("codex"),
     claude: t("agentClaude"),
     other: t("otherModels"),
@@ -63,8 +76,10 @@ export function ComposerModel({
   const intensity = effort && current ? current.efforts.indexOf(effort) + 1 : 0;
   const search = displayKey(query);
   const visible = search
-    ? models.filter((m) => displayKey(`${m.name} ${m.id}`).includes(search))
-    : models;
+    ? availableModels.filter((m) =>
+        displayKey(`${m.name} ${m.id}`).includes(search),
+      )
+    : availableModels;
   const filtered = activeSource
     ? visible.filter((model) => activeSource?.modelIds.includes(model.id))
     : visible;

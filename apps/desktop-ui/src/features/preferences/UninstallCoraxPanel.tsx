@@ -50,7 +50,7 @@ export function UninstallCoraxPanel({ t, api, busy, onExit }: Props) {
 
   return (
     <section id="uninstall" className="settings-section-panel">
-      <h2>{t("uninstallCorax")}</h2>
+      <h2 id="pref-uninstallCorax">{t("uninstallCorax")}</h2>
       <div className="setting-card">
         <div className="settings-row">
           <div>

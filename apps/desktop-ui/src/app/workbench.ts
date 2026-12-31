@@ -5,6 +5,9 @@ import type { ConversationUiState } from "./conversation-state.js";
 export type SettingsSection =
   | "project"
   | "general"
+  | "conversation"
+  | "notifications"
+  | "studio"
   | "monitor"
   | "appearance"
   | "keybindings"
