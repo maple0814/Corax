@@ -6,6 +6,7 @@ mod dock;
 mod fonts;
 #[cfg(windows)]
 mod job;
+mod notices;
 mod projects;
 mod reconnect;
 #[cfg(debug_assertions)]
@@ -500,9 +501,13 @@ fn main() {
     #[cfg(all(debug_assertions, feature = "desktop-smoke"))]
     let builder = desktop_smoke::install(builder);
     builder
+        .manage(notices::Notices::default())
         .manage(RunnerProcess::new())
         .manage(projects::OpenProjects::default())
         .invoke_handler(tauri::generate_handler![
+            notices::notice_permission,
+            notices::notice_show,
+            notices::notice_cancel,
             choose_workspace,
             projects::add_project,
             projects::project_bootstrap,
@@ -539,6 +544,7 @@ fn main() {
         .expect("error while building Corax desktop shell")
         .run(|app, event| {
             if matches!(event, RunEvent::Exit | RunEvent::ExitRequested { .. }) {
+                app.state::<notices::Notices>().clear();
                 let state = app.state::<RunnerProcess>();
                 state.closing.store(true, Ordering::Release);
                 let _transition = state.transition.lock().unwrap_or_else(|p| p.into_inner());

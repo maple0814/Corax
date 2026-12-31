@@ -6,6 +6,7 @@ authors = ["Corax"]
 edition = "2021"
 
 [build-dependencies]
+cc = "1"
 tauri-build = { version = "2", features = [] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -15,7 +16,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData"] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.61", features = ["Win32_Graphics_DirectWrite"] }
+windows = { version = "0.61", features = ["Win32_Graphics_DirectWrite", "UI_Notifications", "Data_Xml_Dom", "Foundation"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
 
 [dependencies]
