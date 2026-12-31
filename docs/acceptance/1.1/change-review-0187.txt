@@ -1,0 +1,50 @@
+[cp6-quality]
+All matched files use Prettier code style!
+﹣ local Claude Code with fixture Messages: supervised approval, denial, Plan, resume, interrupt and modes (0.101208ms) # SKIP
+ℹ tests 1513
+ℹ pass 1512
+ℹ fail 0
+ℹ skipped 1
+1 moderate severity vulnerability
+
+[cp6-runner-check]
+✔ workbench: Git immutable approval, selective commit, stale conflict, worktree and fast-forward (16357.616666ms)
+✔ review: first turn, scoped Git confirmation and delivery survive a Runner restart (772.802167ms)
+ℹ tests 7
+ℹ pass 7
+ℹ fail 0
+ℹ skipped 0
+
+[omni-ui]
+local-history ready
+local-history first
+local-history width320
+local-history width768
+local-history width1440
+local-history width320
+local-history width768
+local-history width1440
+local-history passed
+local-history { exit: 0, gone: true, portsClosed: true, removed: true }
+
+[omni-window]
+continuity first
+continuity second
+continuity restart
+continuity width320
+continuity width768
+continuity width1440
+continuity width320
+continuity width768
+continuity width1440
+continuity passed
+continuity { exit: 0, gone: true, portsClosed: true, removed: true }
+
+[cp6-codex]
+{"status":"ok","codex":"app-server","transport":"stdio","turns":2,"deltaCounts":[6,6],"streamedTextValidated":true,"stderr":"empty"}
+
+[omni-rust]
+Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.63s
+
+[cp6-package]
+package-preflight: {"path":"Corax.app/Contents/Resources/asset-manifest.json","sha256":"d018a41c45b51a6414b4b23aa5c9d9876b7c497378cf3cf4c30b82b3be5145fe","assets":12,"version":"0.9.0","platform":"darwin","arch":"arm64"}

@@ -1,16 +1,16 @@
 # Corax 1.1 · Agent 连接方式实施计划
 
-当前实现状态：通用兼容 API 仍走现有 Runner 凭据库；Codex 0.177.4 账号登录已接入受管 app-server 的设备代码状态机和桌面展示，并通过替身测试登录完成、错回执和取消。Codex 专用自定义 API、Claude Code OAuth/API 适配器以及 DeepSeek/GLM 的原生账号流程尚未交付，UI 不会把通用 API 的品牌当成这些能力。
+当前实现状态：通用兼容 API 仍走现有 Runner 凭据库；Codex 0.177.4 账号登录已接入受管 app-server 的设备代码状态机和桌面展示，并通过替身测试登录完成、错回执和取消。Codex 专用自定义 API、Claude Code OAuth 以及 DeepSeek/GLM 的原生账号流程尚未交付。当前范围暂缓新增 Agent 的官方账号或社交登录，继续完成 API Key 连接、按连接的模型目录、真实执行路由与权限验证。UI 不会把通用 API 的品牌当成专用账号或原生执行能力。
 
-目标：设置中选择实际 Agent，再选择「账号登录（OAuth）」或「自定义 API」，同一实例只启用一种。另有独立的「添加通用 API」，用户填写名称、Base URL 和 API Key，成功读取模型目录后即可在模型菜单选择。采用 T3 的实例与认证分区，不依赖 T3。按 [0151](decisions/0151-agent-connection-methods.md) 和 [SPEC §8](spec/SPEC.md#8-sqlite日志缓存和凭据) 实施。不添加 Corax 云账号、任意认证头、客户端 OAuth token 交换、原生权限旁路或自动回退。
+目标：设置中创建有明确 Agent/transport 能力的连接，或添加独立通用 API。用户填写名称、Base URL 和 API Key，成功读取模型目录后即可在模型菜单选择；拥有本机原生运行时的 Agent 使用选中的 Corax API 连接作为执行凭据。同一轮的连接、模型、permission、workspace 和实例必须绑定验证。采用 T3 的实例与连接分区，不依赖 T3。新增官方账号登录、社交登录、OAuth 回调和凭据迁移暂缓。不添加 Corax 云账号、任意认证头、原生权限旁路或自动回退。
 
 | 切片                 | 范围                                                                                                                                                                   | 退出条件                                                                                                                                           |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A · 通用 API         | 现有连接库与凭据库；新增入口使用受控弹窗，分离测试连接、只读获取模型和保存；预览目录按模型 ID 的高置信关键字显示供应商提示图标。保留旧连接、模型引用、凭据和历史图标。 | 保存、列表、刷新、重开、跨 workspace 复用、同名模型消歧；探测不写配置或凭据，Key 不进入日志/回执，模型前缀与命名空间规则覆盖命中、冲突和未知回落。 |
 | B · Codex 账号       | 已连接本机工作区的 0.177.4 app-server 单次设备授权（macOS/Windows 分别实测）。状态查询、开始、取消、过期，确认收到原生完成并读回 ChatGPT 类型。                        | 协议与替身覆盖非法响应、错尝试、重复请求、提前通知、失败、取消竞争和超时；真人授权完成一轮、冷启动读回及清理待专用账号实测。                       |
 | C · Codex 自定义 API | 固定 Responses 能力的独立原生实例；安全传递独立的连接身份和 API Key，不共享官方登录域。设置提供两方式单选，以新身份承接下一轮。                                        | macOS/Windows 核对真实目的地、Key 归属、取消、权限与审批、同组切换、重启、删除；拒绝不兼容模型和连接。                                             |
-| D · Claude Code      | 先验证官方 CLI 账号与网关认证，再独立接入消息、受控载体、审批及停止；两方式在同一实例配置中互斥。                                                                      | 覆盖 OAuth 回调或官方终端授权、API Key 与 endpoint 的实际验证、两模式双向切换；同组历史、启动/退出、权限隔离与清理实测。                           |
-| E · 其他 Agent       | 逐个补充官方账号及 API 协议合同；无官方账号能力的 API 服务继续走通用连接。                                                                                             | 每个宣称支持的 Agent 有版本化适配器、真实回合和凭据/平台证据。                                                                                     |
+| D · Claude Code      | 使用 Corax 管理的 Anthropic API Key 与 endpoint，接入 Claude Code 受控本机执行、权限、审批及停止；明确保持 OAuth 暂缓。                                                      | 版本固定的 runtime、API gateway、权限和清理受控测试通过；真实服务、同组历史、启动/退出和平台证据按运行环境记录。                                     |
+| E · 其他 Agent       | 逐个建立 API transport 或 API Key 原生运行时。Gemini 走隔离 ACP；Grok 继续使用 xAI API，Cursor 账号型 Grok Build 暂缓。                                                  | 每个宣称支持的 API 路由有版本化请求合同、凭据绑定、取消与错误测试；原生运行时另有权限/实例/清理证据和真实回合记录。                                 |
 
 Codex 状态仅用于设置，不成为通用 API 的派发前置。IPC 契约 `agent.auth` × `codex` 限 `status/start/cancel`；`cancel` 按 Corax 尝试 UUID 关联。开始、停止回执不含用户码，状态查询按当前状态读取，不缓存短期挑战。`unavailable`（版本或运行域不可用）、`signedOut`、`chatgpt`、`alternate`（已有其他原生认证或不需官方账号）、`waiting`、`canceled`、`expired`、`failed`、`unknown` 与 `agent_auth_busy`、`agent_auth_stale` 分别明确表示当前事实；未知结果不自动重试。最多一次待完成授权，5 分钟后请求取消；app-server 生命周期由现有 Runner 资产记录和清理覆盖。已启用的 API 模式、正在运行的回合和其他工作区的历史不因打开设置而变动。
 
@@ -47,3 +47,21 @@ Codex 状态仅用于设置，不成为通用 API 的派发前置。IPC 契约 `
 不做：不改变 Provider 协议、路由、分类持久化、凭据生命周期、角色分配或既有图标颜色；不将本机目录等同于已登录，不开放未接入的原生登录。测试与获取目录仍然只读，关闭或变更地址和 Key 后丢弃旧预览。
 
 验收：首次配置、已导入、本机与远程并存、离线、待清理、错误和长目录均有可辨认的状态；保留 Codex 授权、读取与确认导入、测试、预览、保存、刷新、分类和二次确认移除。检查中英文、明暗主题、320/768/1440px、键盘开关和返回焦点；合成 UI、原生运行和发行分开记录。
+
+## D-1 / E-1 · 按连接接入多家模型服务
+
+范围：按 [0192](decisions/0192-provider-transports.md) 在首次引导和全局设置中支持 Anthropic Messages、Google Gemini 和 xAI Grok 的目录、文本对话及流式回执。保留通用网关与 Claude Code 的显式本机执行选项。模型菜单、权限和能力页说明实际调用方式。选中模型、切换模型和续聊沿用 Corax 对话及交接确认。
+
+不做：不安装第三方程序、不读取其他账户凭据、不提供新增 Agent 的官方账号或社交登录；不把纯文本 API transport 描述为本机 Agent 工具执行能力。Grok Build 账号型运行时另行暂缓。
+
+验收：旧连接无协议字段仍按原路调用；协议和地址变更要重填 Key。覆盖目录、同名模型跨连接、不同协议的请求头及正文、分片增量、用量、错误终态、取消、无自动回退、关闭后重读和本机 Claude Code 回环。真实服务、真实本机 Agent、受控 HTTP 和窗口场景分别记证。
+
+[开发验收记录](acceptance/1.1/provider-transports.md)：D-1 / E-1 的协议和桌面验证；Claude Code 与 Gemini ACP 原生代码路径已接入，其真实服务、权限与平台门禁分别按报告状态核验。
+
+## D-2 · Gemini CLI ACP 原生执行（不含账号授权）
+
+范围：固定 Gemini CLI ACP 版本和公开 `--acp` 启动合同；用 Corax 已保存的 Gemini API Key 和所选模型启动独立 CLI 子进程，使用 ACP 建立临时会话、流式收取最终消息、将真实工具请求/权限请求接入 Corax 现有活动与审批流程，并验证中断、失败、重启后的 Corax History 续聊以及实例清理。隔离进程 HOME，显式传入 Gemini API Key，显式禁用 MCP 与扩展；不得继承或触碰 Gemini 本机账号凭据或历史。连接、模型、permission、workspace 和 Agent 实例在 dispatch 前重新绑定核验。
+
+明确不做：不发起 Google 账号 OAuth、浏览器授权、设备码或账号迁移；不复制 Google OAuth 凭据；不假设 Gemini CLI ACP 的工具或权限能力；不在缺少 Corax Key 时回退到本机登录。Grok Build 依赖 Cursor 官方账号/SDK 认证，属于本阶段排除的账号登录路线。已有 xAI API 连接继续作为远程文本模型，不冒充 Grok 原生执行。
+
+验收条件：固定 macOS CLI 版本上初始化 ACP、创建隔离 session、发送至少两轮真实 Gemini API 回合；用受控 workspace 验证读取、写入/命令的默认与批准/拒绝权限；同组换模型和批准后执行绑定正确；interrupt、取消、超时、CLI 崩溃、错实例、错 workspace、退出及重启后仅 Corax History 续聊正确；process、temporary HOME 和临时 ACP session 资产均有 manifest intent、身份确认及清理回执。替身 ACP 协议通过不能代替真实回合。Windows 留作单独平台证据。

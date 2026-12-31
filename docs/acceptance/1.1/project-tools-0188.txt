@@ -1,0 +1,85 @@
+Corax 0.9.0 darwin arm64 / Node 24.14.1 / Codex CLI 0.177.4 / Claude Code 2.1.335
+Selected results, paths and instance identifiers omitted.
+
+Development attempts before final verification (transcribed):
+lint fail: MainAgent.tsx semantic hosts; replaced with shared Disclosure.
+typecheck fail: MemoryInspector.tsx TS2345 number timestamps passed to Date.parse; use numeric timestamps.
+desktop:smoke -- --local-history-ui fail 1: timeout_notice_target_notice_target; exit: 0, gone: true, portsClosed: true, removed: true
+desktop:smoke -- --local-history-ui fail 2: timeout_notice_target_notice_target; exit: 0, gone: true, portsClosed: true, removed: true
+isolated diagnostic run: local-history passed. Cause of transient focus failure not established.
+
+npm run quality:check (exit 0)
+All matched files use Prettier code style!
+✔ inbox only counts actionable native decisions; a replay, uncertain receipt, expired request or old turn never becomes pending (3.131709ms)
+✔ quiet hours are local, start inclusive and end exclusive, including overnight and all day (0.830333ms)
+✔ model display preferences only store bounded fingerprints and reject raw provider names (0.267875ms)
+✔ read-only reconnect refreshes rebuild access without losing the cursor, draft or group (0.148125ms)
+﹣ local Claude Code with fixture Messages: supervised approval, denial, Plan, resume, interrupt and modes (0.076792ms) # SKIP
+✔ inbox: review precedes filtering and pagination; terminal outcomes exclude superseded and archived work (448.534167ms)
+✔ terminal: single-use approval, separate streams, invalid links, shutdown reaps running process (886.789334ms)
+✔ products and project memory: confirmed message only, stale revision, restore, provenance and restart (159.084708ms)
+✔ schedule: idle checks, no unattended shell dispatch, pause, restart and cancellation (36.482792ms)
+✔ extension inventory never includes configuration values or follows linked settings (2.860375ms)
+✔ usage: per-thread deltas, API replay deduplication and unknowns (1.470458ms)
+✔ message bookmarks survive restart, verify ownership, do not overwrite newer changes and edit branches exclude the question (244.684625ms)
+ℹ tests 1519
+ℹ pass 1518
+ℹ fail 0
+ℹ skipped 1
+Sensitive scan passed: 1930 version-controlled or non-ignored files checked; no findings
+minimatch  11.0.0 - 11.0.24
+1 moderate severity vulnerability
+
+CORAX_TEST_CLAUDE_LOCAL=1 node_modules/.bin/tsx --test apps/runner/test/claude-permission.test.ts (exit 0)
+✔ Claude restricted access never escalates or changes Plan (0.292ms)
+✔ local Claude Code with fixture Messages: supervised approval, denial, Plan, resume, interrupt and modes (2708.671417ms)
+ℹ tests 2
+ℹ pass 2
+ℹ fail 0
+ℹ skipped 0
+
+npm run desktop:smoke -- --local-history-ui (isolated copy, exit 0)
+local-history waiting_for_app
+local-history ready
+local-history first
+local-history width320
+local-history width768
+local-history width1440
+local-history width320
+local-history width768
+local-history width1440
+local-history passed
+local-history { exit: 0, gone: true, portsClosed: true, removed: true }
+
+npm run desktop:smoke -- --continuity (isolated copy, exit 0)
+continuity first
+continuity second
+continuity restart
+continuity width320
+continuity width768
+continuity width1440
+continuity width320
+continuity width768
+continuity width1440
+continuity passed
+continuity { exit: 0, gone: true, portsClosed: true, removed: true }
+
+npm run codex:smoke -- --workspace . (exit 0)
+{"status":"ok","codex":"app-server","transport":"stdio","turns":2,"deltaCounts":[6,6],"streamedTextValidated":true,"stderr":"empty"}
+
+npm run rust:check (exit 0)
+git diff --check (exit 0)
+npm run tauri:build (exit 0)
+package-preflight: {"path":"Corax.app/Contents/Resources/asset-manifest.json","sha256":"5cd06b652ad68f700fd7c69ab81859338a1d3e15ee2905b9f11cc47b6aa73229","assets":12,"version":"0.9.0","platform":"darwin","arch":"arm64"}
+
+Source fingerprints (SHA-256)
+a3ca34f7436537d3b96b94c6dbf111f37aa83f47fdfd44c7d7d08f03a9f3367e  apps/runner/test/studio.test.ts
+2badf10598b38d0a13615d53d5a039c491937d8ce9753b99d980e429c2545041  apps/desktop-ui/test/studio-window.tsx
+eabfd5a3b4f6ccaf8cce0ff7235c3ede7c955e6be8ed1310e3d5dbb6c698e225  apps/desktop-ui/test/preferences.test.ts
+edae8358ea7db30ad31b4d45d1272a03ef964914ab029ec286f353a81e527bdf  apps/desktop-ui/test/live-projects-window.ts
+d184e554b5d2c7206993f9fdb977bb88ef303de014d32fad303814f2428271c4  packages/protocol/src/studio.ts
+6f21bd2008630bd48ab6dd12b573e16f9ad11d62f3be2cf2e133d116d9f37fc1  apps/runner/src/persistence/usage-counters.ts
+891e4d64ad2b24837c901777c680d124dded168236e7d4d8d49d467f3251f739  apps/runner/src/workbench/terminal.ts
+c0761035604a2950996e3ba6d93c7a763649ac3a0821eb0ac681f573c07b0a06  apps/runner/src/workbench/schedules.ts
+7d1485628668272c8232a9657cc9c61cf0764767d81794db97103a57933a16a8  apps/runner/src/workbench/discovery.ts
+7e3f9c13ae0d67138e93f270079266e5a1e745a0c41780bcfb59dce2fc7dea77  apps/runner/src/workbench/products.ts

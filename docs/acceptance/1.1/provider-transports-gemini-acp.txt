@@ -1,0 +1,31 @@
+Corax 0.9.0 | macOS arm64 | Node 24.14.1 | Gemini CLI 0.69.0 | development only
+
+[Targeted ACP and Provider tests]
+node_modules/.bin/tsx --test apps/runner/test/gemini-acp.test.ts apps/runner/test/provider-transports.test.ts apps/runner/test/claude-permission.test.ts
+tests 8
+pass 7
+fail 0
+skipped 1 (optional local Claude test)
+
+[Real Gemini CLI handshake]
+Temporary HOME and workspace; Corax-supplied fake API key; no Gemini account files copied; no prompt sent.
+ACP initialize: pass
+ACP session/new: pass
+Random unavailable extension and MCP names supplied to disable project/user configured names: pass
+Temporary home and CLI process: removed after the handshake
+
+Observed runtime version via geminiRuntime(): 0.69.0
+Observed Gemini model request: none
+Observed Google API request or charge: none
+
+[Full test suite and targeted quality checks]
+Full test suite, serial run: pass
+Command: node --import tsx --test --test-concurrency=1 apps/runner/test/*.test.ts apps/desktop-ui/test/*.test.ts packages/protocol/test/*.test.ts
+Tests: 1533 total, 1532 passed, 0 failed, 1 skipped.
+TypeScript and desktop production build: pass (targeted verification)
+Sensitive-information scan: pass (targeted verification)
+Dependency audit: pass at high-severity threshold; two moderate minimatch advisories remain.
+Runner message timeout: two concurrent full-suite attempts timed out in different cases; each affected case passed when rerun alone. The complete serial run above passed.
+
+[Not verified]
+No Gemini API connection was present in the global Corax Provider store, and the local .env model names were non-Gemini. Real Gemini model response or token usage, default and elevated tool execution, user approval/denial effects, cancel during a pending permission, cold recovery from Corax History, Windows, packaging and release checks remain unverified.

@@ -1,0 +1,63 @@
+Corax 0.9.0 | darwin arm64 | Node 24.14.1 | ADR 0192 | development only
+[provider tests: real Claude CLI 2.1.335 with fixture; other service endpoints simulated]
+✔ Claude restricted access never escalates or changes Plan (0.347875ms)
+✔ local Claude Code with fixture Messages: supervised approval, denial, Plan, resume, interrupt and modes (3973.502125ms)
+✔ local API discovery reads Codex and Claude credentials transiently and returns only model metadata (17.516958ms)
+✔ Claude, Gemini and Grok bind endpoint and credential independently of model name across reload (74.520709ms)
+✔ Messages rejects tool blocks, truncation, split key echoes and cancellation without a second request (4.094792ms)
+✔ one Corax group hands off Claude → Gemini → Grok through confirmed public context (198.334083ms)
+✔ Gemini public model import is scoped, rejects linked settings, preserves other sources and never becomes an execution target (19.608042ms)
+ℹ tests 33
+ℹ pass 33
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+[quality:check]
+﹣ local Claude Code with fixture Messages: supervised approval, denial, Plan, resume, interrupt and modes (0.155584ms) # SKIP
+ℹ tests 1530
+ℹ pass 1529
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+Sensitive scan passed: 1946 version-controlled or non-ignored files checked; no findings
+1 moderate severity vulnerability
+[Tauri local-history-ui and continuity]
+local-history waiting_for_app
+local-history ready
+local-history minimum
+local-history first
+local-history width320
+local-history width768
+local-history width1440
+local-history width320
+local-history width768
+local-history width1440
+local-history passed
+local-history { exit: 0, gone: true, portsClosed: true, removed: true }
+continuity first
+continuity second
+continuity restart
+continuity width320
+continuity width768
+continuity width1440
+continuity width320
+continuity width768
+continuity width1440
+continuity passed
+continuity { exit: 0, gone: true, portsClosed: true, removed: true }
+[Codex CLI 0.177.4]
+{"status":"ok","codex":"app-server","transport":"stdio","turns":2,"deltaCounts":[6,6],"streamedTextValidated":true,"stderr":"empty"}
+[macOS bundle, manifest read back]
+{"path": "Corax.app/Contents/Resources/asset-manifest.json", "sha256": "9a4d0c873e489326a8e584a6cd077f55394e071d585a06286390fcc6412e50a5", "assets": 12, "version": "0.9.0", "platform": "darwin", "arch": "arm64"}
+[sha256]
+1f49d56da333f6ef88a85ad642b3e90642c6fe53c0a2ca33bff6a4d5c2b2d53d  apps/runner/test/provider-transports.test.ts
+c8cd2af5828bcfb55f0872bae8c00388fdc55054b4225bdafccffcd20c8f1ac4  apps/runner/test/claude-permission.test.ts
+6cd97ddfe28ac7e3acefa1369caa9b6262927e594be188d388d35ef19c2f5752  apps/runner/test/local-api-discovery.test.ts
+2a4f0b2b229a0009917e704a71334ec1de742ebcdf96567bbb15985aa7c6058e  apps/runner/test/providers.test.ts
+e759cc2eb9a83d3c592f4f0557fef0dc5ccfcb6afc73461a36f6a8f8e6ba8a40  apps/desktop-ui/test/transport-window.tsx
+d77e13cd37f0f8e1b059a44b97c2d98b087476aedf4305153ad9215e763ae7b3  scripts/local-history-window.js
+2e82cfad40f9d0232624bc5c406535e7b7c00a355d460a938ce68c2031966073  apps/runner/src/providers/anthropic.ts
+38a2c57f9775bc0a5225d5bcaf9dc25e7f0958fbbbc59ac9adb27b0c715931ee  apps/runner/src/providers/local-catalogs.ts
+3450066d2aa67037ffdaa7cedbe1e064229d6d653c024822a10961a85d1e6e2b  apps/runner/src/providers/service.ts
+cd70e7d41018647d31ac0db3e69ea679cc40dc1056b63bc71f7796ae6cee465f  apps/desktop-ui/src/features/providers/ProviderForm.tsx
+0af2b3b3d26e92e2f520a8b057c358768f6ceef53ad376409cf88d56be8a7461  packages/protocol/src/providers.ts

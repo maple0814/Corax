@@ -1,0 +1,102 @@
+Corax 0.9.0 / macOS arm64 / Node 24.14.1 / Codex CLI 0.177.4 / Claude Code 2.1.335
+CP-01 through CP-20. Selected local results, paths and instance identifiers omitted.
+
+Earlier attempts (transcribed): ESLint no-useless-escape (locations.ts); discovery fixture omitted separate Claude entry. Corrected and rerun.
+
+npm run quality:check (exit 0)
+All matched files use Prettier code style!
+✔ file batches are atomic, validate UTF-8 and ignore stale reader results (4.051542ms)
+✔ a queue can advance only after the exact completed turn and with an identical target (1.484833ms)
+✔ inbox only counts actionable native decisions; a replay, uncertain receipt, expired request or old turn never becomes pending (6.696792ms)
+✔ quiet hours are local, start inclusive and end exclusive, including overnight and all day (0.849375ms)
+✔ model display preferences only store bounded fingerprints and reject raw provider names (0.773542ms)
+✔ queue edits recover after rejection and lost acknowledgement without overwriting a competing revision (8.997166ms)
+✔ clearing a saved draft survives a failed write and rebind without deleting newer edits (12.535583ms)
+✔ handoff shares the budget across all sources and cannot silently drop a source label (9.993375ms)
+✔ stack links preserve Windows subdirectories and reject out-of-project absolute locations (1.246833ms)
+﹣ local Claude Code with fixture Messages: supervised approval, denial, Plan, resume, interrupt and modes (0.219916ms) # SKIP
+✔ inbox: review precedes filtering and pagination; terminal outcomes exclude superseded and archived work (399.727291ms)
+✔ a confirmed replacement retires stale candidates and older active entries remain manageable across owners (623.874ms)
+✔ session library: pinned and archived conversations do not consume recent slots, marks survive reopen, CAS and thread isolation (464.456416ms)
+✔ archive refuses active and queued work and retains the original transcript (353.386041ms)
+✔ local draft and reading survive restart, only completed public answers count as unread (552.919542ms)
+✔ terminal: single-use approval, separate streams, invalid links, shutdown reaps running process (897.224292ms)
+✔ products and project memory: confirmed message only, stale revision, restore, provenance and restart (107.3875ms)
+✔ schedule: idle checks, no unattended shell dispatch, pause, restart and cancellation (35.798541ms)
+✔ extension inventory never includes configuration values or follows linked settings (11.057916ms)
+✔ usage: per-thread deltas, API replay deduplication and unknowns (3.391834ms)
+✔ usage baselines are per carrier across a 4096-event cut, never charge worker usage to the main model (25.257625ms)
+✔ a transient schedule read failure does not cancel future checks and the limit is enforced (79.81575ms)
+✔ workbench: local fork is independent after restart, has no carrier, excludes later answers and recovers a paused queue (144.4965ms)
+✔ workbench: nested branches use the exact member of a shared-sequence batch and retain truncation (163.8675ms)
+✔ message bookmarks survive restart, verify ownership, do not overwrite newer changes and edit branches exclude the question (248.759958ms)
+✔ workbench: workspace path and sensitive data checks (93.322333ms)
+✔ workbench: Git immutable approval, selective commit, stale conflict, worktree and fast-forward (17110.094667ms)
+✔ workbench: image capability, two file snapshots, bound steer and lost receipt, regenerate without replay (39.887ms)
+✔ review: first turn, scoped Git confirmation and delivery survive a Runner restart (679.560459ms)
+ℹ tests 1526
+ℹ pass 1525
+ℹ fail 0
+ℹ skipped 1
+Sensitive scan passed: 1938 version-controlled or non-ignored files checked; no findings
+minimatch  11.0.0 - 11.0.24
+1 moderate severity vulnerability
+
+CORAX_TEST_CLAUDE_LOCAL=1 node_modules/.bin/tsx --test apps/runner/test/claude-permission.test.ts (exit 0)
+✔ Claude restricted access never escalates or changes Plan (0.342625ms)
+✔ local Claude Code with fixture Messages: supervised approval, denial, Plan, resume, interrupt and modes (7053.948584ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7824.563458
+
+npm run desktop:smoke -- --local-history-ui (isolated copy, exit 0)
+local-history waiting_for_app
+local-history ready
+local-history minimum
+local-history first
+local-history width320
+local-history width768
+local-history width1440
+local-history width320
+local-history width768
+local-history width1440
+local-history passed
+local-history { exit: 0, gone: true, portsClosed: true, removed: true }
+
+npm run desktop:smoke -- --continuity (isolated copy, exit 0)
+continuity first
+continuity second
+continuity restart
+continuity width320
+continuity width768
+continuity width1440
+continuity width320
+continuity width768
+continuity width1440
+continuity passed
+continuity { exit: 0, gone: true, portsClosed: true, removed: true }
+
+npm run codex:smoke -- --workspace . (exit 0)
+{"status":"ok","codex":"app-server","transport":"stdio","turns":2,"deltaCounts":[7,7],"streamedTextValidated":true,"stderr":"empty"}
+
+npm run rust:check (exit 0)
+git diff --check (exit 0)
+npm run tauri:build (exit 0)
+package-preflight: {"path":"Corax.app/Contents/Resources/asset-manifest.json","sha256":"31b989628cb67aca29c62e531def4ad83c21afb5f7fab532620f15955b391267","assets":12,"version":"0.9.0","platform":"darwin","arch":"arm64"}
+asset-manifest.json: verified SHA-256 against the packaged file.
+
+Source fingerprints (SHA-256)
+ec74a23aaa22a992d2e37d1e4c36e84a6cf013c08f9c383449b090ac3516f7b2  apps/desktop-ui/test/workbench-recovery.test.ts
+2454ca57335fd7f71bf563e1949de55694ddcf1598215f1363daf0bac5312043  apps/desktop-ui/test/studio-window.tsx
+1f5a2bff3215909457bb04612ed50036efc470ff50d9e345870adb7323048ba9  apps/runner/test/studio.test.ts
+4245c101ebcb1a445daa2b3d6c52633f317a24770693063722c3ae817fedbf0d  apps/runner/test/memory.test.ts
+c2315992f4f58264bf21b51f39eae77761451d0438a76b9eb28226a78ce92740  apps/runner/test/workbench-actions.test.ts
+4fac3c6e60148efdc356baf5dacff7026f5b0bbf7a115ccca878a509ebea606b  apps/desktop-ui/test/review-window.tsx
+f58d49c476a635648a209258e8aa073ddc1208fba9e8338cb5776d5823fa2ebe  apps/desktop-ui/test/worktree-window.ts
+24f15baf98138e84892b76fc3f2c0def5706a1531406e13015719585aa4f5bf3  scripts/local-history-window.js
+8bb49febb0b685456ce9c14558ccbbb552231378fa6a62a7827f2de0808e8009  scripts/continuity-window.js
