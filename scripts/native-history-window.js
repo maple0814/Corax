@@ -254,8 +254,7 @@
       );
       check(
         one('.thread-item[aria-current="page"] strong')?.textContent ===
-          `${title} · 对话 1` &&
-          one(".workspace-breadcrumb strong")?.title === `${title} · 对话 1`,
+          title && one(".workspace-breadcrumb strong")?.title === title,
         "import_title_scope",
       );
       check(

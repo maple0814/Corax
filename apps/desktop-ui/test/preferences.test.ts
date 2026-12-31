@@ -198,7 +198,8 @@ test("conversion, modal dialogs and already handled keys never reach the underly
     altKey: false,
   };
   for (const [key, action] of [
-    ["K", "new"],
+    ["K", "palette"],
+    ["n", "new"],
     ["f", "find"],
     [",", "settings"],
     ["Escape", "panel"],

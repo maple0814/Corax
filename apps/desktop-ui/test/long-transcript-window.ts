@@ -1,4 +1,8 @@
 // Mounted only inside the isolated continuity smoke after the three real UI sends.
+import {
+  ReadingContext,
+  type Reading,
+} from "../src/features/sessions/use-resume-state.js";
 import { createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -46,6 +50,10 @@ export async function verifyLongTranscript(wait: Wait) {
   const offset = () =>
     target().getBoundingClientRect().top -
     viewport().getBoundingClientRect().top;
+  let bookmark: Reading["initial"] = { point: null, seen: 0 };
+  const save: Reading["save"] = (point, seen) => {
+    bookmark = { point, seen };
+  };
   function render(
     extra = 0,
     query = "",
@@ -65,41 +73,50 @@ export async function verifyLongTranscript(wait: Wait) {
         ]
       : source;
     root.render(
-      h(ConversationView, {
-        conversation: { ...initialConversationState, sessionId, messages },
-        t: (key) => translate(language, key),
-        language,
-        draft,
-        searchQuery: query,
-        searchOpen: !!query,
-        runnerReady: true,
-        replaying: false,
-        busy: false,
-        canStop: false,
-        models: [],
-        promptsOpen: false,
-        promptDisabled: true,
-        setDraft: none,
-        sendTurn: async () => none(),
-        stopTurn: async () => none(),
-        respondToApproval: async () => none(),
-        respondToUserInput: async () => ({
-          version: 1 as const,
-          kind: "result" as const,
-          requestId: "test-user-input",
-          ok: true,
-        }),
-        reviewPlan: async () => {
-          none();
-          return false;
+      h(
+        ReadingContext,
+        {
+          value:
+            sessionId === "long-a"
+              ? { initial: bookmark, through: 257, save }
+              : undefined,
         },
-        setModelSelection: none,
-        onWorkspace: none,
-        onPrompts: none,
-        onContext: none,
-        onClearSearch: none,
-        onSearchChange: none,
-      }),
+        h(ConversationView, {
+          conversation: { ...initialConversationState, sessionId, messages },
+          t: (key) => translate(language, key),
+          language,
+          draft,
+          searchQuery: query,
+          searchOpen: !!query,
+          runnerReady: true,
+          replaying: false,
+          busy: false,
+          canStop: false,
+          models: [],
+          promptsOpen: false,
+          promptDisabled: true,
+          setDraft: none,
+          sendTurn: async () => none(),
+          stopTurn: async () => none(),
+          respondToApproval: async () => none(),
+          respondToUserInput: async () => ({
+            version: 1 as const,
+            kind: "result" as const,
+            requestId: "test-user-input",
+            ok: true,
+          }),
+          reviewPlan: async () => {
+            none();
+            return false;
+          },
+          setModelSelection: none,
+          onWorkspace: none,
+          onPrompts: none,
+          onContext: none,
+          onClearSearch: none,
+          onSearchChange: none,
+        }),
+      ),
     );
   }
   const pinned = () =>
@@ -179,6 +196,9 @@ export async function verifyLongTranscript(wait: Wait) {
       "history_reset",
       () => count() === 256 && viewport() !== first && pinned(),
     );
+    if (bookmark.point?.id !== "history-127") throw Error("bookmark_scope");
+    render(48);
+    await wait("history_remount_position", stayed, 3000);
     const partials: ConversationMessage[] = [
       "replyStopped",
       "replyUnconfirmed",

@@ -1,3 +1,5 @@
+import { PreferencesContext } from "../src/features/preferences/runtime.js";
+import { defaultPreferences } from "../src/features/preferences/model.js";
 import { createElement as h, useLayoutEffect, Fragment } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -8,6 +10,7 @@ import {
 } from "../src/app/ProjectHost.js";
 import type { useRunnerConversation } from "../src/app/use-conversation.js";
 import { connectionInfo, workspaceInfo } from "../src/app/workbench.js";
+import { InboxFocus } from "../src/features/inbox/InboxFocus.js";
 import { Sidebar } from "../src/components/Sidebar.js";
 import { ConversationView } from "../src/components/ConversationView.js";
 import { translate, type TranslationKey } from "../src/i18n/index.js";
@@ -35,6 +38,27 @@ class LiveRunner extends StopRunner {
       return new Promise((resolve) => {
         this.settle = resolve;
       });
+    }
+    if (cmd.type === "session.list" && cmd.shelf) {
+      const result = await super.command(cmd);
+      const marks = {
+        revision: 1,
+        favorite: true,
+        pinned: false,
+        archived: false,
+      };
+      return {
+        ...result,
+        sessions:
+          cmd.shelf === "archived"
+            ? []
+            : result.sessions!.map((s) => ({
+                ...s,
+                title: `favorite ${this.instanceId}`,
+                marks,
+              })),
+        ...(cmd.shelf === "recent" ? { pinnedSessions: [] } : {}),
+      };
     }
     return super.command(cmd);
   }
@@ -68,7 +92,18 @@ export async function verifyLiveProjects(wait: Wait) {
   let choice: unknown = slot;
   const closed: string[] = [];
   let adds = 0;
+  const notices: { category: string; click: () => void; closed: boolean }[] =
+    [];
   const port: ProjectPort = {
+    notices: {
+      show(category, _language, click) {
+        const n = { category, click, closed: false };
+        notices.push(n);
+        return () => {
+          n.closed = true;
+        };
+      },
+    },
     list: async () => [],
     add: async () => {
       adds++;
@@ -81,7 +116,8 @@ export async function verifyLiveProjects(wait: Wait) {
     client: (project) => (project ? b : a),
   };
   const host = document.createElement("div");
-  document.body.append(host);
+  host.className = "work-column";
+  document.body.prepend(host);
   const root = createRoot(host);
   const one = (s: string) => host.querySelector<HTMLButtonElement>(s);
   const click = (s: string) => {
@@ -118,6 +154,14 @@ export async function verifyLiveProjects(wait: Wait) {
     return h(
       Fragment,
       null,
+      projects.inboxTarget &&
+        h(InboxFocus, {
+          c: conversation,
+          target: projects.inboxTarget,
+          projects,
+          ready: runnerState === "ready",
+          t,
+        }),
       h(Sidebar, {
         ...shared,
         projects,
@@ -170,10 +214,22 @@ export async function verifyLiveProjects(wait: Wait) {
     !nav.pending;
   try {
     root.render(
-      h(ProjectHost, {
-        port,
-        render: (current, projects) => h(View, { current, projects }),
-      }),
+      h(
+        PreferencesContext,
+        {
+          value: {
+            ...defaultPreferences,
+            general: {
+              ...defaultPreferences.general,
+              notices: { ...defaultPreferences.general.notices, enabled: true },
+            },
+          },
+        },
+        h(ProjectHost, {
+          port,
+          render: (current, projects) => h(View, { current, projects }),
+        }),
+      ),
     );
     await wait("live_a", () => ready(a));
     flushSync(() => {
@@ -221,7 +277,15 @@ export async function verifyLiveProjects(wait: Wait) {
         !one(".project-inactive .thread-status") &&
         one(".message-assistant .message-body")?.textContent === "B start",
     );
-    click(".project-inactive");
+    click('[data-shelf="favorites"]');
+    await wait(
+      "live_favorites",
+      () =>
+        host.querySelectorAll(".library-item").length === 2 &&
+        one('.library-item button[title="favorite A"]:enabled') &&
+        one('.library-item button[title="favorite B"]:disabled'),
+    );
+    click('.library-item button[title="favorite A"]');
     await wait(
       "live_back",
       () =>
@@ -237,6 +301,76 @@ export async function verifyLiveProjects(wait: Wait) {
       b.generation !== 1
     )
       throw Error("live_restart");
+    const ids = { turnId: "turn", itemId: "question-item" };
+    flushSync(() =>
+      b.post(
+        "user_input.requested",
+        {
+          inputId: "choice",
+          status: "pending",
+          questions: [
+            {
+              id: "q",
+              question: "Choose A or B",
+              header: "Choose",
+              isOther: true,
+              options: [
+                { label: "A", description: "one" },
+                { label: "B", description: "two" },
+              ],
+            },
+          ],
+        },
+        ids,
+      ),
+    );
+    await wait("inbox_badge", () => one(".inbox-count")?.textContent === "1");
+    const requests = notices.filter((n) => n.category === "input");
+    if (requests.length !== 1 || requests[0].closed)
+      throw Error("notice_background");
+    flushSync(() => requests[0].click());
+    await wait(
+      "notice_target",
+      () =>
+        ready(b) &&
+        requests[0].closed &&
+        one('.user-input-card[data-input-id="choice"]') ===
+          document.activeElement,
+    );
+    if (api.draft !== "draft B" || b.sent.length || a.sent.length)
+      throw Error("notice_dispatch");
+    click(".project-inactive");
+    await wait("notice_return", () => ready(a) && api.draft === "draft A");
+    flushSync(() => requests[0].click());
+    if (!ready(a) || notices.filter((n) => n.category === "input").length !== 1)
+      throw Error("notice_replayed");
+    click(".inbox-toggle");
+    await wait("inbox_action", () =>
+      one('.inbox-entry[data-kind="input"]:enabled')?.textContent?.includes(
+        "favorite B",
+      ),
+    );
+    click('.inbox-entry[data-kind="input"]');
+    await wait(
+      "inbox_focus",
+      () =>
+        ready(b) &&
+        api.isBusy &&
+        one('.user-input-card[data-input-id="choice"]') ===
+          document.activeElement,
+    );
+    if (api.draft !== "draft B" || b.sent.length || a.sent.length)
+      throw Error("inbox_dispatched");
+    flushSync(() =>
+      b.post(
+        "user_input.resolved",
+        { inputId: "choice", status: "expired" },
+        ids,
+      ),
+    );
+    await wait("inbox_removed", () => !one(".inbox-count"));
+    click(".project-inactive");
+    await wait("inbox_back", () => ready(a) && api.draft === "draft A");
     choice = { ...slot, path: "/fixture/C" };
     click(".project-add");
     await wait(
@@ -274,10 +408,17 @@ export async function verifyLiveProjects(wait: Wait) {
     await wait("live_dirty", () => ready(a) && one(".project-gear:disabled"));
     click(".project-inactive");
     await wait("live_clear", () => ready(b));
+    const { verifyGlobalSearch } = await import("./global-search-window.js");
+    await verifyGlobalSearch(wait, nav);
+    if (api.draft !== "draft B" || !ready(b))
+      throw Error("global_changed_draft");
     flushSync(() => api.setDraft(""));
     click(".project-inactive");
-    await wait("live_idle", () => ready(a) && one(".project-gear:enabled"));
-    click(".project-gear");
+    await wait(
+      "live_idle",
+      () => ready(a) && one(".project-inactive + .project-gear:enabled"),
+    );
+    click(".project-inactive + .project-gear");
     await wait(
       "live_close",
       () => ready(a) && nav.rows.length === 1 && b.generation === 2,

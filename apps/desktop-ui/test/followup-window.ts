@@ -86,7 +86,7 @@ export async function verifyFollowupWindow({
         draft() !== undefined,
     );
   };
-  const first = "外部已改名 · 对话 1";
+  const first = "外部已改名";
   await switchTo(first);
   if (draft() !== "未发：核对第一组") throw new Error("followup_first_note");
   await manual();
@@ -254,7 +254,7 @@ export async function verifyFollowupWindow({
     throw new Error("followup_question_id");
   if (!valid()) throw new Error("followup_private_execution");
   const last = requests.length;
-  await switchTo("第二组模型核对 · 对话 2");
+  await switchTo("第二组模型核对");
   if (
     draft() !== "未发：核对第二组" ||
     matching("user", text).length ||

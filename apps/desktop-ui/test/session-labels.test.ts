@@ -20,7 +20,7 @@ function session(id: string): SessionSummary {
   };
 }
 
-test("equal imported titles stay distinguishable after reordering, rename and localization", () => {
+test("imported titles have no number suffix after reordering, rename and localization", () => {
   const a = session("a"),
     b = session("b");
   const first = labelImport(
@@ -38,8 +38,9 @@ test("equal imported titles stay distinguishable after reordering, rename and lo
       sessionLabel(row, (key) => translate(lang, key));
     assert.equal(name(first[0]), name(reordered[0]));
     assert.equal(name(both[0]), name(reordered[1]));
-    assert.notEqual(name(both[0]), name(both[1]));
-    assert(name(both[0]).startsWith("支付 回调 · "));
+    assert.equal(name(both[0]), "支付 回调");
+    assert.equal(name(both[1]), "支付 回调");
+    assert.equal(name(sessionRows([], [a])[0]), translate(lang, "newThread"));
   }
   const changed = labelImport(reordered, a, "新题名");
   assert.equal(changed[0].importedTitle, "新题名");

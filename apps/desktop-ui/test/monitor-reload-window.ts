@@ -245,7 +245,7 @@ export function verifyMonitorReload() {
         alert() ||
         one("meter") ||
         one(".observation-sync")?.textContent !== t("observationSync") ||
-        host.querySelector("textarea")?.placeholder !== t("waitForTurn")
+        host.querySelector("textarea")?.placeholder !== t("runningDraft")
       )
         throw Error("monitor_replay");
       flushSync(() => rows()[1].click());

@@ -34,6 +34,7 @@
     invalid,
     disconnected;
   let sendId, sendProblem;
+  let forks = 0;
   let sends = 0,
     nativeHistory = 0,
     creates = 0,
@@ -99,6 +100,7 @@
     let ready = false;
     let measuringLayout = false;
     let extraCommands = 0;
+    let unexpectedKind;
     observer.onmessage = ({ data }) => {
       const msg = JSON.parse(data);
       if (msg.kind === "ready") ready = true;
@@ -116,8 +118,27 @@
         return send.call(this, raw);
       const request = JSON.parse(raw);
       const cmd = request.command;
+      if (cmd?.type === "desk.action" && cmd.request.kind === "fork") forks++;
       if (cmd?.type?.startsWith("history.")) nativeHistory++;
+      // Large-layout types into the real composer. Only allow metadata for
+      // this binding, and only a draft matching the visible input.
+      if (
+        measuringLayout &&
+        cmd?.type === "desk.action" &&
+        dropped &&
+        cmd.request.group === dropped.sessionId &&
+        cmd.request.thread === dropped.threadId &&
+        (cmd.request.kind === "reading" ||
+          (cmd.request.kind === "draft" &&
+            cmd.request.text === one(".composer-surface textarea")?.value))
+      )
+        return send.call(this, raw);
       if (measuringLayout && cmd) {
+        unexpectedKind ??= String(
+          cmd.type === "desk.action" ? cmd.request.kind : cmd.type,
+        )
+          .toLowerCase()
+          .replace(/[^a-z]/g, "_");
         extraCommands++;
         return;
       }
@@ -335,6 +356,22 @@
     ).set.call(box, "");
     box.dispatchEvent(new Event("input", { bubbles: true }));
     await wait("ordinary_mode", () => !one(".composer-routing"));
+    await wait("tree_entry", () =>
+      one('.checkout-button[aria-label="选择执行目录"]:enabled'),
+    );
+    one('.checkout-button[aria-label="选择执行目录"]').click();
+    await wait(
+      "tree_current",
+      () =>
+        one("dialog.tree-picker .tree-current:enabled") &&
+        (one(".tree-picker [role=alert]") || one(".tree-picker input")),
+    );
+    one("dialog.tree-picker .tree-current").click();
+    await wait(
+      "tree_stay",
+      () => !one("dialog.tree-picker") && box.isConnected,
+    );
+    check(!sends && !creates && !nativeHistory, "tree_extra_dispatch");
     check(
       !one(".native-plan-trigger, .plan-trigger, .command-trigger"),
       "composer_command_buttons_removed",
@@ -371,7 +408,7 @@
     const local = () =>
       storage()?.textContent === "Corax 本地对话" &&
       storage().title ===
-        "对话保存在项目 workspace 下，续聊使用本组历史和当前所选模型。" &&
+        "对话保存在本机 ~/.corax 中。续聊使用本组历史和当前所选模型。" &&
       !one(".native-storage, .native-current") &&
       !nativeHistory;
     check(!storage() && !one(".native-storage"), "storage_before_create");
@@ -426,6 +463,12 @@
     one(".panel-toggle").click();
     await wait("gap_closed", () => !one(".activity-drawer.is-open"));
     check(local(), "created_storage");
+    await wait(
+      "first_question_title",
+      () =>
+        one(".thread-item strong")?.textContent === "CORAX_RECOVER_F1" &&
+        one(".workspace-breadcrumb strong")?.title === "CORAX_RECOVER_F1",
+    );
     await stage("first");
     app.socket.close(1000, "fixture");
     await wait(
@@ -531,14 +574,32 @@
           "正在处理回调。",
     );
     check(
-      one("textarea:disabled")?.placeholder.includes("暂不支持排队或追加"),
-      "no_queue_notice",
+      one("textarea:enabled") && !one(".send-button[type=submit]:enabled"),
+      "running_draft",
     );
+    const runningBox = one(".composer-surface textarea:enabled");
+    const writeDraft = (value) => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      ).set.call(runningBox, value);
+      runningBox.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    writeDraft("CORAX_DRAFT_ONLY");
+    await wait("queue_button", () =>
+      one(".composer-icon-button[type=submit]:enabled"),
+    );
+    one(".composer-icon-button[type=submit]").click();
+    await wait(
+      "draft_queued",
+      () => one(".outbox-row") && !runningBox.value && sends === 2,
+    );
+    writeDraft("CORAX_NEXT_DRAFT");
     keydown(document, "p", "plain", { metaKey: true, shiftKey: true });
     await wait("stop_menu", () => one(".corax-commands .command-stop:enabled"));
     check(
       !one(".corax-commands .command-groups button:enabled") &&
-        !one("textarea:enabled"),
+        !one(".send-button[type=submit]:enabled"),
       "busy_menu_send",
     );
     one(".corax-commands .command-stop").click();
@@ -550,7 +611,7 @@
     );
     check(
       !of("turn.interrupted").length &&
-        !one("textarea:enabled") &&
+        !one(".send-button[type=submit]:enabled") &&
         !one(".connection-state.is-ready"),
       "premature_stop",
     );
@@ -565,6 +626,14 @@
         one("textarea:enabled") &&
         one(".connection-state.is-ready"),
     );
+    check(
+      one(".outbox-row") &&
+        runningBox.value === "CORAX_NEXT_DRAFT" &&
+        sends === 2,
+      "stop_lost_queue",
+    );
+    one(".outbox-row button:last-child").click();
+    await wait("queue_cleared", () => !one(".composer-outbox"));
     await choosePermission("approval-required");
     await followUp("重复回调不得重复记账");
     await wait(
@@ -684,6 +753,9 @@
     ).set.call(composer, draft);
     composer.dispatchEvent(new Event("input", { bubbles: true }));
     await wait("monitor_draft", () => one(".send-button[type=submit]:enabled"));
+    await wait("draft_saved", () =>
+      one('.thread-item[aria-current="page"] .session-draft'),
+    );
     composer.focus();
     for (const mode of ["composing", "legacy"]) {
       keydown(composer, "Enter", mode);
@@ -702,6 +774,54 @@
         "ime_global_shortcut",
       );
     }
+    keydown(composer, "k", "plain", { metaKey: true });
+    await wait(
+      "palette_open",
+      () => one(".global-field input") === document.activeElement,
+    );
+    const findGlobal = one(".global-field input");
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    ).set.call(findGlobal, "CORAX_RECOVER_F1");
+    findGlobal.dispatchEvent(new Event("input", { bubbles: true }));
+    await wait(
+      "palette_hits",
+      () =>
+        one('.global-match[data-group="myMessageMatches"]:enabled') &&
+        one('.global-match[data-group="globalThreads"]'),
+    );
+    one('.global-match[data-group="myMessageMatches"]').click();
+    await wait(
+      "palette_located",
+      () =>
+        one(".message-user[data-located]")?.textContent.includes(
+          "CORAX_RECOVER_F1",
+        ) && one(".global-return:enabled"),
+    );
+    one(".global-return").click();
+    await wait(
+      "palette_return",
+      () =>
+        !one(".search-visit") &&
+        !one("[data-located]") &&
+        composer.value === draft,
+    );
+    composer.focus();
+    keydown(composer, "k", "plain", { ctrlKey: true });
+    await wait(
+      "palette_second",
+      () => one(".global-field input") === document.activeElement,
+    );
+    keydown(document.activeElement, "Escape", "plain", {});
+    await wait(
+      "palette_escape",
+      () => !one(".global-palette") && document.activeElement === composer,
+    );
+    check(
+      creates === 1 && sends === 3 && !nativeHistory,
+      "palette_side_effect",
+    );
     one(".sidebar-settings-button").click();
     await wait("monitor_preferences", () => one(".settings-search input"));
     const findPreference = async (term, id) => {
@@ -929,6 +1049,13 @@
         of("turn.started").length === 3,
       "reopen_resent",
     );
+    await wait("reopened_draft_saved", () =>
+      one('.thread-item[aria-current="page"] .session-draft'),
+    );
+    await wait("inbox_settled", () => one('.inbox-toggle[aria-busy="false"]'));
+    one(".inbox-toggle").click();
+    await wait("inbox_ready", () => one(".inbox-list") && !one(".inbox-more"));
+    one(".inbox-toggle").click();
     phase = "layout_import";
     const { verifyLargeLayout } = await import("/test/large-layout-window.ts");
     measuringLayout = true;
@@ -944,7 +1071,7 @@
         all(".thread-item").length === 1 &&
         all(".message-user").length === 3 &&
         of("turn.started").length === 3,
-      "layout_extra_command",
+      "layout_extra_" + (unexpectedKind ?? "projection"),
     );
     measuringLayout = false;
     const field = one(".composer-surface textarea:enabled");
@@ -1008,6 +1135,268 @@
         one(".send-button:disabled") &&
         one(".composer-routing")?.textContent.includes("/compact alone"),
     );
+    edit("@");
+    await wait(
+      "reference_menu",
+      () => one(".reference-menu") && !one(".send-button:enabled"),
+    );
+    const reference = all(".reference-menu button").find((b) =>
+      b.textContent.includes("重复回调不得重复记账"),
+    );
+    check(reference, "reference_not_found");
+    reference.click();
+    await wait("reference_added", () => one(".draft-chip") && !field.value);
+    one(".draft-chip button:last-child").click();
+    await wait("reference_removed", () => !one(".draft-chip"));
+    const branch = one(
+      '.message-assistant button[aria-label="Branch from here"]',
+    );
+    check(branch, "missing_branch");
+    const point = branch.closest("[data-message-id]").dataset.messageId;
+    const bookmark = () => one(".message-assistant .bookmark-action:enabled");
+    await wait(
+      "bookmark_ready",
+      () => bookmark() && one(".message-assistant .save-answer"),
+    );
+    bookmark().click();
+    await wait(
+      "bookmark_added",
+      () =>
+        bookmark()?.getAttribute("aria-pressed") === "true" &&
+        one(".message-shelf-toggle small")?.textContent === "1",
+    );
+    branch.click();
+    branch.click();
+    await wait(
+      "branch_open",
+      () =>
+        one(".desk-extras button") &&
+        all(".message-user").length === 1 &&
+        all(".message-assistant").length === 1,
+    );
+    check(
+      forks === 1 &&
+        sends === 4 &&
+        !one(".approval-card") &&
+        !one(".outbox-row"),
+      "branch_side_effect",
+    );
+    const origin = () => one(".desk-extras .branch-origin:enabled");
+    await wait(
+      "branch_title",
+      () => origin()?.querySelector("bdi")?.textContent,
+    );
+    origin().click();
+    const located = () =>
+      one(".message-assistant[data-located]")?.dataset.messageId;
+    const back = () => one(".global-return:enabled");
+    await wait(
+      "branch_return",
+      () =>
+        all(".message-user").length === 4 &&
+        located() === point &&
+        back()?.textContent === "Back to branch",
+    );
+    back().click();
+    await wait(
+      "branch_roundtrip",
+      () =>
+        origin() && !one(".search-visit") && all(".message-user").length === 1,
+    );
+    origin().click();
+    await wait("branch_again", () => located() === point && back());
+    one(".search-visit button:last-child").click();
+    await wait("branch_dismiss", () => !one(".search-visit"));
+    const manage = async (action) => {
+      const trigger = () =>
+        one('.thread-item[aria-current="page"]')
+          ?.closest(".thread-row")
+          ?.querySelector(".thread-actions-trigger:enabled");
+      await wait(
+        "session_trigger_" + action,
+        () => trigger() && one(".session-library"),
+      );
+      trigger().click();
+      const selector = `.session-context-item[data-action="${action}"]:not([data-disabled])`;
+      await wait("session_menu_" + action, () => one(selector));
+      one(selector).click();
+      await wait("session_menu_closed", () => !one(".session-context-menu"));
+    };
+    await manage("pin");
+    await wait("session_pinned", () => one(".library-pin"));
+    await manage("favorite");
+    await wait("session_favorite", () => one(".library-star"));
+    one('[data-shelf="favorites"]').click();
+    await wait("session_collected", () =>
+      one(".library-item")?.textContent.includes("CORAX_RECOVER_F1"),
+    );
+    one('[data-shelf="favorites"]').click();
+    await manage("archive");
+    await wait(
+      "session_archived",
+      () =>
+        !one(".library-pin") &&
+        all(".thread-item").length === 1 &&
+        !one(".message-user"),
+    );
+    one('[data-shelf="archived"]').click();
+    await wait("session_recoverable", () =>
+      one(".library-item .icon-button:enabled"),
+    );
+    one(".library-item .icon-button").click();
+    await wait(
+      "session_restored",
+      () =>
+        all(".thread-item").length === 2 &&
+        one(".library-star") &&
+        !one(".library-pin"),
+    );
+    const selectOther = () =>
+      one(".thread-item:enabled:not([aria-current])").click();
+    const editParentDraft = (value) => {
+      const box = one(".composer-surface textarea:enabled");
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      ).set.call(box, value);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    await wait(
+      "draft_group_available",
+      () =>
+        one(".thread-item:enabled .library-star") &&
+        one(".thread-actions-trigger:enabled"),
+    );
+    one(".thread-item:enabled .library-star").closest("button").click();
+    await wait(
+      "draft_group",
+      () => one("textarea:enabled") && all(".message-user").length === 4,
+    );
+    editParentDraft("unsent in parent");
+    await wait("draft_parent_saved", () =>
+      one('.thread-item[aria-current="page"] .session-draft'),
+    );
+    selectOther();
+    await wait(
+      "draft_child_empty",
+      () =>
+        all(".message-user").length === 1 &&
+        one("textarea:enabled")?.value === "",
+    );
+    selectOther();
+    await wait(
+      "draft_parent_back",
+      () =>
+        all(".message-user").length === 4 &&
+        one("textarea:enabled")?.value === "unsent in parent",
+    );
+    editParentDraft("");
+    await wait("draft_cleared", () => !one(".session-draft"));
+    selectOther();
+    await wait(
+      "branch_child_ready",
+      () =>
+        origin() &&
+        one('.message-assistant button[aria-label="Branch from here"]'),
+    );
+    const inherited = one(".message-assistant").dataset.messageId;
+    check(
+      inherited.startsWith("history:") &&
+        one(".message-user").dataset.messageSeq ===
+          one(".message-assistant").dataset.messageSeq,
+      "branch_batch",
+    );
+    editParentDraft("child only");
+    await wait("branch_child_draft", () =>
+      one('.thread-item[aria-current="page"] .session-draft'),
+    );
+    one('.message-assistant button[aria-label="Branch from here"]').click();
+    await wait(
+      "nested_open",
+      () =>
+        forks === 2 &&
+        origin() &&
+        one(".message-assistant")?.dataset.messageId !== inherited &&
+        one("textarea:enabled")?.value === "",
+    );
+    origin().click();
+    await wait(
+      "nested_point",
+      () =>
+        located() === inherited &&
+        back() &&
+        one("textarea:enabled")?.value === "child only",
+    );
+    back().click();
+    await wait(
+      "nested_back",
+      () =>
+        origin() &&
+        !one(".search-visit") &&
+        one("textarea:enabled")?.value === "" &&
+        one(".message-assistant")?.dataset.messageId !== inherited,
+    );
+    one(".message-shelf-toggle").click();
+    await wait(
+      "bookmark_list",
+      () =>
+        one(".shelf-jump:enabled") && one('.message-shelf[aria-busy="false"]'),
+    );
+    one(".shelf-jump").click();
+    await wait(
+      "bookmark_jump",
+      () => located() === point && back() && all(".message-user").length === 4,
+    );
+    await wait("bookmark_remove", () =>
+      one(".message-shelf-row .icon-button:enabled"),
+    );
+    one(".message-shelf-row .icon-button").click();
+    await wait(
+      "bookmark_removed",
+      () =>
+        bookmark()?.getAttribute("aria-pressed") === "false" &&
+        !one(".shelf-jump"),
+    );
+    one(".search-visit button:last-child").click();
+    editParentDraft("keep this parent draft");
+    const question = () =>
+      all(".message-user").find(
+        (m) =>
+          m.querySelector(".message-body")?.textContent ===
+          "重复回调不得重复记账",
+      );
+    await wait(
+      "edit_ready",
+      () =>
+        question()?.querySelector(".edit-branch:enabled") &&
+        one('.thread-item[aria-current="page"] .session-draft'),
+    );
+    question().querySelector(".edit-branch").click();
+    await wait(
+      "edit_refilled",
+      () =>
+        origin() &&
+        !question() &&
+        one("textarea:enabled")?.value === "重复回调不得重复记账",
+    );
+    editParentDraft("changed in branch");
+    await wait("edit_saved", () =>
+      one('.thread-item[aria-current="page"] .session-draft'),
+    );
+    origin().click();
+    await wait(
+      "edit_origin",
+      () =>
+        question()?.matches("[data-located]") &&
+        one("textarea:enabled")?.value === "keep this parent draft" &&
+        back(),
+    );
+    back().click();
+    await wait(
+      "edit_return",
+      () => origin() && one("textarea:enabled")?.value === "changed in branch",
+    );
+    check(sends === 4 && !nativeHistory, "management_side_effect");
     check(!nativeHistory, "native_history_called");
     location.hash = "passed";
   } catch (error) {

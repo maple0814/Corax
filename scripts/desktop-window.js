@@ -225,11 +225,12 @@
         filter.dispatchEvent(new Event("input", { bubbles: true }));
       };
       checkpoint = "history_filter";
-      filterHistory("对话 2");
+      const names = all(".thread-item strong").map((el) => el.textContent);
+      filterHistory("#2");
       await wait(
         () =>
           all(".thread-item").length === 1 &&
-          select(".thread-item strong").textContent.includes("对话 2"),
+          select(".thread-item strong").textContent === names[1],
       );
       checkpoint = "history_clear";
       filterHistory("");
@@ -241,10 +242,7 @@
           "CORAX_SECOND_THREAD",
           "CORAX_FIRST_OK",
         ][index];
-        const item = all(".thread-item").find(
-          (button) =>
-            button.querySelector("strong").textContent === `对话 ${index + 1}`,
-        );
+        const item = all(".thread-item")[index];
         check(item, "thread_label_missing");
         if (!item.hasAttribute("aria-current")) item.click();
         await wait(

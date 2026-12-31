@@ -60,8 +60,8 @@ export async function verifyThreadModel({
   );
   if (text()) throw new Error("import_inherited_note");
   const title = () => one(".workspace-breadcrumb strong")?.title;
-  const firstName = "外部已改名 · 对话 1";
-  const secondName = "第二组模型核对 · 对话 2";
+  const firstName = "外部已改名";
+  const secondName = "第二组模型核对";
   if (title() !== secondName) throw new Error("second_import_title");
   // The unbound label can render before the model hook asks for this group's
   // snapshot. Count requests from the search only after that fetch starts.

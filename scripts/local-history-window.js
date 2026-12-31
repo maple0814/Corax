@@ -51,7 +51,15 @@
     }
     const { verifyLiveProjects } =
       await import("/test/live-projects-window.ts");
-    if (window.__coraxLocalHistoryOnly !== true) await verifyLiveProjects(wait);
+    await verifyLiveProjects(wait);
+    const { verifyWorktrees } = await import("/test/worktree-window.ts");
+    await verifyWorktrees(wait);
+    const { verifyReview } = await import("/test/review-window.tsx");
+    await verifyReview(wait);
+    const { verifyStudio } = await import("/test/studio-window.tsx");
+    await verifyStudio(wait);
+    const { verifyTransports } = await import("/test/transport-window.tsx");
+    verifyTransports();
     const { verifyDraftBinding } =
       await import("/test/draft-binding-window.ts");
     const { verifyApprovalCards } = await import("/test/approval-window.ts");
@@ -75,6 +83,32 @@
     const committed = () => updates.dispatchEvent(new Event("change"));
     await verifyInterventionSelection();
     await verifyApprovalCards(wait);
+    await stage("minimum");
+    await wait("minimum_layout", () => {
+      if (innerWidth !== 1024 || innerHeight !== 640) return false;
+      const rect = (selector) =>
+        document.querySelector(selector)?.getBoundingClientRect();
+      const sidebar = rect(".app-sidebar.is-open");
+      return (
+        sidebar?.width > 0 &&
+        sidebar.left >= 0 &&
+        [
+          ".composer-surface textarea",
+          ".model-picker-button",
+          ".send-button",
+        ].every((selector) => {
+          const box = rect(selector);
+          return (
+            box?.width > 0 &&
+            box.height > 0 &&
+            box.left >= sidebar.right &&
+            box.right <= innerWidth &&
+            box.top >= 0 &&
+            box.bottom <= innerHeight
+          );
+        })
+      );
+    });
     if (window.__coraxLocalHistoryOnly === true) {
       const { verifyLocalHistory } =
         await import("/test/local-history-window.ts");

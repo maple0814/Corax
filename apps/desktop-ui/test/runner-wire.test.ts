@@ -34,6 +34,7 @@ function setup(t: TestContext) {
   let hello: unknown = ready;
   let instanceId = "runner";
   let workspace = "/workspace";
+  let scope: string | undefined;
   class Wire {
     static OPEN = 1;
     readyState = 1;
@@ -81,6 +82,7 @@ function setup(t: TestContext) {
       Response.json({
         ...ready,
         workspace,
+        scope,
         retained: 1,
         instanceId,
         codexVersion: "0.177.4",
@@ -99,7 +101,8 @@ function setup(t: TestContext) {
   return {
     client,
     sockets,
-    bootstrap: (id: string, path = "/workspace") => {
+    bootstrap: (id: string, path = "/workspace", nextScope?: string) => {
+      scope = nextScope;
       instanceId = id;
       workspace = path;
     },
@@ -804,4 +807,39 @@ test("an added project cannot fall back to the primary connection or cross works
   extra.disconnect();
   assert.ok(primaryAlive());
   primary.disconnect();
+});
+
+test("starting without a project replaces the old binding and pins scope across reconnect", async (t) => {
+  const { client, bootstrap, sockets } = setup(t);
+  const cwd = "/home/example/.corax/instances/unassociated-workspace";
+  Object.assign(window, {
+    __TAURI_INTERNALS__: {
+      invoke: async (command: string) => {
+        if (command === "reconnect_runner") return "dev-new";
+        assert.equal(command, "start_unassociated_conversation");
+        return cwd;
+      },
+    },
+  });
+  await client.connect("/workspace");
+  await client.startUnassociatedConversation();
+  client.disconnect();
+  bootstrap("dev-old", cwd, "workspace");
+  await assert.rejects(client.connect(), /workspace_selection_failed/);
+  bootstrap("dev-old", cwd, "unassociated");
+  await client.connect();
+  assert(client.unassociated && !client.providerScopeReady);
+  sockets.at(-1)!.onclose?.();
+  bootstrap("dev-new", cwd, "workspace");
+  await assert.rejects(
+    client.connect(undefined, true),
+    /workspace_selection_failed/,
+  );
+  bootstrap("dev-new", cwd, "unassociated");
+  await client.connect(undefined, true);
+  assert(client.unassociated);
+  client.disconnect();
+  bootstrap("dev-next", "/project", "workspace");
+  await client.connect("/project");
+  assert(!client.unassociated);
 });

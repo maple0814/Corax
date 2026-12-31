@@ -229,8 +229,7 @@ export async function verifyLocalHistory(
       "message_created_before",
       () =>
         api.sessions[1]?.id === "local-000" &&
-        rows()[1]?.querySelector("strong")?.textContent ===
-          `Imported target · ${t("conversation")} 2`,
+        rows()[1]?.querySelector("strong")?.textContent === "Imported target",
     );
     const beforeTitles = labels();
     const beforeListRequests = runner.requests.filter(
@@ -363,8 +362,7 @@ export async function verifyLocalHistory(
     expect(
       !empty() &&
         runner.requests.length === listed + 1 &&
-        rows()[0].querySelector("strong")?.textContent ===
-          `${t("conversation")} 6`,
+        rows()[0].querySelector("strong")?.textContent === t("newThread"),
       "history_filter_older_identity",
     );
     expect(
@@ -606,8 +604,7 @@ export async function verifyLocalHistory(
       () => !api.sessionPage.busy && api.sessions.length === 65,
     );
     expect(
-      document.activeElement === search &&
-        labels()[0] === t("conversation") + " 7",
+      document.activeElement === search && labels()[0] === t("newThread"),
       "history_stole_search",
     );
     filter("#145");
@@ -625,7 +622,7 @@ export async function verifyLocalHistory(
     expect(
       document.activeElement === rows()[0] &&
         rows().length === 1 &&
-        labels()[0] === t("conversation") + " 145" &&
+        labels()[0] === t("newThread") &&
         runner.requests.length === previousPages + 5,
       "history_oldest_focus",
     );

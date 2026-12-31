@@ -82,6 +82,24 @@ export class StopRunner extends CoraxRunnerClient {
     cmd: CoraxCommand,
   ): Promise<CoraxCommandResultEnvelope> {
     switch (cmd.type) {
+      case "desk.action":
+        if (
+          cmd.request.kind === "load" &&
+          cmd.request.group === scope.sessionId &&
+          cmd.request.thread === scope.threadId
+        )
+          return {
+            ...reply,
+            desk: {
+              kind: "load",
+              revision: 0,
+              items: [],
+              references: [],
+              notes: [],
+            },
+          };
+        this.unexpected++;
+        return { ...reply, ok: false };
       case "session.list":
         return {
           ...reply,
