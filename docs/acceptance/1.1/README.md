@@ -1,5 +1,7 @@
 # Corax 1.1 · 验收索引
 
+[设置界面整理](../../PLAN_1.1-settings-organization.md) 已通过全仓质量检查和 macOS 设置专项测试 `npm run desktop:smoke -- --settings-ui`。在 320、768、1440px 下核验了搜索、焦点、渠道凭据浮层、切换语言和草稿保留。完整桌面回归仍有流式渲染、多项目通知定位和全局搜索三处失败。详见[脱敏验收记录](settings-organization.txt)，SHA-256 为 `28e32e2da7c50288bbb1bc91cae5cc822cbcc2062f7cdd27ac075b875a5e7c7c`。
+
 [Corax 桌面标志](desktop-brand.md)：启动、侧栏与关于页的渲染、macOS 应用包和 Windows 图标格式核验。
 
 [云笺与夜航](desktop-themes.md)：主题与强调色、键盘切换、偏好恢复及开发窗口检查；原生窗口单独记录。

@@ -818,7 +818,7 @@
       heading.textContent = previous;
       select(".sidebar-settings-button").click();
       await wait(() => select(".settings-page"));
-      checkpoint = "channel_settings";
+      checkpoint = "channel_platforms";
       select('.settings-section-link[href="#channels"]').click();
       await wait(() => all("#channels .channel-platforms button").length === 4);
       const platforms = all("#channels .channel-platforms button");
@@ -829,6 +829,7 @@
         "dingtalk",
         "telegram",
       ].entries()) {
+        checkpoint = `channel_${kind}_toggle`;
         platforms[index].click();
         await wait(() =>
           select(
@@ -843,6 +844,7 @@
             ),
           "channel_hidden_before_enable",
         );
+        checkpoint = `channel_${kind}_fields`;
         toggle.click();
         await wait(() => select(`#${kind}-channel-users`)?.offsetWidth);
         const scan = kind === "feishu" || kind === "lark";
@@ -855,6 +857,7 @@
             !select(`#${kind}-channel-secret`),
             "channel_secret_in_popover",
           );
+          checkpoint = `channel_${kind}_credentials`;
           select("#channels .channel-manual-trigger").click();
           await wait(() => select(`#${kind}-channel-secret`)?.offsetWidth);
           check(
@@ -876,6 +879,7 @@
         );
 
         if (scan) {
+          checkpoint = `channel_${kind}_close`;
           select(".channel-modal-close").click();
           await wait(() => !select(".channel-credential-dialog"));
         }
@@ -885,6 +889,7 @@
           "channel_width",
         );
         if (kind === "telegram") {
+          checkpoint = `channel_${kind}_validation`;
           select("#channels .channel-save").click();
           await wait(
             () =>
@@ -895,6 +900,7 @@
             true,
           );
         }
+        checkpoint = `channel_${kind}_disable`;
         toggle.click();
         await wait(() => !select("#channels .channel-field"));
       }
@@ -1014,7 +1020,7 @@
         await stableLayout(width);
         await checkConversationScroll();
       }
-      checkpoint = "search";
+      checkpoint = "search_open";
       window.dispatchEvent(
         new KeyboardEvent("keydown", {
           key: "f",
@@ -1023,6 +1029,7 @@
         }),
       );
       await wait(() => select(".conversation-search input"));
+      checkpoint = "search_matches";
       editDraft("");
       const search = select(".conversation-search input");
       Object.getOwnPropertyDescriptor(
@@ -1037,7 +1044,10 @@
       );
       select(".conversation-search button").click();
 
-      select(".composer-icon-button").click();
+      checkpoint = "quick_prompts";
+      const promptTrigger = '[aria-controls="quick-prompts"]:enabled';
+      await wait(() => select(promptTrigger));
+      select(promptTrigger).click();
       await wait(() => select("#quick-prompts"));
       check(
         all("#quick-prompts > button:not(:has(kbd))").length === 3 &&
@@ -1150,6 +1160,42 @@
       await wait(
         () => document.activeElement === select("#pref-codeSize input"),
       );
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      ).set.call(searchSettings, "桌面通知");
+      searchSettings.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait(
+        () =>
+          all(".settings-section-link").length === 1 &&
+          select('.settings-section-link[href="#notifications"]'),
+      );
+      select('.settings-section-link[href="#notifications"]').click();
+      await wait(
+        () =>
+          select("#notifications") &&
+          select("#pref-desktopNotices") &&
+          select(".scope-label span")?.textContent === "此设备上的 Corax",
+      );
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      ).set.call(searchSettings, "编辑器与模型显示");
+      searchSettings.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait(
+        () =>
+          all(".settings-section-link").length === 1 &&
+          select('.settings-section-link[href="#studio"]'),
+      );
+      select('.settings-section-link[href="#studio"]').click();
+      await wait(
+        () =>
+          select("#studio") &&
+          select("#pref-studioEditor") &&
+          select(".scope-label span")?.textContent === "此设备上的 Corax",
+      );
+      searchSettings.value = "";
+      searchSettings.dispatchEvent(new Event("input", { bubbles: true }));
       checkpoint = "providers";
       select('.settings-section-link[href="#providers"]').click();
       await wait(() => select("#providers .provider-add:enabled"));
@@ -1226,18 +1272,26 @@
       await wait(() =>
         select("#memory article small")?.textContent.includes("用户输入"),
       );
+      const memoryAction = async (label) => {
+        const button = () =>
+          all("#memory article button:enabled").find(
+            (item) => item.textContent === label,
+          );
+        await wait(button);
+        button().click();
+      };
       checkpoint = "memory_confirm";
-      select("#memory article button").click();
+      await memoryAction("确认");
       await wait(() =>
         select("#memory article")?.textContent.includes("生效中"),
       );
       checkpoint = "memory_revoke";
-      select("#memory article button").click();
+      await memoryAction("撤销");
       await wait(() =>
         select("#memory article")?.textContent.includes("已撤销"),
       );
       checkpoint = "memory_delete";
-      select("#memory article button").click();
+      await memoryAction("删除");
       await wait(() => !select("#memory article"));
       checkpoint = "extensions";
       select('.settings-section-link[href="#extensions"]').click();

@@ -40,6 +40,15 @@
       () => !document.querySelector(".startup-splash"),
     );
     await stage("ready");
+    if (window.__coraxSettingsOnly === true) {
+      const { verifySettingsWindow } = await import("/test/settings-window.ts");
+      for (const width of [320, 768, 1440]) {
+        await stage("width" + width);
+        await verifySettingsWindow(wait, width);
+      }
+      location.hash = "passed";
+      return;
+    }
     const { verifyLiveProjects } =
       await import("/test/live-projects-window.ts");
     if (window.__coraxLocalHistoryOnly !== true) await verifyLiveProjects(wait);

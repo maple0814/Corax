@@ -1,0 +1,43 @@
+Corax 0.9.0 working tree / macOS arm64 / Node 24.14.1 / Codex CLI 0.177.4
+Settings development checks. No live bot credentials or channel binding. No Windows run.
+
+pass  npm run quality:check
+      lint and formatting passed. 1537 tests, 1536 passed, 0 failed, 1 optional Claude Code test skipped.
+      TypeScript, desktop build, sensitive scan (1969 files) and audit at high threshold passed.
+      Warnings: bundle size, two moderate audit findings in minimatch and @isaacs/nonrecursive-glob-match.
+pass  node_modules/.bin/tsx --test apps/desktop-ui/test/settings-navigation.test.ts apps/desktop-ui/test/preferences.test.ts apps/desktop-ui/test/notifications.test.ts
+      15 passed. Bilingual search, visibility, loaded list ordering, shortcuts, persistence, quiet hours.
+pass  npm run desktop:smoke -- --settings-ui
+      Tauri debug feature, isolated local-history scenario with synthetic agent. Expected and observed:
+      ready, width320, width768, width1440, passed. exit 0, gone true, portsClosed true, removed true.
+      Search Escape/focus, disabled notifications, repeated Lark selection, opt-in and credential popup,
+      single dialog, popup close, model search focus and content widths checked at each width.
+      Switched languages, checked the monitor preference across pages, restored its value and
+      confirmed that the unsent composer draft survived closing settings at all three widths.
+pass  SettingsPage component preview, synthetic catalog, Chrome on macOS
+      Checked light/dark, Chinese/English, shortcut changes, favorites and hidden models, general reset,
+      credential draft dismissal, narrow navigation and no overflow at 320/768/1440.
+pass  npm run codex:smoke -- --workspace .
+      Real app-server via stdio. Model not reported. Two turns, delta counts [1,1], streamedTextValidated true.
+pass  npm run rust:check
+pass  npm run tauri:build
+      macOS arm64 bundle, 12 assets, package preflight and codesign verification passed.
+      Build warned that notification APIs require macOS 10.14 while the deployment target is 10.13.
+fail  npm run desktop:smoke
+      Expected cold and restart. Cold reached settings navigation, provider roles and memory in one run.
+      Updated the memory action selector after the introduction of Revise. Subsequent runs stopped at
+      stream_not_rendered before the memory retest. Restart not reached. No stream assertion removed.
+fail  npm run desktop:smoke -- --local-history-ui
+      Expected local history scenarios. Timed out at notice_target in the multi-project notification fixture.
+fail  npm run desktop:smoke -- --continuity
+      After matching the current ~/.corax storage hint, the test reached restart and stopped at
+      timeout_palette_open (global search). Later settings steps were not reached in this scenario.
+not_run Windows native checks, OS notification delivery, live third-party channel pairing and installer lifecycle.
+
+SHA-256
+5465a92832ab156f95ac0e5b9a08116f98371fae11319e7225b308ef65f052f4  apps/desktop-ui/test/settings-window.ts
+5f9cf8402af0512480e05d4dd2ae969e1068ac23b7f29b743dddd2c1b72d831b  scripts/continuity-window.js
+2b3c2a81fdd57d63ae347825c77dc1cf080bf1338e095879517e45ee205ed4b3  apps/desktop-ui/test/settings-navigation.test.ts
+5cd1d2aa39c1fe65f6bf951cfb657637809f6eea2e8fb5750f1b8cfaeff39b28  scripts/desktop-window.js
+9b1a7e113ea2f70193559ddf76e5cdc2c751e25e2693754360011dff11842e7f  scripts/local-history-window.js
+9a59e34bd017ec963cdc1a67eb49d3153b28b49dcdcd3f60e14aea4c458c0ad4  src-tauri/target/release/bundle/macos/Corax.app/Contents/Resources/asset-manifest.json

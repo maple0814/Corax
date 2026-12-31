@@ -282,6 +282,7 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
                 }
                 return;
             }
+            let settings_only = std::env::var("CORAX_SETTINGS_ONLY").as_deref() == Ok("1");
             let expected: &[&str] = match scenario.as_str() {
                 "paired-plan" => &["ready","first","passed"],
                 "paired-run" if retry => &["ready","restart","approval","first","stopping","monitor","second","passed"],
@@ -304,6 +305,7 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
                     "ready", "first", "second", "restart", "width320", "width768", "width1440",
                     "width320", "width768", "width1440", "passed",
                 ],
+                "local-history" if settings_only => &["ready", "width320", "width768", "width1440", "passed"],
                 "local-history" => &["ready", "first", "width320", "width768", "width1440", "width320", "width768", "width1440", "passed"],
                 "history" => &[
                     "ready", "monitor", "first", "second", "restart", "handoff", "panels", "sources",
@@ -396,7 +398,9 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
                 view.eval("window.__coraxReconnect = Object.freeze({tool:true});").unwrap();
                 include_str!("../../scripts/desktop-tool-reconnect-window.js")
             } else if scenario == "local-history" {
-                if std::env::var("CORAX_LOCAL_HISTORY_ONLY").as_deref() == Ok("1") {
+                if settings_only {
+                    view.eval("window.__coraxSettingsOnly = true;").unwrap();
+                } else if std::env::var("CORAX_LOCAL_HISTORY_ONLY").as_deref() == Ok("1") {
                     view.eval("window.__coraxLocalHistoryOnly = true;").unwrap();
                 }
                 include_str!("../../scripts/local-history-window.js")
