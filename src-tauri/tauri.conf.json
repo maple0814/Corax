@@ -19,8 +19,8 @@
         "trafficLightPosition": { "x": 16, "y": 25 },
         "width": 1440,
         "height": 920,
-        "minWidth": 320,
-        "minHeight": 600,
+        "minWidth": 1024,
+        "minHeight": 640,
         "resizable": true
       }
     ],

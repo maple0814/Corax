@@ -21,6 +21,7 @@ pub fn command(
     app: &AppHandle,
     workspace: &Path,
     provider_only: bool,
+    unassociated: bool,
 ) -> Result<(Command, Value), String> {
     let root = app
         .path()
@@ -80,7 +81,7 @@ pub fn command(
     let id = format!("app-{}", random(16)?);
     Ok((
         cmd,
-        json!({"version": VERSION, "protocolVersion":1, "instanceId":id, "projectRoot":data,"workspace":workspace.to_str().ok_or("workspace_invalid")?, "token":random(24)?, "providerOnly": provider_only}),
+        json!({"version": VERSION, "protocolVersion":1, "instanceId":id, "projectRoot":data,"workspace":workspace.to_str().ok_or("workspace_invalid")?, "token":random(24)?, "providerOnly": provider_only, "unassociated": unassociated}),
     ))
 }
 
@@ -131,7 +132,7 @@ pub fn handshake(child: &mut Child, frame: Value, port: u16) -> Result<Value, St
         port,
     )?;
     Ok(
-        json!({"protocolVersion":1,"version":VERSION,"instanceId":frame["instanceId"],"workspace":frame["workspace"],"token":frame["token"],"secretBearing":true,"port":port,"codexVersion":ready["codexVersion"],"retained":ready["retained"],"scope": if frame["providerOnly"].as_bool().unwrap_or(false) { "corax" } else { "workspace" }}),
+        json!({"protocolVersion":1,"version":VERSION,"instanceId":frame["instanceId"],"workspace":frame["workspace"],"token":frame["token"],"secretBearing":true,"port":port,"codexVersion":ready["codexVersion"],"retained":ready["retained"],"scope": if frame["providerOnly"].as_bool().unwrap_or(false) { "corax" } else if frame["unassociated"].as_bool().unwrap_or(false) { "unassociated" } else { "workspace" }}),
     )
 }
 

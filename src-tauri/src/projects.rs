@@ -72,14 +72,40 @@ pub(super) async fn open_projects(
     .map_err(|_| FAILED)?
 }
 #[tauri::command]
-pub(super) async fn add_project(window: WebviewWindow, app: AppHandle) -> Result<Value, String> {
+pub(super) async fn add_project(
+    window: WebviewWindow,
+    app: AppHandle,
+    expected: Option<String>,
+) -> Result<Value, String> {
     trusted(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let path = super::FileDialog::new()
+        let mut chooser = super::FileDialog::new();
+        // Hold the directory identity while the native chooser is open. Git and
+        // Windows canonical paths may use different extended-length prefixes.
+        let expected = expected
+            .map(|target| {
+                let path = std::path::PathBuf::from(target);
+                if !path.is_absolute() {
+                    return Err("workspace_invalid".to_string());
+                }
+                reconnect::Selection::capture(path.canonicalize().map_err(|_| "workspace_invalid")?)
+            })
+            .transpose()?;
+        if let Some(ref target) = expected {
+            chooser = chooser.set_directory(target.path());
+        }
+        let path = chooser
             .pick_folder()
             .ok_or("workspace_selection_cancelled")?
             .canonicalize()
             .map_err(|_| "workspace_invalid")?;
+        if let Some(target) = expected {
+            target.verify()?;
+            if target.path() != path {
+                return Err("workspace_invalid".into());
+            }
+        }
+        super::validate_project_path(&app, &path)?;
         let selected = reconnect::Selection::capture(path.clone())?;
         locked(&app, |main, slots| {
             if matches(main, &selected)? {
@@ -100,7 +126,7 @@ pub(super) async fn add_project(window: WebviewWindow, app: AppHandle) -> Result
                 port,
                 ..RunnerProcess::new()
             };
-            let instance = start_runner(&app, &runner, path, false)?;
+            let instance = start_runner(&app, &runner, path, false, false)?;
             let result = descriptor(&instance, &selected);
             if let Err(e) = selected.activate(&runner, instance.clone()) {
                 stop_runner(&runner);
@@ -128,7 +154,9 @@ pub(super) async fn project_bootstrap(
         locked(&app, |_, slots| {
             let runner = &slots.iter().find(|s| s.key == key).ok_or(FAILED)?.runner;
             if let Some(id) = previous {
-                reconnect::reconnect(runner, &id, |path| start_runner(&app, runner, path, false))?;
+                reconnect::reconnect(runner, &id, |path| {
+                    start_runner(&app, runner, path, false, false)
+                })?;
             }
             runner
                 .selection

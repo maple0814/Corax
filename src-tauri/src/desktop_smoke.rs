@@ -6,6 +6,34 @@ use std::thread;
 use std::time::{Duration, Instant};
 use tauri::{webview::PageLoadEvent, Builder, LogicalSize, Manager, Wry};
 
+pub fn unassociated() -> bool {
+    matches!(
+        std::env::var("CORAX_SMOKE_CASE").as_deref(),
+        Ok("unassociated" | "unassociated-reopen")
+    )
+}
+
+pub fn chat_root() -> Result<PathBuf, String> {
+    let path = PathBuf::from(std::env::var_os("CORAX_WORKSPACE").ok_or("invalid_project_fixture")?);
+    let parent = path.parent().ok_or("invalid_project_fixture")?;
+    if parent.parent() != std::env::temp_dir().canonicalize().ok().as_deref()
+        || !parent
+            .file_name()
+            .is_some_and(|n| n.to_string_lossy().starts_with("dev-window-probe-"))
+        || parent.canonicalize().ok().as_deref() != Some(parent)
+    {
+        return Err("invalid_project_fixture".into());
+    }
+    let root = parent.join(".corax");
+    if !root.exists() {
+        std::fs::create_dir(&root).map_err(|_| "invalid_project_fixture")?;
+    }
+    if root.canonicalize().ok().as_deref() != Some(root.as_path()) {
+        return Err("invalid_project_fixture".into());
+    }
+    Ok(root)
+}
+
 fn projects() -> bool {
     matches!(
         std::env::var("CORAX_SMOKE_CASE").as_deref(),
@@ -71,6 +99,21 @@ pub fn configure_runner(
     workspace: &Path,
 ) -> Result<String, String> {
     let case = std::env::var("CORAX_SMOKE_CASE").unwrap_or_default();
+    if unassociated() {
+        let id = format!(
+            "dev-{:032x}",
+            u128::from_le_bytes({
+                let mut bytes = [0u8; 16];
+                getrandom::fill(&mut bytes).map_err(|_| "invalid_project_fixture")?;
+                bytes
+            })
+        );
+        command
+            .arg("--instance-id")
+            .arg(&id)
+            .arg("--native-history");
+        return Ok(id);
+    }
     let key = if case == "runner-reconnect" {
         let n = step.fetch_add(1, Ordering::AcqRel);
         if n > 2
@@ -124,10 +167,14 @@ pub fn configure_runner(
 pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
     let workspace =
         PathBuf::from(std::env::var_os("CORAX_WORKSPACE").expect("smoke workspace required"));
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .join(".corax/dev");
+    let root = if unassociated() {
+        std::env::temp_dir()
+    } else {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join(".corax/dev")
+    };
     let path = workspace.canonicalize().expect("missing smoke workspace");
     let approval_workspace = format!("{:?}", path.to_string_lossy());
     let case = std::env::var("CORAX_SMOKE_CASE").unwrap_or_default();
@@ -284,6 +331,7 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
             }
             let settings_only = std::env::var("CORAX_SETTINGS_ONLY").as_deref() == Ok("1");
             let expected: &[&str] = match scenario.as_str() {
+                "unassociated" | "unassociated-reopen" => &["ready", "first", "passed"],
                 "paired-plan" => &["ready","first","passed"],
                 "paired-run" if retry => &["ready","restart","approval","first","stopping","monitor","second","passed"],
                 "paired-run" => &["ready","restart","approval","first","second","passed"],
@@ -306,7 +354,7 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
                     "width320", "width768", "width1440", "passed",
                 ],
                 "local-history" if settings_only => &["ready", "width320", "width768", "width1440", "passed"],
-                "local-history" => &["ready", "first", "width320", "width768", "width1440", "width320", "width768", "width1440", "passed"],
+                "local-history" => &["ready", "minimum", "first", "width320", "width768", "width1440", "width320", "width768", "width1440", "passed"],
                 "history" => &[
                     "ready", "monitor", "first", "second", "restart", "handoff", "panels", "sources",
                     "preferences", "passed",
@@ -350,7 +398,10 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
                 ))
                 .unwrap();
             }
-            let script = if paired {
+            let script = if unassociated() {
+                if scenario == "unassociated-reopen" {view.eval("window.__coraxReopen = true;").unwrap();}
+                include_str!("../../scripts/unassociated-window.js")
+            } else if paired {
                 let hash=std::env::var("CORAX_PAIR_HASH").unwrap_or_default();
                 assert!((matches!(scenario.as_str(), "paired-plan" | "paired-intervention") && hash.is_empty()) || (!matches!(scenario.as_str(), "paired-plan" | "paired-intervention") && hash.len()==64 && hash.bytes().all(|b|b.is_ascii_hexdigit())));
                 view.eval(format!("window.__coraxPair = Object.freeze({{leg:'{scenario}',workspace:{approval_workspace},hash:'{hash}',retry:{retry}}});")).unwrap();
@@ -427,6 +478,7 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
             let mut passed = false;
             // The cold path includes multiple real model turns and an approval round trip.
             let limit = match scenario.as_str() {
+                "unassociated" | "unassociated-reopen" => 38,
                 "native-followup" => 800,
                 "native-delegation" => 395,
                 "f1-window" => 330,
@@ -524,8 +576,22 @@ pub fn install(builder: Builder<Wry>) -> Builder<Wry> {
                 }
                 index += 1;
                 match stage {
+                    "minimum" => {
+                        let main = window.config().app.windows.iter().find(|w| w.label == "main");
+                        if !main.is_some_and(|w| w.min_width == Some(1024.0) && w.min_height == Some(640.0))
+                            || window.set_size(LogicalSize::new(1024, 640)).is_err()
+                        {
+                            println!("CORAX_WINDOW_REASON invalid_window_minimum");
+                            break;
+                        }
+                    }
                     "width320" | "width768" | "width1440" => {
                         let width: u32 = stage[5..].parse().unwrap();
+                        // Only this debug smoke window exercises sub-minimum viewports.
+                        if width == 320 && window.set_min_size(Some(LogicalSize::new(320, 640))).is_err() {
+                            println!("CORAX_WINDOW_REASON narrow_fixture_failed");
+                            break;
+                        }
                         if window.set_size(LogicalSize::new(width, 760)).is_err() {
                             println!("CORAX_WINDOW_REASON resize_failed_{width}");
                             break;

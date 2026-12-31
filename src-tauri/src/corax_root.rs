@@ -149,6 +149,48 @@ fn validate_home(home: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Create the isolated execution directory used by conversations without a
+/// selected project. It lives below the already-manifested `instances` tree,
+/// while History and Memory remain under `data`.
+pub fn ensure_unassociated_workspace(root: &Path) -> Result<PathBuf, String> {
+    if !is_real_directory(root) {
+        return Err("corax_root_invalid".into());
+    }
+    let canonical_root = root.canonicalize().map_err(|_| "corax_root_invalid")?;
+    let instances = canonical_root.join("instances");
+    if !instances.exists() {
+        fs::create_dir(&instances).map_err(|_| FAILURE)?;
+    }
+    if !is_real_directory(&instances) {
+        return Err("corax_root_invalid".into());
+    }
+    let workspace = instances.join("unassociated-workspace");
+    if !workspace.exists() {
+        fs::create_dir(&workspace).map_err(|_| FAILURE)?;
+    }
+    if !is_real_directory(&workspace) {
+        return Err("corax_root_invalid".into());
+    }
+    let canonical_workspace = workspace.canonicalize().map_err(|_| "corax_root_invalid")?;
+    if canonical_workspace != workspace
+        || canonical_workspace.parent() != Some(instances.as_path())
+        || canonical_workspace.parent().and_then(Path::parent) != Some(canonical_root.as_path())
+    {
+        return Err("corax_root_invalid".into());
+    }
+    Ok(canonical_workspace)
+}
+
+pub fn is_unassociated_workspace(root: &Path, workspace: &Path) -> bool {
+    let Ok(root) = root.canonicalize() else {
+        return false;
+    };
+    let instances = root.join("instances");
+    workspace == instances.join("unassociated-workspace")
+        && is_real_directory(&instances)
+        && is_real_directory(workspace)
+}
+
 #[cfg(not(debug_assertions))]
 fn has_legacy_managed_data(old: &Path) -> bool {
     if old.join(ROOT_NAME).symlink_metadata().is_ok() {
@@ -473,6 +515,49 @@ mod tests {
         )));
         let _ = create_dir("missing-corax-root");
         let _ = fs::remove_dir("missing-corax-root");
+    }
+
+    #[test]
+    fn unassociated_workspace_is_created_below_instances_and_rejects_links() {
+        let root = std::env::temp_dir().join(format!(
+            "corax-unassociated-root-{}-{}",
+            std::process::id(),
+            now()
+        ));
+        fs::create_dir(&root).unwrap();
+        let workspace = super::ensure_unassociated_workspace(&root).unwrap();
+        assert_eq!(
+            workspace,
+            root.canonicalize()
+                .unwrap()
+                .join("instances/unassociated-workspace")
+        );
+        assert!(workspace.is_dir());
+        assert!(super::is_unassociated_workspace(&root, &workspace));
+        assert!(!super::is_unassociated_workspace(&root, &root));
+        assert!(!workspace.starts_with(root.join("data")));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unassociated_workspace_rejects_symlinked_instances_parent() {
+        use std::os::unix::fs::symlink;
+        let base = std::env::temp_dir().join(format!(
+            "corax-unassociated-link-{}-{}",
+            std::process::id(),
+            now()
+        ));
+        let root = base.join(".corax");
+        let outside = base.join("outside");
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir(&outside).unwrap();
+        symlink(&outside, root.join("instances")).unwrap();
+        assert_eq!(
+            super::ensure_unassociated_workspace(&root),
+            Err("corax_root_invalid".into())
+        );
+        fs::remove_dir_all(&base).unwrap();
     }
 
     #[test]

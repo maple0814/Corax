@@ -6,6 +6,7 @@ mod dock;
 mod fonts;
 #[cfg(windows)]
 mod job;
+mod markdown;
 mod notices;
 mod projects;
 mod reconnect;
@@ -108,6 +109,9 @@ fn project_root() -> PathBuf {
 
 #[cfg(all(debug_assertions, feature = "desktop-smoke"))]
 fn debug_data_root(_app: &AppHandle) -> Result<PathBuf, String> {
+    if desktop_smoke::unassociated() {
+        return desktop_smoke::chat_root();
+    }
     Ok(project_root())
 }
 
@@ -122,8 +126,9 @@ fn start_runner(
     state: &RunnerProcess,
     workspace: PathBuf,
     provider_only: bool,
+    unassociated: bool,
 ) -> Result<String, String> {
-    let (mut command, frame) = runtime::command(app, &workspace, provider_only)?;
+    let (mut command, frame) = runtime::command(app, &workspace, provider_only, unassociated)?;
     let instance = frame["instanceId"]
         .as_str()
         .ok_or("runner_start_failed")?
@@ -174,6 +179,7 @@ fn start_runner(
     state: &RunnerProcess,
     workspace: PathBuf,
     provider_only: bool,
+    unassociated: bool,
 ) -> Result<String, String> {
     let root = project_root();
     let data_root = debug_data_root(app)?;
@@ -249,6 +255,9 @@ fn start_runner(
     if provider_only {
         command.arg("--provider-only");
     }
+    if unassociated {
+        command.arg("--unassociated");
+    }
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -301,7 +310,11 @@ fn open_workspace(
     app: &AppHandle,
     state: &RunnerProcess,
     workspace: PathBuf,
+    unassociated: bool,
 ) -> Result<(), String> {
+    if !unassociated {
+        validate_project_path(app, &workspace)?;
+    }
     let selected = reconnect::Selection::capture(workspace.clone())?;
     if app.state::<projects::OpenProjects>().contains(&selected)? {
         return Err("workspace_selection_busy".into());
@@ -314,7 +327,7 @@ fn open_workspace(
     if !stop_runner(state) {
         return Err("runner_shutdown_incomplete".into());
     }
-    let instance = start_runner(app, state, workspace, false)?;
+    let instance = start_runner(app, state, workspace, false, unassociated)?;
     if let Err(error) = selected.activate(state, instance) {
         stop_runner(state);
         return Err(error);
@@ -332,12 +345,22 @@ fn provider_runner_root(app: &AppHandle) -> Result<PathBuf, String> {
     corax_root::ensure(app, env!("CARGO_PKG_VERSION"))
 }
 
+fn validate_project_path(app: &AppHandle, path: &std::path::Path) -> Result<(), String> {
+    let root = provider_runner_root(app)?
+        .canonicalize()
+        .map_err(|_| "corax_root_invalid")?;
+    if root.file_name() == Some(std::ffi::OsStr::new(".corax")) && path.starts_with(root) {
+        return Err("workspace_invalid".into());
+    }
+    Ok(())
+}
+
 fn open_provider_runner(app: &AppHandle, state: &RunnerProcess) -> Result<(), String> {
     let root = provider_runner_root(app)?;
     if !root.is_dir() {
         std::fs::create_dir_all(&root).map_err(|_| "corax_root_unavailable")?;
     }
-    let _ = start_runner(app, state, root, true)?;
+    let _ = start_runner(app, state, root, true, false)?;
     Ok(())
 }
 
@@ -428,7 +451,9 @@ async fn reconnect_runner(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<RunnerProcess>();
         reconnect::reconnect(&state, &instance_id, |workspace| {
-            start_runner(&app, &state, workspace, false)
+            let root = provider_runner_root(&app)?;
+            let unassociated = corax_root::is_unassociated_workspace(&root, &workspace);
+            start_runner(&app, &state, workspace, false, unassociated)
         })
     })
     .await
@@ -460,7 +485,31 @@ async fn choose_workspace(window: tauri::WebviewWindow, app: AppHandle) -> Resul
         if state.closing.load(Ordering::Acquire) {
             return Err("runner_not_ready".into());
         }
-        open_workspace(&app, &state, workspace.clone())?;
+        open_workspace(&app, &state, workspace.clone(), false)?;
+        Ok(workspace.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|_| "workspace_selection_unavailable".to_string())?
+}
+
+#[tauri::command]
+async fn start_unassociated_conversation(
+    window: tauri::WebviewWindow,
+    app: AppHandle,
+) -> Result<String, String> {
+    trusted(&window)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<RunnerProcess>();
+        let root = provider_runner_root(&app)?;
+        let workspace = corax_root::ensure_unassociated_workspace(&root)?;
+        let _transition = state
+            .transition
+            .try_lock()
+            .map_err(|_| "workspace_selection_busy")?;
+        if state.closing.load(Ordering::Acquire) {
+            return Err("runner_not_ready".into());
+        }
+        open_workspace(&app, &state, workspace.clone(), true)?;
         Ok(workspace.to_string_lossy().into_owned())
     })
     .await
@@ -505,10 +554,12 @@ fn main() {
         .manage(RunnerProcess::new())
         .manage(projects::OpenProjects::default())
         .invoke_handler(tauri::generate_handler![
+            markdown::save_answer_markdown,
             notices::notice_permission,
             notices::notice_show,
             notices::notice_cancel,
             choose_workspace,
+            start_unassociated_conversation,
             projects::add_project,
             projects::project_bootstrap,
             projects::close_project,
@@ -529,8 +580,18 @@ fn main() {
                 )
                 .canonicalize()
                 .map_err(|_| "smoke workspace missing")?;
-                open_workspace(app.handle(), &app.state::<RunnerProcess>(), workspace)
-                    .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+                if desktop_smoke::unassociated() {
+                    open_provider_runner(app.handle(), &app.state::<RunnerProcess>())
+                        .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+                    return Ok(());
+                }
+                open_workspace(
+                    app.handle(),
+                    &app.state::<RunnerProcess>(),
+                    workspace,
+                    false,
+                )
+                .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
             }
             #[cfg(all(debug_assertions, not(feature = "desktop-smoke")))]
             open_provider_runner(app.handle(), &app.state::<RunnerProcess>())
