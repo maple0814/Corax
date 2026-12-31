@@ -1,3 +1,4 @@
+export * from "./studio.js";
 import { isIdentifier } from "./identifier.js";
 import { isSessionPage, isSessionCursor } from "./session-page.js";
 export * from "./session-page.js";

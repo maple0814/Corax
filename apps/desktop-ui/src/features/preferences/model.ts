@@ -1,4 +1,14 @@
-import { chatPermissionModes, type ChatPermissionMode } from "@corax/protocol";
+import {
+  decodeNotices,
+  defaultNotices,
+  type NoticePreferences,
+} from "../notifications/policy.js";
+import {
+  editors,
+  type Editor,
+  chatPermissionModes,
+  type ChatPermissionMode,
+} from "@corax/protocol";
 import { isLocalFont, type LocalFont } from "./font-catalog.js";
 import { defaultLanguage, type Language } from "../../i18n/index.js";
 
@@ -13,6 +23,10 @@ export const palettes = [
 export const modes = ["system", "light", "dark"] as const;
 export type TimeFormat = "locale" | "12-hour" | "24-hour";
 export type GeneralPreferences = {
+  editor: Editor;
+  favoriteModels: string[];
+  hiddenModels: string[];
+  notices: NoticePreferences;
   language: Language;
   sendShortcut: "enter" | "mod-enter";
   timeFormat: TimeFormat;
@@ -48,6 +62,10 @@ export type DesktopPreferences = {
 };
 export const defaultPreferences: DesktopPreferences = {
   general: {
+    editor: "system",
+    favoriteModels: [],
+    hiddenModels: [],
+    notices: defaultNotices,
     language: defaultLanguage,
     sendShortcut: "enter",
     timeFormat: "locale",
@@ -113,10 +131,31 @@ function bounded(key: keyof typeof ranges, value: unknown) {
     ? value
     : defaultPreferences.appearance[key];
 }
+// Only for ordering and hiding rows. Never use as a routing or authorization ID.
+export function displayFingerprint(id: string) {
+  let value = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(id))
+    value = BigInt.asUintN(64, (value ^ BigInt(byte)) * 0x100000001b3n);
+  return value.toString(16).padStart(16, "0");
+}
+function modelList(x: unknown) {
+  if (!Array.isArray(x)) return [];
+  return [
+    ...new Set(
+      x.filter(
+        (v): v is string => typeof v === "string" && /^[a-f0-9]{16}$/.test(v),
+      ),
+    ),
+  ].slice(0, 12);
+}
 function decodeGeneral(value: unknown): GeneralPreferences {
   const i = fields(value);
   const d = defaultPreferences.general;
   return {
+    editor: choice(i.editor, editors, d.editor),
+    favoriteModels: modelList(i.favoriteModels),
+    hiddenModels: modelList(i.hiddenModels),
+    notices: decodeNotices(fields(i.notices)),
     language: choice(i.language, ["zh-CN", "en-US"], d.language),
     sendShortcut: choice(
       i.sendShortcut,

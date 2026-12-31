@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { workbenchShortcut } from "../src/features/preferences/keyboard.js";
 import {
+  displayFingerprint,
   decodePreferencesJson,
   defaultPreferences,
   encodePreferences,
@@ -272,4 +273,24 @@ test("new defaults do not change existing conversations or elevate legacy and da
       },
     }).save("auto"),
   );
+});
+
+test("model display preferences only store bounded fingerprints and reject raw provider names", () => {
+  const ids = Array.from({ length: 15 }, (_, i) =>
+    displayFingerprint("private-provider/模型" + i),
+  );
+  const text = encodePreferences({
+    ...defaultPreferences,
+    general: {
+      ...defaultPreferences.general,
+      favoriteModels: ["private-provider/模型", ids[0], ...ids],
+      hiddenModels: ["bad", ids[1]],
+    },
+  });
+  assert.doesNotMatch(text, /private-provider|模型/);
+  const prefs = decodePreferencesJson(text).general;
+  assert.deepEqual(prefs.favoriteModels, ids.slice(0, 12));
+  assert.deepEqual(prefs.hiddenModels, [
+    displayFingerprint("private-provider/模型1"),
+  ]);
 });
