@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod corax_root;
 #[cfg(all(debug_assertions, feature = "desktop-smoke"))]
 mod desktop_smoke;

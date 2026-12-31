@@ -1,0 +1,15 @@
+2026-12-31 · 0173 手写启动动画复验
+Windows 11 25H2 x64，Corax 0.9.0 工作树，WebView2 159.0.4402.78，Node 24.10.0，Rust 1.101.0。
+
+pass · git hash-object 对比 3800759。signature.ts 和 paint.ts 分别为 8129bca68d0e179c4cad4e4ebec5ce5abaca389a、5959c546bff12e2b959e2ed3ea017ff515669407，与原版相同。
+pass · npm run tauri:build，Windows 便携包 10 项资产逐一核对。清单 SHA-256 d258666d902f33b526a2822550ca6f2054401da88625208c80d8021c57d0ac63，Corax.exe SHA-256 f3e9b23ed6ff8c1fba0785c39905c817f92a61c76d35b54adc3de793af2292ec。
+pass · 同一隔离 WebView2 配置先后两次运行 src-tauri/target/release/Corax-portable-RIllmX/Corax.exe，在 1440×920 窗口使用 PrintWindow 抽取客户区中央区域。首帧 #020412，启动中短暂出现深灰底。两次均可见银白笔迹从 C 写到 Corax，随后画紫色弧线并整体淡出。首个可见客户区至引导页分别约 4380 ms 和 3460 ms。两次退出码 0，Runner 退出，4310 释放。
+pass · 开发窗口用本地 Vite 与独立 WebView2 配置，临时 TAURI_CONFIG 调整测试宽度并在结束后重建默认配置。320、768、1440×720 时 Canvas 中心分别为 (160,360)、(384,360)、(720,360)。正常工作台样本先完成书写、等待首帧后淡出。另测合成点击与 Escape、应用减少动效、模拟系统减少动效及 Canvas 上下文不可用，均退出启动层或直接显示引导。启动期间部分调试请求曾在 Runner 就绪前遇到 ECONNREFUSED，随后检测到 4310 监听。关窗后桌面进程与 Runner 退出、4173/4310 释放、用户根无运行实例。
+pass · tsx --test apps/desktop-ui/test/*.test.ts packages/protocol/test/*.test.ts 472/472，cargo test --offline --manifest-path src-tauri/Cargo.toml 22/22，npm run codex:smoke -- --workspace . 两轮流式校验通过，Codex CLI 0.180.0，模型未记录。lint、变更代码 Prettier、typecheck、rust:check、前端 build、security:secrets 通过，security:audit 在 high 阈值通过且报告 2 项中危。
+fail · npm run quality:check 停在全仓 Prettier，1096 个文件报格式差异。上轮全仓 Runner 失败项见 windows-startup-0173.txt。
+not_run · 本轮 macOS 实机、双平台正式发行及全量 Runner 重跑。
+
+截图 SHA-256，目录 ~/.codex/visualizations/2026/12/31/01a2cab1-2420-79a0-a395-e37e0b5ee303/
+corax-signature-cold.png cf424424ed432443334fc947ed69f253e90c9e3c1c7108f582d8da4acd4233bd
+corax-signature-warm.png b64f491d141573058eabbabb8c59e77f67fb6d1e1e6957940f8eaa2b1c1b3d22
+corax-signature-warm-word.png f128dae2cfdd81d387625f2c2e4db31ab7a5a5dc3a31a826a4ce30d220eaabb1

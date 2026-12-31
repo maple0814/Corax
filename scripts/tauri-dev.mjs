@@ -174,14 +174,10 @@ function waitForGroupExit(pid, timeoutMs) {
 
 await cleanStaleDesktopDev();
 
-const command = resolve(
-  repositoryRoot,
-  "node_modules/.bin",
-  isWindows ? "tauri.cmd" : "tauri",
-);
+const cli = resolve(repositoryRoot, "node_modules/@tauri-apps/cli/tauri.js");
 const child = spawn(
-  command,
-  ["dev", "--config", tauriConfig, ...process.argv.slice(2)],
+  process.execPath,
+  [cli, "dev", "--config", tauriConfig, ...process.argv.slice(2)],
   {
     cwd: repositoryRoot,
     env: process.env,

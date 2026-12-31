@@ -1,0 +1,20 @@
+Windows 11 25H2 x64 (26200), Corax 0.9.0, WebView2 159.0.4402.78, Node 24.10.0, npm 11.6.1, Rust 1.101.0, Codex CLI 0.180.0.
+2026-12-31 · 0173 / 0129 · 受管启动采样。窗口仅使用隔离 WebView2 配置。启动测试仅打开引导页或空工作台。Codex 两轮另测，模型版本未记录。
+
+fail · 修复前 1440×920 开发窗口。以首个可见客户区为零点，PrintWindow 采样角落及中心。5 ms 为 #ffffff，4446 ms 显示工作台底色，5248 ms 出现启动层。
+fail · 首次便携包启动。进程退出码 101，setup 返回 runner_start_failed。用同包 node.exe 和空临时根复核，带扩展路径前缀的 runner.mjs 报 EISDIR，普通路径返回 runner_ready 并正常退出。
+pass · npm run tauri:dev -- --no-watch。默认 1440×920，另以临时 --config 设 320×720、768×720。三个窗口银色标志均完整居中，关窗后外层进程与桌面进程均退出 0，Runner 已退出，4173、4310 均释放。
+pass · 开发窗口 DOM 与帧采样。用独立 WebView2 配置逐次启动 debug/corax-desktop.exe 和本地 Vite。记录标志加载、动画结束、引导页或工作台首次出现、启动层移除。正常样本标志中心 (720,460)，引导页 4101 ms，淡出结束 4903 ms。预置跳过引导时工作台 3763 ms，淡出结束 4695 ms。合成点击、Escape、应用减少动效、模拟系统减少动效、图片 404、延迟 6500 ms 超时、延迟 1800 ms 加载、浅色主题均符合预期。10 次关窗均退出 0，Runner 退出且端口释放。
+pass · npm run tauri:build。Windows GUI 子系统，10 项资产验证，清单 SHA-256 67e0c889be182f299a231f13ec093a0f86cd52f693e46539145174571a8d0ad1。Corax.exe SHA-256 c7e843e97f3af07340f6b66defd16a9ecc157d5439812e7252cd36bfa52fefae。
+pass · 在同一隔离配置下连续两次启动便携目录 Corax.exe。冷启动 4 ms #020412、494 ms #121212、1314 ms #020412、1612 ms 渐显中、2425 ms 全亮、3083–3284 ms 淡出中、3376 ms 引导页。再次启动 5 ms #020412、458 ms #121212、1056 ms #020412、1118 ms 渐显中、1733 ms 全亮、2613–2897 ms 淡出中、2945 ms 引导页。两次 Runner 就绪，主窗口句柄为 0 的后台 Node 退出，应用退出 0，4310 释放。用户根运行实例和启动回执清空。
+
+pass · tsx --test apps/desktop-ui/test/*.test.ts packages/protocol/test/*.test.ts 472/472；cargo test --offline --manifest-path src-tauri/Cargo.toml 22/22。lint、变更代码 Prettier、Rust fmt、typecheck、rust:check、打包前端 build、security:secrets 和 git diff --check 通过。
+pass · npm run codex:smoke -- --workspace . 返回 turns=2、streamedTextValidated=true。CLI login status 单独返回 Not logged in。
+pass · npm run security:audit 按 high 阈值通过，2 项中危。
+fail · npm run quality:check 停于 Prettier，1096 个文件报格式差异。独立 npm test 共 1527 项，1199 通过、38 跳过、290 失败，失败均属 apps/runner/test，其中 225 项含 EPERM。工作树 .corax/dev 保留 12 份 PARTIAL 测试夹具及清单。
+blocked · npm run desktop:smoke -- --local-history-ui 返回 macos_required。macOS 本轮 not_run。
+
+本地截图在 ~/.codex/visualizations/2026/12/31/01a2cab1-2420-79a0-a395-e37e0b5ee303/。
+corax-before.png SHA-256 ea43172b008c09e22335b99d48a2254a9fc89080863058aec75ba006c3940eab
+corax-finalCold.png SHA-256 12f4b0b3981276df75681fdfbd18153e682d7c706bb7a69e99f6b4d01c18b629
+corax-finalWarm.png SHA-256 b218c91e557423041e98a320e84dad5c4819debf0712ab92dee0c447a63276a5

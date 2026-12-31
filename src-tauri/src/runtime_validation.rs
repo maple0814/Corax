@@ -43,6 +43,16 @@ pub(super) fn verify(path: &Path, digest: &Value) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
+pub(super) fn node_entry_path(verified: &Path) -> Result<std::path::PathBuf, String> {
+    // Node's ESM loader misreads the verbatim drive prefix returned by Tauri.
+    let entry = std::path::PathBuf::from(tauri::utils::display_path(verified));
+    if !same_file::is_same_file(verified, &entry).map_err(|_| INVALID)? {
+        return Err(INVALID.into());
+    }
+    Ok(entry)
+}
+
 // Match isBootstrap in packages/protocol before handing the frame to the UI.
 fn valid_codex_version(value: &str) -> bool {
     if value == "unknown" {
@@ -130,6 +140,20 @@ mod tests {
         }
         assert_eq!(
             verify(&root.join("Cargo.toml"), &Value::Null).unwrap_err(),
+            INVALID
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn node_entry_uses_the_same_file_without_a_verbatim_drive_prefix() {
+        let original = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        let verified = original.canonicalize().unwrap();
+        let entry = node_entry_path(&verified).unwrap();
+        assert_eq!(entry, original);
+        assert_eq!(entry.canonicalize().unwrap(), verified);
+        assert_eq!(
+            node_entry_path(&verified.join("missing")).unwrap_err(),
             INVALID
         );
     }

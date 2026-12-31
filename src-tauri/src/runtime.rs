@@ -43,8 +43,15 @@ pub fn command(
     verify(&node, &manifest["node"])?;
     verify(&runner, &manifest["runner"])?;
     verify(&root.join("keyring.node"), &manifest["keyring"])?;
+    #[cfg(windows)]
+    let runner = crate::runtime_validation::node_entry_path(&runner)?;
     let data = corax_root::ensure(app, VERSION)?;
     let mut cmd = Command::new(&node);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
+    }
     cmd.arg("--disable-warning=ExperimentalWarning")
         .arg(&runner)
         .args(if provider_only {

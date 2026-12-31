@@ -1,5 +1,15 @@
 # Corax 桌面标志 · 0173
 
+## Windows 手写启动动画 · 2026-12-31
+
+已核对原版笔迹与粒子绘制文件，Windows 便携包冷启动和重启都逐笔写出 Corax，随后绘制紫色弧线并淡出。开发窗口复验三档宽度、跳过、减少动效与绘制失败。详见[手写动画复验](windows-signature-0173.txt)，SHA-256 为 `01b216c540c01e592ed7918a88ccecfdc4d723c0732df07b338d77c80f4937c2`。
+
+## Windows 图标启动方案历史记录 · 2026-12-31
+
+Windows 11 x64 实测开发入口、320 / 768 / 1440px 标志居中、启动交互和便携包冷启动与重启。便携包首帧为深色，标志出现前短暂显示深灰底，约 3.4 秒和 2.9 秒进入引导页。全仓格式与 Runner 测试仍有失败。详见[Windows 脱敏记录](windows-startup-0173.txt)，SHA-256 为 `9e100727320015d2da805d02ccc0d4fdb707b6cbf12d79214a5c7653be78a179`。
+
+## macOS 品牌资源验收
+
 环境：macOS arm64，Corax 0.9.0 工作树，Node 24.14.1。对应 [0173](../../decisions/0173-desktop-brand-assets.md)。
 
 - `brand-source` · `pass`：`webpinfo image.png` 为 1024×1024、带 alpha 的无损 WebP；与 `apps/desktop-ui/public/brand/corax.webp`、Vite 构建副本的 SHA-256 均为 `2183fda7d3c0e2436897581eaf97f69536cafd71ad6fffd06146d2ebcaec0db3`。通过 `dwebp` 解码 RGBA PNG，再以项目的 `tauri icon` 输出 ICNS、ICO 及文档用 128px PNG。

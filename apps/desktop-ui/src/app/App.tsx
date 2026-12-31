@@ -51,9 +51,8 @@ import {
   paneSizes,
   type SettingsSection,
 } from "./workbench.js";
-import { usePreferences } from "../features/preferences/use-preferences.js";
+import type { usePreferences } from "../features/preferences/use-preferences.js";
 import { OnboardingFlow } from "../features/onboarding/OnboardingFlow.js";
-import { StartupSplash } from "../features/startup/StartupSplash.js";
 import {
   composingKey,
   workbenchShortcut,
@@ -66,35 +65,35 @@ import {
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { uninstallApi } from "../runner/uninstall.js";
 
-function App(): ReactElement {
-  const shared = usePreferences();
+export default function App({
+  shared,
+}: {
+  shared: ReturnType<typeof usePreferences>;
+}): ReactElement {
   useDesktopAppearance(shared.preferences);
   return (
-    <PreferencesContext value={shared.preferences}>
-      <StartupSplash />
-      <ProjectHost
-        render={(api, projects, channels) => (
-          <OnboardingFlow
-            api={api}
-            language={shared.preferences.general.language}
-            setLanguage={(language) => shared.updates.general({ language })}
-          >
-            {(setup, progressFailed, openSetup) => (
-              <Workbench
-                onSetup={setup}
-                openSetup={openSetup}
-                progressFailed={progressFailed}
-                key={projects.active}
-                {...shared}
-                conversationApi={api}
-                projects={projects}
-                channels={channels}
-              />
-            )}
-          </OnboardingFlow>
-        )}
-      />
-    </PreferencesContext>
+    <ProjectHost
+      render={(api, projects, channels) => (
+        <OnboardingFlow
+          api={api}
+          language={shared.preferences.general.language}
+          setLanguage={(language) => shared.updates.general({ language })}
+        >
+          {(setup, progressFailed, openSetup) => (
+            <Workbench
+              onSetup={setup}
+              openSetup={openSetup}
+              progressFailed={progressFailed}
+              key={projects.active}
+              {...shared}
+              conversationApi={api}
+              projects={projects}
+              channels={channels}
+            />
+          )}
+        </OnboardingFlow>
+      )}
+    />
   );
 }
 function Workbench({
@@ -987,4 +986,3 @@ function Workbench({
     </PreferencesContext>
   );
 }
-export { App };
