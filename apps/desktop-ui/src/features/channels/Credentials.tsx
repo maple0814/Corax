@@ -192,22 +192,24 @@ export function ChannelCredentials(props: Props) {
           <Icon name="right" size={14} />
         </Popover.Trigger>
         {appId && editor.credentials.secret && <small>{appId}</small>}
-        <Popover.Portal container={container}>
-          <Popover.Positioner
-            className="ui-positioner"
-            sideOffset={6}
-            align="start"
-            collisionPadding={8}
-            collisionAvoidance={{ side: "shift", align: "shift" }}
-            collisionBoundary={
-              container.current?.closest(".settings-scroll") ?? undefined
-            }
-          >
-            <Popover.Popup className="channel-credential-dialog">
-              <CredentialForm {...props} />
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
+        {editor.manualOpen && (
+          <Popover.Portal container={container}>
+            <Popover.Positioner
+              className="ui-positioner"
+              sideOffset={6}
+              align="start"
+              collisionPadding={8}
+              collisionAvoidance={{ side: "shift", align: "shift" }}
+              collisionBoundary={
+                container.current?.closest(".settings-scroll") ?? undefined
+              }
+            >
+              <Popover.Popup className="channel-credential-dialog">
+                <CredentialForm {...props} />
+              </Popover.Popup>
+            </Popover.Positioner>
+          </Popover.Portal>
+        )}
       </Popover.Root>
     </div>
   );
