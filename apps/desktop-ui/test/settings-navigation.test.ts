@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { settingsResults } from "../src/features/preferences/settings-catalog.js";
+import type { SessionRow } from "../src/app/session-labels.js";
+import { sidebarSessions } from "../src/features/sessions/sidebar-sessions.js";
 
 const search = (query: string, memory = true, extensions = true) =>
   settingsResults(query, { memory, extensions }).flatMap(
@@ -23,4 +25,53 @@ test("settings search resolves either language to a single destination and respe
   assert.deepEqual(search("memory", false, true), []);
   assert.deepEqual(search("skills", true, false), []);
   assert.deepEqual(search("记忆", true, false), [{ id: "memory" }]);
+});
+
+test("list preferences preserve the cursor order in storage and keep closed conversations accessible", () => {
+  const rows: SessionRow[] = [
+    "current",
+    "earlier",
+    "pinned",
+    "archived",
+    "active",
+  ].map((id, i) => ({
+    id,
+    number: i + 1,
+    threadId: id,
+    workspace: "/project",
+    status: id === "active" ? "idle" : "closed",
+    createdAt: "2026-01-01T00:00:00Z",
+    updatedAt: `2026-01-0${5 - i}T00:00:00Z`,
+    marks: {
+      revision: 1,
+      pinned: id === "pinned",
+      archived: id === "archived",
+      favorite: false,
+    },
+  }));
+  const preferences = { showCompleted: false, sessionSort: "oldest" as const };
+  const ids = (items: SessionRow[]) => items.map((r) => r.id);
+  assert.deepEqual(ids(sidebarSessions(rows, preferences, "current", false)), [
+    "active",
+    "pinned",
+    "current",
+  ]);
+  assert.deepEqual(ids(sidebarSessions(rows, preferences, "current", true)), [
+    "active",
+    "pinned",
+    "earlier",
+    "current",
+  ]);
+  assert.deepEqual(
+    ids(
+      sidebarSessions(
+        rows,
+        { showCompleted: true, sessionSort: "recent" },
+        undefined,
+        false,
+      ),
+    ),
+    ["current", "earlier", "pinned", "active"],
+  );
+  assert.equal(rows[0].id, "current");
 });

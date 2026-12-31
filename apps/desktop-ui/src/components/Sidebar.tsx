@@ -1,13 +1,14 @@
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
-import { useState, type ReactElement } from "react";
+import { useContext, useState, type ReactElement } from "react";
 import { attention, visibleSessions } from "../features/desk/attention.js";
 import { sessionLabel, type SessionRow } from "../app/session-labels.js";
 import { MessageLookup, useMessageLookup } from "./MessageLookup.js";
 import type { SearchMessages } from "../app/message-search.js";
 import { historyFilter } from "../app/history-filter.js";
 import { useHistoryNavigation } from "./use-history-navigation.js";
-import { newestFirst } from "../app/history-pages.js";
+import { sidebarSessions } from "../features/sessions/sidebar-sessions.js";
+import { PreferencesContext } from "../features/preferences/runtime.js";
 import type { ConversationUiState } from "../app/conversation-state.js";
 import {
   type Connection,
@@ -134,6 +135,7 @@ export function Sidebar({
   t,
   language,
 }: SidebarProps): ReactElement {
+  const { general } = useContext(PreferencesContext);
   const [filter, setFilter] = useState("");
   const { query, matches } = historyFilter(filter, language);
   const lookup = useMessageLookup(
@@ -187,13 +189,18 @@ export function Sidebar({
     const projectBusy = active ? busy : row.busy;
     const page = row.sessionPage;
     const moreOpen = moreOpenByProject[key] ?? false;
-    const projectRows = row.sessions
+    const selectedSession = active ? conversation.sessionId : undefined;
+    const projectRows = sidebarSessions(
+      row.sessions,
+      general,
+      selectedSession,
+      !!query,
+    )
       .map((session) => ({
         session,
         title: sessionLabel(session, t),
         attention: attention(session, conversation),
       }))
-      .sort((a, b) => newestFirst(a.session, b.session))
       .filter(({ title, session, attention: notice }) =>
         matches(session.number, () =>
           [
@@ -206,7 +213,6 @@ export function Sidebar({
           ].join(" "),
         ),
       );
-    const selectedSession = active ? conversation.sessionId : undefined;
     const { visibleRows, hiddenActivity, hiddenCurrent, hasOverflow } =
       visibleSessions(projectRows, selectedSession, moreOpen);
     const showProjectSessions = !searching && (!active || expanded || !!query);

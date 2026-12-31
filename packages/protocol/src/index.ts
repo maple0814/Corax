@@ -1,5 +1,7 @@
 export * from "./studio.js";
 import { isIdentifier } from "./identifier.js";
+import { isSessionMarks, type SessionMarks } from "./session-organization.js";
+export * from "./session-organization.js";
 import { isSessionPage, isSessionCursor } from "./session-page.js";
 export * from "./session-page.js";
 import {
@@ -208,6 +210,9 @@ export type SessionStatus =
   | "failed"
   | "closed";
 export type SessionSummary = {
+  marks?: SessionMarks;
+  hasDraft?: boolean;
+  unreadSeq?: number;
   id: string;
   threadId: string;
   workspace: string;
@@ -1062,6 +1067,11 @@ function isSessionSummary(session: unknown): session is SessionSummary {
     Number.isFinite(Date.parse(session.createdAt)) &&
     typeof session.updatedAt === "string" &&
     Number.isFinite(Date.parse(session.updatedAt)) &&
+    (session.hasDraft === undefined || typeof session.hasDraft === "boolean") &&
+    (session.unreadSeq === undefined ||
+      (Number.isSafeInteger(session.unreadSeq) &&
+        Number(session.unreadSeq) > 0)) &&
+    (session.marks === undefined || isSessionMarks(session.marks)) &&
     (session.title === undefined || isSessionTitle(session.title)) &&
     SESSION_STATUSES.has(session.status as SessionStatus) &&
     Object.keys(session).every((key) =>
@@ -1073,6 +1083,9 @@ function isSessionSummary(session: unknown): session is SessionSummary {
         "createdAt",
         "updatedAt",
         "title",
+        "marks",
+        "hasDraft",
+        "unreadSeq",
       ].includes(key),
     )
   );
