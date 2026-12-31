@@ -23,6 +23,8 @@ export function matchesResultTarget(
   }: ResultTarget,
   result: CoraxCommandResultEnvelope,
 ): boolean {
+  if ((result.desk !== undefined) !== (result.ok && type === "desk.action"))
+    return false;
   if (
     (result.channels !== undefined) !==
       (result.ok && type === "channel.manage") ||

@@ -28,7 +28,7 @@ export type WorkbenchCapability = (typeof workbenchCapabilities)[number];
 export type AgentProfile = {
   version: 1;
   instanceId: string;
-  runtime: "codex" | "api" | "claude";
+  runtime: "codex" | "api" | "claude" | "gemini";
   runtimeVersion: string;
   capabilities: WorkbenchCapability[];
 };
@@ -79,7 +79,10 @@ export function isAgentProfile(v: unknown): v is AgentProfile {
     v.version !== 1 ||
     Object.keys(v).length !== 5 ||
     !id(v.instanceId) ||
-    (v.runtime !== "codex" && v.runtime !== "api" && v.runtime !== "claude") ||
+    (v.runtime !== "codex" &&
+      v.runtime !== "api" &&
+      v.runtime !== "claude" &&
+      v.runtime !== "gemini") ||
     !id(v.runtimeVersion) ||
     !Array.isArray(v.capabilities) ||
     v.capabilities.length > workbenchCapabilities.length

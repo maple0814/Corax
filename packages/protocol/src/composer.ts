@@ -27,6 +27,7 @@ export type ModelServiceTier = {
 };
 export const MAX_SERVICE_TIERS = 16;
 export type ModelOption = {
+  images?: true;
   id: string;
   name: string;
   efforts: ReasoningLevel[];
@@ -164,6 +165,7 @@ export function isModelOption(value: unknown): value is ModelOption {
     return false;
   const { efforts } = value;
   return (
+    (!("images" in value) || value.images === true) &&
     validTiers(value) &&
     efforts.length <= levels.length &&
     efforts.every(isReasoningLevel) &&

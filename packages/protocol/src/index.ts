@@ -1,6 +1,21 @@
+import {
+  isDeskRequest,
+  isDeskResult,
+  type DeskCommand,
+  type DeskResult,
+} from "./desk-actions.js";
+export * from "./desk-actions.js";
 export * from "./studio.js";
+import { isMaterials, type ContextReference } from "./materials.js";
+export * from "./materials.js";
 import { isIdentifier } from "./identifier.js";
-import { isSessionMarks, type SessionMarks } from "./session-organization.js";
+import {
+  isSessionMarks,
+  isInboxSummary,
+  pinLimit,
+  type SessionMarks,
+  type SessionShelf,
+} from "./session-organization.js";
 export * from "./session-organization.js";
 import { isSessionPage, isSessionCursor } from "./session-page.js";
 export * from "./session-page.js";
@@ -196,7 +211,7 @@ export const MAX_REPLAY_EVENTS = 256;
 export const MAX_REPLAY_BYTES = 512 * 1024;
 
 export type ApprovalKind =
-  "command" | "file_change" | "app_access" | "claude_tool";
+  "command" | "file_change" | "app_access" | "claude_tool" | "native_tool";
 export type ApprovalDecision = "accept" | "decline" | "cancel";
 export type ApprovalStatus =
   "requested" | "responded" | "expired" | "cancelled" | "failed" | "unknown";
@@ -211,6 +226,7 @@ export type SessionStatus =
   | "closed";
 export type SessionSummary = {
   marks?: SessionMarks;
+  inbox?: import("./session-organization.js").InboxSummary;
   hasDraft?: boolean;
   unreadSeq?: number;
   id: string;
@@ -242,6 +258,7 @@ export type CoraxEventType =
   | "diagram.created"
   | "diagram.reviewed"
   | "agent.observed"
+  | "history.forked"
   | "history.imported"
   | "workflow.assessed"
   | "workflow.unavailable"
@@ -317,6 +334,7 @@ export type CoraxCommand =
       type: "session.list";
       page?: import("./session-page.js").SessionPage;
       includeTitles?: true;
+      shelf?: SessionShelf;
     }
   | { type: "session.rename"; sessionId: string; title: string }
   | {
@@ -333,6 +351,7 @@ export type CoraxCommand =
     }
   | TranscriptCommand
   | { type: "history.backup" }
+  | DeskCommand
   | { type: "workspace.status" }
   | { type: "storage.info" }
   | { type: "storage.clear"; scope: import("./storage.js").StorageClearScope }
@@ -341,6 +360,7 @@ export type CoraxCommand =
       type: "turn.send";
       sessionId: string;
       messageId?: string;
+      materials?: ContextReference[];
       retryOf?: string;
       permission?: ChatPermission;
       text: string;
@@ -386,10 +406,12 @@ export type CoraxRequestEnvelope = {
 };
 
 export type CoraxCommandResult = {
+  desk?: DeskResult;
   ok: boolean;
   status?: SessionStatus;
   profile?: AgentProfile;
   claudeProfile?: AgentProfile;
+  geminiProfile?: AgentProfile;
   policy?: AgentPolicy;
   handoff?: Handoff;
   handoffToolDigest?: string;
@@ -426,6 +448,7 @@ export type CoraxCommandResult = {
   readOnly?: boolean;
   openedSession?: SessionSummary;
   sessions?: SessionSummary[];
+  pinnedSessions?: SessionSummary[];
   sessionTitle?: string;
   messageSearch?: import("./message-search.js").MessageSearchPage;
   transcript?: TranscriptPage;
@@ -446,6 +469,7 @@ const EVENT_TYPES = new Set<CoraxEventType>([
   "diagram.created",
   "diagram.reviewed",
   "agent.observed",
+  "history.forked",
   "history.imported",
   "workflow.assessed",
   "workflow.unavailable",
@@ -500,6 +524,8 @@ function isWithinTextLimit(value: string): boolean {
 
 export function isCoraxCommand(value: unknown): value is CoraxCommand {
   if (!isRecord(value) || typeof value.type !== "string") return false;
+  if (value.type === "desk.action")
+    return Object.keys(value).length === 2 && isDeskRequest(value.request);
   if (isDiagramCommand(value)) return true;
   if (isAdjustment(value)) return true;
   if (isHandoffCommand(value) || isPolicyCommand(value)) return true;
@@ -530,9 +556,21 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
   if (value.type === "session.list")
     return (
       Object.keys(value).length >= 1 &&
-      Object.keys(value).length <= 3 &&
+      Object.keys(value).length <= 4 &&
+      (value.shelf === undefined ||
+        (value.includeTitles === true &&
+          value.page !== undefined &&
+          (value.shelf === "recent" ||
+            value.shelf === "favorites" ||
+            value.shelf === "reviews" ||
+            value.shelf === "outcomes" ||
+            value.shelf === "archived"))) &&
       Object.keys(value).every(
-        (key) => key === "type" || key === "page" || key === "includeTitles",
+        (key) =>
+          key === "type" ||
+          key === "page" ||
+          key === "includeTitles" ||
+          key === "shelf",
       ) &&
       (value.page === undefined || isSessionPage(value.page)) &&
       (value.includeTitles === undefined || value.includeTitles === true)
@@ -588,7 +626,8 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
       (value.messageId === undefined || isIdentifier(value.messageId)) &&
       (value.permission === undefined ||
         (isChatPermission(value.permission) &&
-          (value.permission.instanceId.startsWith("claude:")
+          (value.permission.instanceId.startsWith("claude:") ||
+          value.permission.instanceId.startsWith("gemini:")
             ? isRemoteRef(value.main) &&
               !value.handoffTool &&
               !value.retryOf &&
@@ -599,9 +638,23 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
           isIdentifier(value.messageId) &&
           typeof value.text === "string" &&
           (routePrompt(value.text) === "native" ||
-            (value.permission.instanceId.startsWith("claude:") &&
+            ((value.permission.instanceId.startsWith("claude:") ||
+              value.permission.instanceId.startsWith("gemini:")) &&
               routePrompt(value.text) === "plan")) &&
           !/^\s*\/skill(?:\s|$)/.test(value.text))) &&
+      (value.materials === undefined ||
+        (isMaterials(value.materials) &&
+          value.historySource === "corax" &&
+          isIdentifier(value.messageId) &&
+          typeof value.text === "string" &&
+          routePrompt(value.text) === "native" &&
+          !value.text.trimStart().startsWith("/") &&
+          value.retryOf === undefined &&
+          value.handoffTool === undefined &&
+          value.executor === undefined &&
+          value.secondExecutor === undefined &&
+          new TextEncoder().encode(JSON.stringify(value)).length <=
+            120 * 1024)) &&
       (value.retryOf === undefined ||
         (isIdentifier(value.retryOf) &&
           isIdentifier(value.messageId) &&
@@ -643,6 +696,7 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
           key === "type" ||
           key === "sessionId" ||
           key === "messageId" ||
+          key === "materials" ||
           key === "retryOf" ||
           key === "permission" ||
           key === "text" ||
@@ -779,7 +833,7 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
       "turn.interrupted",
     ].includes(value.type) ||
       !isTurnPermission(value.payload.chatPermission) ||
-      (value.payload.runtime === "claude"
+      (value.payload.runtime === "claude" || value.payload.runtime === "gemini"
         ? !isRemoteRef(value.payload.main) ||
           (value.type === "turn.started" && value.payload.source !== "api")
         : value.payload.main !== "codex" ||
@@ -890,7 +944,7 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
       !value.itemId &&
       isRebuiltHistory(value.payload)
     );
-  if (value.type === "history.imported")
+  if (value.type === "history.imported" || value.type === "history.forked")
     return (
       !!value.threadId && !value.turnId && isImportedHistory(value.payload)
     );
@@ -992,7 +1046,8 @@ export function isApprovalEventPayload(
     (value.kind !== "command" &&
       value.kind !== "file_change" &&
       value.kind !== "app_access" &&
-      value.kind !== "claude_tool") ||
+      value.kind !== "claude_tool" &&
+      value.kind !== "native_tool") ||
     (value.status !== "requested" &&
       value.status !== "responded" &&
       value.status !== "unknown" &&
@@ -1071,6 +1126,7 @@ function isSessionSummary(session: unknown): session is SessionSummary {
     (session.unreadSeq === undefined ||
       (Number.isSafeInteger(session.unreadSeq) &&
         Number(session.unreadSeq) > 0)) &&
+    (session.inbox === undefined || isInboxSummary(session.inbox)) &&
     (session.marks === undefined || isSessionMarks(session.marks)) &&
     (session.title === undefined || isSessionTitle(session.title)) &&
     SESSION_STATUSES.has(session.status as SessionStatus) &&
@@ -1086,6 +1142,7 @@ function isSessionSummary(session: unknown): session is SessionSummary {
         "marks",
         "hasDraft",
         "unreadSeq",
+        "inbox",
       ].includes(key),
     )
   );
@@ -1102,11 +1159,22 @@ export function isCoraxCommandResultEnvelope(
     typeof value.ok !== "boolean"
   )
     return false;
+  if (value.desk !== undefined)
+    return (
+      value.ok && Object.keys(value).length === 5 && isDeskResult(value.desk)
+    );
   if (
     value.claudeProfile !== undefined &&
     (!value.ok ||
       !isAgentProfile(value.claudeProfile) ||
       value.claudeProfile.runtime !== "claude")
+  )
+    return false;
+  if (
+    value.geminiProfile !== undefined &&
+    (!value.ok ||
+      !isAgentProfile(value.geminiProfile) ||
+      value.geminiProfile.runtime !== "gemini")
   )
     return false;
   if (
@@ -1320,6 +1388,17 @@ export function isCoraxCommandResultEnvelope(
   )
     return false;
   if (
+    value.pinnedSessions !== undefined &&
+    (!value.ok ||
+      !Array.isArray(value.sessions) ||
+      !Array.isArray(value.pinnedSessions) ||
+      value.pinnedSessions.length > pinLimit ||
+      !value.pinnedSessions.every(
+        (s) => isSessionSummary(s) && s.marks?.pinned,
+      ))
+  )
+    return false;
+  if (
     value.sessions !== undefined &&
     (!Array.isArray(value.sessions) ||
       value.sessions.length > 128 ||
@@ -1419,7 +1498,7 @@ export type Bootstrap = {
   workspace: string;
   instanceId: string;
   codexVersion: string;
-  scope?: "corax" | "workspace";
+  scope?: "corax" | "workspace" | "unassociated";
 };
 export function isBootstrap(value: unknown): value is Bootstrap {
   return (
@@ -1444,6 +1523,7 @@ export function isBootstrap(value: unknown): value is Bootstrap {
     /^(unknown|\d+\.\d+\.\d+)$/.test(value.codexVersion) &&
     (value.scope === undefined ||
       value.scope === "corax" ||
-      value.scope === "workspace")
+      value.scope === "workspace" ||
+      value.scope === "unassociated")
   );
 }

@@ -32,7 +32,7 @@ export function isChatPermission(value: unknown): value is ChatPermission {
     isChatPermissionMode(value.mode) &&
     "instanceId" in value &&
     typeof value.instanceId === "string" &&
-    /^(codex|claude):[a-f0-9]{32}$/.test(value.instanceId)
+    /^(codex|claude|gemini):[a-f0-9]{32}$/.test(value.instanceId)
   );
 }
 export function canChooseChatPermission(
@@ -42,6 +42,9 @@ export function canChooseChatPermission(
     ((profile?.runtime === "claude" &&
       profile.runtimeVersion === "2.1.335" &&
       /^claude:[a-f0-9]{32}$/.test(profile.instanceId)) ||
+      (profile?.runtime === "gemini" &&
+        profile.runtimeVersion === "0.69.0" &&
+        /^gemini:[a-f0-9]{32}$/.test(profile.instanceId)) ||
       (profile?.runtime === "codex" &&
         profile.runtimeVersion === "0.177.4" &&
         /^codex:[a-f0-9]{32}$/.test(profile.instanceId))) &&

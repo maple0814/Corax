@@ -8,6 +8,12 @@ export const contextSources = {
     priority: 100,
     provenance: "message.created",
   },
+  materials: {
+    scope: "run",
+    trust: "external",
+    priority: 90,
+    provenance: "turn.send.materials",
+  },
   agents: {
     scope: "project",
     trust: "external",
@@ -104,12 +110,14 @@ export function isContextAudit(value: unknown): value is ContextAudit {
     value.tokenEstimate !== Math.ceil(value.bytes / 4) ||
     !Array.isArray(value.fragments) ||
     value.fragments.length < 5 ||
-    value.fragments.length > 7
+    value.fragments.length > 8
   )
     return false;
   const names = value.fragments.map((x) => (object(x) ? x.source : undefined));
   const expected = contextOrder.filter(
-    (x) => (x !== "skill" && x !== "memory") || names.includes(x),
+    (x) =>
+      (x !== "skill" && x !== "memory" && x !== "materials") ||
+      names.includes(x),
   );
   if (expected.length !== names.length) return false;
   let total = 0;

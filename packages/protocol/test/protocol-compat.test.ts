@@ -26,6 +26,7 @@ test("bootstrap scope distinguishes application provider connections from worksp
   };
   assert(isBootstrap(bootstrap));
   assert(isBootstrap({ ...bootstrap, scope: "workspace" }));
+  assert(isBootstrap({ ...bootstrap, scope: "unassociated" }));
   assert(!isBootstrap({ ...bootstrap, scope: "other" }));
 });
 

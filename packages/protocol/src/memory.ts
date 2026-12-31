@@ -1,3 +1,4 @@
+import { isAnchor, type Anchor } from "./desk-actions.js";
 import { isRemoteRef } from "./model-ref.js";
 import { isModelSelection } from "./composer.js";
 import { record, shortText, planId } from "./plan.js";
@@ -13,13 +14,14 @@ export type MemoryCommand = { sessionId?: string } & (
   { native: true; executor?: never } | { executor?: string; native?: never }
 ) &
   (
-    | { type: "memory.list" }
+    | { type: "memory.list"; offset?: number }
     | {
         type: "memory.propose";
         scope: MemoryScope;
         key: string;
         value: string;
         days: number;
+        anchor?: Anchor;
       }
     | { type: "memory.confirm" | "memory.revoke" | "memory.delete"; id: string }
     | { type: "memory.extract"; sessionId: string }
@@ -59,10 +61,20 @@ export function isMemoryCommand(v: unknown): v is MemoryCommand {
     (v.executor === undefined ? 0 : 1);
   switch (v.type) {
     case "memory.list":
-      return n === 1;
+      return v.offset === undefined
+        ? n === 1
+        : n === 2 &&
+            Number.isSafeInteger(v.offset) &&
+            Number(v.offset) >= 0 &&
+            Number(v.offset) <= 512;
     case "memory.propose":
       return (
-        n === 5 &&
+        (v.anchor === undefined
+          ? n === 5
+          : n === 6 &&
+            isAnchor(v.anchor) &&
+            v.anchor.group === v.sessionId &&
+            v.scope === "project") &&
         scope(v.scope) &&
         v.scope !== "run" &&
         planId(v.key) &&

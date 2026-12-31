@@ -45,3 +45,34 @@ test("only an instance-bound native chat accepts a permission choice", () => {
   ])
     assert(!isCoraxCommand({ ...base, ...patch }), JSON.stringify(patch));
 });
+test("Gemini permission choices bind only to a remote Gemini selection", () => {
+  const id = "gemini:" + "b".repeat(32);
+  const main = remoteRef(
+    "22345678-1234-1234-1234-123456789abc",
+    "gemini-2.5-pro",
+  );
+  for (const text of ["inspect", "/plan inspect"]) {
+    assert(
+      isCoraxCommand({
+        type: "turn.send",
+        sessionId: "s",
+        messageId: "m",
+        historySource: "corax",
+        main,
+        text,
+        permission: { instanceId: id, mode: "approval-required" },
+      }),
+    );
+  }
+  assert(
+    !isCoraxCommand({
+      type: "turn.send",
+      sessionId: "s",
+      messageId: "m",
+      historySource: "corax",
+      main: "codex",
+      text: "inspect",
+      permission: { instanceId: id, mode: "approval-required" },
+    }),
+  );
+});

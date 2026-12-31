@@ -53,7 +53,30 @@ function validReasoningEfforts(raw: unknown, models: string[]) {
     )
   );
 }
+export type ProviderTransport = "anthropic" | "gemini" | "xai";
+function validTransport(x: Record<string, unknown>) {
+  return (
+    !Object.hasOwn(x, "transport") ||
+    x.transport === "anthropic" ||
+    x.transport === "gemini" ||
+    x.transport === "xai"
+  );
+}
+export function supportsClaudeGateway(transport?: ProviderTransport) {
+  return transport === undefined || transport === "anthropic";
+}
+export function modelConnection(
+  settings: ProviderSettings | undefined,
+  ref: string | undefined,
+) {
+  if (!isRemoteRef(ref)) return;
+  return settings?.providers.find(
+    (p) => p.id === ref.slice(7, 43) && p.models.includes(ref.slice(44)),
+  );
+}
 export type ProviderInfo = {
+  /** Omitted for legacy and custom Chat Completions connections. */
+  transport?: ProviderTransport;
   meters?: Record<string, ModelMeter>;
   /** Explicitly configured Chat Completions reasoning support per model. */
   reasoningEfforts?: Record<string, ModelReasoningCapability>;
@@ -65,7 +88,7 @@ export type ProviderInfo = {
   modelAgents?: Record<string, ModelAgentClassification>;
 };
 export type LocalProviderInfo = {
-  id: "codex" | "claude-code";
+  id: "codex" | "claude-code" | "gemini";
   name: string;
   executable: string;
   version: string;
@@ -101,11 +124,19 @@ export type ProviderCommand = { type: "provider.manage" } & (
     }
   | {
       action: "probe";
+      transport?: ProviderTransport;
       mode: "test" | "models";
       baseUrl: string;
       key: string;
     }
-  | { action: "save"; name: string; baseUrl: string; key: string; id?: string }
+  | {
+      action: "save";
+      transport?: ProviderTransport;
+      name: string;
+      baseUrl: string;
+      key: string;
+      id?: string;
+    }
   | { action: "refresh" | "remove"; id: string }
   | { action: "main"; main: string; nativeModel?: string }
   | { action: "window"; id: string; model: string; window: number | null }
@@ -170,12 +201,15 @@ export function isProviderInfo(x: unknown): x is ProviderInfo {
         "id",
         "name",
         "baseUrl",
+        "transport",
         "models",
         "modelAgents",
         "meters",
         "reasoningEfforts",
       ].includes(key),
     ) &&
+    validTransport(x) &&
+    (x.transport !== "anthropic" || x.reasoningEfforts === undefined) &&
     isProviderId(x.id) &&
     isProviderName(x.name) &&
     typeof x.baseUrl === "string" &&
@@ -235,7 +269,7 @@ export function isLocalProviderInfo(x: unknown): x is LocalProviderInfo {
   return (
     record(x) &&
     Object.keys(x).length === (Object.hasOwn(x, "modelAgents") ? 6 : 5) &&
-    (x.id === "codex" || x.id === "claude-code") &&
+    (x.id === "codex" || x.id === "claude-code" || x.id === "gemini") &&
     typeof x.name === "string" &&
     x.name.length > 0 &&
     x.name.length <= 64 &&
@@ -295,8 +329,10 @@ export function isProviderCommand(x: unknown): x is ProviderCommand {
           ? n === 4 &&
             Array.isArray(x.sources) &&
             x.sources.length > 0 &&
-            x.sources.length <= 2 &&
-            x.sources.every((id) => id === "codex" || id === "claude-code") &&
+            x.sources.length <= 3 &&
+            x.sources.every(
+              (id) => id === "codex" || id === "claude-code" || id === "gemini",
+            ) &&
             new Set(x.sources).size === x.sources.length
           : n === 3) &&
         typeof x.discoveryId === "string" &&
@@ -304,7 +340,8 @@ export function isProviderCommand(x: unknown): x is ProviderCommand {
       );
     case "probe":
       return (
-        n === 5 &&
+        validTransport(x) &&
+        n === (Object.hasOwn(x, "transport") ? 6 : 5) &&
         (x.mode === "test" || x.mode === "models") &&
         !!providerUrl(x.baseUrl) &&
         isApiKey(x.key)
@@ -344,7 +381,10 @@ export function isProviderCommand(x: unknown): x is ProviderCommand {
       return n === 4 && isRole(x.plan) && isRole(x.exec);
     case "save":
       return (
-        n === (x.id === undefined ? 5 : 6) &&
+        validTransport(x) &&
+        n ===
+          (x.id === undefined ? 5 : 6) +
+            Number(Object.hasOwn(x, "transport")) &&
         (x.id === undefined || isProviderId(x.id)) &&
         isProviderName(x.name) &&
         !!providerUrl(x.baseUrl) &&
