@@ -79,7 +79,7 @@ export class MemoryStore {
   list(owners: Owners) {
     const rows = this.db
       .prepare(
-        `SELECT id,owner,body FROM memory_record WHERE owner IN (?,?,?,?,?) ORDER BY json_extract(body,'$.updated') DESC,rowid DESC LIMIT 129`,
+        `SELECT id,owner,body FROM memory_record WHERE owner IN (?,?,?,?,?) ORDER BY json_extract(body,'$.updated') DESC,rowid DESC LIMIT 640`,
       )
       .all(...Object.values(owners));
     return rows.map((row) => {
@@ -158,7 +158,9 @@ export class MemoryStore {
           owner: owners[scope],
           source: fromUser ? "user" : "verification",
           provenance: fromUser
-            ? "user:" + id
+            ? command.anchor
+              ? `message:${command.anchor.group}:${command.anchor.seq}:${command.anchor.message}`
+              : "user:" + id
             : [source!.runId, source!.stepId, source!.eventId].join(":"),
           state: "candidate",
           confidence: 0,
@@ -180,7 +182,8 @@ export class MemoryStore {
             if (
               old.scope === x.scope &&
               old.key === x.key &&
-              old.state === "active"
+              old.id !== x.id &&
+              (old.state === "active" || old.state === "candidate")
             )
               this.put({ ...old, state: "superseded", updated: now });
           this.put({ ...x, state: "active", confidence: 1, updated: now });
@@ -190,7 +193,8 @@ export class MemoryStore {
           this.put({ ...x, state: "revoked", updated: now });
         }
       }
-      const memories = this.list(owners).slice(0, 128);
+      const offset = command.type === "memory.list" ? (command.offset ?? 0) : 0;
+      const memories = this.list(owners).slice(offset, offset + 128);
       this.db.exec("COMMIT");
       return memories;
     } catch (e) {

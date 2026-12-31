@@ -2,6 +2,8 @@ import type { PersistenceStore } from "../persistence/store-port.js";
 import { randomUUID } from "node:crypto";
 import { MAX_TURN_APPROVALS } from "@corax/protocol";
 import { codexProfile } from "../codex/profile.js";
+import { claudeRuntime } from "../claude/runtime.js";
+import { geminiRuntime } from "../gemini/runtime.js";
 import type {
   ApprovalDecision,
   ApprovalEventPayload,
@@ -63,6 +65,9 @@ function payloadFor(
 }
 
 export class ApprovalService {
+  hasOpenDecision() {
+    return this.pendingById.size > 0;
+  }
   private readonly pendingById = new Map<string, Entry>();
   private readonly entriesById = new Map<string, Entry>();
   private readonly approvalIdByRpcId = new Map<string, string>();
@@ -83,14 +88,22 @@ export class ApprovalService {
   ) {}
 
   private mayAllow(session: Session): boolean {
+    const runtime = session.turnAgent?.runtime;
+    const profile =
+      runtime === "claude"
+        ? claudeRuntime()?.profile
+        : runtime === "gemini"
+          ? geminiRuntime()?.profile
+          : codexProfile(this.codex);
     return (
       session.status === "running" &&
       session.nativeApprovalEligible === true &&
       (session.turnAgent?.main === "codex" ||
-        session.turnAgent?.runtime === "claude") &&
+        session.turnAgent?.runtime === "claude" ||
+        session.turnAgent?.runtime === "gemini") &&
       session.turnAgent.chatPermission !== "read-only" &&
       !session.turnAgent.nativeMode &&
-      codexProfile(this.codex).capabilities.includes("approvals")
+      profile?.capabilities.includes("approvals") === true
     );
   }
 
@@ -169,8 +182,17 @@ export class ApprovalService {
     summary: string,
     callback: (decision: ApprovalDecision) => void,
   ) {
+    return this.requestNativeTool(session, "claude", tool, summary, callback);
+  }
+  requestNativeTool(
+    session: Session,
+    runtime: "claude" | "gemini",
+    tool: string,
+    summary: string,
+    callback: (decision: ApprovalDecision) => void,
+  ) {
     if (
-      session.turnAgent?.runtime !== "claude" ||
+      session.turnAgent?.runtime !== runtime ||
       !session.activeTurnId ||
       !this.mayAllow(session) ||
       this.pendingById.size >= MAX_PENDING_APPROVALS
@@ -186,8 +208,11 @@ export class ApprovalService {
           approvalId: id,
           itemId: id,
           rpcId: id,
-          method: "can_use_tool",
-          kind: "claude_tool",
+          method:
+            runtime === "claude"
+              ? "can_use_tool"
+              : "session/request_permission",
+          kind: runtime === "claude" ? "claude_tool" : "native_tool",
           threadId: session.nativeId ?? session.threadId,
           turnId: session.activeTurnId,
           startedAtMs: now,

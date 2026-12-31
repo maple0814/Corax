@@ -37,6 +37,10 @@ test("release launch and transport reject incompatible versions and untrusted st
   assert.equal(decodeLaunch(frame).workspace, workspace);
   assert.equal(decodeLaunch(frame).providerOnly, undefined);
   assert.equal(
+    decodeLaunch({ ...frame, unassociated: true }).unassociated,
+    true,
+  );
+  assert.equal(
     decodeLaunch({ ...frame, providerOnly: false }).providerOnly,
     undefined,
   );

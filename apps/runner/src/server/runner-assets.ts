@@ -10,8 +10,28 @@ export type AssetManifestWriter = typeof updateAsset;
 
 export type RunnerAssetRegistry = {
   readonly instance: DevInstance;
+  planTerminal?(
+    slot: number,
+    tool: string,
+  ): (
+    status: "created" | "removed" | "failed",
+    identity: Record<string, string | number | null>,
+  ) => void;
+  planGitProcess?(
+    tool: "git" | "gh",
+  ): (
+    status: "removed" | "failed",
+    identity: Record<string, string | number | null>,
+  ) => void;
   planClaudeAsset(
     kind: "process" | "directory" | "loopback_listener",
+    locator: string,
+  ): (
+    status: "created" | "removed" | "failed",
+    identity?: Record<string, string | number | null>,
+  ) => void;
+  planGeminiAsset?(
+    kind: "process" | "directory",
     locator: string,
   ): (
     status: "created" | "removed" | "failed",
@@ -119,6 +139,42 @@ export function createRunnerAssetRegistry(
     get instance(): DevInstance {
       return current;
     },
+    planGitProcess(tool) {
+      return this.planTerminal!(-1, tool);
+    },
+    planTerminal(slot, tool) {
+      // Synchronous, non-overlapping invocations reuse a bounded manifest slot.
+      const assetId = `${instanceId}:workbench:${slot < 0 ? tool : "terminal-" + slot}`;
+      const expectedIdentity = {
+        parentPid: process.pid,
+        executable: tool,
+        request: randomUUID(),
+      };
+      if (current.manifest.assets.some((a) => a.assetId === assetId))
+        update(assetId, { status: "planned", expectedIdentity });
+      else
+        current = registerAsset(current, {
+          assetId,
+          assetType: "process",
+          scope: "app",
+          locator: "command:" + tool,
+          createdBy: `corax/${coraxVersion}`,
+          createdAt: new Date().toISOString(),
+          owner: "corax_owned",
+          creationIntentId: assetId,
+          expectedIdentity,
+          dependencies: [`${instanceId}:instance-dir`],
+          cleanupPolicy: "close_before_instance_cleanup",
+          userData: false,
+          secretBearing: false,
+          status: "planned",
+        });
+      return (status, identity) =>
+        update(assetId, {
+          status,
+          expectedIdentity: { ...expectedIdentity, ...identity },
+        });
+    },
     planClaudeAsset(kind, locator) {
       const assetId = `${instanceId}:claude:${randomUUID()}`;
       current = registerAsset(current, {
@@ -140,6 +196,31 @@ export function createRunnerAssetRegistry(
         update(assetId, {
           status,
           ...(expectedIdentity ? { expectedIdentity } : {}),
+        });
+    },
+    planGeminiAsset(kind, locator) {
+      const assetId = `${instanceId}:gemini:${randomUUID()}`;
+      const expectedIdentity = { locator };
+      current = registerAsset(current, {
+        assetId,
+        assetType: kind,
+        scope: "app",
+        locator,
+        createdBy: `corax/${coraxVersion}`,
+        createdAt: new Date().toISOString(),
+        owner: "corax_owned",
+        creationIntentId: assetId,
+        expectedIdentity,
+        dependencies: [`${instanceId}:instance-dir`],
+        cleanupPolicy: "close_before_instance_cleanup",
+        userData: false,
+        secretBearing: true,
+        status: "planned",
+      });
+      return (status, identity) =>
+        update(assetId, {
+          status,
+          expectedIdentity: { ...expectedIdentity, ...identity },
         });
     },
     markTokenCreated: () => update(tokenAssetId, { status: "created" }),

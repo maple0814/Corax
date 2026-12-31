@@ -9,6 +9,7 @@ export type DesktopLaunch = {
   instanceId: string;
   token: string;
   providerOnly?: boolean;
+  unassociated?: boolean;
 };
 
 const launchKeys = new Set([
@@ -19,6 +20,7 @@ const launchKeys = new Set([
   "instanceId",
   "token",
   "providerOnly",
+  "unassociated",
 ]);
 
 export function decodeLaunch(input: unknown): DesktopLaunch {
@@ -42,6 +44,9 @@ export function decodeLaunch(input: unknown): DesktopLaunch {
     !/^[a-f0-9]{48}$/.test(token) ||
     (Object.hasOwn(data, "providerOnly") &&
       typeof data.providerOnly !== "boolean") ||
+    (Object.hasOwn(data, "unassociated") &&
+      typeof data.unassociated !== "boolean") ||
+    (data.unassociated === true && data.providerOnly === true) ||
     !statSync(workspace).isDirectory() ||
     !lstatSync(projectRoot).isDirectory()
   )
@@ -53,6 +58,7 @@ export function decodeLaunch(input: unknown): DesktopLaunch {
     instanceId,
     token,
     ...(data.providerOnly ? { providerOnly: true } : {}),
+    ...(data.unassociated ? { unassociated: true } : {}),
   };
 }
 

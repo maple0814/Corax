@@ -1,7 +1,9 @@
 import { runClaude, type ClaudeTurn } from "../claude/runtime.js";
+import { runGemini, type GeminiTurn } from "../gemini/runtime.js";
 import { randomUUID } from "node:crypto";
 import {
   classifyModelAgent,
+  supportsClaudeGateway,
   isRemoteRef,
   providerUrl,
   remoteRef,
@@ -22,6 +24,7 @@ import {
   type PublishText,
   ProviderFailure,
 } from "./compatible.js";
+import { messages, messagesHeaders } from "./anthropic.js";
 import { readHandoff, type ToolHandoff } from "./handoff-tool.js";
 import { nativeVault, type Vault } from "./credentials.js";
 import { Channels } from "../channels/service.js";
@@ -110,6 +113,8 @@ export class Providers {
     const selected = this.resolve(ref);
     if (!selected) throw new ProviderFailure("model_not_available");
     const { provider, model } = selected;
+    if (provider.transport === "anthropic")
+      return (await this.respond(ref, prompt, signal)).text;
     return completion(
       provider.baseUrl,
       this.store().key(provider),
@@ -130,6 +135,7 @@ export class Providers {
       const active = this.resolve(ref);
       if (
         active?.provider.baseUrl !== provider.baseUrl ||
+        active.provider.transport !== provider.transport ||
         this.store().key(active.provider) !== key
       )
         throw new ProviderFailure("binding_changed");
@@ -142,12 +148,15 @@ export class Providers {
       : undefined;
     return {
       base: provider.baseUrl,
+      transport: provider.transport,
       model,
       key,
       activeSignal,
       check,
       onDelta,
-      includeUsage: provider.meters?.[model]?.includeUsage,
+      includeUsage:
+        provider.meters?.[model]?.includeUsage ??
+        provider.transport === undefined,
     };
   }
   async claude(
@@ -158,6 +167,8 @@ export class Providers {
     current: () => boolean,
   ) {
     const bound = this.chatBinding(ref, signal);
+    if (!supportsClaudeGateway(bound.transport))
+      throw new ProviderFailure("capability_unavailable");
     const check = () => {
       bound.check();
       if (!current()) throw new ProviderFailure("binding_changed");
@@ -165,6 +176,34 @@ export class Providers {
     const result = await runClaude(
       { ...bound, check, request: this.request },
       turn,
+      prompt,
+    );
+    check();
+    return result;
+  }
+  async gemini(
+    ref: string,
+    prompt: string,
+    signal: AbortSignal,
+    turn: Omit<GeminiTurn, "model" | "key" | "signal">,
+    current: () => boolean,
+  ) {
+    const bound = this.chatBinding(ref, signal);
+    if (bound.transport !== "gemini")
+      throw new ProviderFailure("capability_unavailable");
+    const check = () => {
+      bound.check();
+      if (!current()) throw new ProviderFailure("binding_changed");
+    };
+    check();
+    const result = await runGemini(
+      {
+        ...turn,
+        model: bound.model,
+        key: bound.key,
+        signal: bound.activeSignal,
+        check,
+      },
       prompt,
     );
     check();
@@ -178,6 +217,12 @@ export class Providers {
     reasoningEffort?: ReasoningLevel,
   ) {
     const bound = this.chatBinding(ref, signal, publish);
+    if (bound.transport === "anthropic") {
+      if (reasoningEffort) throw new ProviderFailure("capability_unavailable");
+      const result = await messages(bound, prompt, this.request);
+      bound.check();
+      return result;
+    }
     const response = await completionResult(
       bound.base,
       bound.key,
@@ -201,6 +246,8 @@ export class Providers {
     signal: AbortSignal,
   ) {
     const bound = this.chatBinding(ref, signal, transfer.onDelta);
+    if (bound.transport === "anthropic")
+      throw new ProviderFailure("capability_unavailable");
     const response = await readHandoff(
       bound.base,
       bound.key,
@@ -275,6 +322,10 @@ export class Providers {
             cmd.key,
             this.control.signal,
             this.request,
+            undefined,
+            cmd.transport === "anthropic" ? messagesHeaders(cmd.key) : {},
+            undefined,
+            cmd.transport === "anthropic" ? "anthropic" : "bearer",
           );
         } catch (e) {
           if (e instanceof ProviderFailure || e instanceof Retryable) throw e;
@@ -300,11 +351,9 @@ export class Providers {
         if (sources && (!sources.length || chosen.length !== sources.length))
           throw new ProviderFailure("provider_invalid");
         // A partial import must not remove previously imported, unrelated sources.
-        const retained = sources
-          ? (state.localProviders ?? []).filter(
-              (item) => !sources.includes(item.id),
-            )
-          : [];
+        const retained = (state.localProviders ?? []).filter(
+          (item) => !chosen.some((c) => c.id === item.id),
+        );
         store.localProviders([...retained, ...chosen]);
         this.discovery = undefined;
         return { ok: true, providers: store.read() };
@@ -337,6 +386,8 @@ export class Providers {
         const provider = state.providers.find((item) => item.id === cmd.id);
         if (!provider || !provider.models.includes(cmd.model))
           throw new ProviderFailure("model_not_available");
+        if (provider.transport === "anthropic")
+          throw new ProviderFailure("capability_unavailable");
         const reasoningEfforts = { ...provider.reasoningEfforts };
         if (cmd.capability) reasoningEfforts[cmd.model] = cmd.capability;
         else delete reasoningEfforts[cmd.model];
@@ -420,6 +471,7 @@ export class Providers {
     const save = cmd.action === "save" ? cmd : undefined;
     const baseUrl = save ? providerUrl(save.baseUrl) : old?.baseUrl;
     const name = save?.name ?? old?.name;
+    const transport = save ? save.transport : old?.transport;
     if (
       !baseUrl ||
       !name ||
@@ -433,7 +485,10 @@ export class Providers {
       )
     )
       throw new ProviderFailure("provider_duplicate");
-    if (!save?.key && old?.baseUrl !== baseUrl)
+    if (
+      !save?.key &&
+      (old?.baseUrl !== baseUrl || old?.transport !== transport)
+    )
       throw new ProviderFailure("provider_key_required");
     if (save?.key && bound) throw new ProviderFailure("provider_bound");
     const key = save?.key || (old && store.key(old));
@@ -453,8 +508,9 @@ export class Providers {
         this.control.signal,
         this.request,
         undefined,
-        {},
+        transport === "anthropic" ? messagesHeaders(key) : {},
         (id, entry) => (meters[id] = entry),
+        transport === "anthropic" ? "anthropic" : "bearer",
       );
       if (old && !save?.key)
         for (const model of models) {
@@ -471,7 +527,13 @@ export class Providers {
       name,
       baseUrl,
       models,
-      modelAgents: this.classifyModels(models, old),
+      ...(transport ? { transport } : {}),
+      modelAgents: this.classifyModels(
+        models,
+        old && old.baseUrl === baseUrl && old.transport === transport
+          ? old
+          : undefined,
+      ),
       ...(old && !save?.key && old.reasoningEfforts
         ? {
             reasoningEfforts: Object.fromEntries(

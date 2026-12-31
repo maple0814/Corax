@@ -25,6 +25,8 @@ class Agent extends FakeCodex {
   resumes: unknown[] = [];
   refused = false;
   prompts: string[] = [];
+  images?: string[];
+  steerMain?: import("../../src/codex/app-server.js").CodexAppServerPort["steerMain"];
   history: NativePort = {
     list: async () => ({
       items: [{ nativeId: "external", title: "project", updatedAt: 1 }],
@@ -46,7 +48,10 @@ class Agent extends FakeCodex {
     selection?: ModelSelection,
     mode?: "plan",
     references?: ContextReferences,
+    _permission?: import("@corax/protocol").TurnPermission,
+    images?: string[],
   ) {
+    this.images = images;
     this.prompts.push(referencePrompt(text, references ?? {}));
     return super.startTurn(threadId, text, selection, mode, references);
   }
@@ -84,7 +89,7 @@ export function setup(
         } as const;
         return store.appendEvent(event, {
           ...projectionFor(event),
-          sessionTitle: ids?.sessionTitle,
+
           initialImport: ids?.initialImport,
           importDigest: ids?.importDigest,
           publicReceipt: ids?.publicReceipt,
@@ -108,6 +113,7 @@ export function setup(
     return {
       store,
       send,
+      stopTools: () => server.stopTools(),
       finish,
       request: server.handleServerRequest.bind(server),
       notify: (method: string, params: Record<string, unknown>) =>

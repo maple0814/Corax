@@ -5,7 +5,7 @@ import { providerDatabasePath } from "../persistence/session-repository.js";
 import { CORAX_VERSION } from "../config/index.js";
 import { CodexAppServer, safeEnvironment } from "../codex/app-server.js";
 import { classifyModelAgent, type LocalProviderInfo } from "@corax/protocol";
-import { discoverClaudeCode } from "../providers/claude-discovery.js";
+import { localCatalogs } from "../providers/local-catalogs.js";
 import { discoverLocalApiModels } from "../providers/local-api-discovery.js";
 import {
   registerAsset,
@@ -52,16 +52,8 @@ export async function startProviderServer(
         undefined,
         options.projectRoot,
       );
-      if (candidates.some((candidate) => candidate.id === "codex")) {
-        if (!candidates.some((candidate) => candidate.id === "claude-code")) {
-          try {
-            candidates.push(discoverClaudeCode(undefined, options.projectRoot));
-          } catch {
-            /* The API candidate is enough when the public settings fallback is unavailable. */
-          }
-        }
-        return candidates;
-      }
+      if (candidates.some((candidate) => candidate.id === "codex"))
+        return localCatalogs(candidates, options.projectRoot);
       const assetId = `${currentInstance.manifest.instanceId}:provider-discovery:${randomUUID()}`;
       currentInstance = registerAsset(currentInstance, {
         assetId,
@@ -121,16 +113,10 @@ export async function startProviderServer(
         });
       }
       if (codexCandidate) candidates.push(codexCandidate);
-      if (!candidates.some((candidate) => candidate.id === "claude-code")) {
-        try {
-          candidates.push(discoverClaudeCode(undefined, options.projectRoot));
-        } catch {
-          /* A missing or invalid Claude config does not hide a valid Codex source. */
-        }
-      }
-      if (!candidates.length)
+      const results = localCatalogs(candidates, options.projectRoot);
+      if (!results.length)
         throw codexError ?? new Error("provider_discovery_empty");
-      return candidates;
+      return results;
     },
   );
   const execute = async (

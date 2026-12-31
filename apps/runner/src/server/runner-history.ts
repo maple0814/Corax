@@ -1,3 +1,4 @@
+import { unassociatedHistory } from "../config/unassociated.js";
 import { terminal, workflowEvent } from "../persistence/workflows.js";
 import { randomUUID } from "node:crypto";
 import type { CodexAppServerPort } from "../codex/app-server.js";
@@ -49,6 +50,7 @@ export async function openRunnerHistory(options: {
   assets: RunnerAssetRegistry;
   workspace: string;
   codex: CodexAppServerPort;
+  unassociated?: boolean;
   persistence?: PersistenceStore;
   fail: () => void;
   broadcast: (event: CoraxEvent) => void;
@@ -64,7 +66,9 @@ export async function openRunnerHistory(options: {
       await import("../persistence/sqlite-store.js");
     const databasePath =
       options.persistence?.path ??
-      workspaceDatabasePath(projectRoot, workspace);
+      (options.unassociated
+        ? unassociatedHistory(projectRoot, workspace)
+        : workspaceDatabasePath(projectRoot, workspace));
     assets.registerUserDataAsset({
       assetId: `${instanceId}:history-database`,
       assetType: "sqlite_database",
@@ -78,7 +82,11 @@ export async function openRunnerHistory(options: {
     // inspect or migrate a workspace-local `.corax` directory. Packaged
     // compatibility still uses the guarded snapshot path when the locations
     // differ.
-    if (!options.persistence && legacyPath !== databasePath)
+    if (
+      !options.unassociated &&
+      !options.persistence &&
+      legacyPath !== databasePath
+    )
       migrateWorkspaceHistory(legacyPath, databasePath, (locator) =>
         assets.registerUserDataAsset({
           assetId: `${instanceId}:history-migration:${migrationAsset++}`,
@@ -143,7 +151,7 @@ export async function openRunnerHistory(options: {
       event.previousSessionSeq = store.latestSequence(session.id);
       store.appendEvent(event, {
         ...projectionFor(event),
-        sessionTitle: ids?.sessionTitle,
+
         initialImport: ids?.initialImport,
         importDigest: ids?.importDigest,
         publicReceipt: ids?.publicReceipt,

@@ -26,10 +26,11 @@ export type SourceText = {
   truncated?: boolean;
 };
 export type ContextInput = Record<
-  Exclude<ContextSource, "history" | "memory" | "skill">,
+  Exclude<ContextSource, "history" | "memory" | "skill" | "materials">,
   SourceText
 > & {
   planning?: boolean;
+  materials?: SourceText;
   skill?: SourceText;
   memory?:
     { records: readonly MemoryEntry[] } | { text: ""; state: "unavailable" };
@@ -39,6 +40,7 @@ export type ContextInput = Record<
     | { summary: string; throughSeq: number; truncated: boolean };
 };
 export type AssembledContext = {
+  images?: string[];
   prompt: string;
   request: string;
   nativeInput?: { text: string; references: ContextReferences };

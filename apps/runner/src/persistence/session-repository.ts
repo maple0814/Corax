@@ -1,3 +1,6 @@
+import { readMarks, organizationQuery } from "./session-marks.js";
+import { questionTitle } from "./question-title.js";
+import { decodeEventRow } from "./event-row.js";
 import type { DatabaseSync } from "node:sqlite";
 import { searchMessages } from "./message-search.js";
 import { readTranscriptPage } from "./transcript-history.js";
@@ -17,7 +20,7 @@ import type {
   PersistedSession,
 } from "./store-port.js";
 import type { EventProjectionWriter } from "./event-projection.js";
-function makeWorkspaceId(workspace: string): string {
+export function makeWorkspaceId(workspace: string): string {
   return `workspace-${createHash("sha256")
     .update(canonicalWorkspacePath(workspace))
     .digest("hex")
@@ -208,15 +211,37 @@ export class SessionRepository {
     }
   }
 
-  setGeneratedTitleInTransaction(
-    sessionId: string,
-    threadId: string,
-    title: string,
-  ): void {
+  // The indexed lookup is also used for pre-title histories. Never use a
+  // later question just because the original turn was stopped or failed.
+  private firstTitle(sessionId: string, threadId: string) {
+    const row = this.db
+      .prepare(
+        `SELECT event_id,seq,type,session_id,thread_id,turn_id,item_id,payload_json,occurred_at FROM event
+      WHERE session_id=? AND thread_id=? AND type='message.created' ORDER BY seq LIMIT 1`,
+      )
+      .get(sessionId, threadId);
+    if (!row) return;
+    try {
+      const event = decodeEventRow(row);
+      if (event.payload.role !== "user") return;
+      return questionTitle(event.payload.text);
+    } catch {
+      return;
+    }
+  }
+  setGeneratedTitleInTransaction(sessionId: string, threadId: string): void {
     if (!this.db.isTransaction)
       throw new Error("persistence_transaction_required");
-    if (!isSessionTitle(title))
-      throw new Error("persistence_invalid_session_title");
+    if (
+      !this.db
+        .prepare(
+          "SELECT 1 FROM conversation WHERE conversation_id=? AND title IS NULL",
+        )
+        .get(sessionId)
+    )
+      return;
+    const title = this.firstTitle(sessionId, threadId);
+    if (!title || !isSessionTitle(title)) return;
     this.db
       .prepare(
         `UPDATE conversation SET title = ?, title_origin = 'generated'
@@ -274,6 +299,7 @@ export class SessionRepository {
   listSessions(
     workspace: string,
     page?: import("@corax/protocol").SessionPage,
+    shelf?: import("@corax/protocol").SessionShelf | "pinned",
   ): SessionSummary[] {
     return this.querySessions(
       workspace,
@@ -284,6 +310,7 @@ export class SessionRepository {
         ? [page.before.updatedAt, page.before.updatedAt, page.before.id]
         : [],
       `LIMIT ${page ? page.limit + 1 : 128}`,
+      shelf,
     );
   }
   private querySessions(
@@ -291,22 +318,33 @@ export class SessionRepository {
     where: string,
     args: string[],
     limit: string,
+    shelf?: import("@corax/protocol").SessionShelf | "pinned",
   ): SessionSummary[] {
+    const { columns, join, filter } = organizationQuery(shelf);
     const canonicalWorkspace = canonicalWorkspacePath(workspace);
     const workspaceId = makeWorkspaceId(canonicalWorkspace);
     const rows = this.db
       .prepare(
-        `SELECT c.conversation_id, t.codex_thread_id, c.status, c.created_at, c.updated_at, c.title
+        `SELECT c.conversation_id, t.codex_thread_id, c.status, c.created_at, c.updated_at, c.title, c.title_origin${columns}
          FROM conversation c JOIN thread t ON t.conversation_id = c.conversation_id
-         JOIN workspace w ON w.workspace_id = c.workspace_id
-         WHERE c.workspace_id = ? AND w.canonical_path = ? AND w.identity = t.workspace_identity AND w.identity = c.workspace_id${where}
+         JOIN workspace w ON w.workspace_id = c.workspace_id ${join}
+         WHERE c.workspace_id = ? AND w.canonical_path = ? AND w.identity = t.workspace_identity AND w.identity = c.workspace_id${filter}${where}
          ORDER BY c.updated_at DESC, c.conversation_id DESC ${limit}`,
       )
       .all(workspaceId, canonicalWorkspace, ...args);
     return rows.map((row) => {
-      const title = optionalText(row, "title");
-      if (title !== undefined && !isSessionTitle(title))
+      const stored = optionalText(row, "title");
+      if (stored !== undefined && !isSessionTitle(stored))
         throw new Error("persistence_invalid_session_title");
+      const title =
+        stored === undefined
+          ? this.firstTitle(
+              text(row, "conversation_id"),
+              text(row, "codex_thread_id"),
+            )
+          : row.title_origin === "generated"
+            ? questionTitle(stored)
+            : stored;
       return {
         id: text(row, "conversation_id"),
         threadId: text(row, "codex_thread_id"),
@@ -315,6 +353,42 @@ export class SessionRepository {
         createdAt: text(row, "created_at"),
         updatedAt: text(row, "updated_at"),
         ...(title === undefined ? {} : { title }),
+        ...(shelf
+          ? {
+              ...(shelf === "outcomes" || shelf === "reviews"
+                ? {
+                    inbox: {
+                      kind: row.review_id
+                        ? ("review" as const)
+                        : row.failed_run
+                          ? ("run" as const)
+                          : row.status === "failed"
+                            ? ("failure" as const)
+                            : ("unread" as const),
+                      ref: String(
+                        row.review_id ??
+                          row.failed_run ??
+                          row.failed_turn ??
+                          (row.status === "failed"
+                            ? row.conversation_id
+                            : row.unread_seq),
+                      ),
+                      total: Number(row.inbox_total),
+                    },
+                  }
+                : {}),
+              hasDraft: row.has_draft === 1,
+              ...(row.unread_seq == null
+                ? {}
+                : { unreadSeq: Number(row.unread_seq) }),
+              marks: readMarks(
+                row.organization == null
+                  ? undefined
+                  : JSON.parse(text(row, "organization")),
+                text(row, "codex_thread_id"),
+              ),
+            }
+          : {}),
       };
     });
   }

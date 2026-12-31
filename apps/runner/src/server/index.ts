@@ -70,6 +70,7 @@ export async function startRunnerServer(options: {
   settingsHistoryPath?: string;
   providerSettingsPath?: string;
   providers?: import("../providers/service.js").Providers;
+  scope?: "workspace" | "unassociated";
 }): Promise<RunnerServer> {
   const desktop = options.instance.manifest.mode === "desktop";
   if (
@@ -97,6 +98,7 @@ export async function startRunnerServer(options: {
     codex,
     workspace: options.workspace,
     persistence: options.persistence,
+    unassociated: options.scope === "unassociated",
     fail: () => {
       persistenceFailed = true;
     },
@@ -125,14 +127,17 @@ export async function startRunnerServer(options: {
     state,
     store,
     options.providers,
-    options.settingsHistoryPath ??
-      legacyWorkspaceDatabasePath(
-        options.instance.projectRoot,
-        options.workspace,
-      ),
+    options.scope === "unassociated"
+      ? store.path
+      : (options.settingsHistoryPath ??
+          legacyWorkspaceDatabasePath(
+            options.instance.projectRoot,
+            options.workspace,
+          )),
     options.providerSettingsPath ??
       providerDatabasePath(options.instance.projectRoot),
     assets,
+    options.scope === "unassociated",
   );
   const onCodexEvent = (handle: () => void): void => {
     if (persistenceFailed) return;
@@ -217,6 +222,7 @@ export async function startRunnerServer(options: {
     workspace: options.workspace,
     instanceId: options.instance.manifest.instanceId,
     codexVersion: codex.identity?.version ?? "unknown",
+    scope: options.scope,
     state,
   });
 
@@ -303,12 +309,17 @@ export async function startRunnerServer(options: {
         }
       }
       phase = "closed";
+      const toolsStopped = await sessions.stopTools().then(
+        () => true,
+        () => false,
+      );
       const transport = await stopRunnerTransport({
         websocket,
         server,
         clients,
       });
       const failures = [...transport.failures];
+      if (!toolsStopped) failures.push("project tools cleanup incomplete");
       if (transport.websocketStopped && transport.listenerStopped) {
         try {
           assets.markListenerRemoved();

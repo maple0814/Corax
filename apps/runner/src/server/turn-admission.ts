@@ -1,4 +1,7 @@
+import { redactSensitiveText } from "../security/redaction.js";
+import { referenceLabels, isMaterials } from "@corax/protocol";
 import { claudeRuntime } from "../claude/runtime.js";
+import { geminiRuntime } from "../gemini/runtime.js";
 import {
   sameBinding,
   detachedChatGuard,
@@ -12,6 +15,7 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   defaultPolicy,
   canChooseChatPermission,
+  supportsClaudeGateway,
   isChatPermission,
   allowsHandoffTool,
   nativePlanTask,
@@ -49,6 +53,7 @@ type Dependencies = {
   providers: Providers;
   codex: CodexAppServerPort;
   memories: Memories;
+  unassociated?: boolean;
   extensions: Extensions;
   state: RunnerStateReader;
   models: () => ModelOption[];
@@ -81,9 +86,13 @@ export async function startRequest(
   const claude = requested?.instanceId.startsWith("claude:")
     ? requested
     : undefined;
+  const gemini = requested?.instanceId.startsWith("gemini:")
+    ? requested
+    : undefined;
+  const nativeRemote = claude ?? gemini;
   if (
-    claude &&
-    (!isChatPermission(claude) ||
+    nativeRemote &&
+    (!isChatPermission(nativeRemote) ||
       !command.main?.startsWith("remote:") ||
       !command.messageId ||
       command.historySource !== "corax" ||
@@ -93,13 +102,15 @@ export async function startRequest(
       command.executor ||
       command.secondExecutor ||
       !["native", "plan"].includes(routePrompt(command.text)) ||
-      claudeRuntime()?.profile.instanceId !== claude.instanceId ||
+      (claude
+        ? claudeRuntime()?.profile.instanceId !== claude.instanceId
+        : geminiRuntime()?.profile.instanceId !== gemini?.instanceId) ||
       !supports(profile, "approvals"))
   )
-    return resultError("capability_unavailable", "Claude Code unavailable");
+    return resultError("capability_unavailable", "Native Agent unavailable");
   if (
     requested &&
-    !claude &&
+    !nativeRemote &&
     (!isChatPermission(requested) ||
       !canChooseChatPermission(profile) ||
       requested.instanceId !== profile.instanceId ||
@@ -148,7 +159,7 @@ export async function startRequest(
   if (
     nativePlan &&
     (!task ||
-      (!claude &&
+      (!nativeRemote &&
         ((command.main && command.main !== "codex") ||
           command.executor ||
           !supports(codexProfile(deps.codex), "plan") ||
@@ -158,17 +169,45 @@ export async function startRequest(
             )))))
   )
     return resultError("capability_unavailable", "Native Plan unavailable");
+  if (
+    command.materials &&
+    (!isMaterials(command.materials) ||
+      command.materials.some(
+        (item) =>
+          (item.kind !== "image" &&
+            redactSensitiveText(item.text) !== item.text) ||
+          redactSensitiveText(item.label) !== item.label,
+      ) ||
+      command.text.trimStart().startsWith("/") ||
+      delegationIntent(command.text, policy) !== "native" ||
+      command.retryOf ||
+      command.handoffTool ||
+      session.historySource !== "corax" ||
+      command.historySource !== "corax")
+  )
+    return resultError(
+      "capability_unavailable",
+      "Materials unavailable for this request",
+    );
+  const images = command.materials
+    ?.filter((m) => m.kind === "image")
+    .map((m) => m.text);
+  const materials = command.materials
+    ? { text: referenceLabels(command.materials) }
+    : undefined;
   const intent = nativePlan ? "native" : delegationIntent(command.text, policy);
   const choice = executionChoice(command.text, command.executor);
   if (choice === "invalid")
     return resultError("model_not_available", "Unknown or conflicting target");
   const planning = intent !== "native";
+  if (planning && deps.unassociated)
+    return resultError("capability_unavailable", "Project required");
   if (requested && planning)
     return resultError("capability_unavailable", "Not an ordinary native turn");
   if (
     session.detachedBinding &&
     (planning ||
-      (nativePlan && !claude) ||
+      (nativePlan && !nativeRemote) ||
       !command.main ||
       command.main === "codex")
   )
@@ -196,6 +235,16 @@ export async function startRequest(
       : undefined;
   if (command.main && command.main !== "codex" && !remote)
     return resultError("model_not_available", "Agent unavailable");
+  if (
+    remote &&
+    ((claude && !supportsClaudeGateway(remote.provider.transport)) ||
+      (gemini && remote.provider.transport !== "gemini") ||
+      (command.handoffTool && remote.provider.transport === "anthropic"))
+  )
+    return resultError(
+      "capability_unavailable",
+      "Unsupported provider capability",
+    );
   const retry = command.retryOf ? session.retrySource : undefined;
   if (
     command.retryOf &&
@@ -296,6 +345,17 @@ export async function startRequest(
   // A failed request now appears in History. Rebuilding a handoff from that
   // history would feed the model its own partial response. Only retry a pure
   // API request with the same verified prompt, never a transfer or tool call.
+  if (
+    images?.length &&
+    (remote ||
+      deps.codex.identity?.version !== "0.177.4" ||
+      !deps
+        .models()
+        .some(
+          (m) => m.id === (selection?.id ?? deps.defaultModel()) && m.images,
+        ))
+  )
+    return resultError("image_unavailable", "Model does not accept images");
   const { transfer, failure } = retry
     ? { transfer: undefined, failure: undefined }
     : checkHandoff(deps.store, session, command);
@@ -334,7 +394,13 @@ export async function startRequest(
     );
   const context =
     remote || transfer
-      ? handoffContext(task ?? command.text, transfer, skill, planning)
+      ? handoffContext(
+          task ?? command.text,
+          transfer,
+          skill,
+          planning,
+          materials,
+        )
       : await loadTurnContext(
           session,
           task ?? command.text,
@@ -348,13 +414,21 @@ export async function startRequest(
             ),
           skill,
           planning,
+          materials,
+          deps.unassociated,
         );
+  if (materials && context.nativeInput?.references.materials !== materials.text)
+    return resultError(
+      "capability_unavailable",
+      "Materials cannot be sent intact",
+    );
   const stopped = commandUnavailable(deps.state(), command.type);
   if (stopped) return stopped;
   if (!current())
     return resultError("binding_changed", "Native binding changed");
   const eligibleRetry =
-    !claude &&
+    !materials &&
+    !nativeRemote &&
     remote &&
     !planning &&
     !transfer &&
@@ -401,7 +475,7 @@ export async function startRequest(
     return resultError("binding_changed", "Retry no longer matches");
   if (
     requested &&
-    !claude &&
+    !nativeRemote &&
     (skill ||
       requested.instanceId !== deps.codex.providerInstanceId ||
       !canChooseChatPermission(codexProfile(deps.codex)) ||
@@ -411,10 +485,10 @@ export async function startRequest(
       "capability_unavailable",
       "Chat permission binding changed",
     );
-  const chatPermission = claude
+  const chatPermission = nativeRemote
     ? nativePlan
       ? "read-only"
-      : claude.mode
+      : nativeRemote.mode
     : !remote && canChooseChatPermission(profile)
       ? planning || nativePlan || skill
         ? "read-only"
@@ -425,8 +499,8 @@ export async function startRequest(
   session.turnAgent = {
     main,
     ...(chatPermission ? { chatPermission } : {}),
-    ...(claude
-      ? { runtime: "claude" as const }
+    ...(nativeRemote
+      ? { runtime: claude ? ("claude" as const) : ("gemini" as const) }
       : nativePlan
         ? { nativeMode: "plan" }
         : {}),
@@ -499,10 +573,18 @@ export async function startRequest(
         command.secondExecutor,
       );
   reserve?.();
+  if (command.materials && command.messageId)
+    deps.store?.desk?.set(
+      session.id,
+      "ref:" + command.messageId,
+      { items: command.materials },
+      0,
+    );
+  if (images?.length) prepared.images = images;
   session.retrySource = retrySource;
   session.ordinaryNativeTurn = !planning && !nativePlan && !remote;
   session.nativeApprovalEligible =
-    (session.ordinaryNativeTurn || !!claude) &&
+    (session.ordinaryNativeTurn || !!nativeRemote) &&
     !skill &&
     chatPermission !== "read-only";
   const result = await deps.turns.start(
@@ -510,29 +592,61 @@ export async function startRequest(
     command.messageId ?? randomUUID(),
     prepared,
     selection,
-    remote && claude
+    remote && nativeRemote
       ? async (prompt, signal) => {
           const id = session.activeTurnId;
           if (!id) throw Error("binding_changed");
           try {
-            return await deps.providers.claude(
+            const currentTurn = () =>
+              deps.state() === "ready" &&
+              session.activeTurnId === id &&
+              current();
+            const ask = (
+              tool: string,
+              summary: string,
+              reply: (
+                decision: import("@corax/protocol").ApprovalDecision,
+              ) => void,
+            ) =>
+              deps.approvals.requestNativeTool(
+                session,
+                claude ? "claude" : "gemini",
+                tool,
+                summary,
+                reply,
+              );
+            if (claude)
+              return await deps.providers.claude(
+                remote.ref,
+                prompt,
+                signal,
+                {
+                  assets: deps.assets,
+                  instanceId: claude.instanceId,
+                  workspace: session.workspace,
+                  mode: claude.mode,
+                  plan: nativePlan,
+                  ask,
+                  supervised: () => deps.turns.supervised(session, id),
+                },
+                currentTurn,
+              );
+            return await deps.providers.gemini(
               remote.ref,
               prompt,
               signal,
               {
                 assets: deps.assets,
-                instanceId: claude.instanceId,
+                instanceId: gemini!.instanceId,
                 workspace: session.workspace,
-                mode: claude.mode,
+                mode: gemini!.mode,
                 plan: nativePlan,
-                ask: (tool, summary, reply) =>
-                  deps.approvals.requestClaude(session, tool, summary, reply),
-                supervised: () => deps.turns.supervised(session, id),
+                ask,
+                check: currentTurn,
+                activity: (input) =>
+                  deps.turns.acceptRuntimeActivity(session, input),
               },
-              () =>
-                deps.state() === "ready" &&
-                session.activeTurnId === id &&
-                current(),
+              currentTurn,
             );
           } finally {
             deps.approvals.settleTurn(session.id, id);

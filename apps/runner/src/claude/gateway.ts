@@ -1,3 +1,4 @@
+import { messagesHeaders } from "../providers/anthropic.js";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import {
@@ -8,6 +9,7 @@ import {
 import { record, providerUrl, isRemoteModel } from "@corax/protocol";
 export type ClaudeBinding = {
   base: string;
+  transport?: import("@corax/protocol").ProviderTransport;
   key: string;
   model: string;
   activeSignal: AbortSignal;
@@ -23,7 +25,10 @@ export async function messagesGateway(
   const base = providerUrl(binding.base);
   if (!base || !isRemoteModel(model) || !key || key.length < 6)
     throw Error("invalid_binding");
-  const endpoint = base.replace(/\/v1$/, "") + "/v1/messages";
+  const endpoint =
+    binding.transport === "anthropic"
+      ? base + "/messages"
+      : base.replace(/\/v1$/, "") + "/v1/messages";
   const token = randomUUID();
   const controller = new AbortController();
   const active = AbortSignal.any([signal, controller.signal]);
@@ -60,9 +65,10 @@ export async function messagesGateway(
       signal: active,
       headers: {
         "content-type": "application/json",
-        "anthropic-version": "2023-06-01",
-        "x-api-key": key,
-        Authorization: `Bearer ${key}`,
+        ...messagesHeaders(key),
+        ...(binding.transport === "anthropic"
+          ? {}
+          : { Authorization: `Bearer ${key}` }),
       },
       body: raw,
     });

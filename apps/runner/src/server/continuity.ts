@@ -1,3 +1,4 @@
+import { encodeMaterials } from "@corax/protocol";
 import { checkHandoff } from "./handoff.js";
 import { findSession } from "../persistence/find-session.js";
 import { localConversation } from "./local-conversation.js";
@@ -317,6 +318,9 @@ export class Continuity {
               instanceId: command.permission.instanceId,
             },
           ]
+        : []),
+      ...(command.materials
+        ? [{ materials: encodeMaterials(command.materials) }]
         : []),
       ...(command.retryOf ? [{ retryOf: command.retryOf }] : []),
       ...(command.handoffTool ? [command.handoffTool] : []),

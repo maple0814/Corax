@@ -1,3 +1,5 @@
+import { readMarks } from "../persistence/session-marks.js";
+import { pinLimit } from "@corax/protocol";
 import type { AgentBinding, CoraxCommand } from "@corax/protocol";
 import type { CodexAppServerPort } from "../codex/app-server.js";
 import type { PersistenceStore } from "../persistence/store-port.js";
@@ -65,7 +67,21 @@ export class HistoryService {
     if (command.type === "session.list") {
       try {
         const history =
-          this.store?.listSessions(this.workspace, command.page) ?? [];
+          this.store?.listSessions(
+            this.workspace,
+            command.page,
+            command.shelf,
+          ) ?? [];
+        const pinnedSessions =
+          command.shelf === "recent" &&
+          !command.page?.before &&
+          this.store?.desk
+            ? this.store.listSessions(
+                this.workspace,
+                { limit: pinLimit },
+                "pinned",
+              )
+            : undefined;
         const page = command.page
           ? history.slice(0, command.page.limit)
           : history;
@@ -80,6 +96,7 @@ export class HistoryService {
         return {
           ok: true,
           sessions,
+          ...(pinnedSessions ? { pinnedSessions } : {}),
           ...(command.page && last && history.length > sessions.length
             ? { nextSessionCursor: { updatedAt: last.updatedAt, id: last.id } }
             : {}),
@@ -158,6 +175,18 @@ export class HistoryService {
     }
     if (command.type === "session.open" && command.historySource === "corax") {
       const status = active?.status ?? summary.status;
+      let marks;
+      try {
+        marks =
+          this.store.desk &&
+          readMarks(
+            this.store.desk.get(summary.id, "organization"),
+            summary.threadId,
+          );
+        if (marks?.archived) return error("session_not_found");
+      } catch {
+        return error("history_unavailable");
+      }
       const summaryWithoutTitle = { ...summary };
       delete summaryWithoutTitle.title;
       return {
@@ -167,6 +196,7 @@ export class HistoryService {
         status,
         openedSession: {
           ...(command.includeTitle ? summary : summaryWithoutTitle),
+          ...(command.includeTitle && marks ? { marks } : {}),
           status,
         },
         continuation: "local",

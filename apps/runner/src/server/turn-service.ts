@@ -7,8 +7,8 @@ import type { CompletionResult } from "../providers/compatible.js";
 import type { AssembledContext } from "../context/assembler.js";
 import { decodeActivity, isToolNotification } from "../codex/activity.js";
 import { PublicReceipt } from "../codex/public-receipt.js";
-import { safePublicTurn } from "../codex/public-turn.js";
 import { TurnActivity } from "../domain/activity/turn-activity.js";
+import type { ActivityInput } from "../domain/activity/turn-activity.js";
 import {
   extractRecord,
   extractString,
@@ -16,11 +16,7 @@ import {
   type CodexNotification,
 } from "../codex/app-server.js";
 import { chatFailureCode } from "../codex/turn-failure.js";
-import {
-  normalizeSessionTitle,
-  type ModelSelection,
-} from "../protocol/envelope.js";
-import type { PersistenceStore } from "../persistence/store-port.js";
+import { type ModelSelection } from "../protocol/envelope.js";
 import { redactSensitiveText } from "../security/redaction.js";
 import { StreamRedaction } from "../security/stream-redaction.js";
 import type { RunnerStateReader } from "./runner-availability.js";
@@ -90,12 +86,14 @@ export class TurnService {
       session: Session,
       turnId: string,
     ) => void,
-    private readonly store?: PersistenceStore,
   ) {
     this.starts = new NativeChatStarts(codex, emit, state, hasTurn, forward);
   }
   bufferCompact(session: Session, notification: CodexNotification) {
     return this.starts.bufferCompact(session, notification);
+  }
+  acceptRuntimeActivity(session: Session, input: ActivityInput) {
+    this.activity.get(session)?.accept(input);
   }
 
   private confirmStarted(
@@ -226,6 +224,7 @@ export class TurnService {
       (id) => this.confirmStarted(session, id),
       commandMessage,
       context?.nativeInput?.references,
+      context?.images,
     );
   }
 
@@ -581,7 +580,6 @@ export class TurnService {
       ].includes(failureCode)
     )
       session.retrySource = undefined;
-    const sessionTitle = this.initialSessionTitle(session, turn, outcome);
     this.emit(
       outcome === "completed"
         ? "turn.completed"
@@ -611,7 +609,6 @@ export class TurnService {
       },
       {
         turnId,
-        ...(sessionTitle ? { sessionTitle } : {}),
         publicReceipt:
           outcome === "completed" ? receipt?.finish(turn?.items) : undefined,
       },
@@ -630,38 +627,5 @@ export class TurnService {
         ? turnId
         : undefined;
     session.activeTurnId = undefined;
-  }
-
-  private initialSessionTitle(
-    session: Session,
-    turn: Record<string, unknown> | undefined,
-    outcome: "completed" | "interrupted" | "failed" | "unknown",
-  ): string | undefined {
-    if (
-      outcome !== "completed" ||
-      session.historySource !== "corax" ||
-      session.title ||
-      !this.store ||
-      !Array.isArray(turn?.items)
-    )
-      return;
-    try {
-      const history = this.store.recentHistory(session.id, session.threadId);
-      if (history.truncated || history.rounds.length !== 1) return;
-    } catch {
-      return;
-    }
-    const visible = safePublicTurn(turn.items);
-    if (!visible || visible.filtered) return;
-    const question = visible.messages.find(
-      (message) => message.role === "user",
-    );
-    if (
-      !question ||
-      !visible.messages.some((message) => message.role === "assistant")
-    )
-      return;
-    const title = normalizeSessionTitle(question.text);
-    return title || undefined;
   }
 }

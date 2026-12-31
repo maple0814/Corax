@@ -31,7 +31,6 @@ export type PersistedApproval = {
 
 export type EventProjection = {
   importDigest?: string;
-  sessionTitle?: string;
   publicReceipt?: import("../domain/native-sequence.js").NativePublicReceipt;
   resume?: import("@corax/protocol").AgentBinding;
   initialImport?: Pick<PersistedSession, "workspace" | "contextSnapshot"> & {
@@ -69,6 +68,7 @@ export type RecentHistory = {
 
 export type PersistenceStore = {
   readonly path: string;
+  readonly desk?: import("./desk-records.js").DeskRecords;
   readonly bindings?: Pick<
     AgentBindings,
     | "latest"
@@ -139,6 +139,7 @@ export type PersistenceStore = {
   listSessions(
     workspace: string,
     page?: import("@corax/protocol").SessionPage,
+    shelf?: import("@corax/protocol").SessionShelf | "pinned",
   ): SessionSummary[];
   findSession?(workspace: string, id: string): SessionSummary | undefined;
   saveTurn(turn: PersistedTurn): void;

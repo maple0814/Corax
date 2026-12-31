@@ -1,4 +1,7 @@
+import { localCatalogs } from "../providers/local-catalogs.js";
+import { Workbench } from "../workbench/service.js";
 import { claudeRuntime } from "../claude/runtime.js";
+import { geminiRuntime } from "../gemini/runtime.js";
 import { dispatchGuard, nativeSelection } from "./resume-binding.js";
 import { compactNotification, compactSelection } from "./native-compact.js";
 import { Diagrams } from "./diagram-service.js";
@@ -64,6 +67,7 @@ function resultError(
 export class SessionService {
   private readonly sessions = new Map<string, Session>();
   private readonly queues = new Map<string, Promise<void>>();
+  private readonly desk: Workbench;
   private readonly history: HistoryService;
   private readonly diagrams: Diagrams;
   private readonly continuity: Continuity;
@@ -178,6 +182,9 @@ export class SessionService {
   restoreChannels() {
     this.providers.restoreChannels();
   }
+  stopTools() {
+    return this.desk.stop();
+  }
   async drain(timeoutMs: number): Promise<void> {
     this.draining = true;
     this.providers.stop();
@@ -225,6 +232,7 @@ export class SessionService {
   }
 
   dispose(): void {
+    void this.stopTools().catch(() => {});
     this.draining = true;
     this.diagrams.release();
     this.startingApprovals.clear();
@@ -247,7 +255,20 @@ export class SessionService {
     private readonly settingsHistoryPath?: string,
     private readonly providerSettingsPath?: string,
     private readonly assets?: import("./runner-assets.js").RunnerAssetRegistry,
+    private readonly unassociated = false,
   ) {
+    this.desk = new Workbench(
+      workspace,
+      store,
+      emit,
+      codex,
+      this.sessions,
+      (id) => this.execution.busy(id),
+      () =>
+        this.approvals.hasOpenDecision() || this.userInputs.hasOpenDecision(),
+      assets,
+      unassociated,
+    );
     this.providers =
       providers ??
       new Providers(
@@ -257,20 +278,25 @@ export class SessionService {
         providerSettingsPath,
         async () => {
           const identity = codex.identity;
-          if (!identity) return [];
-          const models = (await codex.listModels()).map((model) => model.id);
-          return [
-            {
-              id: "codex",
-              name: "Codex",
-              executable: identity.executable,
-              version: identity.version,
-              models,
-              modelAgents: Object.fromEntries(
-                models.map((id) => [id, classifyModelAgent(id)]),
-              ),
-            },
-          ];
+          if (!identity) return localCatalogs([], workspace);
+          const models = (await codex.listModels().catch(() => [])).map(
+            (model) => model.id,
+          );
+          return localCatalogs(
+            [
+              {
+                id: "codex",
+                name: "Codex",
+                executable: identity.executable,
+                version: identity.version,
+                models,
+                modelAgents: Object.fromEntries(
+                  models.map((id) => [id, classifyModelAgent(id)]),
+                ),
+              },
+            ],
+            workspace,
+          );
         },
       );
     this.extensions = new Extensions(settingsHistoryPath ?? store?.path);
@@ -415,7 +441,6 @@ export class SessionService {
         ) ?? false,
       (notification) => this.handleNotification(notification),
       (session, turnId) => this.startingApprovals.confirm(session, turnId),
-      store,
     );
   }
 
@@ -426,14 +451,22 @@ export class SessionService {
     ids,
   ) => {
     this.planner.publish(type, session, payload, ids);
+    if (!this.unassociated && type === "turn.starting")
+      this.desk.repository.capture(session.id);
     if (
       (type === "turn.completed" ||
         type === "turn.failed" ||
         type === "turn.interrupted") &&
       ids?.turnId
     ) {
+      if (!this.unassociated)
+        this.desk.repository.capture(session.id, ids.turnId);
       this.userInputs.settleTurn(session.id, ids.turnId);
-      if (this.store && this.sessions.get(session.id)?.reportMode === "changes")
+      if (
+        !this.unassociated &&
+        this.store &&
+        this.sessions.get(session.id)?.reportMode === "changes"
+      )
         this.diagrams.command(
           {
             type: "diagram.generate",
@@ -450,6 +483,15 @@ export class SessionService {
   async execute(command: CoraxCommand): Promise<Record<string, unknown>> {
     const unavailable = commandUnavailable(this.state(), command.type);
     if (unavailable) return unavailable;
+    if (
+      this.unassociated &&
+      (command.type === "workspace.status" ||
+        command.type === "run.start" ||
+        command.type.startsWith("plan.") ||
+        command.type === "attempt.retry" ||
+        command.type === "diagram.generate")
+    )
+      return resultError("capability_unavailable", "Project required");
     // Sends refresh at admission, after checking for an existing receipt.
     if (
       this.reloadCatalog &&
@@ -462,12 +504,15 @@ export class SessionService {
       const blocked = commandUnavailable(this.state(), command.type);
       if (blocked) return blocked;
     }
+    if (command.type === "desk.action")
+      return this.desk.execute(command.request);
     if (isDiagramCommand(command)) return this.diagrams.command(command);
     if (command.type === "agent.profile")
       return {
         ok: true,
         profile: codexProfile(this.codex),
         claudeProfile: claudeRuntime()?.profile,
+        geminiProfile: geminiRuntime()?.profile,
       };
     if (command.type === "policy.set" && command.policy.reporter) {
       if (!this.models.length) await this.listModels();
@@ -542,6 +587,14 @@ export class SessionService {
     if (command.type === "extension.manage")
       return { ok: true, extension: await this.extensions.manage(command) };
     if (isMemoryCommand(command)) {
+      if (
+        this.unassociated &&
+        (command.type === "memory.extract" ||
+          (command.type === "memory.propose" &&
+            command.scope !== "workspace" &&
+            command.scope !== "execution"))
+      )
+        return resultError("memory_refused", "Memory scope unavailable");
       const session = command.sessionId
         ? this.sessions.get(command.sessionId)
         : undefined;
@@ -689,7 +742,8 @@ export class SessionService {
       command.type !== "session.status" &&
       !(
         command.type === "approval.respond" &&
-        session.turnAgent?.runtime === "claude"
+        (session.turnAgent?.runtime === "claude" ||
+          session.turnAgent?.runtime === "gemini")
       )
     )
       return resultError("turn_active", "Text turn in progress");
@@ -727,6 +781,7 @@ export class SessionService {
             providers: this.providers,
             store: this.store,
             memories: this.memories,
+            unassociated: this.unassociated,
             state: this.state,
           },
           session,
@@ -863,7 +918,10 @@ export class SessionService {
         !candidate.detachedBinding &&
         (candidate.nativeId ?? candidate.threadId) === threadId,
     );
-    if (session?.turnAgent?.runtime === "claude") {
+    if (
+      session?.turnAgent?.runtime === "claude" ||
+      session?.turnAgent?.runtime === "gemini"
+    ) {
       this.codex.rejectServerRequest(request.id);
       return;
     }

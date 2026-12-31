@@ -27,7 +27,7 @@ export type Session = {
     main: string;
     model?: string;
     nativeSelection?: import("@corax/protocol").ModelSelection;
-    runtime?: "claude";
+    runtime?: "claude" | "gemini";
     chatPermission?: import("@corax/protocol").TurnPermission;
     nativeMode?: "plan" | "compact";
     handoff?: string;
@@ -67,9 +67,7 @@ export type SessionEventContext = Pick<
   Session,
   "id" | "threadId" | "activeTurnId"
 >;
-export type EventIds = Partial<Pick<CoraxEvent, "turnId" | "itemId">> & {
-  sessionTitle?: string;
-};
+export type EventIds = Partial<Pick<CoraxEvent, "turnId" | "itemId">> & {};
 export type InitialImport = Pick<Session, "workspace" | "contextSnapshot"> & {
   binding: import("@corax/protocol").AgentBinding;
 };

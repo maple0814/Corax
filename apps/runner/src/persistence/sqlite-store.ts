@@ -1,9 +1,11 @@
+import { createContextSnapshot } from "../context/context-snapshot.js";
+import { DeskRecords } from "./desk-records.js";
 import { steeringHistory } from "./steering-history.js";
 import { projectWorkflow, exportReport } from "./workflows.js";
 import { backupHistory, verifyBackup, type VerifiedBackup } from "./backup.js";
 import { DatabaseSync } from "node:sqlite";
 import { readExecutorReturn, readPlanBefore } from "./plan-history.js";
-import { type CoraxEvent, isCoraxEvent, isSessionTitle } from "@corax/protocol";
+import { type CoraxEvent, isCoraxEvent } from "@corax/protocol";
 import type {
   PersistenceStore,
   PersistedEventPage,
@@ -37,6 +39,7 @@ export class SqliteStore implements PersistenceStore {
   private readonly sessions: SessionRepository;
   private readonly recovery: RunnerRecovery;
   readonly bindings: AgentBindings;
+  readonly desk: DeskRecords;
 
   constructor(path: string, options: { maxPageCount?: number } = {}) {
     this.path = path;
@@ -53,6 +56,7 @@ export class SqliteStore implements PersistenceStore {
       const journal = this.db.prepare("PRAGMA journal_mode;").get();
       if (!journal || journal.journal_mode !== "wal")
         throw new Error("persistence_wal_unavailable");
+      this.desk = new DeskRecords(this.db);
       this.bindings = new AgentBindings(this.db);
       this.projection = new EventProjectionWriter(this.db);
       this.sessions = new SessionRepository(this.db, this.projection, () =>
@@ -147,13 +151,7 @@ export class SqliteStore implements PersistenceStore {
   appendEvent(event: CoraxEvent, projection: EventProjection = {}): void {
     this.assertOpen();
     if (!isCoraxEvent(event)) throw new Error("persistence_invalid_event");
-    if (
-      projection.sessionTitle !== undefined &&
-      (event.type !== "turn.completed" ||
-        !event.threadId ||
-        !isSessionTitle(projection.sessionTitle))
-    )
-      throw new Error("persistence_invalid_session_title");
+
     const payload = boundedJson(event.payload, "event_payload");
     this.db.exec("BEGIN IMMEDIATE;");
     try {
@@ -178,6 +176,34 @@ export class SqliteStore implements PersistenceStore {
       }
       if (event.seq !== this.latestSequence() + 1)
         throw new Error("persistence_event_sequence_gap");
+      if (event.type === "history.forked") {
+        const origin = this.desk.get(event.sessionId, "parent");
+        if (
+          !origin ||
+          !event.threadId ||
+          origin.thread !== event.threadId ||
+          origin.workspace === undefined ||
+          typeof origin.workspace !== "string" ||
+          event.payload.head !== event.sessionId
+        )
+          throw Error("desk_invalid");
+        this.sessions.saveInTransaction(
+          {
+            id: event.sessionId,
+            threadId: event.threadId,
+            workspace: origin.workspace,
+            status: "idle",
+            createdAt: event.occurredAt,
+            updatedAt: event.occurredAt,
+            contextSnapshot: createContextSnapshot({
+              sessionId: event.sessionId,
+              threadId: event.threadId,
+              workspace: origin.workspace,
+            }),
+          },
+          true,
+        );
+      }
       const initial = projection.initialImport;
       if (initial) {
         const { binding, contextSnapshot } = initial;
@@ -208,12 +234,6 @@ export class SqliteStore implements PersistenceStore {
         );
       }
       this.projection.assertEventOwner(event);
-      if (projection.sessionTitle !== undefined && event.threadId)
-        this.sessions.setGeneratedTitleInTransaction(
-          event.sessionId,
-          event.threadId,
-          projection.sessionTitle,
-        );
       if (
         projection.resume ||
         (event.type === "session.status" &&
@@ -257,6 +277,19 @@ export class SqliteStore implements PersistenceStore {
       if (Number(result.changes) !== 1)
         throw new Error("persistence_event_append_rejected");
       this.projection.applyEventProjection(event);
+      if (
+        event.type === "message.created" &&
+        event.threadId &&
+        event.payload.role === "user"
+      ) {
+        // First question after upgrade is the baseline even if the window
+        // switches projects before this conversation has a mounted viewport.
+        this.desk.beginReading(event.sessionId, event.threadId, event.seq);
+        this.sessions.setGeneratedTitleInTransaction(
+          event.sessionId,
+          event.threadId,
+        );
+      }
       if (projection.publicReceipt !== undefined)
         recordPublicReceipt(
           this.db,
@@ -363,6 +396,7 @@ export class SqliteStore implements PersistenceStore {
   }
   searchMessages(...args: Parameters<SessionRepository["searchMessages"]>) {
     this.assertOpen();
+    this.desk.ensure();
     return this.sessions.searchMessages(...args);
   }
   transcriptPage(...args: Parameters<SessionRepository["transcriptPage"]>) {
@@ -371,6 +405,7 @@ export class SqliteStore implements PersistenceStore {
   }
   listSessions(...args: Parameters<PersistenceStore["listSessions"]>) {
     this.assertOpen();
+    if (args[2]) this.desk.ensure();
     return this.sessions.listSessions(...args);
   }
   findSession(workspace: string, id: string) {

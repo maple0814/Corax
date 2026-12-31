@@ -45,6 +45,9 @@ function itemKey(sessionId: string, turnId: string, itemId: string): string {
 }
 
 export class UserInputService {
+  hasOpenDecision() {
+    return this.pendingById.size > 0;
+  }
   private readonly pendingById = new Map<string, Entry>();
   private readonly entriesById = new Map<string, Entry>();
   private readonly inputIdByRpcId = new Map<string, string>();

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import { questionTitle } from "../src/persistence/question-title.js";
 import { setup } from "./fixtures/continuity.js";
 import { publicHistory } from "../src/context/public-history.js";
 import { previewHandoff } from "../src/server/handoff.js";
@@ -258,6 +260,11 @@ test("a completed first public turn creates a cleaned title without overriding a
     messageId: "title-auto-first",
   });
   assert(sent.turnId);
+  assert.equal(
+    (await r.send({ type: "session.list", includeTitles: true })).sessions?.[0]
+      ?.title,
+    "Inspect workspace",
+  );
   const carrier = r.store.bindings.latest(automatic.sessionId)!.nativeId;
   r.notify("turn/completed", {
     threadId: carrier,
@@ -562,4 +569,93 @@ test("the selected API model creates no native thread and API → native → API
   assert.deepEqual(f.agent.resumes, []);
   assert.equal(f.agent.threadStarts, 2);
   assert.equal(r.store.listSessions(f.workspace).length, 1);
+});
+
+test("first question remains the label through interruption, follow-up and a cold open of untitled legacy history", async (t) => {
+  const f = setup();
+  t.after(f.cleanup);
+  let r = f.launch();
+  const { sessionId, threadId } = await r.send({
+    type: "session.create",
+    historySource: "corax",
+  });
+  assert(sessionId && threadId);
+  const question = "为什么启动后看不到项目？";
+  for (const [messageId, text] of [
+    ["first", question + " 请先分析。"],
+    ["second", "继续检查设置"],
+  ]) {
+    const result = await r.send({
+      type: "turn.send",
+      historySource: "corax",
+      sessionId,
+      messageId,
+      text,
+    });
+    assert(result.turnId);
+    assert.equal(r.store.findSession(f.workspace, sessionId)?.title, question);
+    r.finish(
+      r.store.bindings.latest(sessionId)!.nativeId,
+      result.turnId,
+      messageId === "first" ? "interrupted" : "completed",
+    );
+  }
+  const path = r.store.path;
+  r.close();
+  const db = new DatabaseSync(path);
+  try {
+    assert.equal(
+      db
+        .prepare("SELECT title FROM conversation WHERE conversation_id=?")
+        .get(sessionId)?.title,
+      question,
+    );
+    db.prepare(
+      "UPDATE conversation SET title=NULL,title_origin=NULL WHERE conversation_id=?",
+    ).run(sessionId);
+  } finally {
+    db.close();
+  }
+  r = f.launch();
+  t.after(r.close);
+  const list = await r.send({
+    type: "session.list",
+    includeTitles: true,
+    page: { limit: 5 },
+  });
+  assert.equal(list.sessions?.[0]?.title, question);
+  assert.equal(
+    (
+      await r.send({
+        type: "session.open",
+        historySource: "corax",
+        sessionId,
+        includeTitle: true,
+      })
+    ).openedSession?.title,
+    question,
+  );
+  assert.equal(
+    (await r.send({ type: "session.list" })).sessions?.[0]?.title,
+    undefined,
+  );
+});
+
+test("question labels abbreviate and redact without exposing internal prompts", () => {
+  assert.equal(
+    questionTitle(" /plan 检查历史记录。再看别的"),
+    "检查历史记录。",
+  );
+  assert.equal(
+    questionTitle("你".repeat(30) + "👩‍💻" + "之后"),
+    "你".repeat(30) + "👩‍💻…",
+  );
+  assert.equal(
+    questionTitle("You are the read-only Corax planner. internal"),
+    undefined,
+  );
+  assert.equal(
+    questionTitle("inspect token: private-value"),
+    "inspect token: [REDACTED]",
+  );
 });

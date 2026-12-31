@@ -94,6 +94,12 @@ export class ThreadOwnership {
       this.turns.get(this.key(thread, turn)) === "restored"
     );
   }
+  activeMain(thread: string, turn: string) {
+    return (
+      this.roles.get(thread) === "main" &&
+      this.turns.get(this.key(thread, turn)) === "started"
+    );
+  }
   assertMain(id: string) {
     if (this.roles.get(id) !== "main") throw new Error("executor_thread");
   }

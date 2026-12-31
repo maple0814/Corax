@@ -23,7 +23,7 @@ export {
   type PublishText,
 } from "./response-fields.js";
 
-async function json(
+export async function providerJson(
   response: Response,
   key: string,
   signal?: AbortSignal,
@@ -67,16 +67,18 @@ export async function catalog(
   modelValidator: (value: unknown) => value is string = isRemoteModel,
   extraHeaders: Record<string, string> = {},
   onMeter?: (model: string, meter: ModelMeter) => void,
+  auth: "bearer" | "anthropic" = "bearer",
 ) {
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(15000)]);
   const response = await request(`${base}/models`, {
     headers: {
-      Authorization: `Bearer ${key}`,
+      ...(auth === "anthropic" ? {} : { Authorization: `Bearer ${key}` }),
       ...extraHeaders,
     },
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    signal: deadline,
     redirect: "error",
   });
-  const body = await json(response, key);
+  const body = await providerJson(response, key, deadline);
   if (!record(body) || !Array.isArray(body.data) || body.data.length > 1000)
     throw new ProviderFailure("provider_response");
   const models = new Set<string>();
@@ -88,7 +90,10 @@ export async function catalog(
     )
       throw new ProviderFailure("provider_response");
     const window =
-      row.context_length ?? row.context_window ?? row.model_context_window;
+      row.context_length ??
+      row.context_window ??
+      row.model_context_window ??
+      row.max_input_tokens;
     const includeUsage =
       row.supports_stream_options ?? row.supports_stream_usage;
     const meter: ModelMeter = {};
@@ -198,7 +203,7 @@ export async function chatResponse(
         progress,
       );
     }
-    return json(response, key, signal);
+    return providerJson(response, key, signal);
   });
 }
 

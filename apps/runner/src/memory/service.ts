@@ -1,3 +1,4 @@
+import { publicThrough } from "../workbench/fork.js";
 import { isRunFact, type MemoryCommand } from "@corax/protocol";
 import { MemoryStore, memoryPath, memoryOwners, type Origin } from "./store.js";
 import type { PersistenceStore } from "../persistence/store-port.js";
@@ -46,6 +47,11 @@ export class Memories {
   }
   command(command: MemoryCommand, model: string, sessionId?: string) {
     try {
+      if (command.type === "memory.propose" && command.anchor) {
+        if (!this.history || command.anchor.group !== sessionId)
+          throw Error("memory_refused");
+        publicThrough(this.history, this.workspace, command.anchor, true);
+      }
       const proof = this.latest(sessionId);
       const owners = memoryOwners(this.workspace, model, proof?.runId);
       return {

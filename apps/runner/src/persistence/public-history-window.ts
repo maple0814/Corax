@@ -9,7 +9,7 @@ const maxStates = 64;
 const columns =
   "event_id, seq, type, session_id, thread_id, turn_id, item_id, payload_json, occurred_at";
 const states =
-  "type IN ('message.created','history.imported','turn.started','turn.completed','turn.failed','turn.interrupted')";
+  "type IN ('message.created','history.imported','history.forked','turn.started','turn.completed','turn.failed','turn.interrupted')";
 const workflows =
   "type IN ('workflow.graph','workflow.unavailable') OR (type='run.fact' AND json_extract(payload_json,'$.stepId') IS NULL AND json_extract(payload_json,'$.state') IN ('completed','failed','cancelled','interrupted'))";
 
@@ -47,7 +47,7 @@ export function readPublicHistoryWindow(
   const throughSeq = latest?.last === null ? 0 : integer(latest!, "last");
   const anchors = db
     .prepare(
-      "SELECT seq FROM event WHERE session_id=? AND seq<=? AND type IN ('message.created','history.imported') ORDER BY seq DESC LIMIT ?",
+      "SELECT seq FROM event WHERE session_id=? AND seq<=? AND type IN ('message.created','history.imported','history.forked') ORDER BY seq DESC LIMIT ?",
     )
     .all(sessionId, throughSeq, maxAnchors + 1);
   const window: PublicHistoryWindow = {

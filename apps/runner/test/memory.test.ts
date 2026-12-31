@@ -74,3 +74,36 @@ test("memory: explicit confirmation, provenance, conflict, scope, TTL, revoke an
   assert.deepEqual(db.context(a), []);
   assert.throws(() => db.command({ type: "memory.confirm", id: proof.id }, a));
 });
+
+test("a confirmed replacement retires stale candidates and older active entries remain manageable across owners", (t) => {
+  const root = realpathSync(
+    mkdtempSync(join(tmpdir(), "corax-review-memory-")),
+  );
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const other = join(root, "other");
+  mkdirSync(other);
+  const db = new MemoryStore(join(root, "m", "memory.sqlite"));
+  t.after(() => db.close());
+  const a = memoryOwners(root, "model"),
+    b = memoryOwners(other, "model");
+  const request = {
+    type: "memory.propose",
+    scope: "project",
+    key: "lang",
+    value: "old",
+    days: 2,
+  } as const;
+  const old = db.command(request, a)[0];
+  const current = db.command({ ...request, value: "new" }, a)[0];
+  db.command({ type: "memory.confirm", id: current.id }, a);
+  assert.throws(() => db.command({ type: "memory.confirm", id: old.id }, a));
+  for (let n = 0; n < 128; n++)
+    db.command({ ...request, scope: "global", key: `g-${n}` }, b);
+  assert.equal(db.context(a)[0].value, "new");
+  const next = db.command({ type: "memory.list", offset: 128 }, a);
+  assert(next.some((r) => r.id === current.id));
+  assert(!db.command({ type: "memory.list", offset: 128 }, b).length);
+  assert.throws(() => db.command({ type: "memory.revoke", id: current.id }, b));
+  db.command({ type: "memory.revoke", id: current.id }, a);
+  assert.deepEqual(db.context(a), []);
+});

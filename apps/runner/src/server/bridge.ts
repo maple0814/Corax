@@ -1,3 +1,4 @@
+import { encodeMaterials } from "@corax/protocol";
 import {
   createServer,
   type IncomingMessage,
@@ -127,6 +128,9 @@ function commandFingerprint(command: CoraxCommand): string {
     case "storage.clear":
       canonical = JSON.stringify([command.type, command.scope]);
       break;
+    case "desk.action":
+      canonical = JSON.stringify(command);
+      break;
     case "session.create":
       canonical = JSON.stringify([
         command.type,
@@ -155,6 +159,7 @@ function commandFingerprint(command: CoraxCommand): string {
             ]
           : []),
         ...(command.includeTitles ? [true] : []),
+        ...(command.shelf ? [command.shelf] : []),
       ]);
       break;
     case "session.rename":
@@ -198,6 +203,9 @@ function commandFingerprint(command: CoraxCommand): string {
                 instanceId: command.permission.instanceId,
               },
             ]
+          : []),
+        ...(command.materials
+          ? [{ materials: encodeMaterials(command.materials) }]
           : []),
         ...(command.retryOf ? [{ retryOf: command.retryOf }] : []),
         ...(command.handoffTool ? [command.handoffTool] : []),
@@ -251,7 +259,7 @@ export function createBridge(options: {
   workspace: string;
   instanceId: string;
   codexVersion: string;
-  scope?: "corax" | "workspace";
+  scope?: "corax" | "workspace" | "unassociated";
   state: RunnerStateReader;
 }) {
   const { clients, token, sessions } = options;
@@ -424,6 +432,8 @@ export function createBridge(options: {
       // These reads describe current state. Bind the request id but never
       // retain source text or replay a superseded thread binding.
       const liveRead =
+        (command.type === "desk.action" &&
+          command.request.kind === "resumeState") ||
         command.type === "session.search" ||
         command.type === "session.transcript" ||
         command.type === "storage.info" ||

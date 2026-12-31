@@ -79,6 +79,8 @@ test(
             deletePassword: () => false,
           }),
           async (url, init) => {
+            const headers = new Headers(init?.headers);
+            assert(headers.has("x-api-key") && !headers.has("authorization"));
             if (String(url).endsWith("/models"))
               return Response.json({ data: [{ id: model }] });
             assert.equal(String(url), "https://fixture.invalid/v1/messages");
@@ -110,6 +112,7 @@ test(
       type: "provider.manage",
       action: "save",
       name: "Reader",
+      transport: "anthropic",
       baseUrl: "https://fixture.invalid/v1",
       key: randomUUID(),
     });
@@ -206,10 +209,76 @@ test(
       assert(own().every((e) => isCoraxEvent(e)));
       assert.equal(f.agent.threadStarts, 0);
     }
+    const group = r.store.findSession(f.workspace, sessionId)!;
+    const history = r.store.transcriptPage(
+      f.workspace,
+      sessionId,
+      group.threadId,
+    );
+    const anchor = history.messages.find(
+      (m) => m.role === "assistant" && !m.incomplete,
+    )!;
+    const branch = await r.send({
+      type: "desk.action",
+      request: {
+        kind: "fork",
+        mode: "branch",
+        anchor: {
+          group: sessionId,
+          thread: group.threadId,
+          message: anchor.id,
+          seq: anchor.firstSeq,
+        },
+      },
+    });
+    assert(branch.desk?.kind === "fork");
+    const child = branch.desk.group;
+    const preview = await r.send({
+      type: "agent.handoff",
+      sessionId: child,
+      target: main,
+      historySource: "corax",
+    });
+    assert(preview.handoff);
+    assert(preview.handoff.summary.includes("ORCHID"));
+    assert(!preview.handoff.summary.includes("/plan inspect"));
+    const result = await r.send({
+      type: "turn.send",
+      sessionId: child,
+      main,
+      historySource: "corax",
+      messageId: randomUUID(),
+      text: "branch-check",
+      handoff: preview.handoff.digest,
+      permission: {
+        mode: "approval-required",
+        instanceId: claudeProfile.instanceId,
+      },
+    });
+    assert(result.turnId, JSON.stringify(result.error));
+    for (
+      let i = 0;
+      i < 450 &&
+      !r.store
+        .listEvents(child, 0)
+        .events.some((e) => e.type === "turn.completed");
+      i++
+    )
+      await wait(20);
+    assert(
+      r.store
+        .listEvents(child, 0)
+        .events.some((e) => e.type === "turn.completed"),
+    );
+    assert(
+      prompts.at(-1)?.includes("ORCHID") &&
+        prompts.at(-1)?.includes("branch-check") &&
+        !prompts.at(-1)?.includes("/plan inspect"),
+    );
     const resources = assets.instance.manifest.assets.filter((a) =>
       a.assetId.includes(":claude:"),
     );
-    assert.equal(resources.length, 21);
+    assert.equal(resources.length, 24);
     assert(
       resources.every((a) => a.status === "removed"),
       JSON.stringify(resources.map((a) => [a.assetType, a.status])),

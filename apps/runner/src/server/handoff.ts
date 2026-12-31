@@ -172,10 +172,12 @@ export function handoffContext(
   handoff?: Handoff,
   skill?: SourceText,
   planning = false,
+  materials?: SourceText,
 ) {
   const excluded = { text: "", state: "unavailable" } as const;
   return assembleContext({
     planning,
+    materials,
     request: { text },
     skill,
     workspace: excluded,

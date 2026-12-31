@@ -116,6 +116,7 @@ export class CodexAppServer extends EventEmitter {
       requestTimeoutMs?: number;
       nativeHistory?: boolean;
       temporaryAnalysisTool?: true;
+      unassociated?: boolean;
     },
   ) {
     super();
@@ -294,6 +295,9 @@ export class CodexAppServer extends EventEmitter {
         temporary === true || (threadSource !== "user" && !this.history),
       ...(threadSource ? { threadSource } : {}),
       ...nativePolicy,
+      ...(this.options.unassociated
+        ? { config: { project_doc_max_bytes: 0 } }
+        : {}),
       ...(register
         ? {
             dynamicTools: [analysisToolSpec()],
@@ -404,6 +408,26 @@ export class CodexAppServer extends EventEmitter {
     this.ownership.acceptTurn(threadId, turnId);
   }
 
+  async steerMain(threadId: string, turn: string, text: string) {
+    this.assertReady();
+    if (
+      this.spawned?.version !== "0.177.4" ||
+      !this.ownership.activeMain(threadId, turn)
+    )
+      return "refused" as const;
+    try {
+      const { result } = await this.request(
+        "turn/steer",
+        { threadId, expectedTurnId: turn, input: [{ type: "text", text }] },
+        5000,
+      );
+      return result?.turnId === turn && Object.keys(result).length === 1
+        ? ("accepted" as const)
+        : ("unknown" as const);
+    } catch {
+      return "unknown" as const;
+    }
+  }
   async startTurn(
     threadId: string,
     text: string,
@@ -411,6 +435,7 @@ export class CodexAppServer extends EventEmitter {
     mode?: "plan",
     references?: ContextReferences,
     permission?: import("@corax/protocol").TurnPermission,
+    images?: string[],
   ): Promise<Started> {
     this.assertReady();
     // Arm before stdio. A rejected or lost reply is not proof of a reset.
@@ -447,6 +472,7 @@ export class CodexAppServer extends EventEmitter {
             ? text
             : referencePrompt(text, references ?? {}),
         },
+        ...(images ?? []).map((url) => ({ type: "image", url })),
       ],
       ...(separateContext
         ? { additionalContext: additionalContext(references ?? {}) }
@@ -688,6 +714,7 @@ export type CodexAppServerPort = Pick<EventEmitter, "on"> &
     Pick<
       CodexAppServer,
       | "account"
+      | "steerMain"
       | "generateCandidate"
       | "forgetServerRequest"
       | "nativePlan"

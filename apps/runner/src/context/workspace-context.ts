@@ -83,12 +83,17 @@ export async function loadTurnContext(
   readMemory?: () => ContextInput["memory"],
   skill?: SourceText,
   planning = false,
+  materials?: SourceText,
+  unassociated = false,
 ): Promise<AssembledContext> {
   const root = await realpath(session.workspace);
-  const [agents, standards] = await Promise.all([
-    readRule(root, "agents"),
-    readRule(root, "standards"),
-  ]);
+  const absent = { text: "", state: "missing" } as const;
+  const [agents, standards] = unassociated
+    ? [absent, absent]
+    : await Promise.all([
+        readRule(root, "agents"),
+        readRule(root, "standards"),
+      ]);
   // A live native thread retains its own turns even if it cannot survive a restart.
   const history =
     session.localContext ??
@@ -99,13 +104,14 @@ export async function loadTurnContext(
       : store?.recentHistory(session.id, session.threadId));
   return assembleContext({
     planning,
+    materials,
     // A confirmation, revocation or deletion can finish during rule I/O.
     memory: readMemory?.(),
     skill,
     request: { text: request },
     agents,
     standards,
-    workspace: { text: basename(root) },
+    workspace: unassociated ? absent : { text: basename(root) },
     history: history ?? { text: "", state: "unavailable" },
   });
 }

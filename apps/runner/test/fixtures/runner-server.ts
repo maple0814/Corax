@@ -223,6 +223,7 @@ export async function startPortFixture<T extends CodexAppServerPort>(
   createProviders?: (
     history: string,
   ) => import("../../src/providers/service.js").Providers,
+  scope?: "workspace" | "unassociated",
 ): Promise<Fixture<T>> {
   const instance = createDevInstance({
     projectRoot: root,
@@ -236,6 +237,7 @@ export async function startPortFixture<T extends CodexAppServerPort>(
   if (persistence) configureStore?.(persistence);
   const runner = await startRunnerServer({
     instance,
+    scope,
     persistence,
     providers: createProviders?.(workspaceDatabasePath(root, workspace)),
     workspace,

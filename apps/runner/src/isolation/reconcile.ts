@@ -11,6 +11,10 @@ import { isDeepStrictEqual } from "node:util";
 import { isAbsolute, join } from "node:path";
 import { CORAX_VERSION } from "@corax/protocol";
 import { workspaceDatabasePath } from "../persistence/session-repository.js";
+import {
+  unassociatedDirectory,
+  unassociatedHistory,
+} from "../config/unassociated.js";
 import { managedCoraxDir } from "./manifest.js";
 
 function absent(pid: unknown, group = false): boolean {
@@ -176,7 +180,10 @@ function reclaim(root: string, dir: string, id: string): boolean {
       : child.processGroupId !== child.pid || !absent(child.pid, true)) ||
     !record(key) ||
     key.runnerPid !== parent.pid ||
-    history.locator !== workspaceDatabasePath(root, value.workspace)
+    history.locator !==
+      (value.workspace === join(root, "instances", unassociatedDirectory)
+        ? unassociatedHistory(root, value.workspace)
+        : workspaceDatabasePath(root, value.workspace))
   )
     return false;
   if (
@@ -242,6 +249,10 @@ export function reconcileDesktop(root: string): number {
   const entries = readdirSync(base);
   for (const id of entries) {
     try {
+      if (id === unassociatedDirectory) {
+        unassociatedHistory(root, join(base, id));
+        continue;
+      }
       if (reclaim(root, join(base, id), id)) continue;
     } catch {
       /* Retain all unknown or changed assets. */

@@ -48,6 +48,9 @@ export function searchMessages(
     JOIN thread t ON t.conversation_id=c.conversation_id AND t.codex_thread_id=e.thread_id
     JOIN workspace w ON w.workspace_id=c.workspace_id AND w.identity=t.workspace_identity
     WHERE w.workspace_id=? AND w.canonical_path=? AND w.identity=c.workspace_id
+      AND NOT EXISTS (SELECT 1 FROM desk_record_v1 d WHERE d.owner=c.conversation_id
+        AND d.name='organization' AND json_extract(d.value,'$.thread')=t.codex_thread_id
+        AND json_extract(d.value,'$.marks.archived')=1)
       AND e.type='message.created' AND e.seq < ? ORDER BY e.seq DESC LIMIT ?`);
   const page: MessageSearchPage = { workspace, hits: [] };
   let count = 0,

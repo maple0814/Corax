@@ -1,3 +1,4 @@
+import { unassociatedHistory } from "./config/unassociated.js";
 import { reconcileDesktop } from "./isolation/reconcile.js";
 import { CORAX_PROTOCOL_VERSION } from "@corax/protocol";
 import { readDesktopLaunch } from "./config/desktop.js";
@@ -29,6 +30,15 @@ async function main(): Promise<void> {
       process.argv.includes("--provider-only"))
   )
     throw Error("invalid_launch");
+  const unassociated =
+    config.mode === "desktop"
+      ? config.unassociated === true
+      : process.argv.includes("--unassociated");
+  if (unassociated) {
+    if (projectPort || process.argv.includes("--provider-only"))
+      throw Error("invalid_launch");
+    unassociatedHistory(config.projectRoot, config.workspace);
+  }
   const retained =
     packaged && !projectPort ? reconcileDesktop(config.projectRoot) : 0;
   let instance = createDevInstance({
@@ -110,6 +120,7 @@ async function main(): Promise<void> {
     }
     const codex = new CodexAppServer({
       cwd: config.workspace,
+      unassociated,
       nativeHistory: process.argv.includes("--native-history"),
       env: safeEnvironment(config.mode),
     });
@@ -162,6 +173,7 @@ async function main(): Promise<void> {
         desktopToken: config.mode === "desktop" ? config.token : undefined,
         restoreChannels,
         codex,
+        scope: unassociated ? "unassociated" : "workspace",
       });
       if (!codex.isRunning && !shutdownRequested)
         throw new CodexFailure("codex_process_exited");

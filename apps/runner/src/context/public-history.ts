@@ -101,7 +101,7 @@ export function historyForHandoff(
       workflow = event;
       continue;
     }
-    if (event.type === "history.imported") {
+    if (event.type === "history.imported" || event.type === "history.forked") {
       if (!isImportedHistory(event.payload))
         throw new Error("event_replay_incomplete");
       throughSeq = event.seq;

@@ -64,6 +64,11 @@ export function decodeModels(
     if (item.supportedReasoningEfforts.length && !efforts.length) continue;
     const model = {
       id: item.model,
+      ...(serviceTiersSupported &&
+      Array.isArray(item.inputModalities) &&
+      item.inputModalities.includes("image")
+        ? { images: true as const }
+        : {}),
       name: item.displayName,
       efforts,
       isDefault: item.isDefault === true,

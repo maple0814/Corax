@@ -141,6 +141,7 @@ export class NativeChatStarts {
     confirm: (turnId: string) => void,
     describe: (error: unknown) => string,
     references?: ContextReferences,
+    images?: string[],
   ): Promise<Record<string, unknown>> {
     this.pending.add(session);
     const previousTerminalTurnId = session.lastTerminalTurnId;
@@ -157,6 +158,7 @@ export class NativeChatStarts {
               mode,
               references,
               session.turnAgent?.chatPermission,
+              images,
             );
     } catch (error) {
       const unavailable = commandUnavailable(

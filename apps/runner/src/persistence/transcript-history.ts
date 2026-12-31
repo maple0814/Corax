@@ -12,7 +12,7 @@ import { integer, type SqlRow } from "./sqlite-values.js";
 
 const eventColumns =
   "event_id, seq, type, session_id, thread_id, turn_id, item_id, payload_json, occurred_at";
-const messageTypes = "'message.created','history.imported'";
+const messageTypes = "'message.created','history.imported','history.forked'";
 const deltaLimit = 8_192;
 
 function decode(row: SqlRow) {
@@ -21,7 +21,10 @@ function decode(row: SqlRow) {
 
 function imported(row: SqlRow): TranscriptMessage[] {
   const event = decode(row);
-  if (event.type !== "history.imported" || !isImportedHistory(event.payload))
+  if (
+    (event.type !== "history.imported" && event.type !== "history.forked") ||
+    !isImportedHistory(event.payload)
+  )
     throw new Error("persistence_invalid_transcript_import");
   return event.payload.messages.map(({ role, text: content }, index) => ({
     id: `${event.eventId}:${index}`,
@@ -150,7 +153,8 @@ function group(
   const event = decode(row);
   if (event.threadId !== threadId)
     throw new Error("persistence_transcript_thread_mismatch");
-  if (event.type === "history.imported") return imported(row);
+  if (event.type === "history.imported" || event.type === "history.forked")
+    return imported(row);
   if (
     event.type !== "message.created" ||
     typeof event.payload.messageId !== "string" ||
