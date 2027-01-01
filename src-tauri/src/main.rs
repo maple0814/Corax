@@ -12,6 +12,7 @@ mod markdown;
 mod notices;
 mod projects;
 mod reconnect;
+mod releases;
 #[cfg(debug_assertions)]
 mod runner_diagnostic;
 #[cfg(not(debug_assertions))]
@@ -558,6 +559,8 @@ fn main() {
         .manage(projects::OpenProjects::default())
         .invoke_handler(tauri::generate_handler![
             markdown::save_answer_markdown,
+            releases::desktop_release,
+            releases::open_release_page,
             notices::notice_permission,
             notices::notice_show,
             notices::notice_cancel,
