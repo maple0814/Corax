@@ -1,3 +1,5 @@
+import { runtimeNames } from "@corax/protocol";
+import { StationSources } from "./StationSources.js";
 import type { RefObject } from "react";
 import { useEffect, useState } from "react";
 import { Button } from "@base-ui/react/button";
@@ -13,12 +15,16 @@ import { groupsFor } from "./local-discovery-groups.js";
 export function LocalDiscovery({
   t,
   discovery,
+  settings,
+  choose,
   disabled,
   run,
   close,
   returnTo,
   error,
 }: Localized & {
+  settings?: import("@corax/protocol").ProviderSettings;
+  choose: (item: import("@corax/protocol").StationSource) => void;
   discovery: ProviderDiscovery;
   disabled: boolean;
   run: RunProvider;
@@ -57,7 +63,27 @@ export function LocalDiscovery({
           <Icon name="close" />
         </Button>
       </header>
+      <StationSources
+        stations={discovery.stations}
+        settings={settings}
+        t={t}
+        choose={choose}
+        disabled={disabled}
+      />
       <div className="provider-local-sources">
+        {discovery.acp?.map((item) => (
+          <span key={item.runtime}>
+            <ProviderMark
+              kind={item.runtime === "antigravity" ? "gemini" : "grok"}
+              size={17}
+            />
+            {runtimeNames[item.runtime]} {item.version} ·{" "}
+            {t(`acp_${item.status}`).replace(
+              "{count}",
+              String(item.modelCount ?? 0),
+            )}
+          </span>
+        ))}
         {discovery.candidates.map((item) => (
           <span key={item.id}>
             <ProviderMark

@@ -265,3 +265,44 @@ test("recent outcomes never evict the oldest pending request or hide a fifth act
   state = apply(state, "first", "expired");
   assert.equal(visibleApprovals(state).length, 31);
 });
+
+test("Codex relay callbacks require their own recorded live turn", () => {
+  const state = apply(
+    { ...running, relayApproval: { turnId: "turn", runtime: "codex-relay" } },
+    "a",
+  );
+  const item = state.approvals[0];
+  assert(approvalAvailable(state, item, true));
+  assert(!approvalAvailable(state, item, false));
+  assert(
+    !approvalAvailable(
+      { ...state, relayApproval: { turnId: "prior", runtime: "codex-relay" } },
+      item,
+      true,
+    ),
+  );
+  assert(!approvalAvailable({ ...state, historyReadOnly: true }, item, true));
+  assert(!approvalAvailable(state, { ...item, kind: "app_access" }, true));
+});
+
+test("Claude and Gemini approvals follow the active relay, independent of local Codex", () => {
+  for (const [runtime, kind] of [
+    ["claude", "claude_tool"],
+    ["gemini", "native_tool"],
+  ] as const) {
+    const state = apply(
+      { ...running, relayApproval: { turnId: "turn", runtime } },
+      "a",
+      "requested",
+      {},
+      kind,
+    );
+    const card = state.approvals[0];
+    assert(approvalAvailable(state, card, true));
+    assert(!approvalAvailable(state, { ...card, kind: "command" }, true));
+    assert(
+      !approvalAvailable({ ...state, relayApproval: undefined }, card, true),
+    );
+    assert(!approvalAvailable({ ...state, turnId: "other" }, card, true));
+  }
+});

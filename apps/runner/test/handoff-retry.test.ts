@@ -2,7 +2,7 @@ import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { remoteRef, type CoraxEvent } from "@corax/protocol";
-import { Providers } from "../src/providers/service.js";
+import { LegacyApiProviders } from "./fixtures/legacy-api.js";
 import { NativeFailure } from "../src/codex/native-history.js";
 import { CodexRpcError } from "../src/codex/rpc.js";
 import { setup } from "./fixtures/continuity.js";
@@ -18,7 +18,7 @@ async function transferred(t: TestContext) {
       a,
       b,
       (path) =>
-        new Providers(
+        new LegacyApiProviders(
           path,
           () => ({
             getPassword: () => key ?? null,

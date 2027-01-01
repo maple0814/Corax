@@ -1,3 +1,4 @@
+import { workspacePathKey } from "../workspace/path-key.js";
 import { createHash } from "node:crypto";
 
 export function rebuildDigest(
@@ -11,7 +12,7 @@ export function rebuildDigest(
   return createHash("sha256")
     .update(
       JSON.stringify([
-        workspace,
+        workspacePathKey(workspace),
         sessionId,
         generation,
         instanceId,

@@ -57,6 +57,22 @@ async function rollbackBeforeListening(
   retainFailure(assets.instance, "startup");
 }
 
+function needsCodex(command: import("@corax/protocol").CoraxCommand) {
+  switch (command.type) {
+    case "models.list":
+    case "agent.profile":
+    case "agent.auth":
+      return true;
+    case "provider.manage":
+      return command.action === "discover-local";
+    case "turn.send":
+      return !command.main || command.main === "codex";
+    case "session.create":
+      return command.historySource !== "corax";
+    default:
+      return false;
+  }
+}
 export async function startRunnerServer(options: {
   instance: DevInstance;
   workspace: string;
@@ -64,6 +80,7 @@ export async function startRunnerServer(options: {
   desktopToken?: string;
   privateProject?: boolean;
   restoreChannels?: boolean;
+  onDemand?: boolean;
   codex?: CodexAppServerPort;
   assetWriter?: AssetManifestWriter;
   persistence?: PersistenceStore;
@@ -72,6 +89,8 @@ export async function startRunnerServer(options: {
   providers?: import("../providers/service.js").Providers;
   scope?: "workspace" | "unassociated";
 }): Promise<RunnerServer> {
+  const onDemand =
+    options.onDemand || options.instance.manifest.mode === "desktop";
   const desktop = options.instance.manifest.mode === "desktop";
   if (
     desktop
@@ -93,7 +112,11 @@ export async function startRunnerServer(options: {
   );
   const token = options.desktopToken ?? randomBytes(24).toString("hex");
   let persistenceFailed = false;
-  const { store, emit, releaseStore } = await openRunnerHistory({
+  const {
+    store,
+    emit,
+    releaseStore: releaseHistory,
+  } = await openRunnerHistory({
     assets,
     codex,
     workspace: options.workspace,
@@ -118,7 +141,7 @@ export async function startRunnerServer(options: {
       (phase === "settling" && purpose === "command")
     )
       return "draining";
-    return exited ? "codex_exited" : "ready";
+    return exited && !onDemand ? "codex_exited" : "ready";
   };
   const sessions = new SessionService(
     codex,
@@ -139,6 +162,16 @@ export async function startRunnerServer(options: {
     assets,
     options.scope === "unassociated",
   );
+  // A failed launch owns the same databases as a normally closed Runner.
+  const releaseStore = (stopped: boolean) => {
+    let disposed = true;
+    try {
+      sessions.dispose();
+    } catch {
+      disposed = false;
+    }
+    return releaseHistory(stopped) && disposed;
+  };
   const onCodexEvent = (handle: () => void): void => {
     if (persistenceFailed) return;
     try {
@@ -166,8 +199,8 @@ export async function startRunnerServer(options: {
     onCodexEvent(() => sessions.handleExit(exit, Boolean(codex.stderrText)));
   });
 
-  try {
-    assets.markTokenCreated();
+  const startNative = async () => {
+    if (onDemand) assets.markProcessStage("spawning");
     store.recordRunnerProcess(
       options.instance.manifest.instanceId,
       process.pid,
@@ -192,6 +225,13 @@ export async function startRunnerServer(options: {
       { ...identity, nativeStage: "spawned" },
       "running",
     );
+  };
+  let starting: Promise<void> | undefined;
+  const ensureNative = () => (starting ??= startNative());
+  try {
+    assets.markTokenCreated();
+    if (onDemand) assets.markProcessStage("deferred");
+    else await ensureNative();
   } catch (error) {
     await rollbackBeforeListening(assets, codex, releaseStore);
     throw error;
@@ -209,6 +249,26 @@ export async function startRunnerServer(options: {
           ok: false,
           error: { code: "channel_stale", message: "channel_stale" },
         };
+      if (onDemand && needsCodex(command)) {
+        try {
+          await ensureNative();
+        } catch {
+          exited = true;
+        }
+        if (
+          exited &&
+          command.type !== "agent.profile" &&
+          command.type !== "agent.auth" &&
+          command.type !== "provider.manage"
+        )
+          return {
+            ok: false,
+            error: {
+              code: "codex_process_exited",
+              message: "codex_process_exited",
+            },
+          };
+      }
       if (command.type !== "agent.auth") return sessions.execute(command);
       return (
         (desktop &&
@@ -300,10 +360,11 @@ export async function startRunnerServer(options: {
     if (closePromise) return closePromise;
     closePromise = (async (): Promise<void> => {
       phase = "settling";
+      await starting?.catch(() => {});
       codex.account?.close();
       if (!persistenceFailed) {
         try {
-          await sessions.drain(1250);
+          await sessions.drain(onDemand ? 8000 : 1250);
         } catch {
           persistenceFailed = true;
         }
@@ -342,7 +403,6 @@ export async function startRunnerServer(options: {
           `codex: ${error instanceof Error ? error.message : "unknown error"}`,
         );
       }
-      sessions.dispose();
       if (!releaseStore(codexStopped) || persistenceFailed)
         failures.push("persistence_shutdown_failed");
       if (codexStopped) {

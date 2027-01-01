@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { discoverClaudeCode } from "../src/providers/claude-discovery.js";
 
 test("Claude discovery reads only public model fields and classifies the catalog", (t) => {
@@ -44,5 +44,5 @@ test("Claude discovery reads only public model fields and classifies the catalog
     result.modelAgents?.["deepseek/deepseek-v4-flash[1m]"].agentId,
     "deepseek",
   );
-  assert.match(result.executable, /(?:^|\/)claude(?:\.exe)?$/u);
+  assert.match(basename(result.executable), /^claude(?:\.exe)?$/u);
 });

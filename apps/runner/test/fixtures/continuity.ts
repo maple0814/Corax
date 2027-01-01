@@ -66,6 +66,7 @@ export function setup(
   );
   const path = join(workspace, "history.sqlite");
   const agent = new Agent();
+  const runners = new Set<() => void>();
   function launch(
     assets?: import("../../src/server/runner-assets.js").RunnerAssetRegistry,
   ) {
@@ -103,6 +104,15 @@ export function setup(
       undefined,
       assets,
     );
+    function close() {
+      if (!runners.delete(close)) return;
+      try {
+        server.dispose();
+      } finally {
+        store.close();
+      }
+    }
+    runners.add(close);
     const send = (c: CoraxCommand) =>
       server.execute(c) as Promise<CoraxCommandResult>;
     const finish = (threadId: string, id: string, status = "completed") =>
@@ -123,16 +133,16 @@ export function setup(
           method: "turn/started",
           params: { threadId, turnId },
         }),
-      close() {
-        server.dispose();
-        store.close();
-      },
+      close,
     };
   }
   return {
     workspace,
     launch,
     agent,
-    cleanup: () => rmSync(workspace, { recursive: true, force: true }),
+    cleanup() {
+      for (const close of runners) close();
+      rmSync(workspace, { recursive: true, force: true });
+    },
   };
 }

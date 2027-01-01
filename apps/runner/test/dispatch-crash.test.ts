@@ -25,7 +25,7 @@ import {
 import { runToFault } from "./fixtures/run-to-fault.js";
 import { crashFixtureVault } from "./fixtures/crash-provider.js";
 import type { SqliteStore } from "../src/persistence/sqlite-store.js";
-import { Providers } from "../src/providers/service.js";
+import { LegacyApiProviders } from "./fixtures/legacy-api.js";
 import {
   sendCommand,
   startFixture,
@@ -65,10 +65,10 @@ for (const [stage, calls, last, contents, expected] of faults) {
     await runToFault(root, workspace, stage, calls);
     const output = join(workspace, "result.txt");
     function disk() {
-      assert.deepEqual(
-        readdirSync(workspace),
-        contents === null ? [".corax"] : [".corax", "result.txt"],
-      );
+      assert.deepEqual(readdirSync(workspace), [
+        ...(stage === "written" ? [] : [".corax"]),
+        ...(contents === null ? [] : ["result.txt"]),
+      ]);
       if (contents === null) return;
       assert.equal(readFileSync(output, "utf8"), contents);
       const { dev, ino, mtimeNs } = statSync(output, { bigint: true });
@@ -88,7 +88,7 @@ for (const [stage, calls, last, contents, expected] of faults) {
         },
         stage === "provider-post"
           ? (history) =>
-              new Providers(
+              new LegacyApiProviders(
                 history,
                 crashFixtureVault(root),
                 async (url, init) => {
@@ -117,6 +117,8 @@ for (const [stage, calls, last, contents, expected] of faults) {
                 },
               )
           : undefined,
+        undefined,
+        stage === "written" ? "external" : "project",
       );
       try {
         let generated = 0;

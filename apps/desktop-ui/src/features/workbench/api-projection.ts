@@ -1,3 +1,4 @@
+import { remoteModel } from "@corax/protocol";
 import {
   isApiObservation,
   isRemoteRef,
@@ -9,7 +10,7 @@ import type { Instance } from "./agent-projection.js";
 
 // The request alias, not a later service response, must agree with the ref.
 export function recordedConnection(ref: unknown, model: unknown) {
-  return isRemoteRef(ref) && ref.slice(44) === model
+  return isRemoteRef(ref) && remoteModel(ref) === model
     ? ref.slice(7, 43)
     : undefined;
 }

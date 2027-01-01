@@ -10,8 +10,8 @@ import type { TranslationKey } from "../../i18n/index.js";
 export function currentCodexProfile(value: unknown, version?: string) {
   return isAgentProfile(value) &&
     value.runtime === "codex" &&
-    value.runtimeVersion === version &&
-    /^\d+\.\d+\.\d+$/.test(version)
+    (value.runtimeVersion === version || version === "unknown") &&
+    /^\d+\.\d+\.\d+$/.test(value.runtimeVersion)
     ? value
     : undefined;
 }

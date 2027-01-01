@@ -1,3 +1,4 @@
+import { fixtureLink } from "./fixtures/filesystem-link.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -10,7 +11,6 @@ import {
   statSync,
   existsSync,
   linkSync,
-  symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -282,7 +282,7 @@ test("a symlink target is rejected even when no legacy source exists", (t) => {
   const actual = join(f.root, "actual.sqlite");
   writeFileSync(actual, "current target");
   mkdirSync(dirname(f.target), { recursive: true });
-  symlinkSync(actual, f.target);
+  fixtureLink(actual, f.target);
   assert.throws(
     () => migrateWorkspaceHistory(f.source, f.target, () => {}),
     /history_migration_asset/,
@@ -325,7 +325,9 @@ for (const linkType of ["symbolic", "hard"] as const)
       const targetBytes = readFileSync(f.target);
       writeFileSync(receiptCopy, receiptBytes, { mode: 0o600 });
       rmSync(receiptPath);
-      if (linkType === "symbolic") symlinkSync(receiptCopy, receiptPath);
+      let retained = receiptPath;
+      if (linkType === "symbolic")
+        retained = fixtureLink(receiptCopy, receiptPath);
       else linkSync(receiptCopy, receiptPath);
       const registered: string[] = [];
 
@@ -338,7 +340,7 @@ for (const linkType of ["symbolic", "hard"] as const)
       );
       assert.deepEqual(readFileSync(f.source), sourceBytes);
       assert.deepEqual(readFileSync(f.target), targetBytes);
-      assert.deepEqual(readFileSync(receiptPath), receiptBytes);
+      assert.deepEqual(readFileSync(retained), receiptBytes);
       assert.deepEqual(readFileSync(receiptCopy), receiptBytes);
       assert.deepEqual(registered, []);
     } finally {

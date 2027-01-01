@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ModelSelection } from "@corax/protocol";
+import type { ModelSelection, SessionRuntimeStatus } from "@corax/protocol";
+import { watchSessionStatus } from "./session-status.js";
 import type { ConversationUiState } from "../../app/conversation-state.js";
 import type { CoraxRunnerClient } from "../../runner/client.js";
 import { draftScope, useDraftChoice } from "./draft-binding.js";
@@ -29,9 +30,21 @@ export function useThreadModel(
   );
   const [snapshot, setSnapshot] = useState<{
     read: typeof read;
-    value: ModelSelection;
+    value?: ModelSelection;
     compactReady?: true;
+    runtime?: SessionRuntimeStatus;
   }>();
+  const approvals = conversation.approvals.filter(
+    (entry) => entry.status === "requested",
+  ).length;
+  const inputs = conversation.userInputs.filter(
+    (entry) => entry.status === "pending",
+  ).length;
+  const children = conversation.instances?.filter(
+    (entry) => entry.role === "child" && entry.state === "running",
+  ).length;
+  const [refresh, reload] = useState(0);
+  const run = conversation.activeRun?.runId;
   useEffect(() => {
     if (
       !online ||
@@ -41,41 +54,72 @@ export function useThreadModel(
       turnStatus === "start_unknown"
     )
       return;
-    const connected = runner.connectionGuard();
-    let active = true;
-    void runner
-      .command({ type: "session.status", sessionId })
-      .then((result) => {
-        if (
-          active &&
-          connected() &&
-          result.ok &&
-          result.sessionId === sessionId &&
-          result.threadId === threadId &&
-          result.nativeSelection
-        )
-          setSnapshot({
-            read,
-            value: result.nativeSelection,
-            compactReady: result.compactReady,
-          });
-      })
-      .catch(() => {
-        // Replay may supply the local model, never the live compact capability.
-      });
-    return () => {
-      active = false;
-    };
-  }, [runner, read, online, sessionId, threadId, turnStatus]);
+    return watchSessionStatus(
+      runner,
+      sessionId,
+      threadId,
+      !!run || turnStatus === "running" || turnStatus === "interrupt_requested",
+      (result) => {
+        setSnapshot(
+          result
+            ? {
+                read,
+                value: result.nativeSelection,
+                compactReady: result.compactReady,
+                runtime: result.runtime,
+              }
+            : undefined,
+        );
+      },
+    );
+  }, [
+    runner,
+    read,
+    online,
+    sessionId,
+    threadId,
+    turnStatus,
+    approvals,
+    inputs,
+    children,
+    run,
+    refresh,
+  ]);
 
   return {
     threadModel:
-      snapshot?.read === read
+      snapshot?.read === read && snapshot.value
         ? snapshot.value
         : continuation === "local"
           ? conversation.lastNativeSelection
           : undefined,
     compactReady: snapshot?.read === read && snapshot.compactReady === true,
+    runtimeStatus: snapshot?.read === read ? snapshot.runtime : undefined,
+    async controlResource(
+      generation: string,
+      action: import("@corax/protocol").ResourceControl["action"],
+    ) {
+      if (!online || !sessionId || !threadId || snapshot?.read !== read)
+        return false;
+      const connected = runner.connectionGuard();
+      try {
+        const result = await runner.command({
+          type: "runtime.control",
+          sessionId,
+          threadId,
+          generation,
+          action,
+        });
+        return (
+          connected() &&
+          result.ok &&
+          result.sessionId === sessionId &&
+          result.threadId === threadId
+        );
+      } finally {
+        if (connected()) reload((n) => n + 1);
+      }
+    },
     modelSelection: choice.value,
     setModelSelection: choice.choose,
     accepted: choice.clear,

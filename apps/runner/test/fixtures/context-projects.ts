@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isContextAudit, remoteRef, type MemoryScope } from "@corax/protocol";
-import { Providers } from "../../src/providers/service.js";
+import { LegacyApiProviders } from "./legacy-api.js";
 import type { sameNameProjects } from "./same-name-projects.js";
 
 export type Client = Awaited<
@@ -78,7 +78,7 @@ export async function replay({ send }: Client, sessionId: string) {
 export function textOnly(prompts: string[], reply: string) {
   let entry: string | undefined;
   return (path: string) =>
-    new Providers(
+    new LegacyApiProviders(
       path,
       () => ({
         getPassword: () => entry ?? null,

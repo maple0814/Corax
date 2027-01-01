@@ -1,3 +1,4 @@
+import { relayFlags } from "./relay-flags.js";
 import { codexTurnPermission, writablePermission } from "./turn-permission.js";
 import { CodexAccount } from "./account.js";
 import {
@@ -114,6 +115,7 @@ export class CodexAppServer extends EventEmitter {
       env: NodeJS.ProcessEnv;
       executable?: string;
       requestTimeoutMs?: number;
+      relay?: Parameters<typeof relayFlags>[0];
       nativeHistory?: boolean;
       temporaryAnalysisTool?: true;
       unassociated?: boolean;
@@ -205,6 +207,7 @@ export class CodexAppServer extends EventEmitter {
       const child = spawn(
         executable,
         [
+          ...(this.options.relay ? relayFlags(this.options.relay) : []),
           "app-server",
           "--listen",
           "stdio://",
@@ -239,7 +242,7 @@ export class CodexAppServer extends EventEmitter {
       onSpawn?.(this.spawned);
       const response = await this.request("initialize", {
         clientInfo: { name: "corax-runner", version: CORAX_VERSION },
-        ...(process.platform === "darwin"
+        ...(process.platform === "darwin" || this.options.relay?.permissions
           ? { capabilities: { experimentalApi: true } }
           : {}),
       });
@@ -295,6 +298,22 @@ export class CodexAppServer extends EventEmitter {
         temporary === true || (threadSource !== "user" && !this.history),
       ...(threadSource ? { threadSource } : {}),
       ...nativePolicy,
+      ...(this.options.relay
+        ? {
+            model: this.options.relay.model,
+            modelProvider: this.options.relay.provider,
+            config: {
+              mcp_servers: Object.fromEntries(
+                (this.options.relay.disabledMcp ?? []).map((name) => [
+                  name,
+                  { enabled: false },
+                ]),
+              ),
+              web_search: "disabled",
+              project_doc_max_bytes: 0,
+            },
+          }
+        : {}),
       ...(this.options.unassociated
         ? { config: { project_doc_max_bytes: 0 } }
         : {}),
@@ -408,6 +427,17 @@ export class CodexAppServer extends EventEmitter {
     this.ownership.acceptTurn(threadId, turnId);
   }
 
+  async steerRelayWorker(threadId: string, turn: string, text: string) {
+    this.assertReady();
+    if (
+      process.platform !== "win32" ||
+      this.options.relay?.permissions !== false ||
+      this.spawned?.version !== "0.180.0" ||
+      !this.ownership.activeMain(threadId, turn)
+    )
+      return "refused" as const;
+    return this.sendSteer(threadId, turn, text);
+  }
   async steerMain(threadId: string, turn: string, text: string) {
     this.assertReady();
     if (
@@ -415,6 +445,9 @@ export class CodexAppServer extends EventEmitter {
       !this.ownership.activeMain(threadId, turn)
     )
       return "refused" as const;
+    return this.sendSteer(threadId, turn, text);
+  }
+  private async sendSteer(threadId: string, turn: string, text: string) {
     try {
       const { result } = await this.request(
         "turn/steer",
@@ -424,7 +457,12 @@ export class CodexAppServer extends EventEmitter {
       return result?.turnId === turn && Object.keys(result).length === 1
         ? ("accepted" as const)
         : ("unknown" as const);
-    } catch {
+    } catch (error) {
+      if (
+        this.options.relay?.permissions === false &&
+        error instanceof CodexRpcError
+      )
+        return "refused" as const;
       return "unknown" as const;
     }
   }
@@ -449,7 +487,11 @@ export class CodexAppServer extends EventEmitter {
     const access =
       effective === undefined
         ? undefined
-        : codexTurnPermission(effective, this.spawned?.version);
+        : codexTurnPermission(
+            effective,
+            this.spawned?.version,
+            this.options.relay?.permissions,
+          );
     if (selection?.serviceTier && this.spawned?.version !== "0.177.4")
       throw new NativeFailure("capability_unavailable");
     this.ownership.beforeTurn(threadId);

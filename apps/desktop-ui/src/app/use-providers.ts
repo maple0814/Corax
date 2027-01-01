@@ -28,6 +28,13 @@ export function useProviders(runner: CoraxRunnerClient) {
   }, []);
   const manageProvider = useCallback(
     async (input: ProviderCommand) => {
+      if (input.action === "cancel-check") {
+        try {
+          return (await runner.command(input)).ok;
+        } catch {
+          return false;
+        }
+      }
       if (inFlight.current) return false;
       inFlight.current = true;
       setProviderBusy(true);
@@ -59,7 +66,13 @@ export function useProviders(runner: CoraxRunnerClient) {
           const code = result.error?.code;
           if (code === "provider_discovery_expired")
             setProviderDiscovery(undefined);
-          if (code === "provider_cleanup" || code === "provider_storage") {
+          const staleProfile =
+            input.action === "managed" && code === "binding_changed";
+          if (
+            code === "provider_cleanup" ||
+            code === "provider_storage" ||
+            staleProfile
+          ) {
             const fresh = await runner.command({
               type: "provider.manage",
               action: "list",
@@ -67,9 +80,8 @@ export function useProviders(runner: CoraxRunnerClient) {
             if (!current()) return false;
             setProviders(fresh.ok ? fresh.providers : undefined);
           }
-          if (input.action === "list" || code === "provider_busy")
-            setProviders(undefined);
-          setProviderError(failureKey(code));
+          if (input.action === "list") setProviders(undefined);
+          setProviderError(staleProfile ? "managedConflict" : failureKey(code));
           return false;
         }
         setProviders(result.providers);

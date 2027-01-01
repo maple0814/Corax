@@ -1,3 +1,7 @@
+import {
+  canPickTree,
+  type StepProposal,
+} from "../features/worktrees/step-proposal.js";
 import { useBookmarks } from "../features/bookmarks/use-bookmarks.js";
 import { branchOrigin } from "../features/composer/branch-origin.js";
 import { InboxFocus } from "../features/inbox/InboxFocus.js";
@@ -141,7 +145,7 @@ function Workbench({
     conversationApi.conversation.sessionId,
     conversationApi.conversation.threadId,
   ]);
-  const [pickingTree, pickTree] = useState(false);
+  const [pickingTree, pickTree] = useState<boolean | StepProposal>(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const t = useCallback(
@@ -423,6 +427,8 @@ function Workbench({
                   workspace,
                   conversation,
                   providers: conversationApi.providers,
+                  nextTarget: conversationApi.mainAgent.selected,
+                  nativeReady: !!conversationApi.profile,
                   sessions,
                   sessionPage: conversationApi.sessionPage,
                   onMoreSessions: conversationApi.loadMoreSessions,
@@ -541,9 +547,14 @@ function Workbench({
                     agentAuthScope: conversationApi.historyRunnerId,
                     workspaceFailure,
                     apiEnabled: conversationApi.apiEnabled,
-                    extension: runnerReady
-                      ? conversationApi.extension
-                      : undefined,
+                    discovery:
+                      runnerReady && selectedWorkspace && !workspaceSelecting
+                        ? conversationApi.workspaceDesk
+                        : undefined,
+                    extension:
+                      runnerReady && !workspaceSelecting
+                        ? conversationApi.extension
+                        : undefined,
                     memory: runnerReady ? conversationApi.memory : undefined,
                     memoryModel:
                       conversationApi.mainAgent.selected === "codex"
@@ -762,7 +773,15 @@ function Workbench({
                     }
                     routingError={conversationApi.providerError}
                     onManageProviders={() => setSettings("providers")}
+                    onBrowseModels={conversationApi.loadNativeModels}
                     exportReport={conversationApi.exportReport}
+                    onTreeStep={
+                      selectedWorkspace &&
+                      projects.startTree &&
+                      !conversation.historyReadOnly
+                        ? pickTree
+                        : undefined
+                    }
                     reviewPlan={conversationApi.reviewPlan}
                     {...{
                       t,
@@ -799,6 +818,7 @@ function Workbench({
                       },
                       models: conversationApi.catalog,
                       threadModel: conversationApi.threadModel,
+                      runtimeStatus: conversationApi.runtimeStatus,
                       modelSelection,
                       setModelSelection,
                       stopTurn,
@@ -900,18 +920,25 @@ function Workbench({
                     target={studio.active}
                     t={t}
                     review={() => review({ scope: reviewScope })}
-                    manage={() => setSettings("extensions")}
+                    manage={setSettings}
                   />
                 )}
               </div>
               {runnerReady &&
                 selectedWorkspace &&
-                pickingTree &&
-                !conversation.sessionId &&
+                canPickTree(
+                  t,
+                  pickingTree,
+                  conversation,
+                  conversationApi.isBusy,
+                ) &&
                 projects.startTree && (
                   <TreePicker
                     key={selectedWorkspace}
                     t={t}
+                    step={
+                      typeof pickingTree === "boolean" ? undefined : pickingTree
+                    }
                     start={projects.startTree}
                     path={selectedWorkspace}
                     call={conversationApi.workspaceDesk}
@@ -966,6 +993,14 @@ function Workbench({
                 api={{
                   connected: runnerReady,
                   replaying: conversationApi.replaying,
+                  projects,
+                  resources: {
+                    status: conversationApi.runtimeStatus,
+                    control: conversationApi.controlResource,
+                    call: selectedWorkspace
+                      ? conversationApi.deskControl.call
+                      : undefined,
+                  },
                   threshold: conversationApi.policy?.threshold ?? 80,
                   intervene: conversationApi.intervene,
                   steer: conversationApi.steer,

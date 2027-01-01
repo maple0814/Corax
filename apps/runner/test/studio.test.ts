@@ -86,6 +86,23 @@ test("terminal: single-use approval, separate streams, invalid links, shutdown r
   for (let i = 0; i < 80 && (await list())[0].state === "running"; i++)
     await delay(30);
   const tabs = await list();
+  const metadata = (await request({ kind: "terminals", metadataOnly: true }))
+    .desk;
+  assert(metadata?.kind === "terminals");
+  assert(metadata.tabs.every((tab) => tab.output === ""));
+  assert.equal(metadata.tabs[1].generation, running.ticket);
+  assert.equal(
+    (
+      await request({
+        kind: "tab",
+        tab: running.tab,
+        action: "stop",
+        generation: approval.ticket,
+      })
+    ).error?.code,
+    "desk_conflict",
+  );
+  assert.equal((await list())[1].state, "running");
   assert.equal(tabs[0].exit, 0);
   assert.equal(tabs[0].state, "unknown");
   assert(!rejectRemoval);
@@ -293,8 +310,49 @@ test("extension inventory never includes configuration values or follows linked 
   );
   assert(!JSON.stringify(data).includes("not exported"));
   writeFileSync(join(f.workspace, ".claude.json"), "malformed");
+  const skillOnly = discover(f.workspace, ["skill"]);
+  assert.equal(skillOnly.partial, false);
+  assert.deepEqual(
+    skillOnly.items.map((item) => item.name),
+    ["demo"],
+  );
+  assert.deepEqual(
+    discover(f.workspace, ["computer"]).items.map((item) => item.name),
+    ["computer_use"],
+  );
+  assert.deepEqual(
+    discover(f.workspace, ["mcp"]).items.map((item) => item.name),
+    ["alpha.beta"],
+  );
   const malformed = discover(f.workspace);
   assert(malformed.partial && malformed.items.length === 3);
+  assert(malformed.issues?.includes("~/.claude.json"));
+  const project = join(f.workspace, "example");
+  mkdirSync(join(project, ".claude"), { recursive: true });
+  mkdirSync(join(project, ".codex"));
+  writeFileSync(
+    join(project, ".codex", "config.toml"),
+    '[mcp_servers."alpha.beta"]',
+  );
+  writeFileSync(
+    join(project, ".mcp.json"),
+    JSON.stringify({ mcpServers: { files: { command: "not exported" } } }),
+  );
+  writeFileSync(join(project, ".claude", "settings.local.json"), "invalid");
+  const inventory = discover(f.workspace, ["mcp"], project);
+  assert(isDeskResult(inventory));
+  const matches = inventory.items.filter((item) => item.name === "alpha.beta");
+  assert.deepEqual(
+    matches.map((x) => x.scope),
+    ["workspace", "device"],
+  );
+  assert.notEqual(matches[0].key, matches[1].key);
+  assert.equal(
+    inventory.items.find((x) => x.name === "files")?.owner,
+    "Claude Code",
+  );
+  assert(inventory.issues?.includes("./.claude/settings.local.json"));
+  assert(!JSON.stringify(inventory).includes("not exported"));
 });
 test("usage: per-thread deltas, API replay deduplication and unknowns", (t) => {
   const db = new DatabaseSync(":memory:");
@@ -450,4 +508,11 @@ test("a transient schedule read failure does not cancel future checks and the li
       (x) => x.history.length === 1 && x.history[0].state === "waiting",
     ),
   );
+});
+
+test("independent discovery requests accept only bounded unique categories", () => {
+  assert(isDeskRequest({ kind: "discover" }));
+  assert(isDeskRequest({ kind: "discover", types: ["skill", "hook"] }));
+  for (const types of [[], ["hook", "hook"], ["unknown"], null, "mcp", [1]])
+    assert(!isDeskRequest({ kind: "discover", types }));
 });

@@ -156,6 +156,10 @@ export type ConversationUiState = {
   orchestrationTurnIds: string[];
   turnId?: string;
   claudeSupervised?: boolean;
+  relayApproval?: {
+    turnId: string;
+    runtime: "codex-relay" | "claude" | "gemini" | "antigravity" | "grok-build";
+  };
   turnStatus: TurnUiStatus;
   turnCount: number;
   turnElapsedMilliseconds: number;

@@ -81,7 +81,13 @@ function ApiRow({
               {transportLabel(t, provider.transport)} · {baseUrl}
             </small>
           </span>
-          <ModelCount t={t} count={models.length} />
+          <ModelCount
+            t={t}
+            count={
+              provider.routing?.checks.filter((c) => c.status === "passed")
+                .length ?? models.length
+            }
+          />
           <Icon name="right" size={15} />
         </DisclosureTitle>
         <div className="provider-details">
@@ -135,7 +141,7 @@ function ApiRow({
                   disabled={disabled}
                   onClick={(e) => edit(provider, e.currentTarget)}
                 >
-                  {t("providerEdit")}
+                  {t("routeEdit")}
                 </Button>
                 <Button
                   type="button"
@@ -151,7 +157,11 @@ function ApiRow({
           {open && (
             <ProviderModels
               t={t}
-              models={models}
+              models={
+                provider.routing?.checks
+                  .filter((c) => c.status === "passed")
+                  .map((c) => c.model) ?? models
+              }
               modelAgents={modelAgents}
               meters={provider.meters}
               reasoningEfforts={provider.reasoningEfforts}
@@ -168,33 +178,6 @@ function ApiRow({
                 )
               }
               disabled={disabled || removing}
-              onAssign={(model, agentId) =>
-                void run(
-                  {
-                    type: "provider.manage",
-                    action: "classify",
-                    id,
-                    model,
-                    agentId,
-                  },
-                  "providerClassificationSaved",
-                )
-              }
-              onReasoningEfforts={
-                provider.transport === "anthropic"
-                  ? undefined
-                  : (model, capability) =>
-                      run(
-                        {
-                          type: "provider.manage",
-                          action: "reasoning-efforts",
-                          id,
-                          model,
-                          capability,
-                        },
-                        "providerReasoningSaved",
-                      )
-              }
             />
           )}
         </div>

@@ -1,5 +1,7 @@
 # Corax 1.1 · Agent 连接方式实施计划
 
+> 后续实施按 [本机 Agent、中转站与对话选模改造计划](PLAN_1.1-cli-model-routing.md) 和 [0196](decisions/0196-cli-model-routing.md) 执行。下文记录原连接方案及阶段证据。新流程由用户勾选待测模型，按通过验证的 CLI 目标执行。
+
 当前实现状态：通用兼容 API 仍走现有 Runner 凭据库；Codex 0.177.4 账号登录已接入受管 app-server 的设备代码状态机和桌面展示，并通过替身测试登录完成、错回执和取消。Codex 专用自定义 API、Claude Code OAuth 以及 DeepSeek/GLM 的原生账号流程尚未交付。当前范围暂缓新增 Agent 的官方账号或社交登录，继续完成 API Key 连接、按连接的模型目录、真实执行路由与权限验证。UI 不会把通用 API 的品牌当成专用账号或原生执行能力。
 
 目标：设置中创建有明确 Agent/transport 能力的连接，或添加独立通用 API。用户填写名称、Base URL 和 API Key，成功读取模型目录后即可在模型菜单选择；拥有本机原生运行时的 Agent 使用选中的 Corax API 连接作为执行凭据。同一轮的连接、模型、permission、workspace 和实例必须绑定验证。采用 T3 的实例与连接分区，不依赖 T3。新增官方账号登录、社交登录、OAuth 回调和凭据迁移暂缓。不添加 Corax 云账号、任意认证头、原生权限旁路或自动回退。

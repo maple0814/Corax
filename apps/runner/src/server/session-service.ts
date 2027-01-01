@@ -1,3 +1,5 @@
+import { approvedTree } from "../workbench/approved-tree.js";
+import { sessionTarget } from "./handoff.js";
 import { localCatalogs } from "../providers/local-catalogs.js";
 import { Workbench } from "../workbench/service.js";
 import { claudeRuntime } from "../claude/runtime.js";
@@ -102,7 +104,7 @@ export class SessionService {
     if (selected.startsWith("remote:"))
       return !!this.providers.resolve(selected);
     return selected === "api:deepseek"
-      ? !!process.env.DEEPSEEK_API_KEY?.trim()
+      ? false
       : selected === this.defaultModel(session) ||
           this.models.some((m) => m.id === selected);
   }
@@ -122,7 +124,7 @@ export class SessionService {
         return {
           ok: true,
           models: this.models,
-          apiEnabled: !!process.env.DEEPSEEK_API_KEY?.trim(),
+          apiEnabled: false,
         };
       }
     } catch {
@@ -201,7 +203,8 @@ export class SessionService {
           session.status === "starting" ||
           session.status === "start_unknown",
       );
-      if (!active.length && !this.creating) return;
+      if (!active.length && !this.creating)
+        return this.providers.drainSessions();
       for (const session of active) {
         if (
           session.activeTurnId &&
@@ -268,6 +271,7 @@ export class SessionService {
         this.approvals.hasOpenDecision() || this.userInputs.hasOpenDecision(),
       assets,
       unassociated,
+      (request) => this.providers.assist(request),
     );
     this.providers =
       providers ??
@@ -299,6 +303,7 @@ export class SessionService {
           );
         },
       );
+    this.providers.attachWorkspace({ workspace, assets, unassociated });
     this.extensions = new Extensions(settingsHistoryPath ?? store?.path);
     this.memories = new Memories(store, workspace, settingsHistoryPath);
     this.continuity = new Continuity(
@@ -343,6 +348,7 @@ export class SessionService {
         selected ?? this.defaultModel(session) ?? "",
         this.providers,
         second,
+        approvedTree(workspace, assets),
       ).filter(
         (b) =>
           b.profile.id === "checksum" ||
@@ -369,7 +375,10 @@ export class SessionService {
               revision,
             )
           : undefined;
-      return main ? [...workers, main] : workers;
+      return this.providers.bindAgents(
+        main ? [...workers, main] : workers,
+        session?.turnAgent?.main,
+      );
     };
     this.observer = new AgentObserver(this.sessions, emit);
     this.assessments = new Assessments(
@@ -511,8 +520,10 @@ export class SessionService {
       return {
         ok: true,
         profile: codexProfile(this.codex),
-        claudeProfile: claudeRuntime()?.profile,
-        geminiProfile: geminiRuntime()?.profile,
+        claudeProfile:
+          process.platform === "darwin" ? claudeRuntime()?.profile : undefined,
+        geminiProfile:
+          process.platform === "darwin" ? geminiRuntime()?.profile : undefined,
       };
     if (command.type === "policy.set" && command.policy.reporter) {
       if (!this.models.length) await this.listModels();
@@ -544,6 +555,14 @@ export class SessionService {
         command.target,
         command.historySource,
         current,
+        current && command.continuation
+          ? sessionTarget(
+              current,
+              command.target,
+              command.continuation,
+              this.providers,
+            ).continuation
+          : undefined,
       );
       if (!preview) return resultError(failure, "Handoff unavailable");
       return {
@@ -565,7 +584,10 @@ export class SessionService {
     if (command.type === "channel.manage")
       return this.providers.manageChannels(command);
     if (command.type === "provider.manage") {
-      if (command.action === "roles" && !this.models.length)
+      if (
+        (command.action === "roles" || command.action === "managed") &&
+        !this.models.length
+      )
         await this.listModels();
       return this.providers.command(command, (id) => this.knownExecutor(id));
     }
@@ -740,11 +762,7 @@ export class SessionService {
       command.type !== "turn.send" &&
       command.type !== "turn.interrupt" &&
       command.type !== "session.status" &&
-      !(
-        command.type === "approval.respond" &&
-        (session.turnAgent?.runtime === "claude" ||
-          session.turnAgent?.runtime === "gemini")
-      )
+      !(command.type === "approval.respond" && !!session.turnAgent?.runtime)
     )
       return resultError("turn_active", "Text turn in progress");
     if (command.type === "attempt.steer")
@@ -758,6 +776,33 @@ export class SessionService {
       return this.execution.command(session, command);
     if (this.execution.busy(session.id) && command.type !== "session.status")
       return resultError("run_active", "Run is active");
+    if (command.type === "runtime.control") {
+      if (
+        command.threadId !== session.threadId ||
+        session.status !== "idle" ||
+        session.activeTurnId ||
+        this.assessments.taskCount(session.id) ||
+        this.observer.childCount(session.id)
+      )
+        return resultError("binding_changed", "Resource busy");
+      try {
+        if (
+          this.extensions.resource(session.id)?.generation ===
+          command.generation
+        )
+          await this.extensions.control(
+            session.id,
+            command.generation,
+            command.action === "restart",
+          );
+        else if (command.action === "release")
+          await this.providers.releaseIdle(session.id, command.generation);
+        else throw Error("binding_changed");
+        return { ok: true, sessionId: session.id, threadId: session.threadId };
+      } catch {
+        return resultError("binding_changed", "Resource changed");
+      }
+    }
     if (command.type === "plan.adjust")
       return this.planner.adjust(session, command);
     if (command.type === "plan.review")
@@ -801,6 +846,8 @@ export class SessionService {
     if (command.type === "user_input.respond")
       return this.userInputs.respond(session, command.inputId, command.answers);
     if (command.type === "turn.interrupt") {
+      if (session.turnAgent?.runtime === "codex-relay")
+        return this.turns.interrupt(session);
       const cancellation =
         session.activeTurnId &&
         this.approvals.cancelPendingForTurn(session, session.activeTurnId);
@@ -818,12 +865,47 @@ export class SessionService {
       const model =
         this.state() === "ready" &&
         nativeSelection(this.codex, session, this.store?.bindings);
+      const extensions = this.extensions.runtimeStatus(session.id);
+      const providers = this.providers.sessionStatus(session.id);
+      const resources = {
+        backgroundTasks:
+          this.execution.taskCount(session.id) +
+          this.assessments.taskCount(session.id),
+        nativeSessions: providers.nativeSessions,
+        mcpSessions: extensions.mcpSessions,
+        childAgents: this.observer.childCount(session.id),
+        approvals: this.approvals.pendingCount(session.id),
+        userInputs: this.userInputs.pendingCount(session.id),
+      };
+      const details = [
+        this.extensions.resource(session.id),
+        this.execution.resource(session.id),
+        ...this.providers.resources(session.id),
+        ...this.assessments.resources(session.id),
+        ...this.observer.resources(session.id),
+      ]
+        .filter((item) => !!item)
+        .slice(0, 256);
+      const blocked =
+        extensions.blocked ||
+        providers.blocked ||
+        details.some((item) => item.state === "blocked");
       return {
         ok: true,
         sessionId: session.id,
         threadId: session.threadId,
         status: session.status,
         workspace: session.workspace,
+        runtime: {
+          version: 1,
+          ...resources,
+          ...(details.length ? { resources: details } : {}),
+          reclaim: blocked
+            ? "blocked"
+            : Object.values(resources).some(Boolean)
+              ? "deferred"
+              : "ready",
+        },
         ...(model ? { nativeSelection: model } : {}),
         ...(model &&
         !this.execution.busy(session.id) &&
@@ -844,6 +926,7 @@ export class SessionService {
         "A running turn must reach a terminal state before the session can close",
       );
     }
+    await this.providers.releaseSession(session.id);
     await this.assessments.stop(session.id);
     await this.extensions.disconnect(session.id);
     session.status = "closed";
@@ -918,10 +1001,7 @@ export class SessionService {
         !candidate.detachedBinding &&
         (candidate.nativeId ?? candidate.threadId) === threadId,
     );
-    if (
-      session?.turnAgent?.runtime === "claude" ||
-      session?.turnAgent?.runtime === "gemini"
-    ) {
+    if (session?.turnAgent?.runtime) {
       this.codex.rejectServerRequest(request.id);
       return;
     }
@@ -988,8 +1068,12 @@ export class SessionService {
 
   handleExit(exit: Record<string, unknown>, stderrPresent: boolean): void {
     void this.execution.stop();
-    for (const session of this.sessions.values()) this.turns.release(session);
-    this.approvals.clearAll();
+    for (const session of this.sessions.values()) {
+      if (session.turnAgent?.main?.startsWith("remote:")) continue;
+      this.turns.release(session);
+      if (session.activeTurnId)
+        this.approvals.settleTurn(session.id, session.activeTurnId);
+    }
     this.userInputs.clearAll();
     if (this.draining) return;
     const exitDetails = {
@@ -997,7 +1081,12 @@ export class SessionService {
       signal: typeof exit.signal === "string" ? exit.signal : null,
     };
     for (const session of this.sessions.values()) {
-      if (session.status === "closed") continue;
+      if (
+        session.status === "closed" ||
+        session.turnAgent?.main?.startsWith("remote:") ||
+        (!session.activeTurnId && session.historySource === "corax")
+      )
+        continue;
       const failedTurnId = session.activeTurnId;
       session.status = "failed";
       session.activeTurnId = undefined;

@@ -12,6 +12,10 @@ function locate(target: InboxTarget, c: ConversationUiState) {
       document.querySelectorAll<HTMLElement>(`.work-column ${selector}`),
     );
   switch (target.kind) {
+    case "handoff":
+      return Array.from(
+        document.querySelectorAll<HTMLElement>("[data-handoff-digest]"),
+      ).find((el) => el.dataset.handoffDigest === target.ref);
     case "input":
     case "approval": {
       if (

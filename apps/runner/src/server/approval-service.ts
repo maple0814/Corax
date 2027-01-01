@@ -1,9 +1,11 @@
 import type { PersistenceStore } from "../persistence/store-port.js";
 import { randomUUID } from "node:crypto";
-import { MAX_TURN_APPROVALS } from "@corax/protocol";
+import {
+  MAX_TURN_APPROVALS,
+  isChatPermissionMode,
+  remoteAgent,
+} from "@corax/protocol";
 import { codexProfile } from "../codex/profile.js";
-import { claudeRuntime } from "../claude/runtime.js";
-import { geminiRuntime } from "../gemini/runtime.js";
 import type {
   ApprovalDecision,
   ApprovalEventPayload,
@@ -65,6 +67,11 @@ function payloadFor(
 }
 
 export class ApprovalService {
+  pendingCount(sessionId: string) {
+    return [...this.pendingById.values()].filter(
+      (entry) => entry.sessionId === sessionId,
+    ).length;
+  }
   hasOpenDecision() {
     return this.pendingById.size > 0;
   }
@@ -89,21 +96,32 @@ export class ApprovalService {
 
   private mayAllow(session: Session): boolean {
     const runtime = session.turnAgent?.runtime;
-    const profile =
-      runtime === "claude"
-        ? claudeRuntime()?.profile
-        : runtime === "gemini"
-          ? geminiRuntime()?.profile
-          : codexProfile(this.codex);
+    const turn = session.turnAgent;
+    if (
+      session.status !== "running" ||
+      !session.nativeApprovalEligible ||
+      !turn ||
+      turn.nativeMode ||
+      turn.chatPermission === "read-only"
+    )
+      return false;
+    if (runtime) {
+      const agent =
+        runtime === "codex-relay"
+          ? "codex"
+          : runtime === "claude"
+            ? "claude-code"
+            : runtime === "grok-build"
+              ? "grok-build"
+              : "gemini";
+      return (
+        remoteAgent(turn.main) === agent &&
+        isChatPermissionMode(turn.chatPermission)
+      );
+    }
     return (
-      session.status === "running" &&
-      session.nativeApprovalEligible === true &&
-      (session.turnAgent?.main === "codex" ||
-        session.turnAgent?.runtime === "claude" ||
-        session.turnAgent?.runtime === "gemini") &&
-      session.turnAgent.chatPermission !== "read-only" &&
-      !session.turnAgent.nativeMode &&
-      profile?.capabilities.includes("approvals") === true
+      turn.main === "codex" &&
+      codexProfile(this.codex).capabilities.includes("approvals")
     );
   }
 
@@ -176,6 +194,40 @@ export class ApprovalService {
     }
     this.register(session, decoded, now);
   }
+  requestCodexRelay(
+    session: Session,
+    request: CodexServerRequest,
+    threadId: string,
+    turnId: string,
+    callback: NonNullable<Entry["callback"]>,
+  ) {
+    if (
+      session.turnAgent?.runtime !== "codex-relay" ||
+      !session.activeTurnId ||
+      !this.mayAllow(session) ||
+      this.pendingById.size >= MAX_PENDING_APPROVALS
+    )
+      throw Error("approval_binding_mismatch");
+    const now = this.options.now?.() ?? Date.now();
+    const decoded = decodeApprovalRequest(
+      request,
+      { threadId, turnId, workspace: session.workspace, allowOnce: true },
+      randomUUID,
+      now,
+    );
+    if (!decoded.ok || decoded.value.kind === "app_access")
+      throw Error("approval_invalid_params");
+    // Each relay owns a new stdio connection. Its numeric RPC ids are process-local.
+    const value = {
+      ...decoded.value,
+      rpcId: randomUUID(),
+      threadId: session.nativeId ?? session.threadId,
+      turnId: session.activeTurnId,
+    };
+    this.register(session, { ok: true, value }, now, callback);
+    if (!this.pendingById.has(value.approvalId))
+      throw Error("approval_capacity");
+  }
   requestClaude(
     session: Session,
     tool: string,
@@ -186,7 +238,7 @@ export class ApprovalService {
   }
   requestNativeTool(
     session: Session,
-    runtime: "claude" | "gemini",
+    runtime: "claude" | "gemini" | "grok-build",
     tool: string,
     summary: string,
     callback: (decision: ApprovalDecision) => void,
@@ -241,7 +293,8 @@ export class ApprovalService {
       decoded.value.itemId,
     ]);
     if (this.pendingItemKeys.has(itemKey)) {
-      this.reject(request.id, -32600, "Duplicate pending approval item");
+      if (!callback)
+        this.reject(request.id, -32600, "Duplicate pending approval item");
       return;
     }
     // The detail cache can evict resolved entries during a long turn. An
@@ -253,7 +306,8 @@ export class ApprovalService {
         ? prior
         : { turnId: decoded.value.turnId, keys: new Set<string>() };
     if (turn.keys.has(rpcKey) || this.approvalIdByRpcId.has(rpcKey)) {
-      this.reject(request.id, -32600, "Duplicate approval request ID");
+      if (!callback)
+        this.reject(request.id, -32600, "Duplicate approval request ID");
       return;
     }
     if (turn.keys.size >= MAX_TURN_APPROVALS) {
@@ -402,7 +456,12 @@ export class ApprovalService {
   private expire(entry: Entry): void {
     if (entry.status !== "requested") return;
     if (!canRespondToApproval(entry.approval, "decline")) {
-      this.reject(entry.approval.rpcId, -32000, "Approval expired");
+      if (entry.callback && canRespondToApproval(entry.approval, "cancel")) {
+        this.sendDecision(entry, "cancel", "expired");
+        return;
+      }
+      if (!entry.callback)
+        this.reject(entry.approval.rpcId, -32000, "Approval expired");
       this.finish(entry, "expired");
       return;
     }

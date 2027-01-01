@@ -106,11 +106,11 @@ export const zhWorkbench = {
   approvalApp: "浏览器或应用授权",
   approvalClaude: "Claude Code 工具请求",
   approvalAgent: "Agent 工具请求",
-  claudeEnable: "使用本机 Claude Code（需要 Messages 接口）",
-  claudeDisable: "切换为纯文本 API",
-  geminiEnable: "使用本机 Gemini CLI",
-  geminiDisable: "切换为 Gemini API",
-  permissionFallback: "当前环境已将 Claude Code 权限降为需要审批。",
+  permissionGeminiEdits: "在此对话中信任当前项目，允许 Gemini 自动编辑文件",
+  permissionGeminiFull:
+    "在此对话中信任当前项目，允许 Gemini 访问文件、联网和执行命令",
+  permissionGeminiRestricted: "当前 Gemini CLI 环境仅支持请求批准。",
+  permissionFallback: "Claude Code 已将本轮权限收紧为请求批准。",
   permissionAsk: "请求批准",
   permissionSupervisedHint: "修改文件或执行未受信任的命令前询问",
   permissionEdits: "自动接受编辑",
@@ -237,6 +237,7 @@ export const zhWorkbench = {
   contextAlerts:
     "有 {count} 个运行实例的输入达到窗口上限的 {threshold}% 或以上。",
   contextRecorded: "Corax 本轮装配记录，不含原生线程自行保留的内容。",
+  contextSkillBundled: "内建 review · 包内审阅清单",
   contextSkillSource: "内建 review · 本轮只读 MCP 资源",
   contextMemorySource: "已确认记忆",
   memoryManageModel: "管理模型专属记忆",
@@ -513,12 +514,13 @@ export const enWorkbench: Record<keyof typeof zhWorkbench, string> = {
   approvalApp: "Browser or app access",
   approvalClaude: "Claude Code tool request",
   approvalAgent: "Agent tool request",
-  claudeEnable: "Use local Claude Code (requires Messages API)",
-  claudeDisable: "Switch to text-only API",
-  geminiEnable: "Use local Gemini CLI",
-  geminiDisable: "Switch to Gemini API",
-  permissionFallback:
-    "Claude Code is running in Supervised mode due to runtime restrictions.",
+  permissionGeminiEdits:
+    "Trust this project in this conversation and let Gemini edit files automatically.",
+  permissionGeminiFull:
+    "Trust this project in this conversation and let Gemini access files, the network and commands.",
+  permissionGeminiRestricted:
+    "This Gemini CLI environment supports supervised mode only.",
+  permissionFallback: "Claude Code switched to Supervised mode for this turn.",
   permissionAsk: "Supervised",
   permissionSupervisedHint:
     "Ask before editing files or running untrusted commands.",
@@ -666,6 +668,7 @@ export const enWorkbench: Record<keyof typeof zhWorkbench, string> = {
     "Active instances using at least {threshold}% of their context window for the last input: {count}.",
   contextRecorded:
     "Assembled by Corax for this turn. Excludes context retained by the native thread.",
+  contextSkillBundled: "Built-in review · Bundled checklist",
   contextSkillSource: "Built-in review · Read-only MCP resource for this turn",
   contextMemorySource: "Confirmed memory",
   memoryManageModel: "Manage model-specific memories",

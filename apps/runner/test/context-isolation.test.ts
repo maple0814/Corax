@@ -273,3 +273,55 @@ for (const source of ["native", "corax"] as const)
       assert.equal(client.agent.turnStarts, 2);
     }
   });
+
+test("skill-only context records the packaged source across cold replay and project switches", async (t) => {
+  const { a, b, launch } = sameNameProjects(t, "corax");
+  const first = await launch(a, b);
+  const { sessionId } = await first.send({ type: "session.create" });
+  assert(sessionId);
+  const configure = await first.send({
+    type: "extension.manage",
+    action: "enable-skill",
+  });
+  assert.deepEqual(configure.extension?.controls, { skill: true, mcp: false });
+  const prompt = await ask(first, sessionId, "/skill review source");
+  assert(prompt.includes("review:builtin"));
+  assert(!prompt.includes("corax://review/checklist"));
+  const other = await launch(b, a);
+  assert.equal(
+    (await other.send({ type: "extension.manage", action: "status" })).extension
+      ?.state,
+    "absent",
+  );
+  const last = await launch(a, b);
+  assert((await last.send({ type: "session.open", sessionId })).ok);
+  assert.equal(
+    (await last.send({ type: "extension.manage", action: "enable-mcp" }))
+      .extension?.controls?.skill,
+    true,
+  );
+  await ask(last, sessionId, "/skill review source again");
+  const status = { type: "session.status", sessionId } as const;
+  const connected = await last.send(status);
+  assert.equal(connected.runtime?.mcpSessions, 1);
+  assert.equal(connected.runtime?.reclaim, "deferred");
+  const second = await last.send({ type: "session.create" });
+  assert.equal(
+    (await last.send({ ...status, sessionId: second.sessionId! })).runtime
+      ?.mcpSessions,
+    0,
+  );
+  await last.send({ type: "extension.manage", action: "disable-mcp" });
+  const released = await last.send(status);
+  assert.equal(released.runtime?.mcpSessions, 0);
+  assert.equal(released.runtime?.reclaim, "ready");
+  const turns = await replay(last, sessionId);
+  assert.deepEqual(
+    turns.map(
+      (turn) =>
+        turn.audit.fragments.find((item) => item.source === "skill")
+          ?.provenance,
+    ),
+    ["review:builtin", "review:resources/read"],
+  );
+});

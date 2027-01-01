@@ -1,3 +1,5 @@
+import { boardRunReader } from "./board-run.js";
+import { workspacePathKey } from "../workspace/path-key.js";
 import { readMarks, organizationQuery } from "./session-marks.js";
 import { questionTitle } from "./question-title.js";
 import { decodeEventRow } from "./event-row.js";
@@ -20,21 +22,24 @@ import type {
   PersistedSession,
 } from "./store-port.js";
 import type { EventProjectionWriter } from "./event-projection.js";
-export function makeWorkspaceId(workspace: string): string {
-  return `workspace-${createHash("sha256")
-    .update(canonicalWorkspacePath(workspace))
-    .digest("hex")
-    .slice(0, 32)}`;
-}
-
-function canonicalWorkspacePath(workspace: string): string {
-  let canonical: string;
+// Persist the same key across restarts, but keep the filesystem spelling for
+// session summaries, search results and the running CLI.
+function workspaceIdentity(workspace: string) {
+  let path: string;
   try {
-    canonical = realpathSync(resolve(workspace));
+    path = realpathSync(resolve(workspace));
   } catch (error) {
     throw new Error("persistence_workspace_unresolvable", { cause: error });
   }
-  return process.platform === "win32" ? canonical.toLowerCase() : canonical;
+  const canonical = workspacePathKey(path);
+  const id =
+    "workspace-" +
+    createHash("sha256").update(canonical).digest("hex").slice(0, 32);
+  return { path, canonical, id };
+}
+
+export function makeWorkspaceId(workspace: string): string {
+  return workspaceIdentity(workspace).id;
 }
 
 function coraxDataRoot(projectRoot: string): string {
@@ -93,8 +98,8 @@ export class SessionRepository {
   saveInTransaction(session: PersistedSession, initial = false): void {
     if (!this.db.isTransaction)
       throw new Error("persistence_transaction_required");
-    const canonicalWorkspace = canonicalWorkspacePath(session.workspace);
-    const workspaceId = makeWorkspaceId(canonicalWorkspace);
+    const { canonical: canonicalWorkspace, id: workspaceId } =
+      workspaceIdentity(session.workspace);
     const now = session.updatedAt;
     this.db
       .prepare(
@@ -180,8 +185,8 @@ export class SessionRepository {
   ): boolean {
     if (!isSessionTitle(title))
       throw new Error("persistence_invalid_session_title");
-    const canonicalWorkspace = canonicalWorkspacePath(workspace);
-    const workspaceId = makeWorkspaceId(canonicalWorkspace);
+    const { canonical: canonicalWorkspace, id: workspaceId } =
+      workspaceIdentity(workspace);
     this.db.exec("BEGIN IMMEDIATE;");
     try {
       const owner = this.db
@@ -267,13 +272,9 @@ export class SessionRepository {
     workspace: string,
     command: import("@corax/protocol").MessageSearchCommand,
   ) {
-    const canonical = canonicalWorkspacePath(workspace);
-    return searchMessages(
-      this.db,
-      canonical,
-      makeWorkspaceId(canonical),
-      command,
-    );
+    const { path, canonical, id } = workspaceIdentity(workspace);
+    const page = searchMessages(this.db, canonical, id, command);
+    return { ...page, workspace: path };
   }
   transcriptPage(
     workspace: string,
@@ -281,8 +282,7 @@ export class SessionRepository {
     threadId: string,
     beforeSeq?: number,
   ) {
-    const canonical = canonicalWorkspacePath(workspace);
-    const workspaceId = makeWorkspaceId(canonical);
+    const { canonical, id: workspaceId } = workspaceIdentity(workspace);
     const owner = this.db
       .prepare(
         `SELECT 1 AS present FROM conversation c
@@ -300,6 +300,7 @@ export class SessionRepository {
     workspace: string,
     page?: import("@corax/protocol").SessionPage,
     shelf?: import("@corax/protocol").SessionShelf | "pinned",
+    includeRuns = false,
   ): SessionSummary[] {
     return this.querySessions(
       workspace,
@@ -311,6 +312,7 @@ export class SessionRepository {
         : [],
       `LIMIT ${page ? page.limit + 1 : 128}`,
       shelf,
+      includeRuns,
     );
   }
   private querySessions(
@@ -319,10 +321,14 @@ export class SessionRepository {
     args: string[],
     limit: string,
     shelf?: import("@corax/protocol").SessionShelf | "pinned",
+    includeRuns = false,
   ): SessionSummary[] {
     const { columns, join, filter } = organizationQuery(shelf);
-    const canonicalWorkspace = canonicalWorkspacePath(workspace);
-    const workspaceId = makeWorkspaceId(canonicalWorkspace);
+    const {
+      canonical: canonicalWorkspace,
+      id: workspaceId,
+      path,
+    } = workspaceIdentity(workspace);
     const rows = this.db
       .prepare(
         `SELECT c.conversation_id, t.codex_thread_id, c.status, c.created_at, c.updated_at, c.title, c.title_origin${columns}
@@ -332,7 +338,15 @@ export class SessionRepository {
          ORDER BY c.updated_at DESC, c.conversation_id DESC ${limit}`,
       )
       .all(workspaceId, canonicalWorkspace, ...args);
+    const recent =
+      includeRuns && (shelf === "recent" || shelf === "pinned")
+        ? boardRunReader(this.db)
+        : undefined;
     return rows.map((row) => {
+      const boardRun = recent?.(
+        text(row, "conversation_id"),
+        text(row, "codex_thread_id"),
+      );
       const stored = optionalText(row, "title");
       if (stored !== undefined && !isSessionTitle(stored))
         throw new Error("persistence_invalid_session_title");
@@ -346,9 +360,10 @@ export class SessionRepository {
             ? questionTitle(stored)
             : stored;
       return {
+        ...(boardRun ? { boardRun } : {}),
         id: text(row, "conversation_id"),
         threadId: text(row, "codex_thread_id"),
-        workspace: canonicalWorkspace,
+        workspace: path,
         status: text(row, "status") as SessionStatus,
         createdAt: text(row, "created_at"),
         updatedAt: text(row, "updated_at"),

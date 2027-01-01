@@ -2,17 +2,20 @@ import {
   isApiResponseReceipt,
   type ApiResponseReceipt,
 } from "./api-observation.js";
-import { isRemoteRef } from "./model-ref.js";
+import { isChatPermission, type ChatPermission } from "./chat-permission.js";
+import { remoteAgent, isRemoteRef } from "./model-ref.js";
 import { record, digestText, planId } from "./plan.js";
 import type { AgentPolicy } from "./policy.js";
 export type HandoffCommand = {
   type: "agent.handoff";
+  continuation?: ChatPermission;
   sessionId: string;
   target: string;
   historySource?: "corax";
 };
 export type Handoff = {
   target: string;
+  live?: true;
   summary: string;
   digest: string;
   throughSeq: number;
@@ -91,8 +94,16 @@ export function isHandoffCommand(v: unknown): v is HandoffCommand {
   return (
     record(v) &&
     v.type === "agent.handoff" &&
-    (Object.keys(v).length === 3 ||
-      (Object.keys(v).length === 4 && v.historySource === "corax")) &&
+    Object.keys(v).length ===
+      3 +
+        Number(v.historySource !== undefined) +
+        Number(v.continuation !== undefined) &&
+    (v.historySource === undefined || v.historySource === "corax") &&
+    (v.continuation === undefined ||
+      (v.historySource === "corax" &&
+        isChatPermission(v.continuation) &&
+        isRemoteRef(v.target) &&
+        !!remoteAgent(v.target))) &&
     planId(v.sessionId) &&
     mainRef(v.target)
   );
@@ -100,7 +111,14 @@ export function isHandoffCommand(v: unknown): v is HandoffCommand {
 export function isHandoff(v: unknown): v is Handoff {
   return (
     record(v) &&
-    Object.keys(v).length === 5 &&
+    Object.keys(v).length === 5 + Number(v.live !== undefined) &&
+    (v.live === undefined ||
+      (v.live === true &&
+        isRemoteRef(v.target) &&
+        !!remoteAgent(v.target) &&
+        v.summary === "" &&
+        v.truncated === false &&
+        Number(v.throughSeq) > 0)) &&
     mainRef(v.target) &&
     typeof v.summary === "string" &&
     v.summary.length <= 8192 &&

@@ -23,6 +23,12 @@ export function matchesResultTarget(
   }: ResultTarget,
   result: CoraxCommandResultEnvelope,
 ): boolean {
+  if (result.runtime !== undefined && type !== "session.status") return false;
+  if (
+    (result.extension !== undefined) !==
+    (result.ok && type === "extension.manage")
+  )
+    return false;
   if ((result.desk !== undefined) !== (result.ok && type === "desk.action"))
     return false;
   if (
@@ -166,9 +172,18 @@ export function matchesResultTarget(
         result.threadId === threadId &&
         !!result.transcript
       );
+    case "runtime.control":
+      return (
+        !!sessionId &&
+        result.sessionId === sessionId &&
+        !!threadId &&
+        result.threadId === threadId &&
+        !result.turnId
+      );
     case "session.status":
       return (
         result.sessionId === sessionId &&
+        (threadId === undefined || threadId === result.threadId) &&
         !!result.threadId &&
         result.status !== undefined
       );

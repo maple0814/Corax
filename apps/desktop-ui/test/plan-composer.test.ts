@@ -1,3 +1,7 @@
+import {
+  proposeStep,
+  proposalCurrent,
+} from "../src/features/worktrees/step-proposal.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { retryFixture } from "./workflow-retry-fixture.js";
@@ -110,5 +114,34 @@ test("plan edits cannot promote imported or undelivered text into an orchestrati
       { role: "user", text: "unsent", delivery: "unknown" },
     ]),
     "original",
+  );
+});
+
+test("a worktree proposal includes one reviewed independent step and requires a matching revision", () => {
+  const view = structuredClone(retryFixture(0).plans!.at(-1)!);
+  const step = view.revision.draft.steps.find((s) => !s.dependsOn.length)!;
+  const proposal = proposeStep((k) => k, view, step.stepId);
+  assert.ok(proposal);
+  assert.ok(proposalCurrent((k) => k, proposal, view));
+  assert.ok(proposal.draft.startsWith("/corax orchestrate "));
+  assert.ok(proposal.draft.includes(view.revision.hash));
+  assert.ok(!proposal.draft.includes(view.revision.workspace));
+  assert.ok(!proposalCurrent((k) => k, { ...proposal, hash: "other" }, view));
+  view.review!.decision = "rejected";
+  assert.equal(
+    proposeStep((k) => k, view, step.stepId),
+    undefined,
+  );
+  view.review!.decision = "approved";
+  step.dependsOn = ["prior"];
+  assert.equal(
+    proposeStep((k) => k, view, step.stepId),
+    undefined,
+  );
+  step.dependsOn = [];
+  step.description = "x".repeat(4096);
+  assert.equal(
+    proposeStep((k) => k, view, step.stepId),
+    undefined,
   );
 });

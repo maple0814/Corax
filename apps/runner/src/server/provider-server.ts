@@ -1,3 +1,4 @@
+import { runtimeAssetPlanner } from "./runner-assets.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createBridge, type Client } from "./bridge.js";
 import { Providers } from "../providers/service.js";
@@ -6,7 +7,7 @@ import { CORAX_VERSION } from "../config/index.js";
 import { CodexAppServer, safeEnvironment } from "../codex/app-server.js";
 import { classifyModelAgent, type LocalProviderInfo } from "@corax/protocol";
 import { localCatalogs } from "../providers/local-catalogs.js";
-import { discoverLocalApiModels } from "../providers/local-api-discovery.js";
+
 import {
   registerAsset,
   updateAsset,
@@ -48,12 +49,7 @@ export async function startProviderServer(
     undefined,
     providerDatabasePath(options.projectRoot),
     async (): Promise<LocalProviderInfo[]> => {
-      const candidates = await discoverLocalApiModels(
-        undefined,
-        options.projectRoot,
-      );
-      if (candidates.some((candidate) => candidate.id === "codex"))
-        return localCatalogs(candidates, options.projectRoot);
+      const candidates: LocalProviderInfo[] = [];
       const assetId = `${currentInstance.manifest.instanceId}:provider-discovery:${randomUUID()}`;
       currentInstance = registerAsset(currentInstance, {
         assetId,
@@ -119,6 +115,20 @@ export async function startProviderServer(
       return results;
     },
   );
+  if (options.desktop)
+    providers.attachDiscovery({
+      get instance() {
+        return currentInstance;
+      },
+      planClaudeAsset: runtimeAssetPlanner(
+        () => currentInstance,
+        (next) => {
+          currentInstance = next;
+        },
+        CORAX_VERSION,
+      ),
+    });
+  const pending = new Set<Promise<unknown>>();
   const execute = async (
     command: CoraxCommand,
   ): Promise<Record<string, unknown>> => {
@@ -134,12 +144,24 @@ export async function startProviderServer(
           message: "This connection only manages Corax application providers",
         },
       };
-    return providers.command(command, (id) => {
+    const result = providers.command(command, (id) => {
+      if (command.action === "managed" && !id.startsWith("remote:")) {
+        const settings = providers.settings();
+        const local =
+          settings.localProviders?.find((p) => p.id === "codex") ??
+          settings.local;
+        return local?.id === "codex" && local.models.includes(id);
+      }
       if (id === "codex") return true;
-      if (id === "api:deepseek")
-        return Boolean(process.env.DEEPSEEK_API_KEY?.trim());
+      if (id === "api:deepseek") return false;
       return Boolean(providers.resolve(id));
     });
+    pending.add(result);
+    try {
+      return await result;
+    } finally {
+      pending.delete(result);
+    }
   };
   const bridge = createBridge({
     desktop: options.desktop,
@@ -169,6 +191,7 @@ export async function startProviderServer(
         if (closed) return;
         closed = true;
         providers.stop();
+        await Promise.allSettled(pending);
         try {
           for (const client of clients)
             client.socket.close(1000, "Provider runner closed");

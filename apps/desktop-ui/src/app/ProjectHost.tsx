@@ -1,3 +1,4 @@
+import { resolveRun, type RunTarget } from "../features/workbench/run-rows.js";
 import {
   useCallback,
   useEffect,
@@ -64,6 +65,7 @@ type ProjectRuntime = Pick<
   selectedId?: string;
   selectedThread?: string;
   inbox?: InboxState;
+  instances?: Api["conversation"]["instances"];
   busy: boolean;
   dirty: boolean;
   ready: boolean;
@@ -73,6 +75,8 @@ export type ProjectNavigation = {
   active: string;
   rows: Row[];
   pending: boolean;
+  runTarget?: RunTarget;
+  locateRun?: (target?: RunTarget) => void;
   visit?: SearchVisit;
   inboxTarget?: InboxTarget;
   goToInbox?: (target?: InboxTarget) => void;
@@ -143,6 +147,7 @@ function ProjectController({
         sessions: api.sessions,
         library: api.library,
         lookup: api.searchMessages,
+        instances: api.conversation.instances,
         selectedId: api.conversation.sessionId,
         selectedThread: api.conversation.threadId,
         unassociated: api.unassociated,
@@ -168,6 +173,7 @@ function ProjectController({
       api.searchMessages,
       api.conversation.sessionId,
       api.conversation.threadId,
+      api.conversation.instances,
       inbox,
       page.more,
       page.busy,
@@ -201,6 +207,7 @@ export function ProjectHost({
   const [inboxTarget, goToInbox] = useState<InboxTarget>();
   const [loading, setLoading] = useState(true);
   const [visit, setVisit] = useState<SearchVisit>();
+  const [runTarget, setRunTarget] = useState<RunTarget>();
   const [slots, setSlots] = useState<OpenProject[]>([]);
   const [activity, setActivity] = useState<Record<string, ProjectRuntime>>({});
   const [active, activate] = useState("main");
@@ -270,6 +277,7 @@ export function ProjectHost({
               !!primary.materials.pending,
             library: primary.library,
             lookup: primary.searchMessages,
+            instances: primary.conversation.instances,
             selectedId: primary.conversation.sessionId,
             selectedThread: primary.conversation.threadId,
             unassociated: primary.unassociated,
@@ -317,7 +325,7 @@ export function ProjectHost({
     } else setSlots(mergeProjects(slots, [slot], primary.workspace));
     return slot;
   }
-  const startTree: StartTree = async (target) => {
+  const startTree: StartTree = async (target, transfer) => {
     if (
       loading ||
       inFlight.current ||
@@ -331,7 +339,9 @@ export function ProjectHost({
       !source?.ready ||
       source.unassociated ||
       source.busy ||
-      source.selectedId ||
+      (transfer
+        ? !transfer.current() || transfer.proposal.session !== source.selectedId
+        : !!source.selectedId) ||
       sameProject(target.path, source.path)
     )
       return "treeBusy";
@@ -341,7 +351,12 @@ export function ProjectHost({
     try {
       const slot = await selectDirectory(target.path);
       if (slot.key === active) return "treeChanged";
-      const outcome: TreeOutcome = await launch.prepare(slot.key, target);
+      if (transfer && !transfer.current()) return "treeChanged";
+      const outcome: TreeOutcome = await launch.prepare(
+        slot.key,
+        target,
+        transfer,
+      );
       if (outcome === "opened") {
         setVisit(undefined);
         goToInbox(undefined);
@@ -428,6 +443,25 @@ export function ProjectHost({
   ]);
   const projects: ProjectNavigation = {
     active,
+    runTarget,
+    locateRun: (target) => {
+      if (!target) return setRunTarget(undefined);
+      if (
+        loading ||
+        inFlight.current ||
+        primary.workspaceSelecting ||
+        !resolveRun(
+          target,
+          rows.find((r) => r.key === target.key),
+        )
+      )
+        return;
+      setPendingSession(undefined);
+      setVisit(undefined);
+      goToInbox(undefined);
+      setRunTarget(target);
+      activate(target.key);
+    },
     visit,
     setVisit,
     inboxTarget,

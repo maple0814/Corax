@@ -2,7 +2,6 @@ import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
 import { useState, useMemo } from "react";
 import type { Localized } from "../../app/workbench.js";
-import { Dropdown } from "../../components/ui/Dropdown.js";
 import { Icon } from "../../components/Icon.js";
 import { AgentMark } from "../../components/AgentMark.js";
 import { agentOptions } from "../providers/ProviderModels.js";
@@ -138,24 +137,7 @@ export function ModelStep({ api, flow, t }: Props) {
         <div className="setup-chosen">
           <span>{selected.model}</span>
           {selected.providerId ? (
-            <Dropdown
-              label={t("providerModelAgent")}
-              options={agentOptions(t)}
-              value={selected.agent}
-              disabled={api.providerBusy}
-              onChange={(agentId) => {
-                if (selected.providerId) {
-                  setAttempted(true);
-                  void api.manageProvider({
-                    type: "provider.manage",
-                    action: "classify",
-                    id: selected.providerId,
-                    model: selected.model,
-                    agentId,
-                  });
-                }
-              }}
-            />
+            <small>{selected.source}</small>
           ) : (
             <small>{t("setupNativeHint")}</small>
           )}

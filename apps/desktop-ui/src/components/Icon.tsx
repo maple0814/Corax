@@ -1,6 +1,7 @@
 import React from "react";
 
 const paths = {
+  plug: "m14 4 2-2m2 6 3-3m-9 1 6 6-3 3a4 4 0 0 1-6-6l3-3ZM9 15l-6 6m8-16 8 8",
   expand: "M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5",
   shrink: "M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5",
   workflow:

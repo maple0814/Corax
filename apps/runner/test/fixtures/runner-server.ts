@@ -25,6 +25,7 @@ import { startRunnerServer } from "../../src/server/index.js";
 
 type Command = CoraxCommand;
 export type ResultMessage = {
+  runtime?: import("@corax/protocol").SessionRuntimeStatus;
   kind: "result";
   requestId: string;
   ok: boolean;
@@ -176,11 +177,14 @@ export type Fixture<T extends CodexAppServerPort = FakeCodex> = {
   close: () => Promise<void>;
 };
 
+// Directory replacement needs the desktop layout: open SQLite files live
+// under the app root so that Windows can move the project directory.
 export async function openFixture(
   configureStore?: (store: SqliteStore) => void,
   createProviders?: (
     history: string,
   ) => import("../../src/providers/service.js").Providers,
+  history: "project" | "external" = "project",
 ): Promise<Fixture> {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "corax-server-test-")));
   const workspace = join(root, "workspace");
@@ -191,6 +195,8 @@ export async function openFixture(
     "dev-server-test",
     configureStore,
     createProviders,
+    undefined,
+    history,
   );
 }
 
@@ -203,6 +209,7 @@ export async function startFixture(
     history: string,
   ) => import("../../src/providers/service.js").Providers,
   codex: FakeCodex = new FakeCodex(),
+  history: "project" | "external" = "project",
 ): Promise<Fixture> {
   return startPortFixture(
     root,
@@ -211,6 +218,9 @@ export async function startFixture(
     codex,
     configureStore,
     createProviders,
+    undefined,
+    false,
+    history,
   );
 }
 
@@ -224,6 +234,8 @@ export async function startPortFixture<T extends CodexAppServerPort>(
     history: string,
   ) => import("../../src/providers/service.js").Providers,
   scope?: "workspace" | "unassociated",
+  onDemand = false,
+  history: "project" | "external" = "project",
 ): Promise<Fixture<T>> {
   const instance = createDevInstance({
     projectRoot: root,
@@ -231,15 +243,21 @@ export async function startPortFixture<T extends CodexAppServerPort>(
     coraxVersion: "0.1.0",
     instanceId,
   });
-  const persistence = configureStore
-    ? new SqliteStore(workspaceDatabasePath(root, workspace))
-    : undefined;
+  const databasePath = workspaceDatabasePath(
+    history === "external" ? join(root, ".corax") : root,
+    workspace,
+  );
+  const persistence =
+    configureStore || history === "external"
+      ? new SqliteStore(databasePath)
+      : undefined;
   if (persistence) configureStore?.(persistence);
   const runner = await startRunnerServer({
     instance,
     scope,
+    onDemand,
     persistence,
-    providers: createProviders?.(workspaceDatabasePath(root, workspace)),
+    providers: createProviders?.(databasePath),
     workspace,
     requestedPort: 0,
     codex,

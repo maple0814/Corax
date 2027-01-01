@@ -1,5 +1,8 @@
 import {
-  remoteRef,
+  runtimeNames,
+  remoteAgent,
+  remoteModel,
+  providerTargets,
   type ProviderInfo,
   type ProviderSettings,
 } from "@corax/protocol";
@@ -34,13 +37,21 @@ export function apiModelLabel(connection: string, model: string) {
   return `API · ${connection} · ${model}`;
 }
 
+export function routeModelLabel(ref: string) {
+  const agent = remoteAgent(ref);
+  return agent === "antigravity" || agent === "gemini"
+    ? runtimeNames[agent] + " · " + remoteModel(ref)
+    : remoteModel(ref);
+}
 export function apiModels(settings?: ProviderSettings) {
   if (!settings) return [];
   return settings.providers.flatMap((provider) => {
     const name = providerLabel(provider, settings);
-    return provider.models.map((model) => ({
-      value: remoteRef(provider.id, model),
-      name: apiModelLabel(name, model),
+    return providerTargets(provider).map(({ model, agent, ref }) => ({
+      value: ref,
+      name: agent
+        ? routeModelLabel(ref) + " · " + name
+        : apiModelLabel(name, model),
     }));
   });
 }

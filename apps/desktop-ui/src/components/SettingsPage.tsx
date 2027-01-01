@@ -1,3 +1,5 @@
+import { isExtensionPage } from "../features/extensions/categories.js";
+import type { CallDesk } from "../features/composer/desk-client.js";
 import { Button } from "@base-ui/react/button";
 import { Dialog } from "@base-ui/react/dialog";
 import { useModalBackground } from "./ui/ModalBackground.js";
@@ -71,6 +73,7 @@ type Props = LocalizedView &
     additionalProject?: boolean;
     busy: boolean;
     extension?: ExtensionApi;
+    discovery?: CallDesk;
     memory?: MemoryApi;
     memoryModel?: string;
     sessionId?: string;
@@ -115,6 +118,7 @@ export function SettingsPage({
   onBack,
   backup,
   extension,
+  discovery,
   memory,
   memoryModel,
   sessionId,
@@ -179,7 +183,7 @@ export function SettingsPage({
               setHit(fromSearch ? hit : undefined);
               onSelect(hit.id);
             }}
-            available={{ memory: !!memory, extensions: !!extension }}
+            available={{ memory: !!memory }}
           />
           <div className="settings-workspace">
             <header className="settings-toolbar" data-tauri-drag-region="">
@@ -422,8 +426,27 @@ export function SettingsPage({
                     sessionId={sessionId}
                   />
                 )}
-                {active === "extensions" && extension && (
-                  <ExtensionPanel api={extension} t={t} />
+                {isExtensionPage(active) && (
+                  <ExtensionPanel
+                    key={JSON.stringify([workspace?.path, agentAuthScope])}
+                    page={active}
+                    api={extension}
+                    call={discovery}
+                    providers={providers}
+                    manageProvider={manageProvider}
+                    t={t}
+                    busy={busy}
+                    workspace={workspace}
+                    onChoose={onChoose}
+                    disabled={generalPreferences.disabledDiscovery}
+                    update={(disabledDiscovery) =>
+                      updateGeneral({ disabledDiscovery })
+                    }
+                    disabledItems={generalPreferences.disabledExtensions}
+                    updateItems={(disabledExtensions) =>
+                      updateGeneral({ disabledExtensions })
+                    }
+                  />
                 )}
                 {active === "about" && (
                   <section className="settings-section-panel" id="about">

@@ -1,3 +1,4 @@
+import { relayWorkerVersion } from "@corax/protocol";
 import { steerAttempt, workerSteering, type SteeringSlot } from "./steering.js";
 import { queueWorkflow } from "../context/live-workflow.js";
 import { randomUUID } from "node:crypto";
@@ -32,6 +33,7 @@ type Attempts = Map<
   }
 >;
 type Active = {
+  startedAt: number;
   runId: string;
   attempts: Attempts;
   revisionId: string;
@@ -59,6 +61,21 @@ export class Execution {
   ) {}
   busy(id: string) {
     return this.active.has(id);
+  }
+  resource(id: string): import("@corax/protocol").RuntimeResource | undefined {
+    const run = this.active.get(id);
+    if (run)
+      return {
+        kind: "workflow",
+        state: run.control.signal.aborted ? "closing" : "running",
+        generation: run.runId,
+        startedAt: run.startedAt,
+      };
+  }
+  taskCount(id: string) {
+    const active = this.active.get(id);
+    // The run owns a slot even while waiting for its first or next step.
+    return active ? Math.max(1, active.attempts.size) : 0;
   }
   async stop() {
     const all = [...this.active.values()];
@@ -236,6 +253,7 @@ export class Execution {
       })
       .finally(() => this.active.delete(sessionId));
     this.active.set(sessionId, {
+      startedAt: Date.now(),
       revisionId,
       hash,
       control,
@@ -323,6 +341,7 @@ async function executeStep(
       if (callId) bind({ callId });
       let apiResponse: RunFact["apiResponse"];
 
+      check();
       const output = decodeOutput(
         await binding.adapter.execute(
           { step: structuredClone(step), files: structuredClone(inputs) },
@@ -338,6 +357,8 @@ async function executeStep(
         step,
       );
       combined.throwIfAborted();
+      if (version === relayWorkerVersion && !bound)
+        throw Error("executor_unknown");
       check();
       for (const input of inputs) {
         if (files.read(input.path).text !== input.text)

@@ -1,14 +1,33 @@
 //! One in-memory selection, never a path supplied by a reconnect request.
 use super::RunnerProcess;
 use same_file::Handle;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 const NOT_READY: &str = "runner_not_ready";
 const INVALID: &str = "workspace_invalid";
 
+// Node's realpathSync can fail on the verbatim prefix from canonicalize().
+// Only translate filesystem paths. The caller checks the result against the
+// original directory handle before stopping a Runner or launching another.
+#[cfg(windows)]
+fn node_directory(path: &Path) -> Result<PathBuf, String> {
+    let text = path.to_str().ok_or(INVALID)?;
+    let directory = if let Some(share) = text.strip_prefix(r"\\?\UNC\") {
+        PathBuf::from(format!(r"\\{share}"))
+    } else {
+        PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(text))
+    };
+    if !directory.is_absolute() {
+        return Err(INVALID.into());
+    }
+    Ok(directory)
+}
+
 pub(super) struct Selection {
     path: PathBuf,
+    #[cfg(windows)]
+    runner_path: PathBuf,
     identity: Handle,
     instance: String,
 }
@@ -20,6 +39,8 @@ impl Selection {
         }
         let identity = Handle::from_path(&path).map_err(|_| INVALID)?;
         let selected = Self {
+            #[cfg(windows)]
+            runner_path: node_directory(&path)?,
             path,
             identity,
             instance: String::new(),
@@ -35,12 +56,19 @@ impl Selection {
         self.verify()?;
         Ok(true)
     }
-    pub(super) fn path(&self) -> &std::path::Path {
+    pub(super) fn path(&self) -> &Path {
         &self.path
     }
+    pub(super) fn runner_path(&self) -> &Path {
+        #[cfg(windows)]
+        return &self.runner_path;
+        #[cfg(not(windows))]
+        self.path()
+    }
     pub(super) fn verify(&self) -> Result<(), String> {
-        if self.path.canonicalize().map_err(|_| INVALID)? != self.path
-            || Handle::from_path(&self.path).map_err(|_| INVALID)? != self.identity
+        let directory = self.runner_path();
+        if directory.canonicalize().map_err(|_| INVALID)? != self.path
+            || Handle::from_path(directory).map_err(|_| INVALID)? != self.identity
         {
             return Err(INVALID.into());
         }
@@ -60,7 +88,7 @@ impl Selection {
 pub(super) fn reconnect(
     state: &RunnerProcess,
     expected: &str,
-    launch: impl FnOnce(PathBuf) -> Result<String, String>,
+    launch: impl FnOnce(&Selection) -> Result<String, String>,
 ) -> Result<String, String> {
     let _transition = state.transition.try_lock().map_err(|_| NOT_READY)?;
     if state.closing.load(Ordering::Acquire) || expected.is_empty() || expected.len() > 128 {
@@ -95,7 +123,7 @@ pub(super) fn reconnect(
     if state.closing.load(Ordering::Acquire) {
         return Err(NOT_READY.into());
     }
-    let next = launch(selected.path.clone())?;
+    let next = launch(selected)?;
     if let Err(error) = selected.verify() {
         super::stop_runner(state);
         return Err(error);
@@ -119,10 +147,48 @@ mod tests {
         state
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn windows_selection_pins_the_directory_but_launches_with_a_node_path() {
+        let root = std::env::temp_dir().join(format!("Corax 测试 {}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let canonical = root.canonicalize().unwrap();
+        let selected = Selection::capture(canonical.clone()).unwrap();
+        assert_eq!(selected.path(), canonical);
+        assert!(!selected
+            .runner_path()
+            .to_str()
+            .unwrap()
+            .starts_with(r"\\?\"));
+        assert_eq!(selected.runner_path().canonicalize().unwrap(), canonical);
+        let state = RunnerProcess::new();
+        selected.activate(&state, "first".into()).unwrap();
+        reconnect(&state, "first", |selected| {
+            assert_eq!(selected.runner_path(), root);
+            Ok("second".into())
+        })
+        .unwrap();
+        drop(state);
+        fs::remove_dir(root).unwrap();
+        assert!(Selection::capture(canonical).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_network_share_keeps_its_server_and_share() {
+        let share = Path::new(r"\\server\share\项目 A");
+        assert_eq!(
+            node_directory(Path::new(r"\\?\UNC\server\share\项目 A")).unwrap(),
+            share
+        );
+        assert_eq!(node_directory(share).unwrap(), share);
+        assert!(node_directory(Path::new(r"\\?\GLOBALROOT\Device")).is_err());
+    }
+
     #[test]
     fn rejects_stale_overlapping_and_closing_requests_before_launch() {
         let state = selected();
-        let forbidden = |_| panic!("unexpected launch");
+        let forbidden = |_: &Selection| panic!("unexpected launch");
         assert!(reconnect(&RunnerProcess::new(), "previous", forbidden).is_err());
         assert!(reconnect(&state, "unrelated", forbidden).is_err());
         let transition = state.transition.lock().unwrap();
@@ -159,8 +225,7 @@ mod tests {
         }
     }
 
-    #[test]
-    fn live_child_is_reused_and_only_a_confirmed_exit_permits_replacement() {
+    fn with_pipe_reader() -> RunnerProcess {
         let state = selected();
         // Re-enter this test executable, with only the pipe reader test selected.
         let child = Command::new(std::env::current_exe().unwrap())
@@ -176,6 +241,19 @@ mod tests {
         }
         *state.child.lock().unwrap() = Some(child);
         *state.bootstrap.lock().unwrap() = Some(serde_json::json!({"instanceId":"previous"}));
+        state
+    }
+
+    #[test]
+    fn nonzero_exit_does_not_confirm_workspace_shutdown() {
+        let state = with_pipe_reader();
+        assert!(!crate::stop_runner(&state));
+        assert!(state.bootstrap.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn live_child_is_reused_and_only_a_confirmed_exit_permits_replacement() {
+        let state = with_pipe_reader();
         assert_eq!(
             reconnect(&state, "previous", |_| panic!()).unwrap(),
             "previous"
@@ -193,9 +271,9 @@ mod tests {
         assert!(state.bootstrap.lock().unwrap().is_none());
         assert!(state.child.lock().unwrap().is_none());
         assert_eq!(
-            reconnect(&state, "previous", |path| {
+            reconnect(&state, "previous", |selection| {
                 assert_eq!(
-                    path,
+                    selection.path(),
                     std::env::current_dir().unwrap().canonicalize().unwrap()
                 );
                 Ok("next".into())

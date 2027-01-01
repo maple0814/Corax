@@ -1,3 +1,4 @@
+import { LegacyApiProviders } from "./fixtures/legacy-api.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import {
@@ -13,6 +14,7 @@ import { join, dirname } from "node:path";
 import test from "node:test";
 import {
   defaultPolicy,
+  emptyManagedSettings,
   isHandoff,
   isMemoryRecord,
   isPlanView,
@@ -143,6 +145,44 @@ test("provider settings and credentials keep one Corax identity across workspace
   assert.deepEqual(secondSettings.providers, first.settings().providers);
   assert.equal(secondSettings.plan, ref);
   assert.equal(secondSettings.exec, ref);
+  const settings = {
+    ...emptyManagedSettings(),
+    tool: ref,
+    summary: ref,
+    fallback: ref,
+    profiles: [
+      {
+        id: randomUUID(),
+        name: "Review",
+        target: ref,
+        enabled: true,
+        idleSeconds: 30,
+        disabledMcp: [],
+        readOnlyWorkflows: true,
+        requireApproval: true,
+      },
+    ],
+  };
+  const configure = { type, action: "managed", settings } as const;
+  assert(isProviderCommand(configure));
+  assert((await first.command(configure, () => true)).ok);
+  assert.deepEqual(second.settings().managed, { ...settings, revision: 1 });
+  const stale = await second.command(configure, () => true);
+  assert("error" in stale);
+  assert.equal(stale.error.code, "binding_changed");
+  const duplicate = {
+    ...settings.profiles[0],
+    name: "Ｒeview",
+    id: randomUUID(),
+    enabled: false,
+  };
+  assert(
+    !isProviderCommand({
+      ...configure,
+      settings: { ...settings, profiles: [...settings.profiles, duplicate] },
+    }),
+  );
+  assert.equal(first.settings().managed?.revision, 1);
   assert.equal(vaultState.entries.size, 1);
 });
 test("provider command and URL boundaries refuse ambiguous credentials, remote HTTP and oversized model names", () => {
@@ -342,8 +382,11 @@ test("local Codex discovery is preview-only until explicit import and persists g
   assert.deepEqual(importedProviders.local, candidate);
   providers.close();
   const reopened = new Providers(undefined, vaultState.vault, fetch, database);
-  t.after(() => reopened.close());
-  assert.deepEqual(reopened.settings().local, candidate);
+  try {
+    assert.deepEqual(reopened.settings().local, candidate);
+  } finally {
+    reopened.close();
+  }
 });
 
 test("failed local rediscovery invalidates the preview without an API error or import", async (t) => {
@@ -397,7 +440,8 @@ test("catalog errors and credential echo are rejected, rotation and removal surv
   const v = memoryVault();
   const a = connection("a");
   let response = () => catalog("z", "a", "a");
-  const create = () => new Providers(history, v.vault, async () => response());
+  const create = () =>
+    new LegacyApiProviders(history, v.vault, async () => response());
   let service = create();
   t.after(() => {
     service.close();
@@ -588,7 +632,7 @@ test("returning to a same-name API model uses the original connection, not a new
   };
   const f = await openFixture(
     undefined,
-    (path) => new Providers(path, memoryVault().vault, request),
+    (path) => new LegacyApiProviders(path, memoryVault().vault, request),
   );
   t.after(f.close);
   const send = (cmd: Parameters<typeof sendCommand>[2]) =>
@@ -735,7 +779,7 @@ test("bridge: two providers route Plan → approved Exec → original Plan asses
   };
   const f = await openFixture(undefined, (path) => {
     history = path;
-    return new Providers(path, v.vault, request);
+    return new LegacyApiProviders(path, v.vault, request);
   });
   t.after(() => f.close());
   const send = (cmd: ProviderCommand, id = randomUUID()) =>
@@ -922,7 +966,7 @@ test("shutdown during a catalog fetch cannot commit a late response", async (t) 
   const pending = new Promise<Response>((resolve) => {
     finish = resolve;
   });
-  const store = new Providers(
+  const store = new LegacyApiProviders(
     join(root, "history.sqlite"),
     v.vault,
     () => pending,
@@ -1021,7 +1065,8 @@ for (const scenario of [
           })),
       });
     };
-    const providers = (path: string) => new Providers(path, vault, request);
+    const providers = (path: string) =>
+      new LegacyApiProviders(path, vault, request);
     let f = await openFixture(undefined, providers);
     const runFacts: unknown[] = [];
     f.socket.on("message", (data) => {
@@ -1338,7 +1383,7 @@ test("catalog capabilities and manual windows survive reopen and refresh but not
     return reply("ok");
   };
   const create = () =>
-    new Providers(
+    new LegacyApiProviders(
       join(root, "history.sqlite"),
       vault,
       request,
@@ -1400,7 +1445,7 @@ test("API reasoning is stored per model, preserved on refresh, and sent only whe
     bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
     return reply("ok");
   };
-  let service = new Providers(
+  let service = new LegacyApiProviders(
     join(root, "history.sqlite"),
     vault,
     request,
@@ -1429,7 +1474,7 @@ test("API reasoning is stored per model, preserved on refresh, and sent only whe
   assert(!missing.ok && "error" in missing);
   assert.equal(missing.error.code, "model_not_available");
   service.close();
-  service = new Providers(
+  service = new LegacyApiProviders(
     join(root, "history.sqlite"),
     vault,
     request,

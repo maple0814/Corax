@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { type TestContext } from "node:test";
 import { isCoraxEvent, remoteRef } from "@corax/protocol";
 import type { SqliteStore } from "../../src/persistence/sqlite-store.js";
-import { Providers } from "../../src/providers/service.js";
+import { LegacyApiProviders } from "./legacy-api.js";
 import { sameNameProjects } from "./same-name-projects.js";
 import { waitForMessage } from "./runner-server.js";
 
@@ -30,7 +30,7 @@ function project(t: TestContext) {
       a,
       b,
       (path) =>
-        new Providers(
+        new LegacyApiProviders(
           path,
           () => ({
             getPassword: () => key ?? null,

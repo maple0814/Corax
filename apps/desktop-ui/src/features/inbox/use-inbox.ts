@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SessionCursor, SessionSummary } from "@corax/protocol";
 import type { useRunnerConversation } from "../../app/use-conversation.js";
 import type { Library } from "../sessions/library.js";
-import { liveItems, historyItem } from "./items.js";
+import { liveItems, historyItem, type Item } from "./items.js";
 
 type Page = { rows: SessionSummary[]; total: number; next?: SessionCursor };
 const empty = (): Page => ({ rows: [], total: 0 });
@@ -66,23 +66,32 @@ export function useInbox(api: ReturnType<typeof useRunnerConversation>) {
   const c = api.conversation;
   const ready = api.runnerState === "ready" && !api.replaying;
   const [tick, check] = useState(0);
-  const live = useMemo(
-    () => liveItems(c, ready, api.profile),
-    [
-      c.sessionId,
-      c.threadId,
-      c.turnId,
-      c.turnStatus,
-      c.userInputs,
-      c.approvals,
-      c.settledTurnIds,
-      c.historyReadOnly,
-      c.selectionBlocked,
-      ready,
-      api.profile,
-      tick,
-    ],
-  );
+  const handoff = api.mainAgent?.review?.preview.digest;
+  const live = useMemo(() => {
+    const rows: Item[] = liveItems(c, ready, api.profile);
+    if (ready && handoff && c.sessionId && c.threadId)
+      rows.unshift({
+        id: c.sessionId,
+        thread: c.threadId,
+        kind: "handoff",
+        ref: handoff,
+      });
+    return rows;
+  }, [
+    handoff,
+    c.sessionId,
+    c.threadId,
+    c.turnId,
+    c.turnStatus,
+    c.userInputs,
+    c.approvals,
+    c.settledTurnIds,
+    c.historyReadOnly,
+    c.selectionBlocked,
+    ready,
+    api.profile,
+    tick,
+  ]);
   useEffect(() => {
     const expiry = Math.min(...live.map((r) => r.expires ?? Infinity));
     if (!Number.isFinite(expiry)) return;

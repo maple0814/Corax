@@ -1,5 +1,10 @@
 import type { Providers } from "../providers/service.js";
-import { record, shortText, type PlanStep } from "@corax/protocol";
+import {
+  record,
+  shortText,
+  relayProfile,
+  type PlanStep,
+} from "@corax/protocol";
 import { redactSensitiveText } from "../security/redaction.js";
 import {
   Retryable,
@@ -42,12 +47,26 @@ export function decodeOutput(raw: unknown, step: PlanStep): Output {
 export function remoteHarness(
   providers: Providers,
   ref: string,
+  instance?: string,
 ): HarnessAdapter {
   return textHarness({
     async generate(prompt, signal, _bound, received) {
+      const verify = () => {
+        if (
+          instance &&
+          relayProfile(providers.resolve(ref)?.provider.routing, ref)
+            ?.instanceId !== instance
+        )
+          throw new Error("binding_changed");
+      };
+      signal.throwIfAborted();
+      verify();
       const { text, responses } = await providers.respond(ref, prompt, signal);
+      signal.throwIfAborted();
+      verify();
       const [receipt] = responses;
-      if (receipt.model !== null || receipt.usage !== null) received?.(receipt);
+      if (receipt && (receipt.model !== null || receipt.usage !== null))
+        received?.(receipt);
       return text;
     },
   });

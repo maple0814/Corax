@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { defaultPolicy, type ModelOption } from "@corax/protocol";
+import { Providers } from "../src/providers/service.js";
 import { setup } from "./fixtures/continuity.js";
 
 const models: ModelOption[] = [
@@ -41,7 +42,17 @@ test("cold orchestration checks the chosen model before an unavailable independe
       type: "policy.set",
       policy: { ...defaultPolicy, reporter },
     });
-    assert(set.ok, set.error?.code);
+    if (process.platform === "darwin") assert(set.ok, set.error?.code);
+    else {
+      // Reopen a policy saved on a host that supports independent reports.
+      assert.equal(set.error?.code, "reporter_unavailable");
+      const previous = new Providers(initial.store.path);
+      try {
+        previous.policy({ ...defaultPolicy, reporter });
+      } finally {
+        previous.close();
+      }
+    }
   } finally {
     initial.close();
   }

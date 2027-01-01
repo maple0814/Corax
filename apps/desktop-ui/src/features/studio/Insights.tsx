@@ -1,3 +1,11 @@
+import { managedFor } from "@corax/protocol";
+import { AuxiliaryModels } from "./AuxiliaryModels.js";
+import { discoveryTypes } from "@corax/protocol";
+import { extensionPages } from "../extensions/categories.js";
+import { useInventory, inventoryKey } from "../extensions/use-inventory.js";
+import { remoteModel, remoteAgent } from "@corax/protocol";
+import { ModelCapabilities } from "./ModelCapabilities.js";
+import { ExtensionHealth } from "../extensions/ExtensionHealth.js";
 import { transportLabel } from "../providers/transports.js";
 import { displayFingerprint } from "../preferences/model.js";
 import { useEffect, useState } from "react";
@@ -11,17 +19,15 @@ export function Insights({
   call,
   fail,
   manage,
+  extension,
+  busy,
   profiles,
   providers,
   models,
   controls,
-  selected,
-  claude,
   target,
 }: StudioProps) {
-  const [inventory, show] =
-      useState<Extract<DeskResult, { kind: "discover" }>>(),
-    [usage, meter] = useState<Extract<DeskResult, { kind: "counters" }>>(),
+  const [usage, meter] = useState<Extract<DeskResult, { kind: "counters" }>>(),
     [failed, markFailed] = useState(false),
     [retry, reload] = useState(0),
     [days, period] = useState(7),
@@ -29,7 +35,13 @@ export function Insights({
     [input, costIn] = useState(""),
     [output, costOut] = useState("");
   const page = target.page;
-  const { favoriteModels, hiddenModels } = controls.preferences;
+  const { favoriteModels, hiddenModels, disabledDiscovery } =
+    controls.preferences;
+  const {
+    inventory,
+    off,
+    reload: refresh,
+  } = useInventory(page === "extensions" ? call : undefined, disabledDiscovery);
   function toggle(key: "favoriteModels" | "hiddenModels", model: string) {
     const id = displayFingerprint(model);
     const list = controls.preferences[key];
@@ -47,12 +59,6 @@ export function Insights({
         fail("studioFailure");
       }
     };
-    if (page === "extensions")
-      void call({ kind: "discover" })
-        .then((data) => {
-          if (active) show(data);
-        })
-        .catch(error);
     if (page === "usage") {
       meter(undefined);
       void call({
@@ -95,57 +101,92 @@ export function Insights({
     return (
       <>
         <small>{t("studioDiscovered")}</small>
-        <Button onClick={manage}>{t("studioManage")}</Button>
-        {filter}
-        {inventory?.partial && <small>{t("studioPartial")}</small>}
-        {inventory && !inventory.items.length && <p>{t("studioEmpty")}</p>}
-        {inventory?.items
-          .filter((x) => match(`${x.name} ${x.agent} ${x.source}`))
-          .map((r, i) => (
-            <section key={i}>
-              <strong>{r.name}</strong>
-              <small>
-                {r.agent === "Shared" ? t("studioShared") : r.agent} ·{" "}
-                {t(`studio${r.type}`)} · {r.source}
-              </small>
-              <small>
-                {t("studioHost")} ·{" "}
-                {profiles.find(
-                  (p) =>
-                    p &&
-                    (p.runtime === "codex"
-                      ? r.agent === "Codex"
-                      : p.runtime === "claude"
-                        ? r.agent === "Claude Code"
-                        : p.runtime === "gemini" && r.agent === "Gemini CLI"),
-                )?.runtimeVersion ?? t("studioUnknown")}{" "}
-                · {t("studioExtensionBoundary")}
-              </small>
-            </section>
+        <div className="studio-bar" role="group" aria-label={t("studioManage")}>
+          {discoveryTypes.map((type) => (
+            <Button key={type} onClick={() => manage(extensionPages[type])}>
+              {t(`studio${type}`)}
+            </Button>
           ))}
+        </div>
+        <ExtensionHealth
+          api={extension}
+          busy={busy}
+          t={t}
+          refresh={refresh}
+          sources={inventory !== "failed" ? inventory?.issues : undefined}
+          discovery={
+            inventory === "failed"
+              ? "failed"
+              : inventory?.partial
+                ? "partial"
+                : undefined
+          }
+        />
+        {off ? (
+          <p>{t("extAllOff")}</p>
+        ) : inventory === "failed" ? null : !inventory ? (
+          <small>{t("studioWorking")}</small>
+        ) : (
+          <>
+            {filter}
+            {!inventory.items.some(
+              (item) =>
+                !controls.preferences.disabledExtensions.includes(
+                  inventoryKey(item),
+                ),
+            ) && <p>{t("studioEmpty")}</p>}
+            {inventory.items
+              .filter(
+                (x) =>
+                  !controls.preferences.disabledExtensions.includes(
+                    inventoryKey(x),
+                  ),
+              )
+              .filter((x) => match(`${x.name} ${x.agent} ${x.source}`))
+              .map((r) => (
+                <section key={inventoryKey(r)}>
+                  <strong>{r.name}</strong>
+                  <small>
+                    {r.agent === "Shared" ? t("studioShared") : r.agent} ·{" "}
+                    {t(`studio${r.type}`)} · {r.source}
+                  </small>
+                  <small>
+                    {t("studioHost")} ·{" "}
+                    {profiles.find(
+                      (p) =>
+                        p &&
+                        (p.runtime === "codex"
+                          ? r.agent === "Codex"
+                          : p.runtime === "claude"
+                            ? r.agent === "Claude Code"
+                            : p.runtime === "gemini" &&
+                              r.agent === "Gemini CLI"),
+                    )?.runtimeVersion ?? t("studioUnknown")}{" "}
+                    · {t("studioExtensionBoundary")}
+                  </small>
+                </section>
+              ))}
+          </>
+        )}
       </>
     );
   if (page === "models")
     return (
       <>
         <small>{t("studioCapabilities")}</small>
-        {profiles.map(
-          (p) =>
-            p && (
-              <section key={p.instanceId}>
-                <strong>
-                  {t("studioProfile")} · {p.runtime} {p.runtimeVersion}
-                </strong>
-                <code>{p.capabilities.join(" · ")}</code>
-              </section>
-            ),
-        )}
+        <AuxiliaryModels
+          key={providers?.managed?.revision ?? 0}
+          t={t}
+          call={call}
+          providers={providers}
+        />
         <strong>{t("studioCatalog")}</strong>
         {filter}
         {models.map((m) => {
           const remote = isRemoteRef(m.id),
             origin = remote ? provider(m.id.slice(7, 43)) : undefined;
-          const id = remote ? m.id.slice(44) : m.id,
+          const agent = remoteAgent(m.id);
+          const id = remote ? remoteModel(m.id) : m.id,
             route = origin?.modelAgents?.[id],
             settings = origin?.meters?.[id];
           if (!match(m.name + " " + id + " " + (origin?.name ?? "Codex")))
@@ -153,15 +194,12 @@ export function Insights({
           return (
             <section key={m.id}>
               <strong>{m.name}</strong>
-              <small>
-                {origin?.name ?? "Codex"} ·{" "}
-                {remote
-                  ? selected === m.id && claude
-                    ? "Claude Code · Messages"
-                    : transportLabel(t, origin?.transport)
-                  : "app-server"}{" "}
-                · {remote ? (route?.agentId ?? "API") : "Codex"}
-              </small>
+              {remote && !agent && (
+                <small>
+                  {transportLabel(t, origin?.transport)} ·{" "}
+                  {route?.agentId ?? t("studioUnknown")}
+                </small>
+              )}
               <small>
                 {t("studioImages")}: {m.images ? "✓" : t("studioUnknown")} ·{" "}
                 {t("studioWindow")}:{" "}
@@ -169,6 +207,13 @@ export function Insights({
                   settings?.catalogWindow ??
                   t("studioUnknown")}
               </small>
+              <ModelCapabilities
+                t={t}
+                model={m.id}
+                provider={origin}
+                local={profiles.find((p) => p?.runtime === "codex")}
+                managed={managedFor(providers?.managed, m.id)}
+              />
               <div className="studio-bar">
                 <Button
                   aria-pressed={favoriteModels.includes(

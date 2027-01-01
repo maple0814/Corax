@@ -51,9 +51,15 @@ export const contextSources = {
     provenance: "session.events",
   },
 } as const;
+export const builtinReviewSource = {
+  ...contextSources.skill,
+  provenance: "review:builtin",
+} as const;
 export type ContextSource = keyof typeof contextSources;
 export const contextOrder = Object.keys(contextSources) as ContextSource[];
-export type ContextFragment = (typeof contextSources)[ContextSource] & {
+export type ContextFragment = (
+  (typeof contextSources)[ContextSource] | typeof builtinReviewSource
+) & {
   source: ContextSource;
   bytes: number;
   redacted: boolean;
@@ -127,9 +133,12 @@ export function isContextAudit(value: unknown): value is ContextAudit {
       !object(fragment) ||
       fragment.source !== source ||
       Object.keys(fragment).length !== 10 ||
-      !Object.entries(contextSources[source]).every(
-        ([key, expected]) => fragment[key] === expected,
-      ) ||
+      !Object.entries(
+        source === "skill" &&
+          fragment.provenance === builtinReviewSource.provenance
+          ? builtinReviewSource
+          : contextSources[source],
+      ).every(([key, expected]) => fragment[key] === expected) ||
       !count(fragment.bytes) ||
       typeof fragment.redacted !== "boolean" ||
       typeof fragment.truncated !== "boolean" ||

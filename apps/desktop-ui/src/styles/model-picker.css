@@ -435,3 +435,43 @@
   min-width: 0;
   padding: 3px 0;
 }
+
+.model-picker-menu .model-picker-station {
+  flex: 0 1 auto;
+  max-width: 45%;
+  color: var(--color-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: right;
+  line-height: 1.4;
+}
+.model-picker-menu .model-picker-check {
+  flex: 0 0 16px;
+  display: grid;
+  place-items: center;
+  color: var(--color-ink);
+}
+.model-picker-menu .model-source-option:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+.model-picker-menu
+  .model-picker-option[aria-pressed="true"]
+  .model-picker-option-name {
+  font-weight: 600;
+}
+
+.model-picker-menu .model-source-list {
+  overflow-x: hidden;
+  width: 100%;
+  align-items: center;
+}
+.floating-menu.model-picker-menu:not(:has(.model-effort-options)) {
+  width: min(510px, var(--available-width));
+}
+
+.model-picker-button .model-picker-current-station {
+  flex: 0 0 auto;
+  max-width: 40%;
+}

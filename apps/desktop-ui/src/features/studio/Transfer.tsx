@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Button } from "@base-ui/react/button";
 import { type Product, type ChangeSet } from "@corax/protocol";
+import { AuxiliaryModels } from "./AuxiliaryModels.js";
 import { packTransfer } from "./transfer-budget.js";
 import type { StudioProps } from "./types.js";
 export function Transfer({
   t,
   call,
   recipient,
+  providers,
   conversation: c,
   attach,
   existing,
@@ -151,6 +153,20 @@ export function Transfer({
       >
         {t("studioAttach")}
       </Button>
+      {preview && (
+        <AuxiliaryModels
+          key={JSON.stringify([
+            c.sessionId,
+            preview,
+            providers?.managed?.revision,
+          ])}
+          t={t}
+          call={call}
+          initial={preview}
+          only="summary"
+          providers={providers}
+        />
+      )}
     </>
   );
 }

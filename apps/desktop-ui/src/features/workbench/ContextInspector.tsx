@@ -31,7 +31,13 @@ export function ContextInspector({
               : "apiRequestedConnection",
           )}{" "}
           {item.connectionId ? (
-            <code>{item.connectionId}</code>
+            <>
+              {item.recipient?.source === "api" &&
+                item.recipient.stationName && (
+                  <bdi>{item.recipient.stationName} · </bdi>
+                )}
+              <code>{item.connectionId}</code>
+            </>
           ) : (
             t("apiConnectionUnknown")
           )}

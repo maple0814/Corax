@@ -1,4 +1,4 @@
-import { steerableStep } from "./steering.js";
+import { steerableStep, relayWorkerVersion } from "./steering.js";
 import type { PlanStep } from "./plan.js";
 import type { RunFact } from "./execution.js";
 import { isCodexStepFailureCode } from "./codex-step-failure.js";
@@ -9,6 +9,7 @@ type Attempt = {
   bound: boolean;
   callId?: string;
   requiresCall?: boolean;
+  relayWorker?: boolean;
   stopping?: string;
   terminal?: string;
   pending?: RunFact;
@@ -48,13 +49,24 @@ export function consistentAttempts(
     const step = steps.find((s) => s.stepId === f.stepId);
     if (
       !step ||
-      (f.steer && !steerableStep(step)) ||
+      (f.steer && !steerableStep(step, f.identity)) ||
       !inputsMatchStep(step, f) ||
       step.dependsOn.some((id) => attempts.get(id)?.terminal !== "succeeded")
     )
       return false;
     const a = attempts.get(f.stepId) ?? fresh(1);
     if (a.terminal || a.number !== f.attempt) return false;
+    const relayWorker = f.identity === relayWorkerVersion;
+    if (
+      (relayWorker || a.relayWorker) &&
+      (f.harness !== "codex" ||
+        !["custom", "custom2"].includes(step.executorProfileId) ||
+        (a.dispatched &&
+          f.state !== "created" &&
+          a.relayWorker !== relayWorker) ||
+        (f.state === "succeeded" && !a.bound))
+    )
+      return false;
     attempts.set(f.stepId, a);
     if (f.state === "failed" || f.state === "cancelled") {
       // Input validation can fail before an executor is dispatched.
@@ -74,6 +86,7 @@ export function consistentAttempts(
     if (f.state === "dispatch") {
       if (a.dispatched) return false;
       a.dispatched = true;
+      a.relayWorker = relayWorker;
       a.inputs = f.inputs;
       // Legacy v1 logs predate call IDs. A dispatch with an input receipt
       // comes from the newer API executor, which binds before generation.

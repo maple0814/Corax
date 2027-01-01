@@ -27,6 +27,7 @@ type Owner = {
   origin?: ObservationOrigin;
   reporter?: ReporterObservation;
   child?: {
+    resource?: import("@corax/protocol").RuntimeResource;
     parentThread: string;
     parentTurn: string;
     idle: boolean;
@@ -95,6 +96,20 @@ export class AgentObserver {
     private readonly sessions: ReadonlyMap<string, Session>,
     private readonly emit: SessionEventSink,
   ) {}
+  resources(sessionId: string) {
+    return [...this.workers.values()].flatMap((owner) =>
+      owner.session.id === sessionId && owner.turn && owner.child?.resource
+        ? [owner.child.resource]
+        : [],
+    );
+  }
+  childCount(sessionId: string) {
+    let count = 0;
+    for (const owner of this.workers.values())
+      if (owner.session.id === sessionId && owner.child && owner.turn)
+        count += 1;
+    return count;
+  }
   // Committed attempts always retain their binding. Only completed child
   // threads are optional: they can be registered again for a later turn.
   private reclaimable(): string[] | undefined {
@@ -372,6 +387,12 @@ export class AgentObserver {
     });
     if (start) {
       this.childTurns.add(identity);
+      owner.child.resource = {
+        generation: crypto.randomUUID(),
+        startedAt: Date.now(),
+        kind: "child",
+        state: "running",
+      };
       owner.child.idle = false;
       owner.child.publicItems = new Map();
       owner.child.progress = "";

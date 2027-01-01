@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { geminiPermission } from "../src/gemini/runtime.js";
 import { AcpClient } from "../src/gemini/acp-client.js";
 
 const children = new Set<ReturnType<typeof spawn>>();
@@ -93,4 +94,38 @@ test("Gemini ACP refuses the wrong runtime and an incomplete response", async ()
       permission: async () => ({ outcome: "cancelled" }),
     }),
   );
+});
+
+test("Gemini ACP maps a single decision only to the exact once option", () => {
+  const options = [
+    { kind: "allow_always", optionId: "always" },
+    { kind: "reject_always", optionId: "reject-all" },
+    { kind: "allow_once", optionId: "once" },
+    { kind: "reject_once", optionId: "deny" },
+  ];
+  const params = {
+    sessionId: "session",
+    toolCall: {
+      toolCallId: "item",
+      title: "Editing marker.txt",
+      content: [{ type: "diff", newText: "fixture" }],
+    },
+    options,
+  };
+  const request = geminiPermission(params, "private-key");
+  assert.equal(request.allow, "once");
+  assert.equal(request.deny, "deny");
+  assert.match(request.summary, /marker.txt/);
+  assert.equal(
+    geminiPermission({ ...params, options: options.slice(0, 2) }, "private-key")
+      .allow,
+    undefined,
+  );
+  assert.throws(() =>
+    geminiPermission(
+      { ...params, options: [...options, options[0]] },
+      "private-key",
+    ),
+  );
+  assert.throws(() => geminiPermission(params, "fixture"));
 });

@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import {
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -200,8 +206,8 @@ test("an explicit accept keeps a cancel option from disabling the allow action",
 test("command approval accepts a canonical alias of the selected workspace", () => {
   const root = mkdtempSync(join(tmpdir(), "corax-approval-workspace-"));
   const alias = `${root}-alias`;
-  symlinkSync(root, alias, "dir");
   try {
+    symlinkSync(root, alias, process.platform === "win32" ? "junction" : "dir");
     const params = {
       threadId: expected.threadId,
       turnId: expected.turnId,
@@ -223,7 +229,7 @@ test("command approval accepts a canonical alias of the selected workspace", () 
     assert.equal(accepted.value.canAccept, true);
     assert.equal(accepted.value.cwd, realpathSync(root));
   } finally {
-    rmSync(alias, { force: true });
+    unlinkSync(alias);
     rmSync(root, { recursive: true, force: true });
   }
 });

@@ -112,7 +112,12 @@ test("an unavailable independent model cannot be substituted and does not block 
 });
 
 test("a temporarily missing workspace refuses return without replacing the proposal", async (t) => {
-  const { f, store, sessionId, calls, propose } = await setup(t);
+  const { f, store, sessionId, calls, propose } = await setup(
+    t,
+    true,
+    undefined,
+    "external",
+  );
   const source = (await propose("@executor build", [write], "chosen"))!;
   assert((await sendCommand(f, "main", edit(source, "main"))).ok);
   const main = store.latestPlan(sessionId)!.revision;

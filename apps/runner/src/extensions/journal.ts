@@ -2,12 +2,26 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID, createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { realpathSync } from "node:fs";
-import { CORAX_VERSION, record, planId } from "@corax/protocol";
+import {
+  CORAX_VERSION,
+  record,
+  planId,
+  type ExtensionControls,
+} from "@corax/protocol";
 import { DatabaseAssets } from "../persistence/database-assets.js";
 import { checklist, uri } from "./skills.js";
 export const policy = createHash("sha256")
   .update(uri + checklist + "stdio:read:1")
   .digest("hex");
+// Coupled settings keep the original byte representation and removal digest.
+function reviewConfig(marker: string, { skill, mcp }: ExtensionControls) {
+  return JSON.stringify({
+    marker,
+    policy,
+    enabled: skill || mcp,
+    ...(skill === mcp ? {} : { only: skill ? "skill" : "mcp" }),
+  });
+}
 export function absent(pid: number) {
   try {
     process.kill(pid, 0);
@@ -160,39 +174,72 @@ export class Journal {
     return this.db.prepare("SELECT body FROM config WHERE name='review'").get()
       ?.body;
   }
-  status() {
+  snapshot() {
     const skills = this.rows().filter((x) => x.kind === "skill");
     const config = this.config();
-    if (!skills.length && config === undefined) return "absent" as const;
+    const off = { skill: false, mcp: false };
+    if (!skills.length && config === undefined)
+      return { state: "absent" as const, controls: off };
     const row = skills[0];
-    if (
-      skills.length !== 1 ||
-      !["disabled", "active"].includes(row.phase) ||
-      config !==
-        JSON.stringify({
-          marker: row.id,
-          policy,
-          enabled: row.phase === "active",
-        })
-    )
-      throw new Error("unknown");
-    return row.phase === "active" ? ("active" as const) : ("disabled" as const);
+    if (skills.length !== 1) throw new Error("unknown");
+    if (row.phase === "disabled" && config === reviewConfig(row.id, off))
+      return { state: "disabled" as const, controls: off };
+    if (row.phase === "active") {
+      for (const controls of [
+        { skill: true, mcp: true },
+        { skill: true, mcp: false },
+        { skill: false, mcp: true },
+      ])
+        if (config === reviewConfig(row.id, controls))
+          return { state: "active" as const, controls };
+    }
+    throw new Error("unknown");
+  }
+  status() {
+    return this.snapshot().state;
   }
   token() {
     this.status();
     return createHash("sha256").update(String(this.config())).digest("hex");
   }
-  change(to: "active" | "disabled" | "absent", token?: string) {
-    const state = this.status();
-    if (state === to) return;
+  change(
+    target: "active" | "disabled" | "absent" | ExtensionControls,
+    token?: string,
+  ) {
+    const { state, controls: previous } = this.snapshot();
+    const controls =
+      typeof target === "object"
+        ? target
+        : {
+            skill: target === "active",
+            mcp: target === "active",
+          };
+    const to =
+      target === "absent"
+        ? "absent"
+        : controls.skill || controls.mcp
+          ? "active"
+          : "disabled";
+    if (
+      to !== "absent" &&
+      previous.skill === controls.skill &&
+      previous.mcp === controls.mcp
+    )
+      return;
+    if (state === "absent" && to === "absent") return;
     const id =
       state === "absent"
         ? this.intent("skill")
         : this.rows().find((x) => x.kind === "skill")!.id;
     this.transaction(() => {
-      if (this.rows().some((x) => x.kind === "stdio")) throw new Error("busy");
-      if (state !== "absent" && this.status() !== state)
-        throw new Error("unknown");
+      if (!controls.mcp && this.rows().some((x) => x.kind === "stdio"))
+        throw new Error("busy");
+      if (
+        state !== "absent" &&
+        (this.status() !== state ||
+          this.config() !== reviewConfig(id, previous))
+      )
+        throw new Error("changed");
       if (to === "absent" && token !== this.token()) throw new Error("changed");
       this.log(id, "draining", state);
       if (to === "absent")
@@ -200,17 +247,23 @@ export class Journal {
       else if (state === "absent")
         this.db
           .prepare("INSERT INTO config VALUES('review',?)")
-          .run(JSON.stringify({ marker: id, policy, enabled: true }));
+          .run(reviewConfig(id, controls));
       else
         this.db
           .prepare("UPDATE config SET body=? WHERE name='review'")
-          .run(
-            JSON.stringify({ marker: id, policy, enabled: to === "active" }),
-          );
+          .run(reviewConfig(id, controls));
       const phase = to === "absent" ? "removed" : to;
       this.db.prepare("UPDATE manifest SET phase=? WHERE id=?").run(phase, id);
-      this.log(id, phase, policy);
-      if (this.status() !== to) throw new Error("verify");
+      this.log(
+        id,
+        phase,
+        to === "absent" ? policy : reviewConfig(id, controls),
+      );
+      if (
+        this.status() !== to ||
+        (to !== "absent" && this.config() !== reviewConfig(id, controls))
+      )
+        throw new Error("verify");
     });
   }
   verifyRemoved() {

@@ -59,6 +59,8 @@ function resultError(
 function commandFingerprint(command: CoraxCommand): string {
   let canonical: string;
   switch (command.type) {
+    case "runtime.control":
+    case "provider.manage":
     case "channel.manage":
     case "diagram.generate":
     case "diagram.export":
@@ -84,7 +86,6 @@ function commandFingerprint(command: CoraxCommand): string {
       ]);
       break;
     case "agent.handoff":
-    case "provider.manage":
     case "agent.auth":
     case "history.native":
     case "history.preview":
@@ -160,6 +161,7 @@ function commandFingerprint(command: CoraxCommand): string {
           : []),
         ...(command.includeTitles ? [true] : []),
         ...(command.shelf ? [command.shelf] : []),
+        ...(command.includeRuns ? ["runs"] : []),
       ]);
       break;
     case "session.rename":

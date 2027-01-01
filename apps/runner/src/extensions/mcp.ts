@@ -1,3 +1,5 @@
+import { randomUUID as generationId } from "node:crypto";
+import { safeToolText } from "./output-policy.js";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { record, CORAX_VERSION } from "@corax/protocol";
 import { checklist, uri } from "./skills.js";
@@ -27,6 +29,26 @@ class Client {
     reject: (e: Error) => void;
   };
   private done?: Promise<void>;
+  private readonly startedAt = Date.now();
+  private generation = generationId();
+  private expiresAt?: number;
+  private failed = false;
+  resource(): import("@corax/protocol").RuntimeResource {
+    const state = this.failed
+      ? "blocked"
+      : this.done
+        ? "closing"
+        : this.expiresAt === undefined
+          ? "running"
+          : "idle";
+    return {
+      kind: "mcp",
+      generation: this.generation,
+      startedAt: this.startedAt,
+      state,
+      ...(state === "idle" ? { expiresAt: this.expiresAt } : {}),
+    };
+  }
   constructor(
     private ledger: Journal,
     session: string,
@@ -89,6 +111,9 @@ class Client {
     });
   }
   async read() {
+    if (this.done) throw Error("mcp_closed");
+    this.expiresAt = undefined;
+    this.generation = generationId();
     if (!this.serial) {
       const x = await this.request("initialize", {
         protocolVersion: version,
@@ -119,14 +144,19 @@ class Client {
       x.contents.length !== 1 ||
       !record(x.contents[0]) ||
       x.contents[0].uri !== uri ||
+      x.contents[0].mimeType !== "text/plain" ||
       x.contents[0].text !== checklist
     )
       throw new Error("mcp_invalid");
+    this.expiresAt = Date.now() + this.idle;
     this.timer = setTimeout(() => void this.close().catch(() => {}), this.idle);
-    return x.contents[0].text as string;
+    return safeToolText(x.contents[0].text);
   }
   close() {
-    return (this.done ??= this.stop());
+    return (this.done ??= this.stop().catch((error) => {
+      this.failed = true;
+      throw error;
+    }));
   }
   private async stop() {
     clearTimeout(this.timer);
@@ -169,9 +199,16 @@ export class McpRegistry {
   get size() {
     return this.clients.size;
   }
+  resource(id: string) {
+    return this.clients.get(id)?.resource();
+  }
+  hasSession(id: string) {
+    return this.clients.has(id);
+  }
   async read(id: string) {
     let client = this.clients.get(id);
     if (!client) {
+      if (this.clients.size >= 32) throw new Error("mcp_busy");
       client = new Client(
         this.ledger,
         id,

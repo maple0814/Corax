@@ -1,3 +1,4 @@
+import { runtimeNames } from "@corax/protocol";
 import { Disclosure, DisclosureTitle } from "./ui/Disclosure.js";
 import { Button } from "@base-ui/react/button";
 import { useTimestamp } from "../features/preferences/runtime.js";
@@ -22,12 +23,19 @@ function Recipient({ request, t }: Localized & { request?: RunRecipient }) {
   return (
     <>
       <span>
-        {t("apiRequestedModel")} · {request.source === "api" ? "API" : "Codex"}{" "}
+        {t("apiRequestedModel")} ·{" "}
+        {request.source === "api"
+          ? request.agent
+            ? runtimeNames[request.agent]
+            : "API"
+          : "Codex"}{" "}
         · <bdi>{request.model}</bdi>
       </span>
       {request.source === "api" ? (
         <small>
-          {t("apiRequestedConnection")} <code>{request.connectionId}</code>
+          {t("apiRequestedConnection")}{" "}
+          {request.stationName && <bdi>{request.stationName} · </bdi>}
+          <code>{request.connectionId}</code>
         </small>
       ) : (
         request.effort && (

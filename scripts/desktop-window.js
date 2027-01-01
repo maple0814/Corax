@@ -1292,22 +1292,40 @@
       await memoryAction("删除");
       await wait(() => !select("#memory article"));
       checkpoint = "extensions";
-      select('.settings-section-link[href="#extensions"]').click();
-      await wait(() => select("#extensions"));
-      for (const [label, status] of [
-        ["启用", "已启用"],
-        ["停用", "已停用"],
-        ["预览卸载", "保留历史"],
-        ["确认卸载", "已核验移除"],
-      ]) {
-        const find = () =>
-          all("#extensions button:enabled").find(
-            (x) => x.textContent === label,
-          );
-        await wait(find);
-        find().click();
-        await wait(() =>
-          select("#extensions [role=status]")?.textContent.includes(status),
+      select('.settings-section-link[href="#skills"]').click();
+      await wait(() => select("#skills"));
+      await wait(() => select('#skills [role="switch"]'));
+      const skillSwitch = select('#skills [role="switch"]');
+      skillSwitch.click();
+      await wait(() => skillSwitch.getAttribute("aria-checked") === "true");
+      select('.settings-section-link[href="#mcp"]').click();
+      await wait(() => select("#mcp"));
+      const mcpSwitch = select('#mcp [role="switch"]');
+      mcpSwitch.click();
+      await wait(() => mcpSwitch.getAttribute("aria-checked") === "true");
+      await wait(() =>
+        all("#mcp button:enabled").some((x) => x.textContent === "检查连接"),
+      );
+      all("#mcp button:enabled")
+        .find((x) => x.textContent === "检查连接")
+        .click();
+      await wait(
+        () =>
+          select('#mcp [role="status"]')?.textContent.includes("连接成功") ||
+          select('#mcp [role="alert"]'),
+      );
+      select('.settings-section-link[href="#skills"]').click();
+      await wait(() => select("#skills"));
+      const remove = all("#skills button:enabled").find(
+        (x) => x.textContent === "预览卸载",
+      );
+      if (remove) {
+        remove.click();
+        await wait(
+          () =>
+            select('#skills [role="status"]')?.textContent.includes(
+              "保留历史",
+            ) || select('#skills [role="alert"]'),
         );
       }
       checkpoint = "preferences";

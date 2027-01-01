@@ -1,5 +1,8 @@
 import {
   isSteerCommand,
+  remoteAgent,
+  isCodexRelayInstance,
+  relayWorkerVersion,
   nativeKey,
   steerableStep,
   type PlanStep,
@@ -29,12 +32,16 @@ export function workerSteering(
     !("nativeTurn" in id) ||
     !nativeKey(id.nativeThread) ||
     !nativeKey(id.nativeTurn) ||
-    !steerableStep(step) ||
-    profile.id !== "codex" ||
+    profile.id !== step.executorProfileId ||
     profile.harness !== "codex" ||
-    profile.version !== "0.177.4" ||
-    process.platform !== "darwin" ||
-    !/^codex:[a-f0-9]{32}$/.test(profile.agentInstanceId ?? "")
+    !profile.version ||
+    !steerableStep(step, profile.version) ||
+    (profile.version === relayWorkerVersion
+      ? process.platform !== "win32" ||
+        remoteAgent(profile.ref) !== "codex" ||
+        !isCodexRelayInstance(profile.agentInstanceId)
+      : process.platform !== "darwin" ||
+        !/^codex:[a-f0-9]{32}$/.test(profile.agentInstanceId ?? ""))
   )
     return;
   return { ...id, send, check, used: false };

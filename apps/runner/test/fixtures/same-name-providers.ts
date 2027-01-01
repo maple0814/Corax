@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { record } from "@corax/protocol";
-import { Providers } from "../../src/providers/service.js";
+import { LegacyApiProviders } from "./legacy-api.js";
 import { legacyWorkspaceDatabasePath } from "../../src/persistence/session-repository.js";
 
 // Isolated transport only. Keep the production provider catalogue and the
@@ -13,7 +13,7 @@ export function sameNameProviders(
   stage: string,
 ) {
   const vault = new Map<string, string>();
-  return new Providers(
+  return new LegacyApiProviders(
     legacyWorkspaceDatabasePath(root, workspace),
     (account) => ({
       getPassword: () =>

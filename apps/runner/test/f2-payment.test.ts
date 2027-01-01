@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { devNull, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import {
   flowLinks,
   sequenceLayout,
@@ -89,7 +89,7 @@ test("F2 notification failure links its executed receipt to a saved and restored
     PATH: process.env.PATH,
     SystemRoot: process.env.SystemRoot,
     GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: devNull,
+    GIT_CONFIG_GLOBAL: join(f.projectRoot, "empty.gitconfig"),
   };
   for (const [name, text] of Object.entries(files))
     writeFileSync(join(cwd, name), text);
@@ -279,7 +279,7 @@ test("F2 isolated Git V1/V2: local Node test failure and fix, recorded command r
     PATH: process.env.PATH,
     SystemRoot: process.env.SystemRoot,
     GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: devNull,
+    GIT_CONFIG_GLOBAL: join(f.projectRoot, "empty.gitconfig"),
   };
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();

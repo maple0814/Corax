@@ -1,0 +1,105 @@
+.extension-heading,
+.extension-heading h2,
+.extension-heading button,
+.extension-actions,
+.extension-filters,
+.extension-results span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.extension-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.settings-content .extension-heading h2 {
+  margin: 0;
+  flex-wrap: wrap;
+}
+.extension-heading small,
+.extension-heading button,
+.extension-actions,
+.extension-results span {
+  font-weight: 400;
+  font-size: 0.87rem;
+  color: var(--color-muted);
+}
+.extension-heading button {
+  min-height: 28px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  max-width: 100%;
+}
+.extension-heading button:hover:enabled {
+  background: var(--hover);
+  color: var(--color-ink);
+}
+.extension-heading button span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.extension-settings button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.extension-actions {
+  flex-wrap: wrap;
+  padding: 9px 12px 9px 16px;
+  line-height: 1.55;
+}
+.extension-actions span {
+  margin-inline-end: auto;
+  overflow-wrap: anywhere;
+}
+.extension-settings [role="alert"] {
+  color: var(--color-danger);
+}
+.extension-filters {
+  margin-block: 12px;
+  flex-wrap: wrap;
+}
+.extension-filters .settings-model-search {
+  flex: 1 1 180px;
+  min-width: 0;
+  margin: 0;
+}
+.extension-filters .ui-select {
+  width: min(160px, 100%);
+}
+.extension-results .settings-row {
+  padding-block: 10px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.extension-results .settings-row > div:first-child {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.extension-results span {
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.extension-item-control {
+  display: flex;
+  max-width: 100%;
+  margin-inline-start: auto;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+@container (max-width: 460px) {
+  .extension-results .settings-row {
+    gap: 5px;
+  }
+  .extension-actions {
+    padding-inline: 12px;
+  }
+  .extension-filters .ui-select {
+    flex-grow: 1;
+  }
+}

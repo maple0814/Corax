@@ -29,6 +29,10 @@ copyFileSync(
   "node_modules/@babel/parser/LICENSE",
   join(folder, "BABEL-PARSER-LICENSE.txt"),
 );
+copyFileSync(
+  "node_modules/@anthropic-ai/claude-agent-sdk/LICENSE.md",
+  join(folder, "CLAUDE-AGENT-SDK-LICENSE.md"),
+);
 copyFileSync("node_modules/ws/LICENSE", join(folder, "WS-LICENSE.txt"));
 const platform = windows
   ? `win32-${process.arch}-msvc`

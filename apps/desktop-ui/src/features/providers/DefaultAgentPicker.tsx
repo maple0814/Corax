@@ -1,6 +1,6 @@
 import { Dropdown } from "../../components/ui/Dropdown.js";
 import { AgentMark } from "../../components/AgentMark.js";
-import { remoteRef, type ProviderSettings } from "@corax/protocol";
+import { hasTarget, type ProviderSettings } from "@corax/protocol";
 import type { Localized } from "../../app/workbench.js";
 import { modelName } from "./RolePicker.js";
 import { apiModels } from "./model-label.js";
@@ -19,9 +19,7 @@ export function DefaultAgentPicker({
   const locals = providers?.local?.models ?? [];
   const available =
     target === "codex" ||
-    providers?.providers.some((p) =>
-      p.models.some((m) => remoteRef(p.id, m) === target),
-    );
+    providers?.providers.some((p) => hasTarget(p, target));
   return (
     <div className="provider-role">
       <div>
@@ -78,7 +76,7 @@ export function DefaultAgentPicker({
             ...apiModels(providers).map(({ value, name }) => ({
               value,
               icon: <AgentMark kind={markForModelRef(value, providers)} />,
-              label: `${name} · ${t("textOnly")}`,
+              label: name,
             })),
           ]}
         />

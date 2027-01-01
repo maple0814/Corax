@@ -26,6 +26,7 @@ export type RunnerAssetRegistry = {
   planClaudeAsset(
     kind: "process" | "directory" | "loopback_listener",
     locator: string,
+    runtime?: "codex" | "claude" | "gemini" | "antigravity" | "grok-build",
   ): (
     status: "created" | "removed" | "failed",
     identity?: Record<string, string | number | null>,
@@ -38,6 +39,7 @@ export type RunnerAssetRegistry = {
     identity?: Record<string, string | number | null>,
   ) => void;
   markTokenCreated(): void;
+  markProcessStage(stage: "deferred" | "spawning"): void;
   markProcessCreated(identity: Record<string, string | number | null>): void;
   markListenerCreated(port: number): void;
   markTokenRemoved(): void;
@@ -175,29 +177,14 @@ export function createRunnerAssetRegistry(
           expectedIdentity: { ...expectedIdentity, ...identity },
         });
     },
-    planClaudeAsset(kind, locator) {
-      const assetId = `${instanceId}:claude:${randomUUID()}`;
-      current = registerAsset(current, {
-        assetId,
-        assetType: kind,
-        scope: "app",
-        locator,
-        createdBy: `corax/${coraxVersion}`,
-        createdAt: new Date().toISOString(),
-        owner: "corax_owned",
-        creationIntentId: assetId,
-        dependencies: [`${instanceId}:instance-dir`],
-        cleanupPolicy: "close_before_instance_cleanup",
-        userData: false,
-        secretBearing: true,
-        status: "planned",
-      });
-      return (status, expectedIdentity) =>
-        update(assetId, {
-          status,
-          ...(expectedIdentity ? { expectedIdentity } : {}),
-        });
-    },
+    planClaudeAsset: runtimeAssetPlanner(
+      () => current,
+      (instance) => {
+        current = instance;
+      },
+      coraxVersion,
+      writer,
+    ),
     planGeminiAsset(kind, locator) {
       const assetId = `${instanceId}:gemini:${randomUUID()}`;
       const expectedIdentity = { locator };
@@ -224,6 +211,14 @@ export function createRunnerAssetRegistry(
         });
     },
     markTokenCreated: () => update(tokenAssetId, { status: "created" }),
+    markProcessStage: (stage) =>
+      update(processAssetId, {
+        expectedIdentity: {
+          parentPid: process.pid,
+          executable: "codex",
+          status: stage,
+        },
+      }),
     markProcessCreated: (identity) =>
       update(processAssetId, {
         locator: `pid:${identity.pid}`,
@@ -257,5 +252,41 @@ export function createRunnerAssetRegistry(
       });
     },
     cleanup: () => cleanupDevInstance(current),
+  };
+}
+
+export function runtimeAssetPlanner(
+  read: () => DevInstance,
+  write: (instance: DevInstance) => void,
+  coraxVersion: string,
+  writer: AssetManifestWriter = updateAsset,
+): RunnerAssetRegistry["planClaudeAsset"] {
+  const instanceId = read().manifest.instanceId;
+  const update = (id: string, fields: Parameters<typeof updateAsset>[2]) =>
+    write(writer(read(), id, fields));
+  return (kind, locator, runtime = "claude") => {
+    const assetId = `${instanceId}:${runtime}:${randomUUID()}`;
+    write(
+      registerAsset(read(), {
+        assetId,
+        assetType: kind,
+        scope: "app",
+        locator,
+        createdBy: `corax/${coraxVersion}`,
+        createdAt: new Date().toISOString(),
+        owner: "corax_owned",
+        creationIntentId: assetId,
+        dependencies: [`${instanceId}:instance-dir`],
+        cleanupPolicy: "close_before_instance_cleanup",
+        userData: false,
+        secretBearing: true,
+        status: "planned",
+      }),
+    );
+    return (status, expectedIdentity) =>
+      update(assetId, {
+        status,
+        ...(expectedIdentity ? { expectedIdentity } : {}),
+      });
   };
 }

@@ -4,10 +4,8 @@ import { settingsResults } from "../src/features/preferences/settings-catalog.js
 import type { SessionRow } from "../src/app/session-labels.js";
 import { sidebarSessions } from "../src/features/sessions/sidebar-sessions.js";
 
-const search = (query: string, memory = true, extensions = true) =>
-  settingsResults(query, { memory, extensions }).flatMap(
-    (group) => group.items,
-  );
+const search = (query: string, memory = true) =>
+  settingsResults(query, { memory }).flatMap((group) => group.items);
 
 test("settings search resolves either language to a single destination and respects available project features", () => {
   assert.deepEqual(search(" 桌面通知 "), [{ id: "notifications" }]);
@@ -22,9 +20,31 @@ test("settings search resolves either language to a single destination and respe
     { id: "channels", target: "channelFeishu" },
   ]);
   assert.equal(search("字号").length, 4);
-  assert.deepEqual(search("memory", false, true), []);
-  assert.deepEqual(search("skills", true, false), []);
-  assert.deepEqual(search("记忆", true, false), [{ id: "memory" }]);
+  assert.deepEqual(search("memory", false), []);
+  assert.deepEqual(search("记忆"), [{ id: "memory" }]);
+});
+
+test("each extension has a bilingual destination and independent discovery control", () => {
+  for (const [title, query, id, type] of [
+    ["MCP 服务器", "mcp servers", "mcp", "mcp"],
+    ["技能", "skills", "skills", "skill"],
+    ["钩子", "hooks", "hooks", "hook"],
+    ["计算机使用", "computer use", "computer", "computer"],
+  ]) {
+    for (const word of [title, query]) {
+      const hits = search(word, false);
+      assert.deepEqual(hits[0], { id });
+      assert(hits.every((hit) => hit.id === id));
+      assert(hits.some((hit) => hit.target === "extDiscovery_" + type));
+    }
+  }
+  assert.deepEqual(search("/skill review"), [
+    { id: "skills", target: "extReviewSkill" },
+  ]);
+  assert.deepEqual(
+    search("extensions").map((hit) => hit.id),
+    ["mcp", "skills", "hooks", "computer"],
+  );
 });
 
 test("list preferences preserve the cursor order in storage and keep closed conversations accessible", () => {

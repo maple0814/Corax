@@ -24,10 +24,12 @@ export type Session = {
   rebuildSummary?: { summary: string; throughSeq: number };
   reportMode?: import("@corax/protocol").AgentPolicy["report"];
   turnAgent?: {
+    stationName?: string;
     main: string;
     model?: string;
     nativeSelection?: import("@corax/protocol").ModelSelection;
-    runtime?: "claude" | "gemini";
+    runtime?:
+      "claude" | "gemini" | "antigravity" | "grok-build" | "codex-relay";
     chatPermission?: import("@corax/protocol").TurnPermission;
     nativeMode?: "plan" | "compact";
     handoff?: string;

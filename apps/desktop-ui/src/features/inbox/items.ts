@@ -10,7 +10,7 @@ import { approvalAvailable } from "../workbench/approval-projection.js";
 export type Item = {
   id: string;
   thread: string;
-  kind: InboxSummary["kind"] | "input" | "approval";
+  kind: InboxSummary["kind"] | "input" | "approval" | "handoff";
   ref: string;
   turn?: string;
   title?: string;
@@ -18,6 +18,7 @@ export type Item = {
 };
 export type InboxTarget = Item & { key: string; path: string };
 export const priority = {
+  handoff: 0,
   input: 0,
   approval: 1,
   review: 2,

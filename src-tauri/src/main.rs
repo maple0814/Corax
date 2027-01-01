@@ -19,7 +19,7 @@ mod runtime;
 #[cfg(any(test, not(debug_assertions)))]
 mod runtime_validation;
 use rfd::FileDialog;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 #[cfg(debug_assertions)]
 use std::process::Command;
 use std::process::{Child, Stdio};
@@ -126,11 +126,11 @@ fn debug_data_root(app: &AppHandle) -> Result<PathBuf, String> {
 fn start_runner(
     app: &AppHandle,
     state: &RunnerProcess,
-    workspace: PathBuf,
+    workspace: &Path,
     provider_only: bool,
     unassociated: bool,
 ) -> Result<String, String> {
-    let (mut command, frame) = runtime::command(app, &workspace, provider_only, unassociated)?;
+    let (mut command, frame) = runtime::command(app, workspace, provider_only, unassociated)?;
     let instance = frame["instanceId"]
         .as_str()
         .ok_or("runner_start_failed")?
@@ -179,7 +179,7 @@ fn start_runner(
 fn start_runner(
     app: &AppHandle,
     state: &RunnerProcess,
-    workspace: PathBuf,
+    workspace: &Path,
     provider_only: bool,
     unassociated: bool,
 ) -> Result<String, String> {
@@ -242,7 +242,7 @@ fn start_runner(
         .arg("tsx")
         .arg(root.join(entry))
         .args(["--serve", "--supervised", "--workspace"])
-        .arg(&workspace)
+        .arg(workspace)
         .args(["--project-root"])
         .arg(&data_root)
         .current_dir(&root)
@@ -266,7 +266,7 @@ fn start_runner(
         command.process_group(0);
     }
     #[cfg(all(debug_assertions, feature = "desktop-smoke"))]
-    let instance = desktop_smoke::configure_runner(&mut command, &state.project_leg, &workspace)?;
+    let instance = desktop_smoke::configure_runner(&mut command, &state.project_leg, workspace)?;
     #[cfg(not(feature = "desktop-smoke"))]
     let instance = {
         let mut bytes = [0_u8; 16];
@@ -313,11 +313,11 @@ fn open_workspace(
     state: &RunnerProcess,
     workspace: PathBuf,
     unassociated: bool,
-) -> Result<(), String> {
+) -> Result<String, String> {
     if !unassociated {
         validate_project_path(app, &workspace)?;
     }
-    let selected = reconnect::Selection::capture(workspace.clone())?;
+    let selected = reconnect::Selection::capture(workspace)?;
     if app.state::<projects::OpenProjects>().contains(&selected)? {
         return Err("workspace_selection_busy".into());
     }
@@ -329,12 +329,15 @@ fn open_workspace(
     if !stop_runner(state) {
         return Err("runner_shutdown_incomplete".into());
     }
-    let instance = start_runner(app, state, workspace, false, unassociated)?;
+    selected.verify()?;
+    let directory = selected.runner_path();
+    let instance = start_runner(app, state, directory, false, unassociated)?;
+    let path = directory.to_string_lossy().into_owned();
     if let Err(error) = selected.activate(state, instance) {
         stop_runner(state);
         return Err(error);
     }
-    Ok(())
+    Ok(path)
 }
 
 #[cfg(debug_assertions)]
@@ -362,7 +365,7 @@ fn open_provider_runner(app: &AppHandle, state: &RunnerProcess) -> Result<(), St
     if !root.is_dir() {
         std::fs::create_dir_all(&root).map_err(|_| "corax_root_unavailable")?;
     }
-    let _ = start_runner(app, state, root, true, false)?;
+    let _ = start_runner(app, state, &root, true, false)?;
     Ok(())
 }
 
@@ -452,10 +455,10 @@ async fn reconnect_runner(
     trusted(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<RunnerProcess>();
-        reconnect::reconnect(&state, &instance_id, |workspace| {
+        reconnect::reconnect(&state, &instance_id, |selected| {
             let root = provider_runner_root(&app)?;
-            let unassociated = corax_root::is_unassociated_workspace(&root, &workspace);
-            start_runner(&app, &state, workspace, false, unassociated)
+            let unassociated = corax_root::is_unassociated_workspace(&root, selected.path());
+            start_runner(&app, &state, selected.runner_path(), false, unassociated)
         })
     })
     .await
@@ -487,8 +490,7 @@ async fn choose_workspace(window: tauri::WebviewWindow, app: AppHandle) -> Resul
         if state.closing.load(Ordering::Acquire) {
             return Err("runner_not_ready".into());
         }
-        open_workspace(&app, &state, workspace.clone(), false)?;
-        Ok(workspace.to_string_lossy().into_owned())
+        open_workspace(&app, &state, workspace, false)
     })
     .await
     .map_err(|_| "workspace_selection_unavailable".to_string())?
@@ -511,8 +513,7 @@ async fn start_unassociated_conversation(
         if state.closing.load(Ordering::Acquire) {
             return Err("runner_not_ready".into());
         }
-        open_workspace(&app, &state, workspace.clone(), true)?;
-        Ok(workspace.to_string_lossy().into_owned())
+        open_workspace(&app, &state, workspace, true)
     })
     .await
     .map_err(|_| "workspace_selection_unavailable".to_string())?

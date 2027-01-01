@@ -19,7 +19,7 @@ export function SettingsNavigation({
 }: Localized & {
   active: SettingsSection;
   onSelect: (hit: SettingsHit, fromSearch: boolean) => void;
-  available: { memory: boolean; extensions: boolean };
+  available: { memory: boolean };
 }) {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);

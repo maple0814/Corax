@@ -1,3 +1,5 @@
+import { remoteAgent } from "@corax/protocol";
+import { RuntimeStatus } from "../features/workbench/RuntimeStatus.js";
 import { Outbox } from "../features/composer/Outbox.js";
 import type { DeskControl } from "../features/composer/desk-control.js";
 import { ReferenceMenu, mention } from "../features/composer/ReferenceMenu.js";
@@ -103,6 +105,9 @@ type Props = LocalizedView &
     main?: string;
     profile?: AgentProfile;
     exportReport?: (runId: string) => Promise<string>;
+    onTreeStep?: (
+      step: import("../features/worktrees/step-proposal.js").StepProposal,
+    ) => void;
     reviewPlan: ReviewAction;
     conversation: ConversationUiState;
     workspace?: Workspace;
@@ -121,11 +126,13 @@ type Props = LocalizedView &
     ) => Promise<void>;
     providers?: ProviderSettings;
     onManageProviders?: () => void;
+    onBrowseModels?: () => void;
     onSetup?: () => void;
     progressFailed?: boolean;
     routingError?: import("../i18n/index.js").TranslationKey;
     models: ModelOption[];
     threadModel?: ModelSelection;
+    runtimeStatus?: import("@corax/protocol").SessionRuntimeStatus;
     modelSelection?: ModelSelection;
     setModelSelection: (selection: ModelSelection | undefined) => void;
     stopTurn: () => Promise<void>;
@@ -166,6 +173,7 @@ export function ConversationView({
   profile,
   exportReport,
   reviewPlan,
+  onTreeStep,
   t,
   language,
   conversation,
@@ -180,11 +188,13 @@ export function ConversationView({
   sendTurn,
   providers,
   onManageProviders,
+  onBrowseModels,
   onSetup,
   progressFailed,
   routingError,
   models,
   threadModel,
+  runtimeStatus,
   modelSelection,
   setModelSelection,
   stopTurn,
@@ -364,9 +374,11 @@ export function ConversationView({
       stopTurn={stopTurn}
       providers={providers}
       onManageProviders={onManageProviders}
+      onBrowseModels={onBrowseModels}
       routingError={routingError}
       models={models}
       threadModel={threadModel}
+      runtimeStatus={runtimeStatus}
       modelSelection={modelSelection}
       setModelSelection={setModelSelection}
       onWorkspace={onWorkspace}
@@ -460,6 +472,7 @@ export function ConversationView({
                 {!query &&
                   conversation.plans?.map((view) => (
                     <PlanReview
+                      onTreeStep={onTreeStep}
                       onReturn={returnDraft}
                       key={view.revision.revisionId}
                       t={t}
@@ -795,9 +808,11 @@ type ComposerProps = LocalizedView &
     submit: (event: FormEvent<HTMLFormElement>) => void;
     providers?: ProviderSettings;
     onManageProviders?: () => void;
+    onBrowseModels?: () => void;
     routingError?: import("../i18n/index.js").TranslationKey;
     models: ModelOption[];
     threadModel?: ModelSelection;
+    runtimeStatus?: import("@corax/protocol").SessionRuntimeStatus;
     modelSelection?: ModelSelection;
     setModelSelection: (selection: ModelSelection | undefined) => void;
     runnerReady: boolean;
@@ -840,9 +855,11 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
       profile,
       providers,
       onManageProviders,
+      onBrowseModels,
       routingError,
       models,
       threadModel,
+      runtimeStatus,
       modelSelection,
       setModelSelection,
       runnerReady,
@@ -894,6 +911,7 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
       textOnly,
       missing,
       unsupported,
+      restricted,
       blocked: agentBlocked,
       input,
       invalid,
@@ -905,7 +923,7 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
       providers,
       policy,
       canCompact,
-      chatPermission?.claude,
+      !!workspace,
     );
     const planLocked = planLocksComposer(
       conversation.plans?.at(-1),
@@ -922,7 +940,8 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
       !!actions && !!materials && runnerReady && mention(draft) !== undefined;
     const unsupportedMaterials =
       !!materials?.items.length &&
-      (route !== "native" ||
+      (restricted ||
+        route !== "native" ||
         input.intent !== "native" ||
         draft.trimStart().startsWith("/"));
     const blocked =
@@ -968,6 +987,7 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
           onOpen={onOpenAgent}
           plans={conversation.plans}
         />
+        <RuntimeStatus t={t} status={runtimeStatus} />
         {onCommandPanel && (
           <CoraxCommands
             key={stopKey}
@@ -1071,6 +1091,11 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
               )}
             </div>
           )}
+          {remoteAgent(main) === "antigravity" && !unsupported && (
+            <div className="composer-routing" role="status">
+              {t("antigravityScope")}
+            </div>
+          )}
           {(inPlan || unsupported || route === "compact") && (
             <div
               className="composer-routing"
@@ -1090,7 +1115,9 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                     ? "compactUnavailable"
                     : "compactHint"
                   : unsupported
-                    ? "commandUnsupported"
+                    ? restricted
+                      ? "projectChatScope"
+                      : "commandUnsupported"
                     : "nativePlanHint",
               )}
             </div>
@@ -1232,7 +1259,7 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                               ? outbox?.available
                                 ? "queueDraft"
                                 : "runningDraft"
-                              : textOnly
+                              : textOnly && !chatPermission
                                 ? "textPlaceholder"
                                 : "messagePlaceholderReady",
                           )
@@ -1246,7 +1273,7 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                   aria-label={t(
                     picker.unassigned
                       ? "messageUnassigned"
-                      : textOnly
+                      : textOnly && !chatPermission
                         ? "messageTextAgent"
                         : "messageCodex",
                   )}
@@ -1286,14 +1313,14 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                 models={models}
                 providers={providers}
                 onManageProviders={onManageProviders}
-                runtimeChoice={
-                  metricsReady && !conversation.historyReadOnly
-                    ? chatPermission
-                    : undefined
-                }
+                onBrowseModels={onBrowseModels}
                 {...picker}
                 choose={setModelSelection}
-                disabled={!runnerReady || busy || planLocked}
+                disabled={
+                  !runnerReady ||
+                  (busy && conversation.turnStatus !== "running") ||
+                  planLocked
+                }
               />
               <Button
                 className="composer-icon-button"

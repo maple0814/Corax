@@ -1,3 +1,5 @@
+import type { StepProposal } from "./step-proposal.js";
+export type TreeTransfer = { proposal: StepProposal; current: () => boolean };
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { TreeList, WorkEnvironment } from "@corax/protocol";
 import type { useRunnerConversation } from "../../app/use-conversation.js";
@@ -10,11 +12,15 @@ export type TreeOutcome =
   | "treeBusy"
   | "treeFailed"
   | "projectLimit";
-export type StartTree = (target: TreeTarget) => Promise<TreeOutcome>;
+export type StartTree = (
+  target: TreeTarget,
+  transfer?: TreeTransfer,
+) => Promise<TreeOutcome>;
 type Api = ReturnType<typeof useRunnerConversation>;
 export type Arrival = {
   key: string;
   target: TreeTarget;
+  transfer?: TreeTransfer;
   live: () => boolean;
   finish: (result: TreeOutcome) => void;
 };
@@ -33,11 +39,12 @@ export function useTreeLaunch() {
   const [arrival, set] = useState<Arrival>();
   const active = useRef<Arrival | undefined>(undefined);
   useEffect(() => () => active.current?.finish("treeFailed"), []);
-  function prepare(key: string, target: TreeTarget) {
+  function prepare(key: string, target: TreeTarget, transfer?: TreeTransfer) {
     return new Promise<TreeOutcome>((resolve) => {
       const request: Arrival = {
         key,
         target,
+        transfer,
         live: () => active.current === request,
         finish(result) {
           if (!request.live()) return;
@@ -76,13 +83,15 @@ function occupied(api: Api) {
 export function useTreeArrival(request: Arrival | undefined, api: Api) {
   const latest = useRef(api);
   const started = useRef<Arrival | undefined>(undefined);
+  const verifying = useRef<Arrival | undefined>(undefined);
   const [cleared, mark] = useState<Arrival>();
   useLayoutEffect(() => {
     latest.current = api;
   });
   useEffect(() => {
     if (!request?.live()) return;
-    const { target, finish } = request;
+    const { target, finish, transfer } = request;
+    if (transfer && !transfer.current()) return finish("treeChanged");
     if (api.runnerState === "error") return finish("treeFailed");
     if (api.runnerState !== "ready" || api.replaying || !api.workspace) return;
     if (!sameProject(target.path, api.workspace)) return finish("treeChanged");
@@ -92,8 +101,37 @@ export function useTreeArrival(request: Arrival | undefined, api: Api) {
         !api.conversation.sessionId &&
         !api.conversation.threadId &&
         !api.conversation.messages.length
-      )
-        finish("opened");
+      ) {
+        if (!transfer) return finish("opened");
+        if (verifying.current === request) return;
+        verifying.current = request;
+        const controller = api.workspaceDesk;
+        void controller({ kind: "trees" })
+          .then((list) => {
+            if (!request.live()) return;
+            const current = latest.current;
+            if (
+              !transfer.current() ||
+              current.workspaceDesk !== controller ||
+              current.runnerState !== "ready" ||
+              current.replaying ||
+              !sameProject(target.path, current.workspace) ||
+              !sameProject(target.path, list.root) ||
+              !matchesTree(target, list)
+            )
+              return finish("treeChanged");
+            if (
+              occupied(current) ||
+              current.conversation.sessionId ||
+              current.conversation.threadId ||
+              current.conversation.messages.length
+            )
+              return finish("treeBusy");
+            current.setDraft((before) => before || transfer.proposal.draft);
+            finish("opened");
+          })
+          .catch(() => finish("treeFailed"));
+      }
       return;
     }
     if (started.current === request) return;
@@ -110,6 +148,7 @@ export function useTreeArrival(request: Arrival | undefined, api: Api) {
         if (!request.live()) return;
         const current = latest.current;
         if (
+          (transfer && !transfer.current()) ||
           current.workspaceDesk !== controller ||
           current.conversation.sessionId !== sessionId ||
           current.conversation.threadId !== threadId ||

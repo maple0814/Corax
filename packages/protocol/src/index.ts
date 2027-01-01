@@ -1,3 +1,10 @@
+export * from "./managed.js";
+import {
+  isRuntimeResources,
+  type RuntimeResource,
+  type ResourceControl,
+} from "./managed.js";
+import { isProviderId as validGeneration } from "./model-ref.js";
 import {
   isDeskRequest,
   isDeskResult,
@@ -53,7 +60,7 @@ import { isObservation } from "./observation.js";
 export * from "./observation.js";
 import { isApiResponseReceipt } from "./api-observation.js";
 export * from "./api-observation.js";
-import { isRemoteRef } from "./model-ref.js";
+import { isRemoteRef, remoteAgent, remoteModel } from "./model-ref.js";
 import {
   routePrompt,
   mainRef,
@@ -83,6 +90,8 @@ import {
 export * from "./workbench.js";
 import {
   isChatPermission,
+  isCodexRelayInstance,
+  isChatPermissionMode,
   isTurnPermission,
   type ChatPermission,
 } from "./chat-permission.js";
@@ -107,6 +116,7 @@ import {
 } from "./agent-auth.js";
 export * from "./agent-auth.js";
 import {
+  isProviderName,
   isProviderProbe,
   isProviderDiscovery,
   isProviderCommand,
@@ -117,6 +127,7 @@ import {
   type ProviderSettings,
 } from "./providers.js";
 export * from "./providers.js";
+export * from "./model-routing.js";
 import {
   isChannelCommand,
   isChannelResult,
@@ -224,7 +235,47 @@ export type SessionStatus =
   | "interrupted"
   | "failed"
   | "closed";
+export type BoardRun = {
+  version: 1;
+  turn: string;
+  firstSeq: number;
+  main: string;
+  model: string | null;
+  stationName?: string;
+  start: string;
+  updated: string;
+  state: "completed" | "interrupted" | "failed" | "unknown";
+};
+export function isBoardRun(x: unknown): x is BoardRun {
+  if (
+    !isRecord(x) ||
+    x.version !== 1 ||
+    Object.keys(x).length !== 8 + Number(x.stationName !== undefined) ||
+    !isIdentifier(x.turn) ||
+    !Number.isSafeInteger(x.firstSeq) ||
+    Number(x.firstSeq) < 1 ||
+    typeof x.start !== "string" ||
+    typeof x.updated !== "string" ||
+    ![x.start, x.updated].every(
+      (t) => t.length <= 40 && Number.isFinite(Date.parse(t)),
+    ) ||
+    !(
+      x.state === "completed" ||
+      x.state === "interrupted" ||
+      x.state === "failed" ||
+      x.state === "unknown"
+    )
+  )
+    return false;
+  return x.main === "codex"
+    ? (x.model === null || isNativeModel(x.model)) &&
+        x.stationName === undefined
+    : isRemoteRef(x.main) &&
+        remoteModel(x.main) === x.model &&
+        (x.stationName === undefined || isProviderName(x.stationName));
+}
 export type SessionSummary = {
+  boardRun?: BoardRun;
   marks?: SessionMarks;
   inbox?: import("./session-organization.js").InboxSummary;
   hasDraft?: boolean;
@@ -314,6 +365,7 @@ export type CoraxCommand =
   | ContinuityCommand
   | WorkbenchCommand
   | ProviderCommand
+  | ResourceControl
   | ChannelCommand
   | AgentAuthCommand
   | { type: "report.export"; sessionId: string; runId: string }
@@ -334,6 +386,7 @@ export type CoraxCommand =
       type: "session.list";
       page?: import("./session-page.js").SessionPage;
       includeTitles?: true;
+      includeRuns?: true;
       shelf?: SessionShelf;
     }
   | { type: "session.rename"; sessionId: string; title: string }
@@ -434,6 +487,7 @@ export type CoraxCommandResult = {
   inspection?: Inspection;
   apiEnabled?: boolean;
   extension?: ExtensionReport;
+  runtime?: SessionRuntimeStatus;
   memories?: MemoryRecord[];
   models?: ModelOption[];
   nativeSelection?: ModelSelection;
@@ -458,6 +512,46 @@ export type CoraxCommandResult = {
   nextSeq?: number;
   error?: { code: string; message: string };
 };
+
+export type SessionRuntimeStatus = {
+  resources?: RuntimeResource[];
+  version: 1;
+  nativeSessions?: number;
+  backgroundTasks: number;
+  mcpSessions: number;
+  childAgents: number;
+  approvals: number;
+  userInputs: number;
+  reclaim: "ready" | "deferred" | "blocked";
+};
+function isSessionRuntimeStatus(value: unknown): value is SessionRuntimeStatus {
+  if (!isRecord(value)) return false;
+  return (
+    Object.keys(value).length ===
+      7 +
+        Number(value.nativeSessions !== undefined) +
+        Number(value.resources !== undefined) &&
+    (value.resources === undefined || isRuntimeResources(value.resources)) &&
+    value.version === 1 &&
+    (value.nativeSessions === undefined ||
+      (Number.isSafeInteger(value.nativeSessions) &&
+        Number(value.nativeSessions) >= 0 &&
+        Number(value.nativeSessions) <= 5)) &&
+    [
+      "backgroundTasks",
+      "mcpSessions",
+      "childAgents",
+      "approvals",
+      "userInputs",
+    ].every(
+      (key) =>
+        Number.isSafeInteger(value[key]) &&
+        Number(value[key]) >= 0 &&
+        Number(value[key]) <= 256,
+    ) &&
+    ["ready", "deferred", "blocked"].some((state) => state === value.reclaim)
+  );
+}
 
 export type CoraxCommandResultEnvelope = CoraxCommandResult & {
   version: typeof CORAX_PROTOCOL_VERSION;
@@ -556,7 +650,9 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
   if (value.type === "session.list")
     return (
       Object.keys(value).length >= 1 &&
-      Object.keys(value).length <= 4 &&
+      Object.keys(value).length <= 5 &&
+      (value.includeRuns === undefined ||
+        (value.includeRuns === true && value.shelf === "recent")) &&
       (value.shelf === undefined ||
         (value.includeTitles === true &&
           value.page !== undefined &&
@@ -570,6 +666,7 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
           key === "type" ||
           key === "page" ||
           key === "includeTitles" ||
+          key === "includeRuns" ||
           key === "shelf",
       ) &&
       (value.page === undefined || isSessionPage(value.page)) &&
@@ -626,14 +723,26 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
       (value.messageId === undefined || isIdentifier(value.messageId)) &&
       (value.permission === undefined ||
         (isChatPermission(value.permission) &&
-          (value.permission.instanceId.startsWith("claude:") ||
-          value.permission.instanceId.startsWith("gemini:")
-            ? isRemoteRef(value.main) &&
+          (value.permission.instanceId.startsWith("codex:")
+            ? value.main === "codex"
+            : isRemoteRef(value.main) &&
+              (value.permission.instanceId.startsWith("antigravity:")
+                ? remoteAgent(value.main) === "antigravity" &&
+                  value.permission.mode === "approval-required"
+                : value.permission.instanceId.startsWith("grok-build:")
+                  ? remoteAgent(value.main) === "grok-build" &&
+                    value.permission.mode === "approval-required"
+                  : isCodexRelayInstance(value.permission.instanceId)
+                    ? remoteAgent(value.main) === "codex"
+                    : !remoteAgent(value.main) ||
+                      (value.permission.instanceId.startsWith("claude:")
+                        ? remoteAgent(value.main) === "claude-code"
+                        : remoteAgent(value.main) === "gemini" &&
+                          value.permission.mode !== "auto")) &&
               !value.handoffTool &&
               !value.retryOf &&
               !value.executor &&
-              !value.secondExecutor
-            : value.main === "codex") &&
+              !value.secondExecutor) &&
           value.historySource === "corax" &&
           isIdentifier(value.messageId) &&
           typeof value.text === "string" &&
@@ -728,6 +837,14 @@ export function isCoraxCommand(value: unknown): value is CoraxCommand {
       Object.keys(value).length === 4
     );
   }
+  if (value.type === "runtime.control")
+    return (
+      Object.keys(value).length === 5 &&
+      isIdentifier(value.sessionId) &&
+      isIdentifier(value.threadId) &&
+      validGeneration(value.generation) &&
+      (value.action === "release" || value.action === "restart")
+    );
   if (value.type === "session.close")
     return (
       isIdentifier(value.sessionId) &&
@@ -789,6 +906,24 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
   if (value.turnId !== undefined && !isIdentifier(value.turnId)) return false;
   if (value.itemId !== undefined && !isIdentifier(value.itemId)) return false;
   if (!isRecord(value.payload)) return false;
+  if (
+    "stationName" in value.payload &&
+    (!isProviderName(value.payload.stationName) ||
+      ![
+        "turn.started",
+        "turn.completed",
+        "turn.interrupted",
+        "turn.failed",
+      ].includes(value.type) ||
+      !value.turnId ||
+      !value.threadId ||
+      value.itemId ||
+      !isRemoteRef(value.payload.main) ||
+      !remoteAgent(value.payload.main) ||
+      remoteModel(value.payload.main) !== value.payload.model ||
+      (value.type === "turn.started" && value.payload.source !== "api"))
+  )
+    return false;
   if ("apiSample" in value.payload) {
     const { apiSample, delta } = value.payload;
     return (
@@ -833,7 +968,26 @@ export function isCoraxEvent(value: unknown): value is CoraxEvent {
       "turn.interrupted",
     ].includes(value.type) ||
       !isTurnPermission(value.payload.chatPermission) ||
-      (value.payload.runtime === "claude" || value.payload.runtime === "gemini"
+      (value.payload.runtime === "antigravity" &&
+        (!isRemoteRef(value.payload.main) ||
+          remoteAgent(value.payload.main) !== "antigravity" ||
+          value.payload.chatPermission !== "read-only" ||
+          value.payload.nativeMode !== undefined)) ||
+      (value.payload.runtime === "grok-build" &&
+        (!isRemoteRef(value.payload.main) ||
+          remoteAgent(value.payload.main) !== "grok-build" ||
+          value.payload.chatPermission !== "approval-required" ||
+          value.payload.nativeMode !== undefined)) ||
+      (value.payload.runtime === "codex-relay" &&
+        (!isRemoteRef(value.payload.main) ||
+          remoteAgent(value.payload.main) !== "codex" ||
+          !isChatPermissionMode(value.payload.chatPermission) ||
+          value.payload.nativeMode !== undefined)) ||
+      (value.payload.runtime === "antigravity" ||
+      value.payload.runtime === "grok-build" ||
+      value.payload.runtime === "codex-relay" ||
+      value.payload.runtime === "claude" ||
+      value.payload.runtime === "gemini"
         ? !isRemoteRef(value.payload.main) ||
           (value.type === "turn.started" && value.payload.source !== "api")
         : value.payload.main !== "codex" ||
@@ -1126,6 +1280,7 @@ function isSessionSummary(session: unknown): session is SessionSummary {
     (session.unreadSeq === undefined ||
       (Number.isSafeInteger(session.unreadSeq) &&
         Number(session.unreadSeq) > 0)) &&
+    (session.boardRun === undefined || isBoardRun(session.boardRun)) &&
     (session.inbox === undefined || isInboxSummary(session.inbox)) &&
     (session.marks === undefined || isSessionMarks(session.marks)) &&
     (session.title === undefined || isSessionTitle(session.title)) &&
@@ -1141,6 +1296,7 @@ function isSessionSummary(session: unknown): session is SessionSummary {
         "title",
         "marks",
         "hasDraft",
+        "boardRun",
         "unreadSeq",
         "inbox",
       ].includes(key),
@@ -1203,6 +1359,15 @@ export function isCoraxCommandResultEnvelope(
   if (
     value.status !== undefined &&
     (!value.ok || !SESSION_STATUSES.has(value.status as SessionStatus))
+  )
+    return false;
+  if (
+    value.runtime !== undefined &&
+    (!value.ok ||
+      !isIdentifier(value.sessionId) ||
+      !isIdentifier(value.threadId) ||
+      value.status === undefined ||
+      !isSessionRuntimeStatus(value.runtime))
   )
     return false;
   if (

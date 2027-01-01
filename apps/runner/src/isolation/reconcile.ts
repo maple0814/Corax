@@ -115,7 +115,7 @@ function reclaim(root: string, dir: string, id: string): boolean {
       !(
         a.status === "created" ||
         (i >= 2 && i <= 4 && a.status === "removed") ||
-        (i === 2 && a.status === "planned")
+        ((i === 2 || i === 3) && a.status === "planned")
       )
     )
       return false;
@@ -131,14 +131,22 @@ function reclaim(root: string, dir: string, id: string): boolean {
     !Number.isSafeInteger(parent.parentPid) ||
     Object.keys(parent).length !== 4 ||
     !record(child) ||
-    Object.keys(child).length !== 7 ||
-    typeof child.version !== "string" ||
     !record(key) ||
     key.kind !== "random_ephemeral" ||
     Object.keys(key).length !== 2 ||
     token.locator !== "memory:runner-bootstrap-session-token"
   )
     return false;
+  // A deferred child has no PID. Its marker is replaced synchronously before spawn.
+  // A crash during spawn remains ambiguous and must retain its manifest.
+  const deferred =
+    codex.status === "planned" &&
+    codex.locator === "command:codex app-server --listen stdio://" &&
+    isDeepStrictEqual(child, {
+      parentPid: parent.pid,
+      executable: "codex",
+      status: "deferred",
+    });
   const planned = listener.status === "planned";
   const bound = record(port) ? port.port : undefined;
   if (
@@ -166,18 +174,21 @@ function reclaim(root: string, dir: string, id: string): boolean {
     parent.startedAt !== value.createdAt ||
     !absent(parent.pid) ||
     runner.locator !== `pid:${parent.pid}` ||
-    !record(child) ||
-    child.parentPid !== parent.pid ||
-    child.cwd !== value.workspace ||
-    typeof child.executable !== "string" ||
-    !isAbsolute(child.executable) ||
-    typeof child.startedAt !== "string" ||
-    !(Date.parse(child.startedAt) >= Date.parse(value.createdAt)) ||
-    codex.locator !== `pid:${child.pid}` ||
-    !absent(child.pid) ||
-    (process.platform === "win32"
-      ? child.processGroupId !== null
-      : child.processGroupId !== child.pid || !absent(child.pid, true)) ||
+    (!deferred &&
+      (codex.status === "planned" ||
+        Object.keys(child).length !== 7 ||
+        typeof child.version !== "string" ||
+        child.parentPid !== parent.pid ||
+        child.cwd !== value.workspace ||
+        typeof child.executable !== "string" ||
+        !isAbsolute(child.executable) ||
+        typeof child.startedAt !== "string" ||
+        !(Date.parse(child.startedAt) >= Date.parse(value.createdAt)) ||
+        codex.locator !== `pid:${child.pid}` ||
+        !absent(child.pid) ||
+        (process.platform === "win32"
+          ? child.processGroupId !== null
+          : child.processGroupId !== child.pid || !absent(child.pid, true)))) ||
     !record(key) ||
     key.runnerPid !== parent.pid ||
     history.locator !==

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { discoveryKey } from "@corax/protocol";
+import { inventoryKey } from "../src/features/extensions/use-inventory.js";
 import { workbenchShortcut } from "../src/features/preferences/keyboard.js";
 import {
   displayFingerprint,
@@ -294,4 +296,71 @@ test("model display preferences only store bounded fingerprints and reject raw p
   assert.deepEqual(prefs.hiddenModels, [
     displayFingerprint("private-provider/模型1"),
   ]);
+});
+
+test("legacy inventory hides the same item after restart without persisting names or paths", () => {
+  const old = {
+    agent: "Codex",
+    source: ".codex/skills",
+    type: "skill",
+    name: "my-skill",
+  } as const;
+  const key = inventoryKey(old);
+  let json = "";
+  assert(
+    writeDesktopPreferences(
+      {
+        ...defaultPreferences,
+        general: {
+          ...defaultPreferences.general,
+          disabledExtensions: [key, old.source, key, old.name],
+        },
+      },
+      {
+        getItem: () => null,
+        setItem: (_, value) => {
+          json = value;
+        },
+      },
+    ),
+  );
+  const restored = readDesktopPreferences({
+    getItem: () => json,
+    setItem: () => {},
+  }).preferences.general;
+  assert.deepEqual(restored.disabledExtensions, [
+    inventoryKey({ ...old, key: discoveryKey(old) }),
+  ]);
+  assert(!json.includes(old.source) && !json.includes(old.name));
+  assert(
+    !restored.disabledExtensions.includes(
+      inventoryKey({ ...old, source: ".agents/skills" }),
+    ),
+  );
+});
+
+test("device discovery preferences round trip only extension categories", () => {
+  const json = encodePreferences({
+    ...defaultPreferences,
+    general: {
+      ...defaultPreferences.general,
+      disabledDiscovery: ["hook", "skill"],
+    },
+  });
+  assert.deepEqual(decodePreferencesJson(json).general.disabledDiscovery, [
+    "hook",
+    "skill",
+  ]);
+  for (const disabledDiscovery of [
+    undefined,
+    ["skill", "skill"],
+    [".agents/skills"],
+    "hook",
+    false,
+  ]) {
+    const value = decodePreferencesJson(
+      JSON.stringify({ schemaVersion: 1, general: { disabledDiscovery } }),
+    );
+    assert.deepEqual(value.general.disabledDiscovery, []);
+  }
 });

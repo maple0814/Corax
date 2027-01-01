@@ -71,6 +71,7 @@ export class HistoryService {
             this.workspace,
             command.page,
             command.shelf,
+            command.includeRuns,
           ) ?? [];
         const pinnedSessions =
           command.shelf === "recent" &&
@@ -80,6 +81,7 @@ export class HistoryService {
                 this.workspace,
                 { limit: pinLimit },
                 "pinned",
+                command.includeRuns,
               )
             : undefined;
         const page = command.page

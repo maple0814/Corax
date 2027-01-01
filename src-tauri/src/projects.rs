@@ -13,7 +13,7 @@ struct Slot {
 #[derive(Default)]
 pub(super) struct OpenProjects(Mutex<Vec<Slot>>);
 fn descriptor(key: &str, selection: &reconnect::Selection) -> Value {
-    json!({"key":key,"path":selection.path()})
+    json!({"key":key,"path":selection.runner_path()})
 }
 fn matches(runner: &RunnerProcess, selection: &reconnect::Selection) -> Result<bool, String> {
     match runner.selection.lock().map_err(|_| FAILED)?.as_ref() {
@@ -106,8 +106,9 @@ pub(super) async fn add_project(
             }
         }
         super::validate_project_path(&app, &path)?;
-        let selected = reconnect::Selection::capture(path.clone())?;
+        let selected = reconnect::Selection::capture(path)?;
         locked(&app, |main, slots| {
+            selected.verify()?;
             if matches(main, &selected)? {
                 return Ok(descriptor("main", &selected));
             }
@@ -126,7 +127,7 @@ pub(super) async fn add_project(
                 port,
                 ..RunnerProcess::new()
             };
-            let instance = start_runner(&app, &runner, path, false, false)?;
+            let instance = start_runner(&app, &runner, selected.runner_path(), false, false)?;
             let result = descriptor(&instance, &selected);
             if let Err(e) = selected.activate(&runner, instance.clone()) {
                 stop_runner(&runner);
@@ -154,8 +155,8 @@ pub(super) async fn project_bootstrap(
         locked(&app, |_, slots| {
             let runner = &slots.iter().find(|s| s.key == key).ok_or(FAILED)?.runner;
             if let Some(id) = previous {
-                reconnect::reconnect(runner, &id, |path| {
-                    start_runner(&app, runner, path, false, false)
+                reconnect::reconnect(runner, &id, |selected| {
+                    start_runner(&app, runner, selected.runner_path(), false, false)
                 })?;
             }
             runner
@@ -213,7 +214,7 @@ pub(super) fn launch_dev(
     state: &RunnerProcess,
     root: std::path::PathBuf,
     data: std::path::PathBuf,
-    workspace: std::path::PathBuf,
+    workspace: &std::path::Path,
 ) -> Result<String, String> {
     use std::io::{BufRead, BufReader, Read};
     use std::process::{Command, Stdio};
@@ -225,7 +226,7 @@ pub(super) fn launch_dev(
         .args(["--disable-warning=ExperimentalWarning", "--import", "tsx"])
         .arg(root.join("apps/runner/src/main.ts"))
         .args(["--serve", "--supervised", "--native-history", "--workspace"])
-        .arg(&workspace)
+        .arg(workspace)
         .arg("--project-root")
         .arg(data)
         .arg("--instance-id")

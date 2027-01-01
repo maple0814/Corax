@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isHandoff, isProviderSettings, remoteRef } from "@corax/protocol";
-import { Providers } from "../src/providers/service.js";
+import { LegacyApiProviders } from "./fixtures/legacy-api.js";
 import type { SqliteStore } from "../src/persistence/sqlite-store.js";
 import {
   openFixture,
@@ -21,7 +21,7 @@ async function switchedToText(t: TestContext) {
       store = sqlite;
     },
     (path) =>
-      new Providers(
+      new LegacyApiProviders(
         path,
         () => ({
           getPassword: () => entry ?? null,

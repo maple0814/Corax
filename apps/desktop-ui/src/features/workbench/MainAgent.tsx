@@ -81,7 +81,7 @@ export function MainAgent({
       >
         {review && (
           <>
-            <strong>{title}</strong>
+            <strong data-handoff-digest={review.preview.digest}>{title}</strong>
             {review.preview.summary ? (
               <>
                 <p>{t("handoffDetail")}</p>

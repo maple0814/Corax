@@ -230,9 +230,13 @@ test("closing one of two same-root sessions invalidates its diffs and live reads
 
 test("bridge checks adjacent versions and workspace before revealing changes, even for replayed request ids", async (t) => {
   let store!: SqliteStore;
-  const f = await openFixture((s) => {
-    store = s;
-  });
+  const f = await openFixture(
+    (s) => {
+      store = s;
+    },
+    undefined,
+    "external",
+  );
   t.after(() => f.close());
   const { sessionId, threadId } = await sendCommand(f, "create", {
     type: "session.create",
@@ -340,6 +344,9 @@ test("bridge checks adjacent versions and workspace before revealing changes, ev
     (s) => {
       store = s;
     },
+    undefined,
+    undefined,
+    "external",
   );
   try {
     assert.equal(versions().length, 5);

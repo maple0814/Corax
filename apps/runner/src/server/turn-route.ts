@@ -18,7 +18,8 @@ export function turnRoute(
   const route = routePrompt(command.text);
   if (
     route === "plan" &&
-    command.permission?.instanceId.startsWith("claude:") &&
+    (command.permission?.instanceId.startsWith("claude:") ||
+      command.permission?.instanceId.startsWith("gemini:")) &&
     nativePlanTask(command.text)
   )
     return route;

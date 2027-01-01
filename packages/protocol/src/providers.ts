@@ -1,3 +1,13 @@
+import { isManagedSettings, type ManagedSettings } from "./managed.js";
+import { isAcpDiscovery, type AcpDiscovery } from "./model-ref.js";
+import {
+  isModelRouting,
+  isRoutingCommand,
+  hasTarget,
+  type ModelRouting,
+  type RoutingCommand,
+  type StationSource,
+} from "./model-routing.js";
 import { isProviderId, isRemoteModel, isRemoteRef } from "./model-ref.js";
 import { mainRef } from "./agent-routing.js";
 import {
@@ -71,10 +81,11 @@ export function modelConnection(
 ) {
   if (!isRemoteRef(ref)) return;
   return settings?.providers.find(
-    (p) => p.id === ref.slice(7, 43) && p.models.includes(ref.slice(44)),
+    (p) => p.id === ref.slice(7, 43) && hasTarget(p, ref),
   );
 }
 export type ProviderInfo = {
+  routing?: ModelRouting;
   /** Omitted for legacy and custom Chat Completions connections. */
   transport?: ProviderTransport;
   meters?: Record<string, ModelMeter>;
@@ -96,6 +107,7 @@ export type LocalProviderInfo = {
   modelAgents?: Record<string, ModelAgentClassification>;
 };
 export type ProviderSettings = {
+  managed?: ManagedSettings;
   providers: ProviderInfo[];
   // Absent on older Runners and in projects without an explicit choice.
   main?: string;
@@ -112,10 +124,14 @@ export type ProviderProbe = {
   models: string[];
 };
 export type ProviderDiscovery = {
+  acp?: AcpDiscovery[];
+  stations?: StationSource[];
   discoveryId: string;
   candidates: LocalProviderInfo[];
 };
 export type ProviderCommand = { type: "provider.manage" } & (
+  | RoutingCommand
+  | { action: "managed"; settings: ManagedSettings }
   | { action: "list" | "cleanup" | "discover-local" }
   | {
       action: "import-local";
@@ -131,6 +147,7 @@ export type ProviderCommand = { type: "provider.manage" } & (
     }
   | {
       action: "save";
+      source?: StationSource;
       transport?: ProviderTransport;
       name: string;
       baseUrl: string;
@@ -204,6 +221,7 @@ export function isProviderInfo(x: unknown): x is ProviderInfo {
         "transport",
         "models",
         "modelAgents",
+        "routing",
         "meters",
         "reasoningEfforts",
       ].includes(key),
@@ -219,6 +237,15 @@ export function isProviderInfo(x: unknown): x is ProviderInfo {
     x.models.length <= 1000 &&
     x.models.every(isRemoteModel) &&
     new Set(x.models).size === x.models.length &&
+    (x.routing === undefined ||
+      (isModelRouting(
+        x.routing,
+        x.models,
+        x.transport as ProviderTransport | undefined,
+      ) &&
+        (x.routing.source === undefined ||
+          (isStationSource(x.routing.source) &&
+            x.routing.source.baseUrl === x.baseUrl)))) &&
     (x.meters === undefined || validMeters(x.meters, x.models)) &&
     (x.reasoningEfforts === undefined ||
       validReasoningEfforts(x.reasoningEfforts, x.models)) &&
@@ -229,11 +256,8 @@ export function isProviderInfo(x: unknown): x is ProviderInfo {
 export function isProviderSettings(x: unknown): x is ProviderSettings {
   return (
     record(x) &&
-    (Object.hasOwn(x, "main")
-      ? Object.keys(x).length >= 5 &&
-        Object.keys(x).length <= 8 &&
-        mainRef(x.main)
-      : Object.keys(x).length >= 4 && Object.keys(x).length <= 6) &&
+    (!Object.hasOwn(x, "main") || mainRef(x.main)) &&
+    (!Object.hasOwn(x, "managed") || isManagedSettings(x.managed)) &&
     (!Object.hasOwn(x, "nativeModel") ||
       (x.main === "codex" && isNativeModel(x.nativeModel))) &&
     typeof x.pending === "boolean" &&
@@ -254,6 +278,7 @@ export function isProviderSettings(x: unknown): x is ProviderSettings {
     Object.keys(x).every((key) =>
       [
         "main",
+        "managed",
         "nativeModel",
         "plan",
         "exec",
@@ -291,10 +316,40 @@ export function isLocalProviderInfo(x: unknown): x is LocalProviderInfo {
       isModelClassificationMap(x.modelAgents, x.models, "native"))
   );
 }
+export function isStationSource(raw: unknown): raw is StationSource {
+  return (
+    record(raw) &&
+    Object.keys(raw).every((k) =>
+      ["agent", "name", "baseUrl", "model", "effort"].includes(k),
+    ) &&
+    (raw.agent === "codex" ||
+      raw.agent === "claude-code" ||
+      raw.agent === "gemini") &&
+    isProviderName(raw.name) &&
+    typeof raw.baseUrl === "string" &&
+    providerUrl(raw.baseUrl) === raw.baseUrl &&
+    (raw.model === undefined || isRemoteModel(raw.model)) &&
+    (raw.effort === undefined ||
+      (["low", "medium", "high", "xhigh", "minimal"].includes(
+        String(raw.effort),
+      ) &&
+        typeof raw.effort === "string"))
+  );
+}
 export function isProviderDiscovery(x: unknown): x is ProviderDiscovery {
   return (
     record(x) &&
-    Object.keys(x).length === 2 &&
+    Object.keys(x).length ===
+      2 + Number(x.stations !== undefined) + Number(x.acp !== undefined) &&
+    (x.acp === undefined ||
+      (Array.isArray(x.acp) &&
+        x.acp.length <= 2 &&
+        x.acp.every(isAcpDiscovery) &&
+        new Set(x.acp.map((a) => a.runtime)).size === x.acp.length)) &&
+    (x.stations === undefined ||
+      (Array.isArray(x.stations) &&
+        x.stations.length <= 24 &&
+        x.stations.every(isStationSource))) &&
     typeof x.discoveryId === "string" &&
     /^[a-f0-9-]{36}$/u.test(x.discoveryId) &&
     Array.isArray(x.candidates) &&
@@ -318,6 +373,10 @@ export function isProviderCommand(x: unknown): x is ProviderCommand {
   if (!record(x) || x.type !== "provider.manage") return false;
   const n = Object.keys(x).length;
   switch (x.action) {
+    case "check-model":
+    case "cancel-check":
+    case "remove-model":
+      return isRoutingCommand(x);
     case "cleanup":
     case "list":
       return n === 2;
@@ -377,6 +436,8 @@ export function isProviderCommand(x: unknown): x is ProviderCommand {
         isRemoteModel(x.model) &&
         isModelAgentId(x.agentId)
       );
+    case "managed":
+      return n === 3 && isManagedSettings(x.settings);
     case "roles":
       return n === 4 && isRole(x.plan) && isRole(x.exec);
     case "save":
@@ -384,8 +445,12 @@ export function isProviderCommand(x: unknown): x is ProviderCommand {
         validTransport(x) &&
         n ===
           (x.id === undefined ? 5 : 6) +
+            Number(x.source !== undefined) +
             Number(Object.hasOwn(x, "transport")) &&
         (x.id === undefined || isProviderId(x.id)) &&
+        (x.source === undefined ||
+          (isStationSource(x.source) &&
+            x.source.baseUrl === providerUrl(x.baseUrl))) &&
         isProviderName(x.name) &&
         !!providerUrl(x.baseUrl) &&
         (isApiKey(x.key) || (x.id !== undefined && x.key === ""))

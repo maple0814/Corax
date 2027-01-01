@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import {
   cpSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -253,7 +254,7 @@ function externalUserDataFixture() {
 }
 
 // Exercise the packaged startup and reconciliation paths without creating a
-// thread. In particular, confirm that a crash does not reset or mix policies.
+// thread. In particular, confirm that a crash preserves the application-wide policy (ADR 0138).
 async function checkLifecycle() {
   const policies = [
     {
@@ -289,7 +290,7 @@ async function checkLifecycle() {
         );
         assert.deepEqual(
           (await command({ type: "policy.get" })).policy,
-          first ? defaultPolicy : policy,
+          index === 0 ? defaultPolicy : policies[Math.min(index - 1, 1)],
         );
         if (first) {
           assert.deepEqual(
@@ -327,6 +328,7 @@ async function checkLifecycle() {
       launches: 4,
       projects: 2,
       policyRestored: true,
+      policyScope: "corax",
       crashReclaimed: true,
       unknownRetained: 2,
       externalUserDataRetained: true,
@@ -344,7 +346,16 @@ async function check() {
     platform: process.platform,
     arch: process.arch,
   });
-  cpSync(realpathSync(source), runtime, { recursive: true });
+  const originDir = realpathSync(source);
+  if (windows) {
+    // The portable runtime is flat. Node 24.10 can silently skip recursive
+    // copies between Windows volumes, including the default temp directory.
+    mkdirSync(runtime);
+    for (const file of readdirSync(originDir, { withFileTypes: true })) {
+      assert(file.isFile(), "invalid_runtime_entry");
+      copyFileSync(join(originDir, file.name), join(runtime, file.name));
+    }
+  } else cpSync(originDir, runtime, { recursive: true });
   for (const dir of [a, b, projectRoot]) mkdirSync(dir);
   if (lifecycle) return checkLifecycle();
   let id = "";

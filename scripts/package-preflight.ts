@@ -22,6 +22,7 @@ export const MACOS_PACKAGE_ASSETS = [
   "Contents/Resources/runtime/node",
   "Contents/Resources/runtime/NODE-LICENSE.txt",
   "Contents/Resources/runtime/WS-LICENSE.txt",
+  "Contents/Resources/runtime/CLAUDE-AGENT-SDK-LICENSE.md",
   "Contents/Resources/runtime/BABEL-PARSER-LICENSE.txt",
 ] as const;
 

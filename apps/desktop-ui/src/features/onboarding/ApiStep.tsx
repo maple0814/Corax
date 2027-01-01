@@ -1,61 +1,50 @@
 import { useState } from "react";
+import type { StationSource } from "@corax/protocol";
 import type { Localized } from "../../app/workbench.js";
+import { importedStation } from "../providers/StationSources.js";
 import { ProviderForm } from "../providers/ProviderForm.js";
-import { ProviderModels } from "../providers/ProviderModels.js";
-import type { ProbeState } from "../providers/provider-view.js";
+import { ModelChecks } from "../providers/ModelChecks.js";
 import type { ConnectedApi, Onboarding } from "./use-onboarding.js";
 export function ApiStep({
   t,
   api,
   flow,
-}: Localized & { api: ConnectedApi; flow: Onboarding }) {
-  const [probe, setProbe] = useState<ProbeState>({ state: "idle" });
-  const [models, setModels] = useState<string[]>([]);
-  const [failed, setFailed] = useState(false);
-  function reset() {
-    setFailed(false);
-    setModels([]);
-    setProbe({ state: "idle" });
-  }
-  return (
-    <>
-      <ProviderForm
-        guided
+  source,
+}: Localized & {
+  api: ConnectedApi;
+  flow: Onboarding;
+  source?: StationSource;
+}) {
+  const [saved, setSaved] = useState<string>();
+  const current = importedStation(api.providers, source);
+  const provider = api.providers.providers.find((p) => p.name === saved);
+  if (provider?.routing)
+    return (
+      <ModelChecks
         t={t}
-        editor="new"
-        busy={api.providerBusy || probe.state === "pending"}
-        onClose={() => flow.go("welcome")}
-        probe={probe}
-        onCredentialsChange={reset}
-        saveError={
-          failed ? (api.providerError ?? "providerUnknown") : undefined
-        }
-        onProbe={async (cmd) => {
-          reset();
-          setProbe({ state: "pending", mode: "models" });
-          const result = await api.probeProvider(cmd);
-          if (result.ok) {
-            setModels(result.probe.models);
-            setProbe({ state: "success", mode: "models" });
-          } else setProbe({ state: "error", error: result.error });
-        }}
-        onSave={async (cmd) => {
-          reset();
-          if (await api.manageProvider(cmd)) flow.go("model");
-          else setFailed(true);
-        }}
+        provider={provider}
+        error={api.providerError}
+        run={api.manageProvider}
+        done={() => flow.go("model")}
+        busy={api.providerBusy}
       />
-      {models.length > 0 && (
-        <section className="setup-preview">
-          <strong role="status">
-            {t("setupConnectionReady").replace(
-              "{count}",
-              String(models.length),
-            )}
-          </strong>
-          <ProviderModels t={t} models={models} />
-        </section>
-      )}
-    </>
+    );
+  return (
+    <ProviderForm
+      t={t}
+      source={source}
+      names={api.providers.providers
+        .filter((p) => p.id !== current?.id)
+        .map((p) => p.name)}
+      editor={current ?? "new"}
+      busy={api.providerBusy}
+      onClose={() => flow.go("welcome")}
+      onCredentialsChange={() => setSaved(undefined)}
+      saveError={api.providerError}
+      onSave={async (cmd) => {
+        if (cmd.action === "save" && (await api.manageProvider(cmd)))
+          setSaved(cmd.name);
+      }}
+    />
   );
 }

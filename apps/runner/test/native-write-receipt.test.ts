@@ -8,6 +8,10 @@ import { record } from "@corax/protocol";
 import { CodexAppServer } from "../src/codex/app-server.js";
 import { observeNativeWrite } from "../../../scripts/fixtures/native-write-observer.js";
 
+const startup =
+  process.platform === "darwin"
+    ? ["initialize", "collaborationMode/list"]
+    : ["initialize"];
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 for (const isWrongScope of [false, true]) {
   test(`native write receipt offline integration, wrong scope ${isWrongScope}`, () => {
@@ -56,8 +60,7 @@ for (const isWrongScope of [false, true]) {
       assert(record(asset) && asset.status === "removed");
     }
     assert.deepEqual(first.methods, [
-      "initialize",
-      "collaborationMode/list",
+      ...startup,
       "model/list",
       "thread/start",
       "turn/start",
@@ -76,10 +79,7 @@ for (const isWrongScope of [false, true]) {
       assert.equal(value.runnerStopped, true);
       const second: unknown = value.native[1];
       assert(record(second));
-      assert.deepEqual(second.methods, [
-        "initialize",
-        "collaborationMode/list",
-      ]);
+      assert.deepEqual(second.methods, startup);
       assert.equal(second.approvals, 0);
       assert.equal(second.files, 0);
     }
@@ -97,17 +97,14 @@ test("reopened write observer refuses dispatch and native history before sending
     const codex = new CodexAppServer({ cwd: root, env: {} });
     const observed = observeNativeWrite(codex, root, 1);
     try {
-      for (const method of ["initialize", "collaborationMode/list"])
+      for (const method of startup)
         codex.emit("requestMethod", { version: 1, method });
       assert.throws(
         () => codex.emit("requestMethod", { version: 1, method }),
         /native_write_rpc_forbidden/,
       );
       assert.equal(observed.snapshot().invalid, true);
-      assert.deepEqual(observed.snapshot().methods, [
-        "initialize",
-        "collaborationMode/list",
-      ]);
+      assert.deepEqual(observed.snapshot().methods, startup);
     } finally {
       observed.close();
     }

@@ -11,7 +11,7 @@ import {
   isProviderSettings,
   remoteRef,
 } from "@corax/protocol";
-import { Providers } from "../../src/providers/service.js";
+import { LegacyApiProviders } from "./legacy-api.js";
 import type { SqliteStore } from "../../src/persistence/sqlite-store.js";
 import { openFixture, sendCommand, waitForMessage } from "./runner-server.js";
 
@@ -27,7 +27,7 @@ export async function fixture(
       store = sqlite;
     },
     (path) =>
-      new Providers(
+      new LegacyApiProviders(
         path,
         () => ({
           getPassword: () => entry ?? null,

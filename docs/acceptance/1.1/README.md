@@ -1,5 +1,15 @@
 # Corax 1.1 · 验收索引
 
+[受管 Agent 与多 Agent 工作台](managed-agent-profiles.md) 记录六项功能、Windows 五运行时切换、同名模型跨站路由、配置修订与运行资源控制。记录 SHA-256 为 `a879ebe39d007b71b40d059cdd36fc0e2401a9497a14c608199ed51c78092dc4`。
+
+[P0 Agent 工作台控制](p0-agent-workbench-controls.md) 记录扩展单项显示、失败复测、站点与权限矩阵、运行资源快照、Windows 打包运行时和隔离 WebView2 组件交互验证。记录 SHA-256 为 `199247d30d1db92b6dec2c30d582c4e7d04c480ed261cb9c7f6727ce5a6ba68f`。
+
+[独立扩展设置](extension-settings.md)：MCP、Skills、Hooks 与 Computer Use 独立入口、Corax 内置审阅技能/MCP 分开控制、按类别本机发现和 Windows 便携包生命周期验证。
+
+[多 Agent 工作台](multi-agent-workbench.md) 记录 Windows 五运行时连续对话与同一会话切换、跨对话看板、原生子线程追问、工作树提议与跨平台缺口。
+
+[本机 CLI 与中转站](cli-model-routing.md) 已记录 Windows 受控端点、选模组件、便携包、迁移与崩溃恢复结果。双平台发行门禁为 `blocked`。
+
 [无项目对话](unassociated-conversations.md)：独立历史与记忆、项目隔离、macOS 开发窗口首轮及冷重开通过；窗口使用模拟 Agent。
 
 [设置界面整理](../../PLAN_1.1-settings-organization.md) 已通过全仓质量检查和 macOS 设置专项测试 `npm run desktop:smoke -- --settings-ui`。在 320、768、1440px 下核验了搜索、焦点、渠道凭据浮层、切换语言和草稿保留。完整桌面回归仍有流式渲染、多项目通知定位和全局搜索三处失败。详见[脱敏验收记录](settings-organization.txt)，SHA-256 为 `28e32e2da7c50288bbb1bc91cae5cc822cbcc2062f7cdd27ac075b875a5e7c7c`。
@@ -37,7 +47,7 @@
 | 本机 Codex/Claude API 目录 discovery 预览与显式导入 | pass（真实 loopback API、真实 Claude 配置、双来源模型、重启读回和清理已实测；Codex app-server 仍保留回退） | [local-codex-discovery.txt](local-codex-discovery.txt)、[local-agent-config-discovery.txt](local-agent-config-discovery.txt)、[0157-local-api-model-catalog.md](../../decisions/0157-local-api-model-catalog.md)、`apps/runner/test/local-api-discovery.test.ts` |
 | discovery 结果边界与 import 分离                    | pass                                                                                                       | `packages/protocol/test/envelope.test.ts`、`packages/protocol/src/result-target.ts`                                                                                                                                                                              |
 | Desktop UI 首次引导、分类确认、发现预览             | pass（类型/lint/build）                                                                                    | `apps/desktop-ui/src/features/providers/ProviderPanel.tsx`、`npm run typecheck:desktop-ui`                                                                                                                                                                       |
-| 全仓测试与当前定向质量检查                          | pass                                                                                                       | 串行全仓测试 1532 通过、0 失败、1 跳过；当前 TypeScript 检查、桌面生产构建与 `npm run rust:check` 通过。敏感信息扫描及 high severity npm audit 结果见 [Gemini ACP 增补记录](provider-transports-gemini-acp.txt)。 |
+| 全仓测试与当前定向质量检查                          | pass                                                                                                       | 串行全仓测试 1532 通过、0 失败、1 跳过；当前 TypeScript 检查、桌面生产构建与 `npm run rust:check` 通过。敏感信息扫描及 high severity npm audit 结果见 [Gemini ACP 增补记录](provider-transports-gemini-acp.txt)。                                                |
 
 本机发现的实现只使用已验证的 Codex app-server `initialize` 与 `model/list` 合同，发现进程在启动前登记 manifest，停止后标记 removed。它不读取 `CODEX_HOME`、`auth.json`、token、API Key 或原生 History；发现失败和过期 ID 会 fail closed。
 

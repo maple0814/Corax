@@ -1,10 +1,10 @@
+import { fixtureLink } from "./fixtures/filesystem-link.js";
 import test from "node:test";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import {
   readFileSync,
   writeFileSync,
-  symlinkSync,
   linkSync,
   mkdtempSync,
   rmSync,
@@ -13,7 +13,11 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as wait } from "node:timers/promises";
-import { isRunFact, type PlanStep } from "@corax/protocol";
+import {
+  emptyManagedSettings,
+  isRunFact,
+  type PlanStep,
+} from "@corax/protocol";
 import { Scheduler } from "../src/orchestration/scheduler.js";
 import { deepSeek, textHarness, decodeOutput } from "../src/harness/text.js";
 import { Retryable } from "../src/harness/worker.js";
@@ -46,6 +50,7 @@ for (const mode of [
   "exists",
   "cancel",
   "timeout",
+  "managed-change",
   "tamper",
   "recovery",
 ] as const)
@@ -80,6 +85,28 @@ for (const mode of [
       type: "session.create",
     });
     assert(sessionId && threadId);
+    const setProfile = (revision: number) =>
+      sendCommand(f, "profile-" + revision, {
+        type: "provider.manage",
+        action: "managed",
+        settings: {
+          ...emptyManagedSettings(),
+          revision,
+          profiles: [
+            {
+              id: "6505d405-3e6d-4190-b12a-e03ac3af5890",
+              name: "Project",
+              enabled: true,
+              target: "test",
+              requireApproval: true,
+              readOnlyWorkflows: revision > 0,
+              idleSeconds: 60,
+              disabledMcp: [],
+            },
+          ],
+        },
+      });
+    if (mode === "managed-change") assert((await setProfile(0)).ok);
     if (mode === "success") {
       const unknown = await sendCommand(f, "missing", {
         type: "turn.send",
@@ -149,6 +176,19 @@ for (const mode of [
       !(await sendCommand(f, "wrong", { ...cmd, hash: "0".repeat(64) })).ok,
     );
     assert.equal(calls, 0);
+    if (mode === "managed-change") {
+      const snapshot = store
+        .latestPlan(sessionId)!
+        .revision.executors!.find((e) => e.id === "codex")!.managed;
+      assert.equal(snapshot?.profile?.name, "Project");
+      assert.equal(snapshot?.revision, 1);
+      assert((await setProfile(1)).ok);
+      assert(!(await sendCommand(f, "changed", cmd)).ok);
+      assert.equal(calls, 0);
+      assert(!store.hasRun(sessionId, revisionId));
+      assert.equal(snapshot.profile.readOnlyWorkflows, false);
+      return;
+    }
     if (mode === "success") {
       f.codex.failStartTurn = "rpc_reject";
       const refused = await sendCommand(f, "new-plan", {
@@ -218,8 +258,15 @@ for (const mode of [
     }
     const started = await sendCommand(f, "start", cmd);
     assert(started.ok);
-    if (mode === "cancel")
+    if (mode === "cancel") {
+      const status = await sendCommand(f, "running-status", {
+        type: "session.status",
+        sessionId,
+      });
+      assert.equal(status.runtime?.backgroundTasks, 1);
+      assert.equal(status.runtime?.reclaim, "deferred");
       assert((await sendCommand(f, "stop", { ...cmd, type: "run.cancel" })).ok);
+    }
     if (mode === "success") {
       assert.deepEqual(await sendCommand(f, "start", cmd), started);
     } else {
@@ -235,6 +282,14 @@ for (const mode of [
         .listEvents(sessionId, 0)
         .events.filter((e) => e.type === "workflow.graph");
     assert.equal(graphs().length, 1);
+    if (mode === "cancel") {
+      const status = await sendCommand(f, "cancelled-status", {
+        type: "session.status",
+        sessionId,
+      });
+      assert.equal(status.runtime?.backgroundTasks, 0);
+      assert.equal(status.runtime?.reclaim, "ready");
+    }
     const graph = store.workflow(sessionId, String(graphs()[0].payload.runId));
     assert.deepEqual(graphs()[0].payload, graph);
     assert.equal(graph.nodes.length, 2);
@@ -385,7 +440,7 @@ test("file broker rejects hardlinks, symlinks, traversal and duplicate writes", 
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const files = new ApprovedFiles(root);
   files.create("a", "original");
-  symlinkSync(join(root, "a"), join(root, "b"));
+  fixtureLink(join(root, "a"), join(root, "b"));
   assert.throws(() => files.read("b"));
   linkSync(join(root, "a"), join(root, "c"));
   assert.throws(() => files.read("a"));

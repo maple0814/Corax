@@ -142,7 +142,7 @@ export function isModelSelection(value: unknown): value is ModelSelection {
     typeof value === "object" &&
     value !== null &&
     "id" in value &&
-    isLabel(value.id) &&
+    (isLabel(value.id) || isRemoteRef(value.id)) &&
     (!("effort" in value) || isReasoningLevel(value.effort)) &&
     (!("serviceTier" in value) || isServiceTierId(value.serviceTier)) &&
     Object.keys(value).every(

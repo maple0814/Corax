@@ -1,3 +1,4 @@
+import { isRemoteRef } from "./model-ref.js";
 import { isMessageQuery } from "./message-search.js";
 import { isAnchor, type Anchor } from "./desk-actions.js";
 export const editors = [
@@ -37,6 +38,8 @@ export type Product = {
   versions: Edition[];
 };
 export type TerminalTab = {
+  startedAt?: number;
+  generation?: string;
   id: string;
   command: string;
   output: string;
@@ -66,18 +69,48 @@ export type Counter = {
   output: number | null;
   total: number | null;
 };
+export const discoveryTypes = ["mcp", "skill", "hook", "computer"] as const;
+export type DiscoveryType = (typeof discoveryTypes)[number];
+export const discoveryScopes = ["device", "workspace", "shared"] as const;
+export type DiscoveryScope = (typeof discoveryScopes)[number];
+export function isDiscoveryTypes(value: unknown): value is DiscoveryType[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= discoveryTypes.length &&
+    new Set(value).size === value.length &&
+    value.every((type) => one(type, discoveryTypes))
+  );
+}
 export type Discovery = {
   agent: string;
-  type: "skill" | "mcp" | "hook" | "computer";
+  type: DiscoveryType;
   name: string;
   source: string;
+  /** Stable display-only identity for a discovered item. */
+  key?: string;
+  scope?: DiscoveryScope;
+  owner?: string;
 };
+export function discoveryKey(
+  item: Pick<Discovery, "agent" | "type" | "name" | "source">,
+) {
+  let value = 0xcbf29ce484222325n;
+  const input = `${item.type}\0${item.agent}\0${item.source}\0${item.name}`;
+  for (const byte of new TextEncoder().encode(input))
+    value = BigInt.asUintN(64, (value ^ BigInt(byte)) * 0x100000001b3n);
+  return value.toString(16).padStart(16, "0");
+}
 export type StudioRequest =
   | { kind: "findTools"; query: string }
-  | { kind: "terminals" }
-  | { kind: "prepareShell"; tab: string; command: string }
+  | { kind: "terminals"; metadataOnly?: true }
+  | { kind: "prepareShell"; tab: string; command: string; generation?: string }
   | { kind: "runShell"; ticket: string }
-  | { kind: "tab"; tab: string; action: "stop" | "clear" | "close" }
+  | {
+      kind: "tab";
+      tab: string;
+      generation?: string;
+      action: "stop" | "clear" | "close";
+    }
   | { kind: "openLocal"; path: string; line: number; editor: Editor }
   | { kind: "browseLocal"; url: string }
   | { kind: "library" }
@@ -104,7 +137,14 @@ export type StudioRequest =
       action: "pause" | "resume" | "remove" | "check" | "ack";
       revision: number;
     }
-  | { kind: "discover" }
+  | {
+      kind: "assist";
+      role: "tool" | "summary";
+      ref: string;
+      revision: number;
+      input: string;
+    }
+  | { kind: "discover"; types?: DiscoveryType[] }
   | { kind: "counters"; since: number };
 export type StudioResult =
   | {
@@ -133,7 +173,13 @@ export type StudioResult =
   | { kind: "schedules"; revision: number; items: Schedule[] }
   | { kind: "schedule"; id: string }
   | { kind: "changeSchedule"; id: string }
-  | { kind: "discover"; items: Discovery[]; partial: boolean }
+  | { kind: "assist"; role: "tool" | "summary"; ref: string; output: string }
+  | {
+      kind: "discover";
+      items: Discovery[];
+      partial: boolean;
+      issues?: string[];
+    }
   | { kind: "counters"; items: Counter[]; partial: boolean };
 const obj = (x: unknown): x is Record<string, unknown> =>
   !!x && typeof x === "object" && !Array.isArray(x);
@@ -147,17 +193,33 @@ const period = (x: unknown) => nat(x) && Number(x) >= 1 && Number(x) <= 43200;
 export function isStudioRequest(x: Record<string, unknown>): boolean {
   switch (x.kind) {
     case "terminals":
+      return size(x, 1) || (size(x, 2) && x.metadataOnly === true);
     case "library":
     case "schedules":
-    case "discover":
       return size(x, 1);
+    case "assist":
+      return (
+        size(x, 5) &&
+        (x.role === "summary" || x.role === "tool") &&
+        isRemoteRef(x.ref) &&
+        nat(x.revision) &&
+        text(x.input, 8192) &&
+        !!x.input.trim()
+      );
+    case "discover":
+      return (
+        size(x, 1) ||
+        (size(x, 2) && isDiscoveryTypes(x.types) && x.types.length > 0)
+      );
     case "findTools":
       return size(x, 2) && isMessageQuery(x.query);
     case "counters":
       return size(x, 2) && nat(x.since);
     case "prepareShell":
       return (
-        size(x, 3) &&
+        (x.generation === undefined
+          ? size(x, 3)
+          : size(x, 4) && id(x.generation) && !!x.tab) &&
         (x.tab === "" || id(x.tab)) &&
         text(x.command, 2048) &&
         !!x.command.trim() &&
@@ -167,7 +229,11 @@ export function isStudioRequest(x: Record<string, unknown>): boolean {
       return size(x, 2) && id(x.ticket);
     case "tab":
       return (
-        size(x, 3) && id(x.tab) && one(x.action, ["clear", "stop", "close"])
+        (x.generation === undefined
+          ? size(x, 3)
+          : size(x, 4) && id(x.generation)) &&
+        id(x.tab) &&
+        one(x.action, ["clear", "stop", "close"])
       );
     case "openLocal":
       return (
@@ -278,6 +344,43 @@ export function isSchedules(x: unknown): x is Schedule[] {
     )
   );
 }
+function validDiscoveryItems(items: unknown): items is Discovery[] {
+  if (!Array.isArray(items) || items.length > 256) return false;
+  const keys = new Set<string>();
+  for (const item of items) {
+    if (
+      !obj(item) ||
+      !text(item.agent) ||
+      !text(item.name, 200) ||
+      !text(item.source, 1024) ||
+      !one(item.type, discoveryTypes) ||
+      (item.key !== undefined &&
+        (typeof item.key !== "string" || !/^[a-f0-9]{16}$/.test(item.key))) ||
+      (item.scope !== undefined && !one(item.scope, discoveryScopes)) ||
+      (item.owner !== undefined && !text(item.owner, 128)) ||
+      !size(
+        item,
+        4 +
+          Number(item.key !== undefined) +
+          Number(item.scope !== undefined) +
+          Number(item.owner !== undefined),
+      )
+    )
+      return false;
+    const key =
+      item.key ??
+      discoveryKey({
+        type: item.type as DiscoveryType,
+        agent: item.agent,
+        source: item.source,
+        name: item.name,
+      });
+    if (keys.has(key)) return false;
+    keys.add(key);
+  }
+  return true;
+}
+
 export function isStudioResult(x: Record<string, unknown>) {
   switch (x.kind) {
     case "findTools":
@@ -304,7 +407,9 @@ export function isStudioResult(x: Record<string, unknown>) {
         x.tabs.every(
           (r) =>
             obj(r) &&
-            size(r, 6) &&
+            (r.generation === undefined
+              ? size(r, 6) && r.startedAt === undefined
+              : size(r, 8) && id(r.generation) && nat(r.startedAt)) &&
             id(r.id) &&
             text(r.command, 2048) &&
             text(r.output, 16500) &&
@@ -334,21 +439,24 @@ export function isStudioResult(x: Record<string, unknown>) {
       return size(x, 3) && nat(x.revision) && isProducts(x.items);
     case "schedules":
       return size(x, 3) && nat(x.revision) && isSchedules(x.items);
+    case "assist":
+      return (
+        size(x, 4) &&
+        (x.role === "summary" || x.role === "tool") &&
+        isRemoteRef(x.ref) &&
+        text(x.output, 16384) &&
+        !!x.output.trim()
+      );
     case "discover":
       return (
-        size(x, 3) &&
+        size(x, 3 + Number(x.issues !== undefined)) &&
+        (x.issues === undefined ||
+          (x.partial === true &&
+            Array.isArray(x.issues) &&
+            x.issues.length <= 32 &&
+            x.issues.every((s) => text(s, 128)))) &&
         typeof x.partial === "boolean" &&
-        Array.isArray(x.items) &&
-        x.items.length <= 256 &&
-        x.items.every(
-          (r) =>
-            obj(r) &&
-            size(r, 4) &&
-            text(r.agent) &&
-            text(r.name, 200) &&
-            text(r.source, 1024) &&
-            one(r.type, ["skill", "mcp", "hook", "computer"]),
-        )
+        validDiscoveryItems(x.items)
       );
     case "counters":
       return (

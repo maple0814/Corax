@@ -1,5 +1,5 @@
 import {
-  remoteRef,
+  providerTargets,
   type ModelAgentId,
   type ProviderSettings,
 } from "@corax/protocol";
@@ -25,8 +25,7 @@ export function choices(settings: ProviderSettings): DefaultChoice[] {
   return native.concat(
     settings.providers.flatMap((provider) => {
       const source = providerLabel(provider, settings);
-      return provider.models.map((model) => {
-        const id = remoteRef(provider.id, model);
+      return providerTargets(provider).map(({ model, ref: id }) => {
         return {
           id,
           model,

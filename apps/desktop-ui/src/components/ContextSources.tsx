@@ -1,3 +1,4 @@
+import { builtinReviewSource } from "@corax/protocol";
 import { Disclosure, DisclosureTitle } from "./ui/Disclosure.js";
 import type { ReactElement } from "react";
 import type { RecordedContext } from "../features/workbench/recorded-context.js";
@@ -68,10 +69,13 @@ export function ContextSources({
           <span>
             {fragment.source === "memory" && fragment.state === "included"
               ? `${t("contextMemorySource")} · ${context.memoryScopes?.map((scope) => t(`memory_${scope}`)).join(" / ") ?? t("contextScopeUnknown")}`
-              : t(sources[fragment.source]).replace(
-                  "{file}",
-                  fragment.provenance,
-                )}
+              : fragment.source === "skill" &&
+                  fragment.provenance === builtinReviewSource.provenance
+                ? t("contextSkillBundled")
+                : t(sources[fragment.source]).replace(
+                    "{file}",
+                    fragment.provenance,
+                  )}
           </span>
           <small>
             {fragment.state === "included"

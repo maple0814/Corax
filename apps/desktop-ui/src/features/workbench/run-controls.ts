@@ -74,7 +74,7 @@ export function canClarify(c: ConversationUiState, row: Instance) {
   return !!(
     c.sessionId &&
     step &&
-    steerableStep(step) &&
+    steerableStep(step, fact?.identity) &&
     fact?.steer &&
     fact.nativeThread &&
     fact.nativeTurn &&

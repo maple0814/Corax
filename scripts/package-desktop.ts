@@ -48,6 +48,7 @@ const runtimeAssets = [
   windows ? "runtime/node.exe" : "runtime/node",
   "runtime/NODE-LICENSE.txt",
   "runtime/WS-LICENSE.txt",
+  "runtime/CLAUDE-AGENT-SDK-LICENSE.md",
   "runtime/BABEL-PARSER-LICENSE.txt",
 ];
 function preflightPackage(

@@ -1,4 +1,5 @@
 import {
+  remoteAgent,
   classifyModelAgent,
   type AgentProfile,
   type ModelAgentId,
@@ -37,7 +38,9 @@ export type AgentIdentityLabels = {
 export function markForRuntime(
   runtime: AgentProfile["runtime"],
 ): AgentMarkKind {
+  if (runtime === "antigravity" || runtime === "gemini") return "gemini";
   if (runtime === "codex") return "codex";
+  if (runtime === "grok-build") return "grok";
   if (runtime === "claude") return "claude";
   return "api";
 }
@@ -61,14 +64,16 @@ export function markForProvider(name: string): AgentMarkKind {
   return "api";
 }
 
-export function markForAgent(agent: ModelAgentId): AgentMarkKind {
+export function markForAgent(
+  agent: ModelAgentId | "grok-build" | "antigravity",
+): AgentMarkKind {
   if (agent === "codex") return "codex";
   if (agent === "claude-code") return "claude";
   if (agent === "deepseek") return "deepseek";
   if (agent === "kimi") return "kimi";
   if (agent === "glm") return "glm";
-  if (agent === "gemini") return "gemini";
-  if (agent === "grok") return "grok";
+  if (agent === "gemini" || agent === "antigravity") return "gemini";
+  if (agent === "grok" || agent === "grok-build") return "grok";
   if (agent === "qwen") return "qwen";
   return "unknown";
 }
@@ -77,6 +82,8 @@ export function markForModelRef(
   ref: string,
   settings?: ProviderSettings,
 ): AgentMarkKind {
+  const runtime = remoteAgent(ref);
+  if (runtime) return markForAgent(runtime);
   if (ref === "api:deepseek") return "deepseek";
   if (ref.startsWith("remote:")) {
     const connectionId =
@@ -97,6 +104,9 @@ export function agentForModelRef(
   ref: string,
   settings?: ProviderSettings,
 ): ModelAgentId {
+  const runtime = remoteAgent(ref);
+  if (runtime === "antigravity") return "gemini";
+  if (runtime) return runtime === "grok-build" ? "grok" : runtime;
   if (!ref.startsWith("remote:"))
     return ref.startsWith("api:") ? "unknown" : "codex";
   const provider = settings?.providers.find((item) =>
@@ -117,7 +127,13 @@ export function identityForTurn(
     turn?: string;
     recipient?:
       | { source: "native"; model: string; effort?: string }
-      | { source: "api"; model: string; connectionId: string }
+      | {
+          source: "api";
+          model: string;
+          connectionId: string;
+          agent?: import("@corax/protocol").CliAgent;
+          stationName?: string;
+        }
       | { source: "compact" };
     connectionId?: string;
     api?: boolean;
@@ -144,7 +160,13 @@ export function identityForInstance(
         fact?: { harness?: string };
         recipient?:
           | { source: "native"; model: string; effort?: string }
-          | { source: "api"; model: string; connectionId: string }
+          | {
+              source: "api";
+              model: string;
+              connectionId: string;
+              stationName?: string;
+              agent?: import("@corax/protocol").CliAgent;
+            }
           | { source: "compact" };
         connectionId?: string;
         api?: boolean;
@@ -155,7 +177,8 @@ export function identityForInstance(
 ): AgentIdentity {
   if (
     instance?.recipient?.source === "native" ||
-    instance?.fact?.harness === "codex" ||
+    (instance?.fact?.harness === "codex" &&
+      instance.recipient?.source !== "api") ||
     (instance?.nativeReceipt !== undefined && !instance.api)
   )
     return { kind: "codex", label: labels.codex };
@@ -165,6 +188,15 @@ export function identityForInstance(
   )
     return { kind: "claude", label: labels.claude };
 
+  if (
+    instance?.recipient?.source === "api" &&
+    instance.recipient.agent &&
+    instance.recipient.stationName
+  )
+    return {
+      kind: markForAgent(instance.recipient.agent),
+      label: instance.recipient.stationName,
+    };
   const connectionId =
     instance?.recipient?.source === "api"
       ? instance.recipient.connectionId

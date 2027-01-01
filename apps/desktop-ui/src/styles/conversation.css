@@ -1204,3 +1204,15 @@ dialog.chat-diagram-preview[open] {
   color: var(--color-muted);
   font-size: 11px;
 }
+.runtime-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 5px 8px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.runtime-status strong {
+  color: var(--color-ink);
+}

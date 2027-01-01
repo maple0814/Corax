@@ -11,6 +11,7 @@ import {
   type Capability,
 } from "@corax/protocol";
 export type Profile = {
+  managed?: import("@corax/protocol").DispatchProfile;
   agentInstanceId?: string;
   ref?: string;
   id: string;
@@ -23,6 +24,7 @@ export type Profile = {
   workspacePolicy?: string;
   approvalPolicy?: string;
   rootIdentity?: string;
+  worktree?: PlanRevision["worktree"];
 };
 export type Scope = {
   orchestration?: {
@@ -137,8 +139,10 @@ export function revise(
     if (!old) changes.push("+" + s.stepId);
     else if (digest(old) !== digest(s)) changes.push("~" + s.stepId);
   }
+  const worktree = scope.profiles.find((p) => p.worktree)?.worktree;
   const revision = {
     ...scope.orchestration,
+    ...(worktree ? { worktree } : {}),
     revisionId: randomUUID(),
     parentId: parent?.revisionId ?? null,
     sessionId: scope.sessionId,
@@ -147,7 +151,8 @@ export function revise(
     ...(plannerRef ? { plannerRef } : {}),
     executors: scope.profiles
       .filter((p) => input.steps.some((s) => s.executorProfileId === p.id))
-      .map(({ id, provider, model, harness, version, ref }) => ({
+      .map(({ id, provider, model, harness, version, ref, managed }) => ({
+        ...(managed ? { managed: structuredClone(managed) } : {}),
         ...(ref ? { ref } : {}),
         id,
         provider: provider ?? harness,

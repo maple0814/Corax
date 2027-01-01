@@ -2,6 +2,7 @@ import { referencePrompt, type ContextReferences } from "./turn-input.js";
 import {
   MAX_COMMAND_TEXT_BYTES,
   contextBudget,
+  builtinReviewSource,
   contextOrder,
   contextSources,
   isContextMemoryScopes,
@@ -31,7 +32,7 @@ export type ContextInput = Record<
 > & {
   planning?: boolean;
   materials?: SourceText;
-  skill?: SourceText;
+  skill?: SourceText & { provenance?: typeof builtinReviewSource.provenance };
   memory?:
     { records: readonly MemoryEntry[] } | { text: ""; state: "unavailable" };
   history:
@@ -107,7 +108,10 @@ export function assembleContext(input: ContextInput): AssembledContext {
     }
     fragments.push({
       source,
-      ...contextSources[source],
+      ...(source === "skill" &&
+      input.skill?.provenance === builtinReviewSource.provenance
+        ? builtinReviewSource
+        : contextSources[source]),
       state:
         ("state" in raw && raw.state) ||
         (content ? "included" : present ? "omitted" : "empty"),

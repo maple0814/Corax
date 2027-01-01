@@ -139,14 +139,16 @@ async function main(): Promise<void> {
           process.exitCode = 2;
         });
     };
-    codex.once("exit", () => {
-      if (!server || shutdownRequested) return;
-      process.exitCode = 1;
-      process.stderr.write(
-        "Corax dev-isolated runner error: codex_process_exited\n",
-      );
-      requestShutdown();
-    });
+    const onDemand = packaged || process.argv.includes("--supervised");
+    if (!onDemand)
+      codex.once("exit", () => {
+        if (!server || shutdownRequested) return;
+        process.exitCode = 1;
+        process.stderr.write(
+          "Corax dev-isolated runner error: codex_process_exited\n",
+        );
+        requestShutdown();
+      });
     const watchInput = packaged || process.argv.includes("--supervised");
     if (watchInput) {
       process.stdin.once("end", requestShutdown);
@@ -173,9 +175,10 @@ async function main(): Promise<void> {
         desktopToken: config.mode === "desktop" ? config.token : undefined,
         restoreChannels,
         codex,
+        onDemand,
         scope: unassociated ? "unassociated" : "workspace",
       });
-      if (!codex.isRunning && !shutdownRequested)
+      if (!onDemand && !codex.isRunning && !shutdownRequested)
         throw new CodexFailure("codex_process_exited");
       if (shutdownRequested) {
         await server.close();

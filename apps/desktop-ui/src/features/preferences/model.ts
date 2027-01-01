@@ -5,6 +5,8 @@ import {
 } from "../notifications/policy.js";
 import {
   editors,
+  isDiscoveryTypes,
+  type DiscoveryType,
   type Editor,
   chatPermissionModes,
   type ChatPermissionMode,
@@ -26,6 +28,8 @@ export type GeneralPreferences = {
   editor: Editor;
   favoriteModels: string[];
   hiddenModels: string[];
+  disabledDiscovery: DiscoveryType[];
+  disabledExtensions: string[];
   notices: NoticePreferences;
   language: Language;
   sendShortcut: "enter" | "mod-enter";
@@ -65,6 +69,8 @@ export const defaultPreferences: DesktopPreferences = {
     editor: "system",
     favoriteModels: [],
     hiddenModels: [],
+    disabledDiscovery: [],
+    disabledExtensions: [],
     notices: defaultNotices,
     language: defaultLanguage,
     sendShortcut: "enter",
@@ -138,7 +144,8 @@ export function displayFingerprint(id: string) {
     value = BigInt.asUintN(64, (value ^ BigInt(byte)) * 0x100000001b3n);
   return value.toString(16).padStart(16, "0");
 }
-function modelList(x: unknown) {
+export const hiddenExtensionLimit = 128;
+function fingerprintList(x: unknown, limit: number) {
   if (!Array.isArray(x)) return [];
   return [
     ...new Set(
@@ -146,15 +153,22 @@ function modelList(x: unknown) {
         (v): v is string => typeof v === "string" && /^[a-f0-9]{16}$/.test(v),
       ),
     ),
-  ].slice(0, 12);
+  ].slice(0, limit);
 }
 function decodeGeneral(value: unknown): GeneralPreferences {
   const i = fields(value);
   const d = defaultPreferences.general;
   return {
     editor: choice(i.editor, editors, d.editor),
-    favoriteModels: modelList(i.favoriteModels),
-    hiddenModels: modelList(i.hiddenModels),
+    favoriteModels: fingerprintList(i.favoriteModels, 12),
+    hiddenModels: fingerprintList(i.hiddenModels, 12),
+    disabledDiscovery: isDiscoveryTypes(i.disabledDiscovery)
+      ? i.disabledDiscovery
+      : [],
+    disabledExtensions: fingerprintList(
+      i.disabledExtensions,
+      hiddenExtensionLimit,
+    ),
     notices: decodeNotices(fields(i.notices)),
     language: choice(i.language, ["zh-CN", "en-US"], d.language),
     sendShortcut: choice(

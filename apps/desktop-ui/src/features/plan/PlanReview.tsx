@@ -1,3 +1,5 @@
+import { proposeStep, type StepProposal } from "../worktrees/step-proposal.js";
+import { WorktreeBaseline } from "../plan/WorktreeBaseline.js";
 import { Disclosure, DisclosureTitle } from "../../components/ui/Disclosure.js";
 import { Button } from "@base-ui/react/button";
 import { ResourceLink } from "../desk/Links.js";
@@ -26,6 +28,7 @@ export function PlanReview({
   disabled,
   onReview,
   onReturn,
+  onTreeStep,
   graph,
   comparisonVerified,
   issue,
@@ -45,6 +48,7 @@ export function PlanReview({
   plans?: PlanView[];
   disabled: boolean;
   onReview: ReviewAction;
+  onTreeStep?: (step: StepProposal) => void;
   onReturn?: (request: string) => void;
 }) {
   const [saving, setSaving] = useState(false),
@@ -73,6 +77,7 @@ export function PlanReview({
         <span>{review ? t(review.decision) : t("awaitingReview")}</span>
       </header>
       <h3>{r.draft.summary}</h3>
+      <WorktreeBaseline t={t} revision={r} />
       <ResourceLink t={t} to={planAddress(r)}>
         {t("deskOpenPlan")}
       </ResourceLink>
@@ -105,50 +110,68 @@ export function PlanReview({
       ))}
       {!review && plans && <AssignmentDiff t={t} revision={r} plans={plans} />}
       <ol>
-        {r.draft.steps.map((step) => (
-          <li key={step.stepId}>
-            <strong>{stepName(step)}</strong>
-            <small>
-              {executorName(r, step.executorProfileId)} ·{" "}
-              {step.allowedCapabilities
-                .map((cap) => t(cap === "create" ? "createFiles" : "readOnly"))
-                .join(" + ")}
-            </small>
-            <p>{step.description}</p>
-            {step.dependsOn.length > 0 && (
+        {r.draft.steps.map((step) => {
+          const transfer =
+            onTreeStep && !disabled && !graph && !issue && !facts.length
+              ? proposeStep(t, view, step.stepId)
+              : undefined;
+          return (
+            <li key={step.stepId}>
+              <strong>{stepName(step)}</strong>
+              <small>
+                {executorName(r, step.executorProfileId)} ·{" "}
+                {step.allowedCapabilities
+                  .map((cap) =>
+                    t(cap === "create" ? "createFiles" : "readOnly"),
+                  )
+                  .join(" + ")}
+              </small>
+              <p>{step.description}</p>
+              {step.dependsOn.length > 0 && (
+                <p>
+                  {t("planRequires")} ·{" "}
+                  {step.dependsOn
+                    .map((id) => {
+                      const dependency = r.draft.steps.find(
+                        (s) => s.stepId === id,
+                      );
+                      return dependency ? stepName(dependency) : id;
+                    })
+                    .join(", ")}
+                </p>
+              )}
               <p>
-                {t("planRequires")} ·{" "}
-                {step.dependsOn
-                  .map((id) => {
-                    const dependency = r.draft.steps.find(
-                      (s) => s.stepId === id,
-                    );
-                    return dependency ? stepName(dependency) : id;
-                  })
-                  .join(", ")}
+                {t("planCriteria")} · {step.acceptanceCriteria.join(" · ")}
               </p>
-            )}
-            <p>
-              {t("planCriteria")} · {step.acceptanceCriteria.join(" · ")}
-            </p>
-            {step.workspaceScope.length > 0 && (
-              <p>
-                {t("planScope")} · <code>{step.workspaceScope.join(", ")}</code>
-              </p>
-            )}
-            {step.expectedArtifacts.length > 0 && (
-              <p>
-                {t("planArtifacts")} ·{" "}
-                <code>{step.expectedArtifacts.join(", ")}</code>
-              </p>
-            )}
-            <small>
-              {t("planTimeout")} {step.timeout}
-              {t("secondsUnit")} · {t("planRetry")}{" "}
-              {step.retryPolicy.maxRetries}
-            </small>
-          </li>
-        ))}
+              {step.workspaceScope.length > 0 && (
+                <p>
+                  {t("planScope")} ·{" "}
+                  <code>{step.workspaceScope.join(", ")}</code>
+                </p>
+              )}
+              {step.expectedArtifacts.length > 0 && (
+                <p>
+                  {t("planArtifacts")} ·{" "}
+                  <code>{step.expectedArtifacts.join(", ")}</code>
+                </p>
+              )}
+              <small>
+                {t("planTimeout")} {step.timeout}
+                {t("secondsUnit")} · {t("planRetry")}{" "}
+                {step.retryPolicy.maxRetries}
+              </small>
+              {transfer && onTreeStep && (
+                <Button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => onTreeStep(transfer)}
+                >
+                  {t("treeStepDraft")}
+                </Button>
+              )}
+            </li>
+          );
+        })}
       </ol>
       <Disclosure>
         <DisclosureTitle>

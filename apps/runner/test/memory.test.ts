@@ -7,7 +7,6 @@ import { memoryOwners, MemoryStore } from "../src/memory/store.js";
 import { isMemoryCommand } from "@corax/protocol";
 test("memory: explicit confirmation, provenance, conflict, scope, TTL, revoke and deletion survive restart", (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "corax-memory-")));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
   const other = join(root, "other");
   mkdirSync(other);
   const path = join(root, "m", "memory.sqlite");
@@ -40,6 +39,7 @@ test("memory: explicit confirmation, provenance, conflict, scope, TTL, revoke an
   db.close();
   db = new MemoryStore(path, () => clock);
   t.after(() => db.close());
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   assert.equal(db.context(a, "language")[0].value, "Chinese");
   assert.deepEqual(db.context(b), []);
   const next = db.command({ ...propose, value: "English" }, a)[0];
@@ -79,11 +79,11 @@ test("a confirmed replacement retires stale candidates and older active entries 
   const root = realpathSync(
     mkdtempSync(join(tmpdir(), "corax-review-memory-")),
   );
-  t.after(() => rmSync(root, { recursive: true, force: true }));
   const other = join(root, "other");
   mkdirSync(other);
   const db = new MemoryStore(join(root, "m", "memory.sqlite"));
   t.after(() => db.close());
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   const a = memoryOwners(root, "model"),
     b = memoryOwners(other, "model");
   const request = {

@@ -1,7 +1,12 @@
 import {
+  projectChatOnly,
+  isIsolatedChat,
   orchestrationInput,
   isNativeSlashCommand,
-  remoteRef,
+  hasTarget,
+  canChooseChatPermission,
+  modelConnection,
+  relayProfile,
   routePrompt,
   unsupportedNativeCommand,
   type AgentPolicy,
@@ -16,42 +21,58 @@ export function composerAgent(
   providers?: ProviderSettings,
   policy?: AgentPolicy,
   compactReady = false,
-  claude = false,
+  project = true,
 ) {
   const route = routePrompt(text);
   const input = orchestrationInput(text, policy);
   const invalid = input.target === "invalid" || route === "invalid";
   const candidate =
-    route === "orchestrate" && input.target !== "codex"
+    route === "orchestrate" &&
+    input.target !== "codex" &&
+    !projectChatOnly(providers?.exec)
       ? providers?.exec || undefined
       : undefined;
   const textOnly = !!main && main !== "codex";
-  const plan = claude || (!textOnly && nativePlan);
+  const connection = modelConnection(providers, main);
+  const profile = relayProfile(connection?.routing, main);
+  const relay = canChooseChatPermission(profile);
+  const restricted = projectChatOnly(main);
+  const ready = relay || isIsolatedChat(profile);
+  const remotePlan = relay && profile.capabilities.includes("plan");
+  const plan = remotePlan || (!textOnly && nativePlan);
+  const local = ["agents", "status", "stop", "summary", "workflow"].includes(
+    route,
+  );
   const unsupported =
+    (restricted &&
+      !local &&
+      (!project ||
+        !ready ||
+        input.intent !== "native" ||
+        route !== "native" ||
+        text.trimStart().startsWith("/"))) ||
     unsupportedNativeCommand(
       route,
       plan,
       !textOnly && compactReady && text.trim() === "/compact",
     ) ||
-    (textOnly && !(claude && route === "plan") && isNativeSlashCommand(text));
-  const missing =
-    textOnly &&
-    !providers?.providers.some((p) =>
-      p.models.some((model) => remoteRef(p.id, model) === main),
-    );
-  const local = ["agents", "status", "stop", "summary", "workflow"].includes(
-    route,
-  );
+    (textOnly &&
+      !(remotePlan && route === "plan") &&
+      isNativeSlashCommand(text));
+  const missing = textOnly && !connection;
+
   return {
     route,
+    restricted,
     ordinaryNative:
-      (!textOnly || claude) &&
+      (!textOnly || ready) &&
       main !== "" &&
       route === "native" &&
       input.intent === "native" &&
       !/^\s*\/skill(?:\s|$)/.test(text),
     textOnly,
     plan,
+    remotePlan,
     unsupported,
     missing,
     input,
@@ -75,9 +96,8 @@ export function canSubmitAgent(
   providers?: ProviderSettings,
 ) {
   const available = (ref: string) =>
-    providers?.providers.some((p) =>
-      p.models.some((m) => remoteRef(p.id, m) === ref),
-    );
+    !projectChatOnly(ref) &&
+    providers?.providers.some((p) => hasTarget(p, ref));
   if (executor?.startsWith("remote:") && !available(executor)) return false;
   if (
     secondExecutor !== undefined &&

@@ -10,6 +10,10 @@ import {
   supports,
   type AgentProfile,
   workbenchCapabilities,
+  isDeskResult,
+  isExtensionReport,
+  matchesResultTarget,
+  discoveryKey,
 } from "../src/index.js";
 
 test("bootstrap scope distinguishes application provider connections from workspace runners", () => {
@@ -96,6 +100,142 @@ test("v1 event replay and additive metadata remain compatible, command authority
     },
   ])
     assert.equal(decodeCoraxRequestEnvelope(input), undefined);
+});
+
+test("P0 discovery, extension health and runtime status are additive and bounded", () => {
+  const old = {
+    kind: "discover",
+    items: [
+      {
+        agent: "Codex",
+        type: "skill",
+        name: "review",
+        source: ".codex/skills",
+      },
+    ],
+    partial: false,
+  };
+  assert(isDeskResult(old));
+  const item = old.items[0];
+  const key = discoveryKey(item);
+  for (const invalid of [
+    { key: [key] },
+    { key: 1234567890123456 },
+    { scope: "outside" },
+    { owner: "x".repeat(129) },
+    { extra: true },
+  ])
+    assert(!isDeskResult({ ...old, items: [{ ...item, ...invalid }] }));
+  assert(!isDeskResult({ ...old, items: [item, { ...item, key }] }));
+  assert(
+    !isDeskResult({
+      ...old,
+      items: [
+        { ...item, key },
+        { ...item, name: "other", key },
+      ],
+    }),
+  );
+  assert(
+    isDeskResult({
+      ...old,
+      items: [
+        {
+          ...old.items[0],
+          key: "0123456789abcdef",
+          scope: "device",
+          owner: "Codex",
+        },
+      ],
+    }),
+  );
+  assert(
+    !isDeskResult({
+      ...old,
+      items: [{ ...old.items[0], key: "bad" }],
+    }),
+  );
+  const report = {
+    state: "active",
+    clients: 0,
+    result: "ready",
+    controls: { skill: true, mcp: false },
+    health: { status: "healthy", issues: [] },
+  };
+  assert(isExtensionReport(report));
+  assert(
+    !isExtensionReport({
+      ...report,
+      health: { status: ["healthy"], issues: [] },
+    }),
+  );
+  assert(
+    !isExtensionReport({
+      ...report,
+      health: { status: "healthy", issues: ["blocked"] },
+    }),
+  );
+  assert(
+    !isExtensionReport({
+      ...report,
+      health: {
+        status: "attention",
+        issues: ["mcp_check_failed", "mcp_check_failed"],
+      },
+    }),
+  );
+  const result = {
+    version: 1,
+    kind: "result",
+    ok: true,
+    requestId: "runtime",
+    sessionId: "s",
+    threadId: "t",
+    status: "running",
+    runtime: {
+      version: 1,
+      backgroundTasks: 0,
+      mcpSessions: 1,
+      childAgents: 2,
+      approvals: 0,
+      userInputs: 0,
+      reclaim: "deferred",
+    },
+  } as const;
+  assert(isCoraxCommandResultEnvelope(result));
+  assert(
+    matchesResultTarget(
+      { type: "session.status", sessionId: "s", threadId: "t" },
+      result,
+    ),
+  );
+  assert(
+    !matchesResultTarget(
+      { type: "session.status", sessionId: "s", threadId: "other" },
+      result,
+    ),
+  );
+  assert(
+    !matchesResultTarget(
+      { type: "session.open", sessionId: "s" },
+      { ...result, readOnly: false },
+    ),
+  );
+  assert(!isCoraxCommandResultEnvelope({ ...result, sessionId: undefined }));
+  for (const invalid of [
+    { nativeSessions: 6 },
+    { approvals: -1 },
+    { childAgents: 257 },
+    { mcpSessions: 0.1 },
+    { reclaim: ["ready"] },
+    { extra: 1 },
+  ])
+    assert(
+      !isCoraxCommandResultEnvelope({
+        ...result,
+        runtime: { ...result.runtime, ...invalid },
+      }),
+    );
 });
 test("UI rejects unknown capability contracts, malformed bindings and implicit grants", () => {
   const profile: AgentProfile = {

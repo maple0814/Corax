@@ -101,7 +101,7 @@ export function Studio({
   control: ReturnType<typeof useStudio>;
   target: Target;
   review: () => void;
-  manage: () => void;
+  manage: StudioProps["manage"];
 }) {
   const [error, fail] = useState<Parameters<Text>[0]>(),
     [epoch, bump] = useState(0);
@@ -137,6 +137,7 @@ export function Studio({
     t,
     root: api.workspace!,
     call: api.workspaceDesk,
+    extension: api.extension,
     conversation: c,
     memory: api.memory,
     existing: materials.items,
@@ -144,9 +145,16 @@ export function Studio({
     recipient: recipient ?? "",
     controls: control,
     selected,
-    claude: api.chatPermission?.claude,
     models: api.catalog,
-    profiles: [api.profile, api.claudeProfile, api.geminiProfile],
+    profiles: [
+      api.profile,
+      api.claudeProfile ??
+        api.providers?.providers.find((p) => p.routing?.claudeProfile)?.routing
+          ?.claudeProfile,
+      api.geminiProfile ??
+        api.providers?.providers.find((p) => p.routing?.geminiProfile)?.routing
+          ?.geminiProfile,
+    ],
     providers: api.providers,
     editor,
     setEditor,
@@ -158,9 +166,9 @@ export function Studio({
       open();
       review();
     },
-    manage: () => {
+    manage: (page) => {
       open();
-      manage();
+      manage(page);
     },
     draft,
     attach(text, prompt) {

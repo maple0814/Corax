@@ -1,6 +1,8 @@
+import { isDispatchProfile, type DispatchProfile } from "./managed.js";
 import { isRemoteRef } from "./model-ref.js";
 import { isAgentPolicy, type AgentPolicy } from "./policy.js";
 export type ExecutorInfo = {
+  managed?: DispatchProfile;
   ref?: string;
   id: string;
   model: string;
@@ -11,7 +13,9 @@ export type ExecutorInfo = {
 export function isExecutorInfo(x: unknown): x is ExecutorInfo {
   return (
     record(x) &&
-    Object.keys(x).length === (x.ref === undefined ? 5 : 6) &&
+    Object.keys(x).length ===
+      (x.ref === undefined ? 5 : 6) + Number(x.managed !== undefined) &&
+    (x.managed === undefined || isDispatchProfile(x.managed)) &&
     (x.ref === undefined || isRemoteRef(x.ref)) &&
     planId(x.id) &&
     shortText(x.model, 128) &&
@@ -44,7 +48,28 @@ export type PlanStep = {
   expectedArtifacts: string[];
 };
 export type PlanDraft = { summary: string; risks: string[]; steps: PlanStep[] };
+export type PlanWorktree = {
+  version: 1;
+  repository: string;
+  identity: string;
+  branch: string;
+  head: string;
+};
+export function isPlanWorktree(v: unknown): v is PlanWorktree {
+  return (
+    record(v) &&
+    Object.keys(v).length === 5 &&
+    v.version === 1 &&
+    digestText(v.repository) &&
+    digestText(v.identity) &&
+    shortText(v.branch, 256) &&
+    !/[\p{Cc}\p{Cf}]/u.test(v.branch) &&
+    typeof v.head === "string" &&
+    /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(v.head)
+  );
+}
 export type PlanRevision = {
+  worktree?: PlanWorktree;
   policy?: AgentPolicy;
   mainInstance?: string;
   revisionId: string;
@@ -169,8 +194,10 @@ export function isPlanView(v: unknown): v is PlanView {
     Object.keys(v).length === (d === undefined ? 1 : 2) &&
     Object.keys(r).length ===
       (r.executors === undefined ? 9 : 10) +
+        (r.worktree === undefined ? 0 : 1) +
         (r.plannerRef === undefined ? 0 : 1) +
         (r.policy === undefined ? 0 : 2) &&
+    (r.worktree === undefined || isPlanWorktree(r.worktree)) &&
     (r.policy === undefined
       ? r.mainInstance === undefined
       : isAgentPolicy(r.policy) &&

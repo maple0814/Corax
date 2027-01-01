@@ -85,7 +85,13 @@ export function decodeAssessment(
 export class Assessments {
   private readonly active = new Map<
     string,
-    { session: string; control: AbortController; done: Promise<void> }
+    {
+      session: string;
+      control: AbortController;
+      done: Promise<void>;
+      startedAt: number;
+      generation: string;
+    }
   >();
   private stopping = false;
   private disposed = false;
@@ -177,13 +183,33 @@ export class Assessments {
           signal.aborted ? unavailable : assessment,
         );
     });
-    this.active.set(g.runId, { session: session.id, control, done });
+    this.active.set(g.runId, {
+      session: session.id,
+      control,
+      done,
+      startedAt: Date.now(),
+      generation: crypto.randomUUID(),
+    });
     // A timed-out request still occupies its slot until it actually returns.
     // Store failures already stop the Runner; neither failure warrants a retry.
     const request = assess().then(settle, cancel);
     void Promise.allSettled([request, done]).then(() =>
       this.active.delete(g.runId),
     );
+  }
+  resources(id: string): import("@corax/protocol").RuntimeResource[] {
+    return [...this.active.values()]
+      .filter((task) => task.session === id)
+      .map((task) => ({
+        kind: "assessment",
+        generation: task.generation,
+        startedAt: task.startedAt,
+        state: task.control.signal.aborted ? "closing" : "running",
+      }));
+  }
+  taskCount(id: string) {
+    return [...this.active.values()].filter((task) => task.session === id)
+      .length;
   }
   async stop(id?: string) {
     if (!id) this.stopping = true;

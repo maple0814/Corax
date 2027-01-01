@@ -1,3 +1,6 @@
+import { ResourceBoard, type ResourceApi } from "./ResourceBoard.js";
+import { WorktreeBaseline } from "../plan/WorktreeBaseline.js";
+import { RunBoard } from "./RunBoard.js";
 import { MessageActions } from "../../components/MessageActions.js";
 import { AttemptSteering, type SendSteering } from "./AttemptSteering.js";
 import { CheckboxControl } from "../../components/ui/CheckboxControl.js";
@@ -35,6 +38,8 @@ import { executionError, lateBindingEvidence } from "./workflow-attempts.js";
 import { AgentIdentityBadge } from "../../components/AgentIdentityBadge.js";
 import { identityForInstance } from "../providers/agent-identity.js";
 export type MonitorApi = {
+  resources?: ResourceApi;
+  projects?: import("../../app/ProjectHost.js").ProjectNavigation;
   connected: boolean;
   replaying?: boolean;
   threshold: number;
@@ -75,6 +80,9 @@ export function AgentMonitor({
     () => setHideChildren(!showNativeChildren),
     [showNativeChildren],
   );
+  const [view, changeView] = useState({ all: false, filter: "all" });
+  const filtered =
+    !contextOnly && !!api.projects && (view.all || view.filter !== "all");
   const list = c.instances ?? [];
   const running = list.some((x) => !x.end);
   useEffect(() => {
@@ -85,16 +93,17 @@ export function AgentMonitor({
   const tree = instanceTree(list);
   const {
     rows: sorted,
-    item,
+    item: current,
     hidden,
     missing,
   } = monitorRows(
     tree.order,
     selected,
-    !contextOnly && hide,
-    !contextOnly && hideChildren,
+    !contextOnly && !filtered && hide,
+    !contextOnly && !filtered && hideChildren,
     reveal,
   );
+  const item = filtered && !selected ? undefined : current;
   const parent = item && tree.parents.get(item.key);
   const chooseInstance = (key: string) => {
     if (key !== selected) select(key);
@@ -190,13 +199,30 @@ export function AgentMonitor({
     );
   return (
     <div className="agent-monitor">
+      {!contextOnly && api.projects && (
+        <RunBoard
+          projects={api.projects}
+          t={t}
+          view={view}
+          change={changeView}
+          selected={selected}
+        />
+      )}
+      {!contextOnly && api.connected && !api.replaying && api.resources && (
+        <ResourceBoard
+          key={JSON.stringify([workspace, c.sessionId, c.threadId])}
+          workspace={workspace}
+          api={api.resources}
+          t={t}
+        />
+      )}
       {!!c.runGaps?.length && <p role="status">{t("workflow_incomplete")}</p>}
       {list.length >= instanceLimit && (
         <p role="status">
           {t("instanceCapacity").replace("{limit}", String(instanceLimit))}
         </p>
       )}
-      {!contextOnly && (
+      {!contextOnly && !filtered && (
         <>
           <small role="note">{t("instanceObservationScope")}</small>
           <div className="instance-filters">
@@ -232,7 +258,7 @@ export function AgentMonitor({
             .replace("{threshold}", String(api.threshold))}
         </p>
       )}
-      {contextOnly && sorted.length ? (
+      {filtered ? null : contextOnly && sorted.length ? (
         <Dropdown
           value={item?.key ?? ""}
           label={t("instanceSelect")}
@@ -305,7 +331,7 @@ export function AgentMonitor({
         })
       )}
       {missing && <p role="status">{t("instanceMissing")}</p>}
-      {!item && !missing && !hidden && (
+      {!filtered && !item && !missing && !hidden && (
         <PanelEmpty icon={contextOnly ? "layers" : "robot"}>
           {t(contextOnly ? "contextUnrecorded" : "agentInstancesEmpty")}
         </PanelEmpty>
@@ -319,7 +345,9 @@ export function AgentMonitor({
         >
           <strong
             className={
-              !contextOnly && sorted.length === 1 ? "sr-only" : undefined
+              !contextOnly && !filtered && sorted.length === 1
+                ? "sr-only"
+                : undefined
             }
           >
             {label(item)}
@@ -454,6 +482,7 @@ export function AgentMonitor({
                 {step.title} · {step.executorProfileId}
               </p>
               <p>{step.description}</p>
+              {plan && <WorktreeBaseline t={t} revision={plan} />}
               <small>
                 {t("planScope")} · {step.workspaceScope.join(", ") || "—"}
               </small>

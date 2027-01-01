@@ -1,6 +1,12 @@
 import { Dropdown } from "../../components/ui/Dropdown.js";
 import { AgentMark } from "../../components/AgentMark.js";
-import { remoteRef, type ProviderSettings } from "@corax/protocol";
+import {
+  hasTarget,
+  projectChatOnly,
+  remoteModel,
+  remoteRef,
+  type ProviderSettings,
+} from "@corax/protocol";
 import type { ProviderProps } from "./ProviderPanel.js";
 import { apiModelLabel, apiModels, providerLabel } from "./model-label.js";
 import { markForModelRef } from "./agent-identity.js";
@@ -13,7 +19,7 @@ export function modelName(settings: ProviderSettings, ref: string) {
   );
   return apiModelLabel(
     provider ? providerLabel(provider, settings) : "—",
-    ref.slice(44),
+    remoteModel(ref),
   );
 }
 export function RolePicker({
@@ -32,9 +38,7 @@ export function RolePicker({
     !(builtin
       ? apiEnabled
       : models?.some((m) => m.id === value) ||
-        providers?.providers.some((p) =>
-          p.models.some((m) => remoteRef(p.id, m) === value),
-        ));
+        providers?.providers.some((p) => hasTarget(p, value)));
   return (
     <div id={plan ? "planner" : "executor"} className="provider-role">
       <div>
@@ -72,21 +76,13 @@ export function RolePicker({
               icon: <AgentMark kind={markForModelRef(m.id, providers)} />,
               label: `Codex · ${m.id}`,
             })) ?? []),
-            ...apiModels(providers).map(({ value, name }) => ({
-              value,
-              icon: <AgentMark kind={markForModelRef(value, providers)} />,
-              label: name,
-            })),
-            ...(!plan && !(builtin && unavailable)
-              ? [
-                  {
-                    value: "api:deepseek",
-                    disabled: !apiEnabled,
-                    icon: <AgentMark kind="deepseek" />,
-                    label: `DeepSeek API · deepseek-v4-pro ${apiEnabled ? "" : t("apiDisabled")}`,
-                  },
-                ]
-              : []),
+            ...apiModels(providers)
+              .filter(({ value }) => !projectChatOnly(value))
+              .map(({ value, name }) => ({
+                value,
+                icon: <AgentMark kind={markForModelRef(value, providers)} />,
+                label: name,
+              })),
           ]}
         />
       </div>

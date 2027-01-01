@@ -52,8 +52,8 @@ export function AgentMark({
         <span
           className="agent-mark-mask"
           style={{
-            maskImage: `url("${asset.source}")`,
-            WebkitMaskImage: `url("${asset.source}")`,
+            maskImage: `url(${JSON.stringify(asset.source)})`,
+            WebkitMaskImage: `url(${JSON.stringify(asset.source)})`,
           }}
         />
       </span>

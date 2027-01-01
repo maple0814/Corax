@@ -1,5 +1,9 @@
+import { managedFor } from "@corax/protocol";
+import { workspacePathKey } from "../workspace/path-key.js";
 import {
+  relayProfile,
   handoffTool,
+  remoteAgent,
   isRemoteRef,
   type CoraxCommand,
   type Handoff,
@@ -33,6 +37,7 @@ export function previewHandoff(
   target: string,
   historySource?: "corax",
   owner?: HandoffOwner,
+  continuation?: { previous: string; generation: string },
 ): Handoff {
   const session = findSession(store, workspace, sessionId);
   if (
@@ -54,7 +59,11 @@ export function previewHandoff(
   const binding = store.bindings?.latest(sessionId);
   if (live && !sameCarrier(binding, carrier))
     throw new Error("binding_changed");
-  const { history: fit, attemptSeq } = historyForHandoff(
+  const {
+    history: fit,
+    attemptSeq,
+    deliveredTurn,
+  } = historyForHandoff(
     store,
     sessionId,
     session.threadId,
@@ -82,7 +91,7 @@ export function previewHandoff(
     .update(
       JSON.stringify([
         live ? "handoff:live:v1" : "handoff:v2",
-        workspace,
+        workspacePathKey(session.workspace),
         sessionId,
         session.threadId,
         binding?.instanceId,
@@ -96,7 +105,10 @@ export function previewHandoff(
       ]),
     )
     .digest("hex");
-  return { target, digest, throughSeq, summary, truncated };
+  const preview = { target, digest, throughSeq, summary, truncated };
+  return continuation && continuation.previous === deliveredTurn
+    ? liveOffer(preview, continuation.generation)
+    : preview;
 }
 
 // Both the preview and the admission check read the same durable evidence.
@@ -116,7 +128,12 @@ export function readHandoff(...args: Parameters<typeof previewHandoff>) {
 
 // Separate the two approvals without changing v2 previews or old receipts.
 function toolDigest(preview: Handoff) {
-  if (!isRemoteRef(preview.target) || !preview.summary || !preview.throughSeq)
+  if (
+    remoteAgent(preview.target) ||
+    !isRemoteRef(preview.target) ||
+    !preview.summary ||
+    !preview.throughSeq
+  )
     return;
   return createHash("sha256")
     .update(`${handoffTool}:${preview.digest}`)
@@ -134,11 +151,65 @@ export function confirmedHandoff(preview: Handoff, tool?: typeof handoffTool) {
   return digest ? { ...preview, digest } : undefined;
 }
 
+function liveOffer(preview: Handoff, generation?: string): Handoff {
+  if (!generation || !preview.throughSeq) return preview;
+  const digest = createHash("sha256")
+    .update(JSON.stringify(["live-remote:v1", generation, preview.digest]))
+    .digest("hex");
+  return { ...preview, summary: "", truncated: false, live: true, digest };
+}
+export function sessionTarget(
+  session: Session,
+  target: string,
+  permission: import("@corax/protocol").ChatPermission,
+  providers: import("../providers/service.js").Providers,
+) {
+  const managed = providers.managed();
+  const active = managedFor(managed, target);
+  const identity = JSON.stringify([
+    workspacePathKey(session.workspace),
+    session.threadId,
+    target,
+    permission.instanceId,
+    permission.mode,
+    active,
+    managed?.mcpOutput ?? "reject",
+  ]);
+  const previous = session.lastTerminalTurnId;
+  const generation =
+    previous &&
+    session.historySource === "corax" &&
+    session.status === "idle" &&
+    !session.pendingWorkflows &&
+    !session.activeTurnId &&
+    !session.localUncertain &&
+    !session.detachedBinding &&
+    storeMatches(providers, target, permission.instanceId)
+      ? providers.continuation(session.id, identity, previous)
+      : undefined;
+  return {
+    identity,
+    ...(active ? { idleMs: active.idleSeconds * 1000 } : {}),
+    sessionId: session.id,
+    continuation: previous && generation ? { previous, generation } : undefined,
+  };
+}
+function storeMatches(
+  providers: import("../providers/service.js").Providers,
+  target: string,
+  instanceId: string,
+) {
+  return (
+    relayProfile(providers.resolve(target)?.provider.routing, target)
+      ?.instanceId === instanceId
+  );
+}
 // Check before waking a native thread, and again after asynchronous admission.
 export function checkHandoff(
   store: PersistenceStore | undefined,
   session: HandoffOwner,
   command: Extract<CoraxCommand, { type: "turn.send" }>,
+  continuation?: { previous: string; generation: string },
 ) {
   const main = command.main ?? "codex";
   if (!store)
@@ -161,6 +232,23 @@ export function checkHandoff(
   if (!preview) return { failure };
   if (!command.handoff)
     return preview.throughSeq ? { failure: "handoff_required" as const } : {};
+  if (
+    continuation &&
+    !command.handoffTool &&
+    preview.digest !== command.handoff
+  ) {
+    const live = readHandoff(
+      store,
+      session.workspace,
+      session.id,
+      main,
+      command.historySource,
+      session,
+      continuation,
+    ).preview;
+    if (live?.live && live.digest === command.handoff)
+      return { transfer: live };
+  }
   const transfer = confirmedHandoff(preview, command.handoffTool);
   return transfer?.digest === command.handoff
     ? { transfer }

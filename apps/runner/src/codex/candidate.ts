@@ -1,15 +1,18 @@
 import type { Steer } from "../harness/worker.js";
-import { nativeKey, record } from "@corax/protocol";
+import { nativeKey, record, type ChatPermissionMode } from "@corax/protocol";
 import { CandidateAnswer } from "./candidate-answer.js";
 import { matchesRootTurn } from "./child-lineage.js";
 import { CodexRpcError, type CodexNotification } from "./rpc.js";
 import type { CodexAppServer } from "./app-server.js";
 import { CodexStepFailure } from "./native-failure.js";
-const textOnly = (item: unknown) =>
+const supportedItem = (item: unknown, interactive: boolean) =>
   record(item) &&
   typeof item.type === "string" &&
-  ["userMessage", "reasoning", "agentMessage", "plan"].includes(item.type);
-// Isolate response routing from chat. Never attach worker output to a conversation.
+  (["userMessage", "reasoning", "agentMessage", "plan"].includes(item.type) ||
+    (interactive &&
+      (item.type === "fileChange" || item.type === "commandExecution")));
+// Workers accept only text. A verified, dedicated Codex relay can also
+// forward the command and file activity belonging to its own turn.
 export async function candidate(
   server: CodexAppServer,
   threadId: string,
@@ -21,6 +24,10 @@ export async function candidate(
     steer?: Steer,
   ) => void,
   sendSteer?: (turn: string, text: string) => ReturnType<Steer>,
+  chat?: {
+    mode: ChatPermissionMode;
+    activity: (event: CodexNotification) => void;
+  },
 ) {
   let turnId: string | undefined;
   const answer = new CandidateAnswer();
@@ -101,7 +108,8 @@ export async function candidate(
         const items = p.turn.items;
         if (
           items !== undefined &&
-          (!Array.isArray(items) || !items.every(textOnly))
+          (!Array.isArray(items) ||
+            !items.every((item) => supportedItem(item, !!chat)))
         )
           return finish(false, "executor_tool");
         if (stopping) return finish(false, stopping);
@@ -116,10 +124,18 @@ export async function candidate(
           ? finish(result.text)
           : finish(false, result.error);
       }
-      if (p.turnId !== turnId || !record(p.item)) return;
+      if (p.turnId !== turnId) return;
+      if (chat && !stopping) {
+        try {
+          chat.activity(n);
+        } catch {
+          return stop("executor_interrupted");
+        }
+      }
+      if (!record(p.item)) return;
       if (
         (method === "item/started" || method === "item/completed") &&
-        !textOnly(p.item)
+        !supportedItem(p.item, !!chat)
       )
         return stop("executor_tool");
       if (
@@ -136,7 +152,15 @@ export async function candidate(
     server.on("exit", exited);
     signal.addEventListener("abort", cancel, { once: true });
     if (signal.aborted) return finish();
-    void server.startTurn(threadId, prompt, { id: model }).then(
+    const started = server.startTurn(
+      threadId,
+      prompt,
+      { id: model },
+      undefined,
+      undefined,
+      chat?.mode,
+    );
+    void started.then(
       (turn) => {
         if (settled) return;
         if (!nativeKey(turn.id)) return finish(false, "executor_unknown");

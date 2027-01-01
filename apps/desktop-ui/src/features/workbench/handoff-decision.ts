@@ -56,6 +56,16 @@ export class HandoffDecision {
       preview?.target !== command.target
     )
       throw new Error(result.error?.code ?? "binding_changed");
+    if (preview.live) {
+      if (
+        !command.continuation ||
+        preview.summary ||
+        preview.truncated ||
+        !preview.throughSeq
+      )
+        throw Error("binding_changed");
+      return { main: command.target, handoff: preview.digest };
+    }
     const toolDigest =
       allowTool &&
       isRemoteRef(command.target) &&

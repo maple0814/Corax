@@ -140,6 +140,7 @@ export type PersistenceStore = {
     workspace: string,
     page?: import("@corax/protocol").SessionPage,
     shelf?: import("@corax/protocol").SessionShelf | "pinned",
+    includeRuns?: boolean,
   ): SessionSummary[];
   findSession?(workspace: string, id: string): SessionSummary | undefined;
   saveTurn(turn: PersistedTurn): void;

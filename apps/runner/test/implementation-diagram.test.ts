@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { writeFileSync, renameSync, linkSync, mkdirSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import {
   flowLinks,
   sequenceLayout,
@@ -226,9 +226,13 @@ test("unsupported optional calls stay partial; exported short circuits and same-
 
 test("two versions, exact locator, stale refusal, review replay and safe SVG/Mermaid across the Runner bridge", async (t) => {
   let store!: SqliteStore;
-  const f = await openFixture((s) => {
-    store = s;
-  });
+  const f = await openFixture(
+    (s) => {
+      store = s;
+    },
+    undefined,
+    "external",
+  );
   t.after(() => f.close());
   const file = join(f.workspace, "payment.js");
   writeFileSync(file, v1);
@@ -333,10 +337,7 @@ test("two versions, exact locator, stale refusal, review replay and safe SVG/Mer
   await staleReview("superseded-review", next.id);
   const sameBytes = { ...locator, id: reverted.id };
   const original = join(f.projectRoot, "original");
-  const retainedBackup = relative(
-    f.workspace,
-    join(dirname(store.path), store.backup()),
-  );
+  const retainedBackup = join(dirname(store.path), store.backup());
   renameSync(f.workspace, original);
   try {
     mkdirSync(f.workspace);
@@ -361,7 +362,7 @@ test("two versions, exact locator, stale refusal, review replay and safe SVG/Mer
         );
         assert.equal(diagrams.command(sameBytes).error?.code, "evidence_stale");
       },
-      join(original, retainedBackup),
+      retainedBackup,
     );
     assert.equal(store.latestSequence(), before);
   } finally {

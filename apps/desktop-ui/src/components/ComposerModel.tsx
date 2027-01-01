@@ -1,6 +1,7 @@
-import { modelConnection } from "@corax/protocol";
-import type { ChatPermissionControl } from "../features/workbench/use-chat-permission.js";
-import { transportLabel } from "../features/providers/transports.js";
+import { managedFor } from "@corax/protocol";
+import { routeModelLabel } from "../features/providers/model-label.js";
+import { modelConnection, remoteAgent } from "@corax/protocol";
+
 import { displayFingerprint } from "../features/preferences/model.js";
 import { Popover } from "@base-ui/react/popover";
 import { FloatingPanel } from "./ui/FloatingPanel.js";
@@ -22,6 +23,19 @@ import { AgentMark } from "./AgentMark.js";
 import { markForModelRef } from "../features/providers/agent-identity.js";
 import { composerModelSources } from "../features/workbench/composer-models.js";
 
+function moveOption(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const items = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>(
+      "button:not(:disabled)",
+    ),
+  );
+  const index = items.indexOf(event.target as HTMLButtonElement);
+  if (index < 0) return;
+  event.preventDefault();
+  const step = event.key === "ArrowDown" ? 1 : -1;
+  items[(index + items.length + step) % items.length].focus();
+}
 type Props = Localized & {
   models: ModelOption[];
   displayed?: ModelSelection;
@@ -33,8 +47,8 @@ type Props = Localized & {
   disabled: boolean;
   lockedName?: string;
   providers?: ProviderSettings;
-  runtimeChoice?: ChatPermissionControl;
   onManageProviders?: () => void;
+  onBrowseModels?: () => void;
 };
 export function ComposerModel({
   t,
@@ -49,7 +63,7 @@ export function ComposerModel({
   lockedName,
   providers,
   onManageProviders,
-  runtimeChoice,
+  onBrowseModels,
 }: Props) {
   const {
     general: { favoriteModels, hiddenModels },
@@ -61,38 +75,64 @@ export function ComposerModel({
   const [sourceId, setSourceId] = useState("all");
   const current = models.find((m) => m.id === displayed?.id);
   const connection = modelConnection(providers, current?.id);
+  const label = (item: ModelOption) =>
+    remoteAgent(item.id)
+      ? routeModelLabel(item.id)
+      : item.name.replace(/^Codex · /, "");
+  const station = (item: ModelOption) =>
+    modelConnection(providers, item.id)?.name ?? t("routeLocal");
+  const favorites = new Set(
+    models
+      .filter((item) => favoriteModels.includes(displayFingerprint(item.id)))
+      .map(label),
+  );
   const availableModels = models
     .filter(
       (m) =>
         m.id === current?.id ||
         !hiddenModels.includes(displayFingerprint(m.id)),
     )
-    .sort(
-      (a, b) =>
-        Number(favoriteModels.includes(displayFingerprint(b.id))) -
-        Number(favoriteModels.includes(displayFingerprint(a.id))),
-    );
+    .sort((a, b) => {
+      const nameA = label(a),
+        nameB = label(b);
+      return (
+        Number(favorites.has(nameB)) - Number(favorites.has(nameA)) ||
+        nameA.localeCompare(nameB, undefined, { numeric: true }) ||
+        station(a).localeCompare(station(b))
+      );
+    });
   const sources = composerModelSources(availableModels, providers, {
     codex: t("codex"),
     claude: t("agentClaude"),
     other: t("otherModels"),
   });
-  const activeSource = sources.find((item) => item.id === sourceId);
+  const activeSource =
+    sources.find((item) => item.id === sourceId) ??
+    sources.find((item) => item.modelIds.includes(current?.id ?? "")) ??
+    sources[0];
   const effort = displayed?.effort;
   const intensity = effort && current ? current.efforts.indexOf(effort) + 1 : 0;
   const search = displayKey(query);
   const visible = search
     ? availableModels.filter((m) =>
-        displayKey(`${m.name} ${m.id}`).includes(search),
+        displayKey(label(m) + " " + station(m)).includes(search),
       )
     : availableModels;
   const filtered = activeSource
     ? visible.filter((model) => activeSource?.modelIds.includes(model.id))
     : visible;
+  const fallback = !search
+    ? filtered.find(
+        (model) =>
+          model.id === providers?.managed?.fallback && model !== current,
+      )
+    : undefined;
   const title =
     lockedName ??
-    current?.name ??
-    displayed?.id ??
+    (current
+      ? label(current) + (connection ? " · " + connection.name : "")
+      : undefined) ??
+    (displayed?.id ? t("executorMissing") : undefined) ??
     t(unassigned ? "chooseModel" : "codexModel");
   const tierName =
     !lockedName &&
@@ -120,7 +160,11 @@ export function ComposerModel({
     <div className="model-picker" ref={container}>
       <Popover.Root
         open={expanded}
-        onOpenChange={(next) => (next ? setOpen(true) : close())}
+        onOpenChange={(next) => {
+          if (!next) return close();
+          onBrowseModels?.();
+          setOpen(true);
+        }}
       >
         <Popover.Trigger
           className="model-picker-button"
@@ -131,7 +175,16 @@ export function ComposerModel({
           title={hint}
         >
           <AgentMark kind={mark} size={16} />
-          <span>{title}</span>
+          {current && connection && !lockedName && remoteAgent(current.id) ? (
+            <>
+              <span>{label(current)}</span>
+              <span className="model-picker-current-station">
+                · {connection.name}
+              </span>
+            </>
+          ) : (
+            <span>{title}</span>
+          )}
           {!lockedName &&
             effort &&
             (effortDisplay === "label" || !current || !intensity ? (
@@ -164,18 +217,7 @@ export function ComposerModel({
             side="top"
           >
             <nav className="model-source-rail" aria-label={t("providerTitle")}>
-              <Button
-                type="button"
-                className="model-source-option model-source-all"
-                aria-label={t("allModels")}
-                title={t("allModels")}
-                aria-pressed={!activeSource}
-                onClick={() => setSourceId("all")}
-              >
-                <Icon name="star" size={20} />
-              </Button>
-              <span className="model-source-divider" />
-              <div className="model-source-list">
+              <div className="model-source-list" onKeyDown={moveOption}>
                 {sources.map((item) => (
                   <Button
                     type="button"
@@ -211,49 +253,28 @@ export function ComposerModel({
                   <Icon name="search" size={16} />
                   {/* A search edit must never implicitly submit the surrounding chat form. */}
                   <Input
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.preventDefault();
+                      if (event.key === "ArrowDown") {
+                        event.preventDefault();
+                        container.current
+                          ?.querySelector<HTMLButtonElement>(
+                            ".model-list button:not(:disabled)",
+                          )
+                          ?.focus();
+                      }
+                    }}
                     form=""
                     className="model-picker-search"
                     autoFocus
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder={t("searchModels")}
-                    aria-label={t("searchModels")}
+                    placeholder={t("routeSearch")}
+                    aria-label={t("routeSearch")}
                   />
                 </label>
-                {connection && (
-                  <div className="model-runtime">
-                    <span>
-                      {runtimeChoice?.claude
-                        ? runtimeChoice.agent === "Gemini CLI"
-                          ? t("providerGemini")
-                          : t("providerClaude")
-                        : transportLabel(t, connection.transport)}
-                    </span>
-                    {runtimeChoice?.toggle && (
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          runtimeChoice.toggle?.();
-                          close();
-                        }}
-                      >
-                        {runtimeChoice.claude
-                          ? t(
-                              runtimeChoice.agent === "Gemini CLI"
-                                ? "geminiDisable"
-                                : "claudeDisable",
-                            )
-                          : t(
-                              runtimeChoice.agent === "Gemini CLI"
-                                ? "geminiEnable"
-                                : "claudeEnable",
-                            )}
-                      </Button>
-                    )}
-                  </div>
-                )}
-                <div className="model-list">
-                  {canFollow && !activeSource && (
+                <div className="model-list" onKeyDown={moveOption}>
+                  {canFollow && (
                     <Button
                       type="button"
                       className="model-picker-option model-picker-follow"
@@ -267,18 +288,29 @@ export function ComposerModel({
                       </span>
                     </Button>
                   )}
-                  {!filtered.length && !(canFollow && !activeSource) && (
+                  {!filtered.length && !canFollow && (
                     <p>
                       {t(models.length ? "noModelsMatch" : "modelsUnavailable")}
                     </p>
                   )}
-                  {filtered.map((model) => (
+                  {(fallback
+                    ? [
+                        fallback,
+                        ...filtered.filter((item) => item !== fallback),
+                      ]
+                    : filtered
+                  ).map((model) => (
                     <Button
                       className="model-picker-option"
                       type="button"
                       key={model.id}
-                      title={model.id}
-                      aria-label={model.name}
+                      title={label(model) + " · " + station(model)}
+                      aria-label={[
+                        activeSource?.label,
+                        ...(model === fallback ? [t("managed_fallback")] : []),
+                        label(model),
+                        station(model),
+                      ].join(" · ")}
                       aria-pressed={model === current}
                       onClick={() => {
                         choose(pickerSelection(model, displayed));
@@ -286,13 +318,16 @@ export function ComposerModel({
                       }}
                     >
                       <span className="model-picker-option-name">
-                        {model.name}
+                        {model === fallback && t("managed_fallback") + " · "}
+                        {label(model)}{" "}
+                        {managedFor(providers?.managed, model.id)?.name}
                       </span>
-                      <AgentMark
-                        kind={markForModelRef(model.id, providers)}
-                        size={17}
-                      />
-                      {model === current && <Icon name="check" size={15} />}
+                      <span className="model-picker-station" dir="auto">
+                        {station(model)}
+                      </span>
+                      <span className="model-picker-check">
+                        {model === current && <Icon name="check" size={15} />}
+                      </span>
                     </Button>
                   ))}
                 </div>

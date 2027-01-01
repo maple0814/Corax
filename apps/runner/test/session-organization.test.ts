@@ -345,3 +345,63 @@ test("a first reply completed before the first viewport is mounted is unread", a
     !r.store.listSessions(f.workspace, { limit: 5 }, "recent")[0].unreadSeq,
   );
 });
+
+test("board summary is opt-in, tied to a recorded turn and contains no message data", async (t) => {
+  const f = setup();
+  t.after(f.cleanup);
+  const runner = f.launch();
+  t.after(runner.close);
+  const { sessionId } = await runner.send({
+    type: "session.create",
+    historySource: "corax",
+  });
+  assert.ok(sessionId);
+  const { turnId } = await runner.send({
+    type: "turn.send",
+    historySource: "corax",
+    sessionId,
+    text: "private body",
+    messageId: "board-first",
+  });
+  assert.ok(turnId);
+  const request = {
+    type: "session.list",
+    shelf: "recent",
+    includeRuns: true,
+    includeTitles: true,
+    page: { limit: 5 },
+  } as const;
+  assert.ok(isCoraxCommand(request));
+  assert.ok(!isCoraxCommand({ ...request, shelf: "archived" }));
+  assert.equal(
+    (await runner.send(request)).sessions?.[0].boardRun?.state,
+    "unknown",
+  );
+  runner.finish(runner.store.bindings.latest(sessionId)!.nativeId, turnId);
+  const result = await runner.send(request);
+  const run = result.sessions?.[0].boardRun;
+  assert.equal(run?.state, "completed");
+  assert.equal(run?.turn, turnId);
+  assert.ok(run && !JSON.stringify(run).includes("private body"));
+  assert.ok(
+    isCoraxCommandResultEnvelope({
+      version: 1,
+      kind: "result",
+      requestId: "test",
+      ...result,
+    }),
+  );
+  assert.ok(
+    !isCoraxCommandResultEnvelope({
+      version: 1,
+      kind: "result",
+      requestId: "test",
+      ...result,
+      sessions: [{ ...result.sessions![0], boardRun: { ...run, extra: true } }],
+    }),
+  );
+  assert.equal(
+    (await runner.send({ type: "session.list" })).sessions?.[0].boardRun,
+    undefined,
+  );
+});

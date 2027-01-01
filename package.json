@@ -6,6 +6,9 @@
   "engines": {
     "node": "^22.18.0 || >=24.0.0"
   },
+  "prettier": {
+    "endOfLine": "auto"
+  },
   "workspaces": [
     "apps/*",
     "packages/*"

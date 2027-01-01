@@ -1,13 +1,14 @@
+import { managedFor } from "@corax/protocol";
 import { useContext } from "react";
 import { PreferencesContext } from "../features/preferences/runtime.js";
 import { uncertainSend } from "./conversation-state.js";
-import { supports, modelConnection } from "@corax/protocol";
+import { supports, modelConnection, relayProfile } from "@corax/protocol";
 import {
   composerSelection,
   composerModels,
   composerBinding,
 } from "../features/workbench/composer-models.js";
-import { remoteRef } from "@corax/protocol";
+import { hasTarget } from "@corax/protocol";
 import { remoteModelSelection } from "../features/workbench/model-selection.js";
 import { useThreadModel } from "../features/workbench/use-thread-model.js";
 import { draftScope } from "../features/workbench/draft-binding.js";
@@ -111,6 +112,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     apiEnabled,
     resetContext,
     refreshComposerContext,
+    loadNativeModels,
   } = useComposerContext(runner);
   const profile =
     runnerState === "ready" && !workspaceSelecting
@@ -192,6 +194,16 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       runner.command(command),
     [runner],
   );
+  const extension = useCallback(
+    async (input: import("@corax/protocol").ExtensionCommand) => {
+      const current = runner.connectionGuard();
+      const result = await runner.command(input);
+      if (!current() || !result.ok || !result.extension)
+        throw new Error("extension_failed");
+      return result.extension;
+    },
+    [runner],
+  );
   const requestAgentAuth = useCallback(
     (input: import("@corax/protocol").AgentAuthCommand) =>
       runner.command(input),
@@ -229,6 +241,8 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     setModelSelection,
     accepted,
     compactReady,
+    runtimeStatus,
+    controlResource,
   } = useThreadModel(
     runner,
     workspace,
@@ -256,6 +270,16 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     },
   );
   const { modelSelection } = mainAgent;
+  useEffect(() => {
+    if (
+      runnerState === "ready" &&
+      providers &&
+      (mainAgent.selected === "codex" ||
+        providers.local ||
+        providers.localProviders?.some((p) => p.id === "codex"))
+    )
+      loadNativeModels();
+  }, [mainAgent.selected, providers, runnerState, loadNativeModels]);
   const materials = useMaterials(
     textOwner(workspace, runnerId, conversation) ?? scope,
     () => edit((s) => s),
@@ -263,6 +287,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
   const {
     general: { defaultPermission },
   } = useContext(PreferencesContext);
+  const connection = modelConnection(providers, mainAgent.selected);
   const permission = useChatPermission(
     scope,
     sessionId,
@@ -271,10 +296,16 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     mainAgent.selected,
     profile,
     mainAgent.invalidateHandoff,
-    claudeProfile,
-    geminiProfile,
-    conversation.claudeSupervised,
-    modelConnection(providers, mainAgent.selected)?.transport,
+    conversation.turnStatus === "running" && conversation.claudeSupervised,
+    relayProfile(connection?.routing, mainAgent.selected),
+    managedFor(
+      providers?.managed,
+      mainAgent.selected === "codex"
+        ? (modelSelection?.id ??
+            threadModel?.id ??
+            models.find((model) => model.isDefault)?.id)
+        : mainAgent.selected,
+    )?.requireApproval,
   );
   const connect = useCallback(
     async (selected?: string, reconnect = false) => {
@@ -648,9 +679,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
   const local = main === "codex";
   const remoteProvider = local
     ? undefined
-    : providers?.providers.find((p) =>
-        p.models.some((m) => remoteRef(p.id, m) === main),
-      );
+    : providers?.providers.find((p) => hasTarget(p, main));
   const queueModel = local
     ? (modelSelection ?? threadModel ?? conversation.lastNativeSelection)
     : main
@@ -663,20 +692,14 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     !permission.blocked &&
     !!main &&
     (!conversation.main || conversation.main === main) &&
-    (local
-      ? profile
-      : !providerBusy &&
-        remoteProvider &&
-        (!permission.claude || permission.nativeProfile)) &&
+    (local ? profile : !providerBusy && remoteProvider) &&
     queueModel
       ? JSON.stringify([
           scope,
           mainAgent.selected,
           local
             ? profile?.instanceId
-            : permission.claude
-              ? permission.nativeProfile?.instanceId
-              : remoteProvider?.id,
+            : (permission.nativeProfile?.instanceId ?? remoteProvider?.id),
           remoteProvider?.baseUrl,
           queueModel.id,
           queueModel.effort,
@@ -727,7 +750,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
         providerBusy ? undefined : providers,
         policy,
         canCompact && !selection,
-        permission.claude,
+        !unassociated,
       );
       const remoteSelection =
         mainAgent.selected && mainAgent.selected !== "codex"
@@ -739,6 +762,8 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
             agent.route !== "native" ||
             agent.input.intent !== "native" ||
             text.trimStart().startsWith("/"))) ||
+        (agent.restricted &&
+          (queued?.materials ?? materials.items).length > 0) ||
         (!queued && materials.blocked) ||
         (!queued &&
           materials.items.length &&
@@ -762,7 +787,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       )
         return;
       const requestedPermission = permission.forSend(
-        agent.ordinaryNative || (permission.claude && agent.route === "plan"),
+        agent.ordinaryNative || (agent.remotePlan && agent.route === "plan"),
       );
       sendInFlightRef.current = true;
       const connected = runner.connectionGuard();
@@ -782,8 +807,10 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       try {
         target = await mainAgent.authorize(
           selection,
-          permission.claude,
           !!queued,
+          agent.ordinaryNative && !(queued?.materials ?? materials.items).length
+            ? requestedPermission
+            : undefined,
         );
       } catch (e) {
         if (current()) {
@@ -835,7 +862,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
           setModelSelection(selection, active);
         if (
           (created || requestedPermission) &&
-          !permission.bind(activeSessionId, active)
+          !permission.bind(activeSessionId)
         ) {
           dispatch({
             type: "command_result",
@@ -899,6 +926,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
       }
     },
     [
+      unassociated,
       materials,
       conversation,
       createSession,
@@ -1367,6 +1395,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     probeProvider,
     requestAgentAuth,
     manageChannel,
+    loadNativeModels,
     apiEnabled,
     exportReport: async (runId: string) => {
       if (!sessionId) throw new Error("missing_session");
@@ -1433,11 +1462,7 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
         return false;
       }
     },
-    extension: async (input: import("@corax/protocol").ExtensionCommand) => {
-      const result = await runner.command(input);
-      if (!result.ok || !result.extension) throw new Error("extension_failed");
-      return result.extension;
-    },
+    extension,
     memory: async (input: import("@corax/protocol").MemoryCommand) => {
       const current = runner.connectionGuard();
       if (
@@ -1483,6 +1508,8 @@ export function useRunnerConversation(runner: CoraxRunnerClient) {
     models,
     catalog,
     threadModel,
+    runtimeStatus,
+    controlResource,
     modelSelection,
     setModelSelection: (next?: ModelSelection) => {
       const change = composerBinding({

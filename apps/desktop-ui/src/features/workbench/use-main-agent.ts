@@ -8,6 +8,7 @@ import {
   type SetStateAction,
 } from "react";
 import {
+  remoteAgent,
   allowsHandoffTool,
   modelConnection,
   type AgentPolicy,
@@ -225,8 +226,8 @@ export function useMainAgent(
   }
   async function authorize(
     native?: ModelSelection,
-    claude = false,
     queued = false,
+    continuation?: import("@corax/protocol").ChatPermission,
   ) {
     if (!selected) return;
     const sessionId = conversation.sessionId;
@@ -239,6 +240,7 @@ export function useMainAgent(
     const result = await owner.request(
       {
         type: "agent.handoff",
+        ...(continuation && remoteAgent(selected) ? { continuation } : {}),
         sessionId,
         target: selected,
         historySource: "corax",
@@ -247,7 +249,7 @@ export function useMainAgent(
       runner.connectionGuard(),
       (value) => setReview(value ? { owner, value, native } : undefined),
       !queued &&
-        !claude &&
+        !remoteAgent(selected) &&
         modelConnection(providers, selected)?.transport !== "anthropic" &&
         !!draft.trim() &&
         !!policy &&

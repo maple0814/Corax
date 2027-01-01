@@ -17,8 +17,18 @@ type Props = Localized & {
   start: StartTree;
   close: () => void;
   hasDraft: boolean;
+  step?: import("./step-proposal.js").StepProposal;
 };
-export function TreePicker({ t, path, call, start, close, hasDraft }: Props) {
+export function TreePicker({
+  t,
+  path,
+  call,
+  start,
+  close,
+  hasDraft,
+  step,
+}: Props) {
+  const [destination, select] = useState<WorkEnvironment>();
   const [data, set] = useState<TreeList>();
   const [name, edit] = useState("");
   const [proposal, preview] = useState<Proposal>();
@@ -35,6 +45,7 @@ export function TreePicker({ t, path, call, start, close, hasDraft }: Props) {
     set(undefined);
     fail(undefined);
     preview(undefined);
+    select(undefined);
     void call({ kind: "trees" })
       .then((list) => {
         if (!sameProject(list.root, path)) throw Error("desk_scope");
@@ -81,7 +92,10 @@ export function TreePicker({ t, path, call, start, close, hasDraft }: Props) {
       if (!active.current) return;
       if (!sameProject(path, fresh.root) || !matchesTree(target, fresh))
         return fail("treeChanged");
-      const result = await start(target);
+      const result = await start(
+        target,
+        step ? { proposal: step, current: () => active.current } : undefined,
+      );
       if (result === "opened") close();
       else fail(result === "cancelled" ? "treeCancelled" : result);
     });
@@ -181,7 +195,30 @@ export function TreePicker({ t, path, call, start, close, hasDraft }: Props) {
         {data && current && (
           <>
             {hasDraft && <p>{t("treeDraft")}</p>}
-            {proposal ? (
+            {step && destination ? (
+              <section>
+                <strong>{t("treeStepDraft")}</strong>
+                <p>{t("treeStepReview")}</p>
+                <p>
+                  <bdi>{destination.path}</bdi> ·{" "}
+                  <bdi>{destination.branch || t("treeDetached")}</bdi> ·{" "}
+                  <code>{destination.head.slice(0, 12)}</code>
+                </p>
+                <pre dir="auto">{step.draft}</pre>
+                <div className="tree-controls">
+                  <Button disabled={pending} onClick={() => select(undefined)}>
+                    {t("treeBack")}
+                  </Button>
+                  <Button
+                    className="tree-primary"
+                    disabled={pending}
+                    onClick={() => open(destination)}
+                  >
+                    {t("treeStepConfirm")}
+                  </Button>
+                </div>
+              </section>
+            ) : proposal ? (
               <section>
                 <strong>{t("deskApprove")}</strong>
                 <pre>{proposal.summary}</pre>
@@ -210,7 +247,7 @@ export function TreePicker({ t, path, call, start, close, hasDraft }: Props) {
                         key={tree.path}
                         className="tree-row tree-target"
                         disabled={pending}
-                        onClick={() => open(tree)}
+                        onClick={() => (step ? select(tree) : open(tree))}
                       >
                         <Icon name="branch" size={15} />
                         <span>

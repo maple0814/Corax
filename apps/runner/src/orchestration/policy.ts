@@ -1,5 +1,7 @@
 import {
   isNativeModel,
+  remoteAgent,
+  relayProfile,
   type AgentPolicy,
   type PlanDraft,
   type PlanRevision,
@@ -73,6 +75,9 @@ export function mainBinding(
   const identity = mainIdentity(session);
   if (revision?.mainInstance && identity !== revision.mainInstance) return;
   const remote = providers.resolve(identity);
+  const runtime = remoteAgent(identity);
+  const instance = relayProfile(remote?.provider.routing, identity);
+  if (runtime && !instance) return;
   // A remote main may be the only language executor in an edited plan.
   // Rebuild its own policy from that connection without requiring a local worker.
   if (
@@ -130,12 +135,17 @@ export function mainBinding(
       harness: remote ? "api" : "codex",
       provider: remote?.provider.name ?? "codex",
       ref: remote?.ref,
-      version: remote ? "chat-v1" : port.identity?.version,
+      version:
+        runtime && instance
+          ? runtime + "@" + instance.runtimeVersion + "/text-v1"
+          : remote
+            ? "chat-v1"
+            : port.identity?.version,
       concurrency: 1,
-      agentInstanceId: identity,
+      agentInstanceId: instance?.instanceId ?? identity,
     },
     adapter: remote
-      ? remoteHarness(providers, identity)
+      ? remoteHarness(providers, identity, instance?.instanceId)
       : textHarness({ generate }),
   };
 }

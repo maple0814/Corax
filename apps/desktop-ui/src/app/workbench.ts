@@ -17,7 +17,7 @@ export type SettingsSection =
   | "roles"
   | "orchestration"
   | "memory"
-  | "extensions"
+  | import("../features/extensions/categories.js").ExtensionPage
   | "history"
   | "about";
 export type WorkPanel =

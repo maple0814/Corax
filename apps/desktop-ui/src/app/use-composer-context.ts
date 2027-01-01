@@ -17,6 +17,10 @@ type Query =
 
 export function useComposerContext(runner: CoraxRunnerClient) {
   const refreshGeneration = useRef(0);
+  const requestNative = useRef<(() => void) | undefined>(undefined);
+  const loadNativeModels = useCallback(() => {
+    requestNative.current?.();
+  }, []);
   const [gitBranch, setGitBranch] = useState<string>();
   const [policy, setPolicy] = useState<AgentPolicy>();
   const [claudeProfile, setClaudeProfile] = useState<AgentProfile>();
@@ -25,6 +29,7 @@ export function useComposerContext(runner: CoraxRunnerClient) {
   const [models, setModels] = useState<ModelOption[]>([]);
   const [apiEnabled, setApiEnabled] = useState(false);
   const resetContext = useCallback(() => {
+    requestNative.current = undefined;
     setGitBranch(undefined);
     setPolicy(undefined);
     setProfile(undefined);
@@ -66,16 +71,20 @@ export function useComposerContext(runner: CoraxRunnerClient) {
     }
     if (!runner.unassociated)
       void read("workspace.status", (result) => setGitBranch(result.gitBranch));
-    void read("models.list", (result) => {
-      if (!result.models) return;
-      setApiEnabled(!!result.apiEnabled);
-      setModels(result.models);
-    });
-    void read("agent.profile", (result) => {
-      setClaudeProfile(result.claudeProfile);
-      setGeminiProfile(result.geminiProfile);
-      setProfile(currentCodexProfile(result.profile, runner.codexVersion));
-    });
+    requestNative.current = () => {
+      if (!current()) return;
+      requestNative.current = undefined;
+      void read("models.list", (result) => {
+        if (!result.models) return;
+        setApiEnabled(!!result.apiEnabled);
+        setModels(result.models);
+      });
+      void read("agent.profile", (result) => {
+        setClaudeProfile(result.claudeProfile);
+        setGeminiProfile(result.geminiProfile);
+        setProfile(currentCodexProfile(result.profile, runner.codexVersion));
+      });
+    };
     void read("policy.get", (result) =>
       setPolicy((saved) => saved ?? result.policy),
     );
@@ -91,5 +100,6 @@ export function useComposerContext(runner: CoraxRunnerClient) {
     apiEnabled,
     resetContext,
     refreshComposerContext,
+    loadNativeModels,
   };
 }

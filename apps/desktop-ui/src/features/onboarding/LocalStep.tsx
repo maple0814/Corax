@@ -1,3 +1,5 @@
+import { StationSources } from "../providers/StationSources.js";
+import { ApiStep } from "./ApiStep.js";
 import { Button } from "@base-ui/react/button";
 import { useState } from "react";
 import type { ProviderDiscovery, LocalProviderInfo } from "@corax/protocol";
@@ -58,11 +60,20 @@ function Candidates({
   flow,
   discovery,
 }: Props & { discovery: ProviderDiscovery }) {
+  const [station, choose] = useState<import("@corax/protocol").StationSource>();
   const [sources, setSources] = useState(() =>
     discovery.candidates.map((c) => c.id),
   );
+  if (station) return <ApiStep t={t} api={api} flow={flow} source={station} />;
   return (
     <>
+      <StationSources
+        t={t}
+        stations={discovery.stations}
+        settings={api.providers}
+        choose={choose}
+        disabled={api.providerBusy}
+      />
       <div className="setup-sources">
         {discovery.candidates.map((source) => (
           <Source

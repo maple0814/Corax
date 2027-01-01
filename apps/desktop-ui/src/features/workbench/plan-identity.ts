@@ -40,7 +40,15 @@ export function executorName(r: PlanRevision, id: string, details = false) {
   const { profile: p, connection } = plannedExecutor(r, id);
   if (!p) return id;
   const name = withConnection(`${p.provider} / ${p.model}`, connection);
-  return `${id} · ${name}` + (details ? ` · ${p.harness} ${p.version}` : "");
+  const stamp = p.managed;
+  const label = stamp
+    ? ["", stamp.profile?.name, "r" + stamp.revision]
+        .filter((x) => x !== undefined)
+        .join(" · ")
+    : "";
+  return (
+    `${id} · ${name}` + label + (details ? ` · ${p.harness} ${p.version}` : "")
+  );
 }
 
 export function executorOption(r: PlanRevision, id: string) {

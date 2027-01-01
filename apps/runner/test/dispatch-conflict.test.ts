@@ -1,3 +1,4 @@
+import { fixtureLink } from "./fixtures/filesystem-link.js";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import {
@@ -5,7 +6,6 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -163,7 +163,7 @@ for (const when of ["before", "return", "directory", "broken-link", "input"])
       if (when === "before") conflict();
       if (when === "directory") mkdirSync(path("occupied.txt"));
       if (when === "broken-link")
-        symlinkSync("missing.txt", path("occupied.txt"));
+        fixtureLink("missing.txt", path("occupied.txt"));
       const candidate = port.generateCandidate!;
       port.generateCandidate = async (...args) => {
         const result = await candidate(...args);

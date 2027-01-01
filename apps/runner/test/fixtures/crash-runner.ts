@@ -13,7 +13,7 @@ import {
 } from "@corax/protocol";
 import { updateAsset, type DevInstance } from "../../src/isolation/manifest.js";
 import type { SqliteStore } from "../../src/persistence/sqlite-store.js";
-import { Providers } from "../../src/providers/service.js";
+import { LegacyApiProviders } from "./legacy-api.js";
 import {
   startFixture,
   sendCommand,
@@ -68,7 +68,7 @@ function crash(point: string) {
 }
 const text = "approved payload";
 if (stage === "provider-post") {
-  let provider!: Providers;
+  let provider!: LegacyApiProviders;
   const request: typeof fetch = async (url, init) => {
     const endpoint = new URL(String(url));
     if (endpoint.pathname.endsWith("/models"))
@@ -113,7 +113,11 @@ if (stage === "provider-post") {
     throw new Error("fault_not_delivered");
   };
   const providers = (history: string) =>
-    (provider = new Providers(history, crashFixtureVault(root), request));
+    (provider = new LegacyApiProviders(
+      history,
+      crashFixtureVault(root),
+      request,
+    ));
   const f = await startFixture(
     root,
     input.manifest.workspace,
@@ -248,6 +252,7 @@ const f = await startFixture(
   // This fixture has no separate native process. Its synthetic adapter runs
   // inside the detached fault process, whose actual group must also be gone.
   new FakeCodex(process.platform === "win32" ? null : process.pid),
+  stage === "written" ? "external" : "project",
 );
 try {
   f.codex.models = [{ id: "mock", name: "test", isDefault: true, efforts: [] }];

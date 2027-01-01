@@ -1,3 +1,4 @@
+import { resolveRun } from "../features/workbench/run-rows.js";
 import { Button } from "@base-ui/react/button";
 import { DeskBar } from "../features/desk/DeskBar.js";
 import { useDesk, useDeskScroll } from "../features/desk/use-desk.js";
@@ -124,6 +125,28 @@ export function ActivityDrawer({
   const setWidth = desk?.resize ?? setInitialWidth;
   const scroll = useDeskScroll(open);
   const focusInstance = useInstanceFocus(scroll, panel, scope, selected);
+  useLayoutEffect(() => {
+    const projects = api.projects;
+    const target = projects?.runTarget;
+    if (!target) return;
+    projects.locateRun?.();
+    if (projects.active !== target.key) return;
+    const match = resolveRun(
+      target,
+      projects.rows.find((row) => row.key === target.key),
+    );
+    const valid =
+      match &&
+      api.connected &&
+      !api.replaying &&
+      conversation.sessionId === target.session &&
+      conversation.threadId === target.thread &&
+      rows.some(
+        (item) =>
+          item.key === target.instance && item.firstSeq === target.firstSeq,
+      );
+    openInstance(valid ? target.instance : "");
+  }, [api.projects?.runTarget]);
   useImperativeHandle(monitorRef, () => ({
     open(item) {
       // A row retained by a previous render cannot redirect the current drawer.

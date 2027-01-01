@@ -1,18 +1,18 @@
 import { conversationPermissions } from "./conversation-permissions.js";
 import { useState } from "react";
 import {
+  isIsolatedChat,
   canChooseChatPermission,
-  supportsClaudeGateway,
-  type ProviderTransport,
+  supportedChatPermissions,
   type AgentProfile,
   type ChatPermissionMode,
 } from "@corax/protocol";
 import { useDraftChoice } from "./draft-binding.js";
 
 export type ChatPermissionControl = {
-  claude?: boolean;
-  agent?: "Claude Code" | "Gemini CLI";
-  toggle?: () => void;
+  modes?: readonly ChatPermissionMode[];
+  relay?: boolean;
+  agent?: "Claude Code" | "Gemini CLI" | "Grok Build";
   supervised?: boolean;
   mode: ChatPermissionMode;
   choose: (mode: ChatPermissionMode) => void;
@@ -25,91 +25,111 @@ export function useChatPermission(
   target: string | undefined,
   profile: AgentProfile | undefined,
   invalidate: () => void,
-  claudeProfile?: AgentProfile,
-  geminiProfile?: AgentProfile,
   supervised?: boolean,
-  transport?: ProviderTransport,
+  relay?: AgentProfile,
+  requireApproval = false,
 ) {
-  const nativeProfile = transport === "gemini" ? geminiProfile : claudeProfile;
-  const remote =
-    (transport === "gemini" || supportsClaudeGateway(transport)) &&
-    target?.startsWith("remote:") &&
-    profile?.capabilities.includes("approvals") &&
-    canChooseChatPermission(nativeProfile)
-      ? target
-      : undefined;
+  const active = target === "codex" ? profile : relay;
+  const available = canChooseChatPermission(active);
+  const modes = supportedChatPermissions(active).filter(
+    (mode) => !requireApproval || mode === "approval-required",
+  );
+
+  const gemini = relay?.runtime === "gemini";
   const enabled = useDraftChoice<string>(scope);
-  const runtime = (id: string) =>
-    remote && nativeProfile
-      ? conversationPermissions(id).runtime(remote, nativeProfile.instanceId)
-      : undefined;
-  const claude =
-    !!remote &&
-    (sessionId
-      ? runtime(sessionId)?.enabled() === true
-      : enabled.value === remote);
-  const active = claude ? nativeProfile : profile;
-  const available =
-    (target === "codex" || claude) && canChooseChatPermission(active);
   const choice = useDraftChoice<ChatPermissionMode>(scope);
   const [blocked, setBlocked] = useState<string>();
   const owner = sessionId ?? scope;
-  const mode = sessionId
+  const preferred = sessionId
     ? conversationPermissions(sessionId).read()
     : (choice.value ?? initial);
-  const control: ChatPermissionControl | undefined =
-    available || remote
-      ? {
-          mode,
-          claude,
-          agent: transport === "gemini" ? "Gemini CLI" : "Claude Code",
-          supervised:
-            claude && supervised && (mode === "auto" || mode === "full-access"),
-          toggle: remote
-            ? () => {
-                invalidate();
-                if (sessionId && !runtime(sessionId)?.set(!claude)) {
-                  setBlocked(owner);
-                  failed();
-                  return;
-                }
-                setBlocked(undefined);
-                enabled.choose(claude ? "" : remote);
-              }
-            : undefined,
-          choose(next) {
-            invalidate();
-            if (sessionId && !conversationPermissions(sessionId).save(next)) {
-              setBlocked(owner);
-              failed();
-              return;
-            }
-            setBlocked(undefined);
-            choice.choose(next);
-          },
-        }
+  const trust = (id: string, next: ChatPermissionMode) =>
+    gemini && target && relay
+      ? conversationPermissions(id).runtime(
+          target,
+          relay.instanceId + ":" + next,
+        )
       : undefined;
+  const trusted =
+    !gemini ||
+    preferred === "approval-required" ||
+    (sessionId
+      ? trust(sessionId, preferred)?.enabled()
+      : enabled.value ===
+        JSON.stringify([target, relay.instanceId, preferred]));
+  const restricted = relay?.runtime === "claude" && supervised;
+  const mode =
+    modes.includes(preferred) && trusted && !restricted
+      ? preferred
+      : "approval-required";
+  const control: ChatPermissionControl | undefined = available
+    ? {
+        mode,
+        modes,
+        relay: !!relay,
+        agent:
+          relay?.runtime === "grok-build"
+            ? "Grok Build"
+            : gemini
+              ? "Gemini CLI"
+              : relay?.runtime === "claude"
+                ? "Claude Code"
+                : undefined,
+        supervised: restricted,
+        choose(next) {
+          if (!modes.includes(next)) return;
+          invalidate();
+          if (
+            sessionId &&
+            ((gemini &&
+              !trust(sessionId, next)?.set(next !== "approval-required")) ||
+              !conversationPermissions(sessionId).save(next))
+          ) {
+            setBlocked(owner);
+            failed();
+            return;
+          }
+          setBlocked(undefined);
+          enabled.choose(
+            gemini
+              ? JSON.stringify([target, relay.instanceId, next])
+              : undefined,
+          );
+          choice.choose(next);
+        },
+      }
+    : undefined;
   return {
     control,
-    claude,
-    nativeProfile,
+    nativeProfile: relay,
     blocked: blocked === owner,
     forSend(ordinary: boolean) {
+      if (ordinary && active && isIsolatedChat(active))
+        return {
+          mode: "approval-required" as const,
+          instanceId: active.instanceId,
+        };
       return ordinary && available
         ? { mode, instanceId: active.instanceId }
         : undefined;
     },
-    bind(id: string, nextScope: string) {
-      if (claude) {
-        if (!sessionId && !runtime(id)?.set(true)) {
-          setBlocked(id);
-          failed();
-          return false;
-        }
-        enabled.choose(remote, nextScope);
+    bind(id: string) {
+      if (
+        !sessionId &&
+        gemini &&
+        mode !== "approval-required" &&
+        !trust(id, mode)?.set(true)
+      ) {
+        setBlocked(id);
+        failed();
+        return false;
       }
       const preferences = conversationPermissions(id);
-      if (sessionId ? preferences.read() === mode : preferences.save(mode))
+      if (
+        sessionId
+          ? preferences.read() === preferred
+          : preferences.save(preferred)
+      )
         return true;
       setBlocked(id);
       failed();

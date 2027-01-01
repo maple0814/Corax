@@ -1,11 +1,6 @@
+import { fixtureLink } from "./fixtures/filesystem-link.js";
 import assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-  symlinkSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -54,7 +49,7 @@ test("fails closed when HEAD is a symlink", async () => {
   try {
     mkdirSync(join(root, ".git"));
     writeFileSync(join(root, "HEAD-outside"), "ref: refs/heads/secret\n");
-    symlinkSync(join(root, "HEAD-outside"), join(root, ".git", "HEAD"));
+    fixtureLink(join(root, "HEAD-outside"), join(root, ".git", "HEAD"));
     assert.equal(await readGitBranch(root), undefined);
   } finally {
     rmSync(root, { recursive: true, force: true });

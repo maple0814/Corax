@@ -41,6 +41,9 @@ export class Workbench {
     private deciding: () => boolean,
     private assets?: RunnerAssetRegistry,
     private unassociated = false,
+    private assist?: (
+      input: import("../providers/managed.js").AssistRequest,
+    ) => Promise<Extract<DeskResult, { kind: "assist" }>>,
   ) {
     this.repository = new Repository(root, store?.desk, assets);
     this.terminal = new Terminals(root, assets);
@@ -101,6 +104,20 @@ export class Workbench {
     const store = this.store;
     const db = store?.desk;
     if (!store || !db) throw Error("desk_unavailable");
+    if (
+      (req.kind === "prepareShell" || req.kind === "tab") &&
+      req.generation &&
+      !this.terminal
+        .list(true)
+        .some(
+          (tab) =>
+            tab.id === req.tab &&
+            tab.generation === req.generation &&
+            (req.kind !== "prepareShell" ||
+              (req.command === tab.command && tab.state === "ended")),
+        )
+    )
+      throw Error("desk_conflict");
     switch (req.kind) {
       case "findTools": {
         const needle = req.query.normalize("NFC").toLowerCase();
@@ -122,7 +139,7 @@ export class Workbench {
       case "removeProduct":
         return products(store, this.root, req);
       case "terminals":
-        return { kind: req.kind, tabs: this.terminal.list() };
+        return { kind: req.kind, tabs: this.terminal.list(req.metadataOnly) };
       case "tab":
         await this.terminal.change(req.tab, req.action);
         return { kind: req.kind, id: req.tab };
@@ -142,7 +159,10 @@ export class Workbench {
         if (!this.tasks) throw Error("desk_unavailable");
         return this.tasks.request(req);
       case "discover":
-        return discover();
+        return discover(undefined, req.types, this.root);
+      case "assist":
+        if (!this.assist) throw Error("desk_unavailable");
+        return this.assist(req);
       case "counters":
         return db.counters(makeWorkspaceId(this.root), req.since);
     }

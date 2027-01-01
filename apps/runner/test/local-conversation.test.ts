@@ -5,7 +5,7 @@ import { questionTitle } from "../src/persistence/question-title.js";
 import { setup } from "./fixtures/continuity.js";
 import { publicHistory } from "../src/context/public-history.js";
 import { previewHandoff } from "../src/server/handoff.js";
-import { Providers } from "../src/providers/service.js";
+import { LegacyApiProviders } from "./fixtures/legacy-api.js";
 import { remoteRef } from "@corax/protocol";
 import { randomUUID } from "node:crypto";
 import type { CodexAppServerPort } from "../src/codex/app-server.js";
@@ -433,7 +433,7 @@ test("the selected API model creates no native thread and API → native → API
   const prompts: string[] = [];
   const f = setup(
     (path) =>
-      new Providers(
+      new LegacyApiProviders(
         path,
         () => ({
           getPassword: () => key ?? null,

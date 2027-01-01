@@ -1,3 +1,4 @@
+import { ManagedProfiles } from "./ManagedProfiles.js";
 import { Button } from "@base-ui/react/button";
 import { Fieldset } from "@base-ui/react/fieldset";
 import { useRef, useState } from "react";
@@ -9,6 +10,7 @@ import type { Editor } from "./ProviderForm.js";
 import { AgentConnectionCatalog } from "./AgentConnectionCatalog.js";
 import { ApiConnections } from "./ApiConnections.js";
 import { ProviderEditor } from "./ProviderEditor.js";
+import { importedStation } from "./StationSources.js";
 import { LocalDiscovery } from "./LocalDiscovery.js";
 import type { ProviderProps, RunProvider } from "./provider-view.js";
 import "./providers.css";
@@ -21,7 +23,8 @@ export function ProviderPanel(
   const busy = !!props.providerBusy;
   const [notice, setNotice] = useState<TranslationKey>();
   const run: RunProvider = async (cmd, success) => {
-    if (!manageProvider || busy) return false;
+    if (!manageProvider || (busy && cmd.action !== "cancel-check"))
+      return false;
     setNotice(undefined);
     const ok = await manageProvider(cmd);
     if (ok) setNotice(success);
@@ -77,6 +80,11 @@ export function ProviderPanel(
             }
           />
         ))}
+        <ManagedProfiles
+          key={providers?.managed?.revision ?? 0}
+          {...props}
+          run={run}
+        />
         {status}
       </Fieldset.Root>
     </section>
@@ -98,6 +106,8 @@ function Connections(
   } = props;
   const trigger = useRef<HTMLButtonElement>(null);
   const discoverButton = useRef<HTMLButtonElement>(null);
+  const [source, setSource] =
+    useState<import("@corax/protocol").StationSource>();
   const [editor, setEditor] = useState<Editor>();
   const [previewRequested, setPreviewRequested] = useState(false);
   const discovery = previewRequested ? providerDiscovery : undefined;
@@ -109,9 +119,6 @@ function Connections(
     !local.length &&
     !providers.providers.length;
   const locked = !manageProvider || !providers || !!busy || providers.pending;
-  const canEdit =
-    editor === "new" ||
-    providers?.providers.some((item) => item.id === editor?.id);
   return (
     <section
       id="providers"
@@ -215,13 +222,17 @@ function Connections(
           }}
         />
       )}
-      {editor && canEdit && manageProvider && !providers?.pending && (
+      {editor && manageProvider && !providers?.pending && (
         <ProviderEditor
           {...props}
           returnTo={trigger}
           editor={editor}
           run={run}
-          close={() => setEditor(undefined)}
+          source={source}
+          close={() => {
+            setEditor(undefined);
+            setSource(undefined);
+          }}
         />
       )}
       {discovery && !editor && (
@@ -229,6 +240,13 @@ function Connections(
           key={discovery.discoveryId}
           t={t}
           discovery={discovery}
+          settings={providers}
+          choose={(item) => {
+            trigger.current = discoverButton.current;
+            setSource(item);
+            setEditor(importedStation(providers, item) ?? "new");
+            setPreviewRequested(false);
+          }}
           disabled={locked}
           error={providerError}
           returnTo={discoverButton}

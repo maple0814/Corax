@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 import { randomUUID } from "node:crypto";
 import { remoteRef } from "@corax/protocol";
-import { Providers } from "../../src/providers/service.js";
+import { LegacyApiProviders } from "./legacy-api.js";
 import { setup } from "./continuity.js";
 
 export const usage = {
@@ -29,7 +29,7 @@ export async function apiFixture(
   let release: (() => void) | undefined;
   const f = setup(
     (path) =>
-      new Providers(
+      new LegacyApiProviders(
         path,
         () => ({
           getPassword: () => key ?? null,

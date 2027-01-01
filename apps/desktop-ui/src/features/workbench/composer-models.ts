@@ -1,6 +1,8 @@
 import {
   isRemoteRef,
   remoteRef,
+  hasTarget,
+  remoteAgent,
   selectableModel,
   type Continuation,
   type ModelOption,
@@ -53,7 +55,8 @@ export function composerModelSources(
 
   const hasClassification = !!providers?.providers.some(
     (provider) =>
-      provider.modelAgents && Object.keys(provider.modelAgents).length,
+      provider.routing ||
+      (provider.modelAgents && Object.keys(provider.modelAgents).length),
   );
   if (hasClassification) {
     const groups: readonly [string, string, AgentMarkKind, ModelAgentId][] = [
@@ -62,7 +65,7 @@ export function composerModelSources(
       ["deepseek", "DeepSeek", "deepseek", "deepseek"],
       ["kimi", "Kimi", "kimi", "kimi"],
       ["glm", "GLM", "glm", "glm"],
-      ["gemini", "Gemini", "gemini", "gemini"],
+      ["gemini", "Google", "gemini", "gemini"],
       ["grok", "Grok", "grok", "grok"],
       ["qwen", "Qwen", "qwen", "qwen"],
       ["unknown", labels.other, "unknown", "unknown"],
@@ -135,9 +138,7 @@ function followTarget(
     ? (conversation.main ?? "codex")
     : providers && (providers.main ?? "codex");
   if (target === "codex") return nativeAvailable ? target : undefined;
-  return providers?.providers.some((p) =>
-    p.models.some((model) => remoteRef(p.id, model) === target),
-  )
+  return providers?.providers.some((p) => hasTarget(p, target))
     ? target
     : undefined;
 }
@@ -279,7 +280,9 @@ export function composerModels(
       const provider = providers?.providers.find(
         (item) => item.id === value.slice(7, 43),
       );
-      const capability = provider?.reasoningEfforts?.[value.slice(44)];
+      const capability = remoteAgent(value)
+        ? undefined
+        : provider?.reasoningEfforts?.[value.slice(44)];
       return {
         id: value,
         name,

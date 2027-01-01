@@ -1,5 +1,7 @@
 # Corax 1.1 · Provider 模型与 Agent 分类计划
 
+> 本轮选模与执行规则见 [CLI 与中转站改造计划](PLAN_1.1-cli-model-routing.md)。下面的关键词分类和用户标注仅提供展示信息，可选目标由用户勾选、兼容性结果和实际 CLI 能力共同决定。
+
 状态：实施中。CP11-PA 至 CP11-PD 的本地切片已完成；本机 Codex/Claude 配置联合发现按 [0156](decisions/0156-local-agent-config-discovery.md) 实施；CP11-PE/PF 的真实跨 Agent 运行仍未完成。
 
 ### CP11-PA 回归 · 原生目录误报接口不兼容

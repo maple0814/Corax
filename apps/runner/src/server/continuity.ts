@@ -387,9 +387,9 @@ export class Continuity {
       const owner = this.summary(sessionId);
       if (!owner) return error("session_not_found");
       if (this.sessions.size >= 32 && !current) return error("session_limit");
-      const { failure } = checkHandoff(this.store, owner, command);
-      if (failure) return { ...error(failure), sessionId };
       current = localConversation(owner);
+      const { failure } = checkHandoff(this.store, current, command);
+      if (failure) return { ...error(failure), sessionId };
       this.sessions.set(sessionId, current);
     }
     if (!current) {

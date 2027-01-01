@@ -86,6 +86,7 @@ test(
             assert.equal(String(url), "https://fixture.invalid/v1/messages");
             const body = JSON.parse(String(init?.body));
             assert.equal(body.model, model);
+            if (body.max_tokens === 8) return messages(false);
             if (plan)
               assert(
                 !body.tools.some((v: { name: string }) => v.name === "Bash"),
@@ -95,7 +96,7 @@ test(
           },
         ),
     );
-    t.after(f.cleanup);
+
     const assets = createRunnerAssetRegistry(
       createDevInstance({
         projectRoot: f.workspace,
@@ -105,9 +106,11 @@ test(
       "0.9.0",
     );
     const r = f.launch(assets);
-    t.after(r.close);
-    const { claudeProfile } = await r.send({ type: "agent.profile" });
-    assert(claudeProfile);
+    t.after(() => {
+      r.close();
+      f.cleanup();
+    });
+
     const { providers } = await r.send({
       type: "provider.manage",
       action: "save",
@@ -122,7 +125,20 @@ test(
       historySource: "corax",
     });
     assert(sessionId);
-    const main = remoteRef(providers.providers[0].id, model);
+    const connection = providers.providers[0];
+    const checked = await r.send({
+      type: "provider.manage",
+      action: "check-model",
+      model,
+      version: 1,
+      id: connection.id,
+      revision: connection.routing!.revision,
+      requestId: randomUUID(),
+    });
+    const claudeProfile =
+      checked.providers?.providers[0].routing?.claudeProfile;
+    assert(claudeProfile);
+    const main = remoteRef(connection.id, model, "claude-code");
     const file = join(f.workspace, "test.txt");
     const events = () => r.store.listEvents(sessionId, 0).events;
     for (const [mode, decision] of [
@@ -168,7 +184,10 @@ test(
           if (decision === "stop")
             assert((await r.send({ type: "turn.interrupt", sessionId })).ok);
           else {
-            assert(decision === "accept" || decision === "decline");
+            if (decision !== "accept" && decision !== "decline") {
+              await r.send({ type: "turn.interrupt", sessionId });
+              assert.fail("Unexpected approval in " + mode);
+            }
             const response = {
               type: "approval.respond",
               sessionId,

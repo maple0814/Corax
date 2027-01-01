@@ -164,11 +164,33 @@ export const sections: Record<SettingsSection, Section> = {
     fields: ["saveBackup"],
   },
   memory: { title: "memoryTitle", icon: "brain", scope: "workspace" },
-  extensions: {
-    title: "extensionTitle",
-    icon: "compose",
+  mcp: {
+    title: "extMcp",
+    icon: "plug",
     scope: "workspace",
-    aliases: ["skills", "技能"],
+    aliases: ["扩展", "extensions", "stdio", "model context protocol"],
+    fields: ["extReviewMcp", "extDiscovery_mcp"],
+  },
+  skills: {
+    title: "extSkills",
+    icon: "spark",
+    scope: "workspace",
+    aliases: ["扩展", "extensions", "/skill", "skill.md"],
+    fields: ["extReviewSkill", "extDiscovery_skill", "extRemove"],
+  },
+  hooks: {
+    title: "extHooks",
+    icon: "branch",
+    scope: "desktop",
+    aliases: ["扩展", "extensions"],
+    fields: ["extDiscovery_hook"],
+  },
+  computer: {
+    title: "extComputer",
+    icon: "computer",
+    scope: "desktop",
+    aliases: ["扩展", "extensions", "computer_use", "电脑操作"],
+    fields: ["extDiscovery_computer"],
   },
   storage: {
     title: "storageTitle",
@@ -206,13 +228,18 @@ const groups: {
     items: ["providers", "roles", "orchestration", "monitor", "channels"],
   },
   {
+    heading: "studioextensions",
+    items: ["mcp", "skills", "hooks", "computer"],
+  },
+  {
     heading: "workspaceTools",
-    items: ["project", "memory", "extensions", "history"],
+    items: ["project", "memory", "history"],
   },
   { heading: "settingsMore", hidden: true, items: ["storage", "about"] },
 ];
 
 const fieldTerms: Partial<Record<TranslationKey, string[]>> = {
+  extReviewSkill: ["/skill review"],
   language: ["中文", "English", "简体中文"],
   timeFormat: ["12 小时", "24 小时"],
   sessionSort: ["最近修改", "最早修改", "sort"],
@@ -238,10 +265,7 @@ const fieldTerms: Partial<Record<TranslationKey, string[]>> = {
 };
 
 export type SettingsHit = { id: SettingsSection; target?: TranslationKey };
-export function settingsResults(
-  query: string,
-  available: { memory: boolean; extensions: boolean },
-) {
+export function settingsResults(query: string, available: { memory: boolean }) {
   const term = query.trim().toLowerCase();
   const match = (key: TranslationKey, aliases: readonly string[] = []) =>
     [translate("zh-CN", key), translate("en-US", key), ...aliases].some(
@@ -251,8 +275,7 @@ export function settingsResults(
     .map((group) => ({
       ...group,
       items: group.items.flatMap((id): SettingsHit[] => {
-        if ((id === "extensions" || id === "memory") && !available[id])
-          return [];
+        if (id === "memory" && !available.memory) return [];
         const { title, fields, aliases } = sections[id];
         if (!term) return [{ id }];
         const items: SettingsHit[] = (fields ?? [])

@@ -1,3 +1,4 @@
+import { remoteModel, remoteAgent, relayWorkerVersion } from "@corax/protocol";
 import {
   isRemoteRef,
   isPlanView,
@@ -37,7 +38,15 @@ function readPending(
     r.revisionId !== revisionId ||
     r.hash !== hash ||
     !r.executors?.length ||
-    !r.executors.every((p) => p.harness === "api" && isRemoteRef(p.ref))
+    !r.executors.every(
+      (p) =>
+        isRemoteRef(p.ref) &&
+        (p.harness === "api" ||
+          (p.harness === "codex" &&
+            p.version === relayWorkerVersion &&
+            remoteAgent(p.ref) === "codex" &&
+            ["custom", "custom2"].includes(p.id))),
+    )
   )
     return;
   let cursor = 0,
@@ -97,7 +106,7 @@ function readPending(
   )
     return;
   const session = localConversation(owner);
-  session.turnAgent = { main, model: main.slice(44) };
+  session.turnAgent = { main, model: remoteModel(main) };
   session.reportMode = r.policy.report;
   return session;
 }

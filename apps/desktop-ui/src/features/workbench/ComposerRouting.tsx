@@ -3,6 +3,7 @@ import { Dropdown } from "../../components/ui/Dropdown.js";
 import { apiModels } from "../providers/model-label.js";
 import { useState } from "react";
 import {
+  projectChatOnly,
   executionChoice,
   type AgentPolicy,
   type orchestrationInput,
@@ -31,7 +32,9 @@ export function ComposerRouting({
 }) {
   const [selected, setSelected] = useState(false);
   const [second, setSecond] = useState("");
-  const catalog = apiModels(providers);
+  const catalog = apiModels(providers).filter(
+    ({ value }) => !projectChatOnly(value),
+  );
   const unavailable =
     candidate?.startsWith("remote:") &&
     !catalog.some((o) => o.value === candidate);

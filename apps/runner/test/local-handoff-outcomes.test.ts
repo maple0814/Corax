@@ -6,7 +6,7 @@ import {
   historyForHandoff,
   publicHistory,
 } from "../src/context/public-history.js";
-import { Providers } from "../src/providers/service.js";
+import { LegacyApiProviders } from "./fixtures/legacy-api.js";
 import { setup } from "./fixtures/continuity.js";
 import { answer } from "./fixtures/cold-handoff.js";
 
@@ -29,7 +29,7 @@ for (const [status, expected] of [
     const requests: string[] = [];
     const f = setup(
       (path) =>
-        new Providers(
+        new LegacyApiProviders(
           path,
           () => ({
             getPassword: () => key ?? null,
@@ -48,7 +48,6 @@ for (const [status, expected] of [
           },
         ),
     );
-    t.after(f.cleanup);
     const forbidden = (["list", "read", "resume"] as const).map((k) =>
       t.mock.method(f.agent.history, k, () => {
         throw Error("native_history_forbidden");
@@ -57,6 +56,7 @@ for (const [status, expected] of [
     f.agent.models = models;
     let r = f.launch();
     t.after(() => r.close());
+    t.after(f.cleanup);
     const { providers } = await r.send({
       type: "provider.manage",
       action: "save",
@@ -177,9 +177,9 @@ for (const [status, expected] of [
 
 test("a long escaped question cannot displace its interruption status", async (t) => {
   const f = setup();
-  t.after(f.cleanup);
   const r = f.launch();
   t.after(r.close);
+  t.after(f.cleanup);
   const { sessionId, threadId } = await r.send({
     ...local,
     type: "session.create",
@@ -217,9 +217,9 @@ test("a long escaped question cannot displace its interruption status", async (t
 
 test("a redacted answer keeps only the contiguous complete-code-point prefix at the local handoff cut", async (t) => {
   const f = setup();
-  t.after(f.cleanup);
   let r = f.launch();
   t.after(() => r.close());
+  t.after(f.cleanup);
   for (const offset of [8191, 8190]) {
     const { sessionId, threadId } = await r.send({
       ...local,
@@ -294,9 +294,9 @@ test("a redacted answer keeps only the contiguous complete-code-point prefix at 
 for (const terminal of ["interrupted", "failed"] as const)
   test(`local history distinguishes a retained ${terminal} response from omitted content`, async (t) => {
     const f = setup();
-    t.after(f.cleanup);
     let r = f.launch();
     t.after(() => r.close());
+    t.after(f.cleanup);
     const { sessionId, threadId } = await r.send({
       ...local,
       type: "session.create",

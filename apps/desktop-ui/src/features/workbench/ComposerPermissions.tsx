@@ -33,17 +33,22 @@ export function ComposerPermissions({
     profile?.runtime === "codex" &&
     profile.capabilities.includes("approvals");
   const active =
-    ordinaryNative && control?.claude
+    ordinaryNative && (control?.relay || (approvals && !textOnly))
       ? control
-      : approvals && !textOnly
-        ? control
-        : undefined;
-  const selected = active?.supervised ? "approval-required" : active?.mode;
+      : undefined;
+  const hint = (mode: ChatPermissionControl["mode"]) => {
+    if (active?.agent === "Grok Build") return t("permissionGrokWrite");
+    if (active?.agent === "Gemini CLI") {
+      if (mode === "full-access") return t("permissionGeminiFull");
+      if (mode === "auto-accept-edits") return t("permissionGeminiEdits");
+    }
+    return t(hints[mode]);
+  };
+  const selected = active?.mode;
   const label = active
-    ? (active.claude ? `${active.agent ?? "Claude Code"} · ` : "") +
-      t(names[active.supervised ? "approval-required" : active.mode])
+    ? (active.agent ? `${active.agent} · ` : "") + t(names[active.mode])
     : t(
-        textOnly && !control?.claude
+        textOnly && !control?.agent
           ? "textPermission"
           : approvals
             ? "readOnlyDefault"
@@ -52,9 +57,9 @@ export function ComposerPermissions({
   const detail = active
     ? active.supervised
       ? t("permissionFallback")
-      : t(hints[active.mode])
+      : hint(active.mode)
     : t(
-        textOnly && !control?.claude
+        textOnly && !control?.agent
           ? "textPermissionDetail"
           : approvals
             ? "nativeApprovalDetail"
@@ -71,11 +76,7 @@ export function ComposerPermissions({
           title={detail}
         >
           <Icon
-            name={
-              !active?.supervised && active?.mode === "full-access"
-                ? "shield"
-                : "lock"
-            }
+            name={selected === "full-access" ? "shield" : "lock"}
             size={15}
           />
           <span>{label}</span>
@@ -89,26 +90,8 @@ export function ComposerPermissions({
             side="top"
             align="start"
           >
-            {control?.toggle && (
-              <Button
-                disabled={disabled}
-                type="button"
-                className="composer-mode"
-                onClick={() => {
-                  control.toggle?.();
-                  setOpen(false);
-                }}
-              >
-                {t(
-                  control.claude
-                    ? control.agent === "Gemini CLI"
-                      ? "geminiDisable"
-                      : "claudeDisable"
-                    : control.agent === "Gemini CLI"
-                      ? "geminiEnable"
-                      : "claudeEnable",
-                )}
-              </Button>
+            {active?.agent === "Gemini CLI" && active.modes?.length === 1 && (
+              <p role="status">{t("permissionGeminiRestricted")}</p>
             )}
             {active?.supervised && (
               <p role="status">{t("permissionFallback")}</p>
@@ -119,7 +102,7 @@ export function ComposerPermissions({
                 role="group"
                 aria-label={t("permissionMode")}
               >
-                {chatPermissionModes.map((mode) => (
+                {(active.modes ?? chatPermissionModes).map((mode) => (
                   <Button
                     key={mode}
                     type="button"
@@ -132,7 +115,7 @@ export function ComposerPermissions({
                     }}
                   >
                     <strong>{t(names[mode])}</strong>
-                    <span>{t(hints[mode])}</span>
+                    <span>{hint(mode)}</span>
                     {selected === mode && <Icon name="check" size={16} />}
                   </Button>
                 ))}
@@ -146,7 +129,7 @@ export function ComposerPermissions({
                 <p>{detail}</p>
               </>
             )}
-            {!textOnly && !profile && (
+            {!textOnly && !active && !profile && (
               <p role="status">{t("nativeProfileMissing")}</p>
             )}
           </FloatingPanel>

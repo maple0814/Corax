@@ -417,7 +417,8 @@ export class CoraxRunnerClient {
           ? { providerAction: command.action }
           : {}),
         threadId:
-          command.type === "session.transcript"
+          command.type === "session.transcript" ||
+          command.type === "runtime.control"
             ? command.threadId
             : sessionId && this.stream?.sessionId === sessionId
               ? this.stream.threadId

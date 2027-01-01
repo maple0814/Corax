@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  remoteRef,
+  providerTargets,
   type ChannelKind,
   type ChannelEntry,
   type ChannelConfig,
@@ -73,8 +73,8 @@ export function useChannelEditor(
   };
   const models =
     providers?.providers.flatMap((p) =>
-      p.models.map((m) => ({
-        value: remoteRef(p.id, m),
+      providerTargets(p).map(({ model: m, ref }) => ({
+        value: ref,
         label: `${p.name} · ${m}`,
       })),
     ) ?? [];

@@ -1,3 +1,4 @@
+import { relayWorkerVersion } from "./steering.js";
 import {
   isApiResponseReceipt,
   type ApiResponseReceipt,
@@ -156,7 +157,7 @@ export function isRunFact(v: unknown): v is RunFact {
       (v.steer !== true ||
         v.state !== "bound" ||
         v.harness !== "codex" ||
-        v.identity !== "0.177.4" ||
+        (v.identity !== "0.177.4" && v.identity !== relayWorkerVersion) ||
         !nativeKey(v.nativeTurn) ||
         !nativeKey(v.nativeThread))) ||
     ("apiResponse" in v &&

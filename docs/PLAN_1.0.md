@@ -1,5 +1,11 @@
 # Corax 1.0 开发计划 · 原生 Agent 工作台
 
+## Windows 打开与切换项目（01-C、08-A）
+
+- 范围：修复原生目录选择后 Runner 启动失败、再次选择时报告旧工作区仍在关闭的问题。覆盖开发版、便携版、无项目对话与同窗添加项目，核对目录和进程身份。
+- 排除项：历史迁移、权限调整、自动重发、放宽旧进程退出与 Job 核验、修改用户全局环境。
+- 验收：带 Windows 扩展前缀的中文及空格目录与普通路径定位同一份历史；首次打开、A → B → A、添加 B、退出均核实就绪与清理。无效目标或无法核实退出时阻止替换。按 [0008](decisions/0008-workspace-selection-and-runner-restart.md)、[0168](decisions/0168-open-projects-and-task-strip.md) 和 [0194](decisions/0194-unassociated-conversations.md) 验证隔离。
+
 ## F3 · 运行中定向追问
 
 范围：在 Agent 列表为可追加的活跃尝试提供「追问」，选中并聚焦该尝试的独立输入框，受理回执与「停止后重试」相邻。整次运行终态后恢复主对话。

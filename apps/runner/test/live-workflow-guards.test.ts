@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { isContextAudit, record, remoteRef } from "@corax/protocol";
-import { Providers } from "../src/providers/service.js";
+import { LegacyApiProviders } from "./fixtures/legacy-api.js";
 import { liveRun } from "./fixtures/live-workflow.js";
 import { answer } from "./fixtures/cold-handoff.js";
 
@@ -146,7 +146,7 @@ test("a pending workflow crosses services only in the confirmed local summary an
       t,
       false,
       (path) =>
-        new Providers(
+        new LegacyApiProviders(
           path,
           () => ({
             getPassword: () => key ?? null,

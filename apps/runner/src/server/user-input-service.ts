@@ -45,6 +45,11 @@ function itemKey(sessionId: string, turnId: string, itemId: string): string {
 }
 
 export class UserInputService {
+  pendingCount(sessionId: string) {
+    return [...this.pendingById.values()].filter(
+      (entry) => entry.sessionId === sessionId,
+    ).length;
+  }
   hasOpenDecision() {
     return this.pendingById.size > 0;
   }

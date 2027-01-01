@@ -284,6 +284,14 @@ export class TurnService {
     } catch (error) {
       response = undefined;
       if (error instanceof ProviderFailure) code = error.message;
+      if (
+        (session.turnAgent?.runtime === "codex-relay" ||
+          session.turnAgent?.runtime === "antigravity" ||
+          session.turnAgent?.runtime === "grok-build") &&
+        error instanceof Error &&
+        error.message === "executor_interrupted"
+      )
+        control.abort();
     }
     if (this.remote.get(session) !== control || session.activeTurnId !== turnId)
       return;

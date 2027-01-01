@@ -27,10 +27,11 @@ export function observeNativeWrite(
   function reject() {
     isInvalid = true;
   }
+  const expected = ["initialize"];
+  if (process.platform === "darwin") expected.push("collaborationMode/list");
+  if (generation === 0)
+    expected.push("model/list", "thread/start", "turn/start");
   function rpc({ method }: CodexRequestMethod) {
-    const expected = ["initialize", "collaborationMode/list"];
-    if (generation === 0)
-      expected.push("model/list", "thread/start", "turn/start");
     if (isInvalid || method !== expected[methods.length]) {
       reject();
       throw new Error("native_write_rpc_forbidden");
@@ -153,18 +154,7 @@ export function observeNativeWrite(
     },
     verify() {
       check();
-      assert.deepEqual(
-        methods,
-        generation === 0
-          ? [
-              "initialize",
-              "collaborationMode/list",
-              "model/list",
-              "thread/start",
-              "turn/start",
-            ]
-          : ["initialize", "collaborationMode/list"],
-      );
+      assert.deepEqual(methods, expected);
       assert.equal(files.length, generation === 0 ? 2 : 0);
       assert.equal(hasTerminal, generation === 0);
       assert.equal(requests.length, generation === 0 ? 1 : 0);

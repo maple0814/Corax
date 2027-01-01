@@ -1,3 +1,4 @@
+import { WorktreeBaseline } from "../plan/WorktreeBaseline.js";
 import { Disclosure, DisclosureTitle } from "../../components/ui/Disclosure.js";
 import { PanelEmpty } from "../../components/PanelEmpty.js";
 import type { ConversationUiState } from "../../app/conversation-state.js";
@@ -72,6 +73,7 @@ export function PlanDocument({
         {t(running ? "deskRunEvidence" : "deskPlan")} · {t("deskReadOnly")}
       </small>
       <h3>{r.draft.summary}</h3>
+      <WorktreeBaseline t={t} revision={r} />
       <p>
         {review ? t(review.decision) : t("awaitingReview")} · {plannerName(r)} ·{" "}
         {new Date(r.createdAt).toLocaleString(language)}

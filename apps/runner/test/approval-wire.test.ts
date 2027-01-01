@@ -18,7 +18,7 @@ import {
   waitForMessage,
 } from "./fixtures/runner-server.js";
 
-async function open(t: TestContext, mode: string, text = "fixture") {
+async function launch(t: TestContext, mode: string, text = "fixture") {
   const root = realpathSync(
     mkdtempSync(join(tmpdir(), "corax-approval-test-")),
   );
@@ -62,6 +62,34 @@ async function open(t: TestContext, mode: string, text = "fixture") {
   });
   const wait = (type: CoraxEvent["type"]) =>
     waitForMessage(f.socket, () => events.some((e) => e.type === type));
+  return {
+    f,
+    sessionId,
+    events,
+    codex,
+    capture,
+    wait,
+    sideEffectPath,
+    sideEffectLog,
+    created,
+  };
+}
+async function open(t: TestContext, mode: string, text = "fixture") {
+  const {
+    f,
+    sessionId,
+    events,
+    codex,
+    capture,
+    wait,
+    sideEffectPath,
+    sideEffectLog,
+    created,
+  } = await launch(t, mode, text);
+  // The stdio fixture implements Plan even on hosts where the installed CLI
+  // has no verified Plan capability. Exercise the same wire contract there.
+  if (text.startsWith("/plan") && process.platform !== "darwin")
+    t.mock.getter(codex, "nativePlan", () => true);
   const turnCommand = {
     type: "turn.send" as const,
     sessionId,
@@ -381,6 +409,22 @@ for (const kind of ["command", "file"] as const) {
   });
 }
 
+if (process.platform !== "darwin") {
+  test("an unavailable native Plan rejects the turn before requesting tool approval", async (t) => {
+    const { f, sessionId, events } = await launch(t, "approval_offer_file");
+    const rejected = await sendCommand(f, "plan", {
+      type: "turn.send",
+      sessionId,
+      text: "/plan inspect",
+    });
+    assert.equal(rejected.error?.code, "capability_unavailable");
+    assert(
+      !events.some(
+        (e) => e.type === "approval.requested" || e.type === "turn.started",
+      ),
+    );
+  });
+}
 for (const text of ["/plan inspect", "/skill review inspect"]) {
   test(`${text} never authorizes a native write, even when the runtime offers it`, async (t) => {
     const { card, decide, frames, wait } = await open(

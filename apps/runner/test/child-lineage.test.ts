@@ -211,6 +211,9 @@ test("a conflicting top-level and nested turn id cannot finish the active child"
   assert(turnId);
   const c = children(r, sessionId, f.workspace);
   c.register("child", threadId);
+  const read = async () =>
+    (await r.send({ type: "session.status", sessionId })).runtime;
+  assert.equal((await read())?.childAgents, 0);
   c.turn("child", "active", turnId);
   r.notify("turn/completed", {
     threadId: "child",
@@ -218,7 +221,10 @@ test("a conflicting top-level and nested turn id cannot finish the active child"
     turn: { id: "stale", rootTurnId: turnId, status: "completed" },
   });
   c.sample("child", "active");
+  assert.equal((await read())?.childAgents, 1);
   c.turn("child", "active", turnId, true);
+  assert.equal((await read())?.childAgents, 0);
+  assert.equal((await read())?.reclaim, "ready");
   assert.deepEqual(c.rows(), [
     [turnId, "child", "active", "running"],
     [turnId, "child", "active", 42],
@@ -295,7 +301,10 @@ test("conflicting roots cannot claim a pending start, expire an approval or end 
     ),
   );
   assert.deepEqual(f.agent.serverResponses, []);
+  const status = { type: "session.status", sessionId } as const;
+  assert.equal((await r.send(status)).runtime?.approvals, 1);
   r.finish(threadId, turnId);
+  assert.equal((await r.send(status)).runtime?.approvals, 0);
   assert.deepEqual(
     events()
       .filter((e) => e.type === "approval.resolved")

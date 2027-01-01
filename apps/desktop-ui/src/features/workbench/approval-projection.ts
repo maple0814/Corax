@@ -24,10 +24,22 @@ export function approvalAvailable(
   ready: boolean,
   profile?: AgentProfile,
 ) {
+  const relay = state.relayApproval;
+  const cli = relay?.turnId === approval.turnId ? relay?.runtime : undefined;
+  const allowed =
+    cli === "claude"
+      ? approval.kind === "claude_tool"
+      : cli === "gemini" || cli === "grok-build"
+        ? approval.kind === "native_tool"
+        : cli === "codex-relay"
+          ? approval.kind === "command" || approval.kind === "file_change"
+          : approval.kind !== "claude_tool" &&
+            approval.kind !== "native_tool" &&
+            profile?.runtime === "codex" &&
+            supports(profile, "approvals");
   return (
     ready &&
-    profile?.runtime === "codex" &&
-    supports(profile, "approvals") &&
+    allowed &&
     !!state.sessionId &&
     !!state.threadId &&
     !state.historyReadOnly &&

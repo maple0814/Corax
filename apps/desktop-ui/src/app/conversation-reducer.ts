@@ -562,6 +562,17 @@ function applyEvent(
         ...tracked,
         context: state.activeContext,
         claudeSupervised: false,
+        relayApproval:
+          event.turnId &&
+          (event.payload.runtime === "codex-relay" ||
+            event.payload.runtime === "claude" ||
+            event.payload.runtime === "antigravity" ||
+            event.payload.runtime === "grok-build" ||
+            event.payload.runtime === "gemini") &&
+          event.payload.chatPermission &&
+          event.payload.chatPermission !== "read-only"
+            ? { turnId: event.turnId, runtime: event.payload.runtime }
+            : undefined,
         turnStatus: "running",
         turnCount: tracked.turnCount + (existingTiming ? 0 : 1),
         turnTimings: event.turnId

@@ -31,6 +31,7 @@ export type Target = {
 };
 export type Tools = Localized & {
   call: CallDesk;
+  extension: import("../extensions/use-review-controls.js").ExtensionApi;
   root: string;
   conversation: ConversationUiState;
   memory: MemoryApi;
@@ -39,7 +40,6 @@ export type Tools = Localized & {
   recipient: string;
   controls: ReturnType<typeof import("./Studio.js").useStudio>;
   selected?: string;
-  claude?: boolean;
   models: readonly ModelOption[];
   providers?: ProviderSettings;
   profiles: (AgentProfile | undefined)[];
@@ -48,7 +48,7 @@ export type Tools = Localized & {
   visit: (a: Anchor) => void;
   attach: (text: string, prompt?: string) => void;
   review: () => void;
-  manage: () => void;
+  manage: (page: import("../extensions/categories.js").ExtensionPage) => void;
   draft: (text: string) => void;
 };
 export type StudioProps = Tools & {

@@ -42,11 +42,16 @@ export async function setup(
   t: TestContext,
   hasMain = true,
   providerInstanceId?: string,
+  history: "project" | "external" = "project",
 ) {
   let store!: SqliteStore;
-  const f = await openFixture((s) => {
-    store = s;
-  });
+  const f = await openFixture(
+    (s) => {
+      store = s;
+    },
+    undefined,
+    history,
+  );
   t.after(f.close);
   if (providerInstanceId) Object.assign(f.codex, { providerInstanceId });
   f.codex.models = ["default", "chosen"].map((id) => ({

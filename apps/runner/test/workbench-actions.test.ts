@@ -1,3 +1,4 @@
+import { fixtureLink } from "./fixtures/filesystem-link.js";
 import { createDevInstance } from "../src/isolation/manifest.js";
 import { createRunnerAssetRegistry } from "../src/server/runner-assets.js";
 import test from "node:test";
@@ -10,7 +11,6 @@ import {
   writeFileSync,
   readFileSync,
   realpathSync,
-  symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { Git } from "../src/workbench/git.js";
@@ -307,7 +307,7 @@ test("workbench: workspace path and sensitive data checks", async (t) => {
   t.after(r.close);
   writeFileSync(join(f.workspace, "ok.md"), "example");
   writeFileSync(join(f.workspace, "bad.txt"), "token: test-only");
-  symlinkSync("ok.md", join(f.workspace, "copy.md"));
+  fixtureLink("ok.md", join(f.workspace, "copy.md"));
   for (const path of ["ok.md", "../ok.md", "bad.txt", ".env", "copy.md"]) {
     const result = await r.send({
       type: "desk.action",
@@ -318,7 +318,6 @@ test("workbench: workspace path and sensitive data checks", async (t) => {
 });
 test("workbench: Git immutable approval, selective commit, stale conflict, worktree and fast-forward", (t) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "corax-git-")));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
   const db = new SqliteStore(join(root, "history.sqlite"));
   t.after(() => db.close());
   const git = (cwd: string, ...args: string[]) =>
@@ -330,6 +329,7 @@ test("workbench: Git immutable approval, selective commit, stale conflict, workt
   git(root, "init", "-b", "main", "demo");
   const cwd = join(root, "demo");
   const run = (...args: string[]) => git(cwd, ...args);
+  run("config", "core.autocrlf", "false");
   run("config", "user.name", "Corax tests");
   run("config", "user.email", "local@example.invalid");
   const write = (p: string, text: string) => writeFileSync(join(cwd, p), text);
@@ -348,6 +348,7 @@ test("workbench: Git immutable approval, selective commit, stale conflict, workt
   t.after(() => {
     assert(assets.cleanup().removed);
   });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   const repo = new Repository(cwd, db.desk, assets);
   const source = { group: "conversation", thread: "thread" };
   const receipts = () => db.desk.deliveries(source.group, source.thread);

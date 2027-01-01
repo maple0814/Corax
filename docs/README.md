@@ -260,6 +260,10 @@ UI 内部按 `app/`、`components/`、`i18n/`、`runner/`、`styles/` 组织。R
 | [对话活动分组与回合摘要](decisions/0169-conversation-activity-grouping.md)     | 工具活动的时间线顺序、默认折叠摘要与终态展示            |
 | [按模型能力选择推理强度](decisions/0166-model-specific-reasoning-selection.md) | 原生与 API 模型的推理档位声明、选择、校验和发送         |
 | [1.0 验收计划](acceptance/1.0/README.md)                                       | 贯穿场景、逐项通过条件与证据归档                        |
+| [1.1 多 Agent 聚合工作台计划](PLAN_1.1-multi-agent-workbench.md)              | 驱动与会话复用、运行看板、待处理、跨 Agent 委派和工作树隔离 |
+| [首版 Agent 接入方式](decisions/0200-agent-runtime-integrations.md)            | Codex、Claude Code、Gemini CLI、Antigravity 与 Grok Build 的驱动和验收 |
+| [1.1 CLI 与中转站改造计划](PLAN_1.1-cli-model-routing.md)                     | 本机配置导入、按需检测、对话选模、跨站切换与界面验收    |
+| [1.1 CLI 与中转站验收](acceptance/1.1/cli-model-routing.md)                  | Windows 受控实测、已开放能力与双平台门禁               |
 | [1.1 工作台改造计划](PLAN_1.1-workbench-ui.md)                                 | 对话摘要、双侧复制、失败恢复、任务条与按需工具标签      |
 | [回合摘要与恢复决策](decisions/0170-workbench-turn-outcomes.md)                | 终态、用量与重试边界                                    |
 | [工作台场景验收](acceptance/1.1/workbench-conversation.md)                     | 操作、预期结果和分层证据                                |
@@ -297,7 +301,9 @@ npm ci --ignore-scripts
 npm run tauri:dev
 ```
 
-从左侧选择目录后才会启动对应的 Runner。再次选择相同目录可打开 Corax 本地历史，下次发送从本组记录装配上下文，需要时创建新的临时执行载体。左侧先展示最近五条，可展开查找旧对话。发送状态未知时保留原消息，等待核对回执。切换目录时会先关闭旧 Runner，取消目录选择不会关闭现有对话。
+从左侧选择目录后才会启动对应的 Runner。再次选择相同目录可打开 Corax 本地历史，下次发送从本组记录装配上下文，需要时创建新的临时执行载体。左侧先展示最近五条，可展开查找旧对话。发送状态未知时保留原消息，等待核对回执。
+
+「切换项目」会先核对目标目录，再关闭主项目的 Runner。取消选择会保留当前对话。要在同一窗口保留两个已打开的项目，请用「添加项目」。Windows 目录选择和重新连接使用经过身份核验的路径，详见 [0195](decisions/0195-windows-workspace-launch.md)。
 
 左栏顶部可以搜索或新建对话。用 ↑、↓ 在搜索框、可选对话和翻页按钮之间移动。没有匹配项时，按 ↓ 可直接到「展开更多」，按回车加载下一页。焦点会移到新找到的对话，再按回车才会打开。搜索框中按 Esc 清空筛选。点击项目名可折叠列表，左下角齿轮打开设置。
 

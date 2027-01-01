@@ -1,3 +1,4 @@
+import { createConnection } from "node:net";
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -215,14 +216,15 @@ export function coldProcesses(local = false, providers?: "same-name") {
       const target = process.platform === "win32" ? nativePid : -nativePid;
       assert.throws(() => process.kill(target, 0), { code: "ESRCH" });
       assert(!existsSync(join(root, ".corax/dev", `dev-boot-${stage}`)));
-      await assert.rejects(
-        fetch(`http://127.0.0.1:${port}/health`, {
-          signal: AbortSignal.timeout(1000),
-        }),
-        (error: unknown) =>
-          error instanceof TypeError &&
-          (error.cause as NodeJS.ErrnoException)?.code === "ECONNREFUSED",
-      );
+      const probe = createConnection({ host: "127.0.0.1", port });
+      try {
+        await assert.rejects(
+          once(probe, "connect", { signal: AbortSignal.timeout(3000) }),
+          { code: "ECONNREFUSED" },
+        );
+      } finally {
+        probe.destroy();
+      }
       outer = updateAsset(outer, proc, { status: "removed" });
       stopped = true;
     }

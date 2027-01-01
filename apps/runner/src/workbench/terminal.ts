@@ -68,10 +68,10 @@ export class Terminals {
     private root: string,
     private assets?: RunnerAssetRegistry,
   ) {}
-  list() {
+  list(metadataOnly = false) {
     return [...this.tabs.values()].map(({ row }) => ({
       ...row,
-      output: redactSensitiveText(row.output, 16384),
+      output: metadataOnly ? "" : redactSensitiveText(row.output, 16384),
     }));
   }
   prepare(tab: string, command: string) {
@@ -135,6 +135,8 @@ export class Terminals {
       throw Error("desk_conflict");
     const settle = this.assets.planTerminal(slot, exe);
     const row: TerminalTab = {
+      generation: ticket,
+      startedAt: receipt.approved,
       id,
       command,
       state: "running",

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { isContextAudit, remoteRef } from "@corax/protocol";
-import { Providers } from "../src/providers/service.js";
+import { LegacyApiProviders } from "./fixtures/legacy-api.js";
 import { setup } from "./fixtures/continuity.js";
 import { answer } from "./fixtures/cold-handoff.js";
 
@@ -11,7 +11,7 @@ test("a local return after rejection still needs the excerpt, after acceptance i
   let calls = 0;
   const f = setup(
     (path) =>
-      new Providers(
+      new LegacyApiProviders(
         path,
         () => ({
           getPassword: () => key ?? null,
@@ -149,7 +149,7 @@ test("remote turn admission binds reasoning effort to the selected model capabil
   const bodies: Record<string, unknown>[] = [];
   const f = setup(
     (path) =>
-      new Providers(
+      new LegacyApiProviders(
         path,
         () => ({
           getPassword: () => key ?? null,

@@ -20,7 +20,7 @@ import { redactSensitiveText } from "../security/redaction.js";
 import { messagesGateway, type ClaudeBinding } from "./gateway.js";
 
 export function claudeRuntime() {
-  if (process.platform !== "darwin") return;
+  if (process.platform !== "darwin" && process.platform !== "win32") return;
   try {
     const env = safeEnvironment("desktop");
     const executable = resolveExecutable("claude", env, process.cwd());
@@ -30,10 +30,17 @@ export function claudeRuntime() {
       env,
       encoding: "utf8",
       timeout: 2500,
+      windowsHide: true,
       maxBuffer: 4096,
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
-    if (version !== "2.1.335 (Claude Code)") return;
+    if (
+      version !==
+      (process.platform === "win32"
+        ? "2.1.352 (Claude Code)"
+        : "2.1.335 (Claude Code)")
+    )
+      return;
     const instanceId =
       "claude:" +
       createHash("sha256")
@@ -52,8 +59,15 @@ export function claudeRuntime() {
       version: 1,
       instanceId,
       runtime: "claude",
-      runtimeVersion: "2.1.335",
-      capabilities: ["chatPermissions", "approvals", "interrupt", "plan"],
+      runtimeVersion: version.split(" ")[0],
+      capabilities: [
+        "chatPermissions",
+        "approvals",
+        "interrupt",
+        "plan",
+        "tools",
+        "stream",
+      ],
     };
     return { profile, executable };
   } catch {
@@ -61,9 +75,12 @@ export function claudeRuntime() {
   }
 }
 export type ClaudeTurn = {
+  live?: import("../providers/live-sessions.js").SessionTurn;
   assets?: import("../server/runner-assets.js").RunnerAssetRegistry;
   workspace: string;
   instanceId: string;
+  textOnly?: boolean;
+  onDelta?: (text: string) => void;
   mode: ChatPermissionMode;
   plan: boolean;
   ask: (
@@ -138,7 +155,11 @@ export async function runClaude(
     home = mkdtempSync(prefix);
     inode = lstatSync(home).ino;
     receipt?.("created", { home, inode });
-    const mode = claudeMode(turn.mode, turn.plan, process.getuid?.() === 0);
+    const mode = claudeMode(
+      turn.textOnly ? "approval-required" : turn.mode,
+      turn.plan,
+      process.getuid?.() === 0,
+    );
     const env = safeEnvironment("desktop");
     signal.throwIfAborted();
     const agent = assets?.planClaudeAsset("process", runtime.executable);
@@ -148,6 +169,7 @@ export async function runClaude(
         "--bare",
         "-p",
         "--verbose",
+        ...(turn.onDelta ? ["--include-partial-messages"] : []),
         "--output-format",
         "stream-json",
         "--input-format",
@@ -155,7 +177,11 @@ export async function runClaude(
         "--permission-prompt-tool",
         "stdio",
         "--tools",
-        turn.plan ? "Read,Glob,Grep" : "Read,Glob,Grep,Edit,Write,Bash",
+        turn.textOnly
+          ? ""
+          : turn.plan
+            ? "Read,Glob,Grep"
+            : "Read,Glob,Grep,Edit,Write,Bash",
         "--permission-mode",
         mode,
         "--no-session-persistence",
@@ -165,9 +191,13 @@ export async function runClaude(
         binding.model,
       ],
       {
-        cwd: turn.workspace,
+        cwd: turn.textOnly ? home : turn.workspace,
         env: {
           PATH: env.PATH,
+          SystemRoot: env.SystemRoot,
+          USERPROFILE: home,
+          TEMP: home,
+          TMP: home,
           HOME: home,
           TMPDIR: home,
           CLAUDE_CONFIG_DIR: join(home, "config"),
@@ -176,7 +206,8 @@ export async function runClaude(
           ANTHROPIC_API_KEY: gateway.token,
           NO_PROXY: "127.0.0.1",
         },
-        detached: true,
+        windowsHide: true,
+        detached: process.platform !== "win32",
         shell: false,
         stdio: "pipe",
       },
@@ -187,11 +218,11 @@ export async function runClaude(
     if (!child.pid) throw invalid();
     const identity = {
       pid: child.pid,
-      processGroupId: child.pid,
+      processGroupId: process.platform === "win32" ? null : child.pid,
       startedAt: new Date().toISOString(),
       executable: runtime.executable,
       parentPid: process.pid,
-      cwd: turn.workspace,
+      cwd: turn.textOnly ? home : turn.workspace,
       version: runtime.profile.runtimeVersion,
     };
     safeToRemove = false;
@@ -246,10 +277,10 @@ export async function runClaude(
           if (record(frame) && frame.type === "result") break;
           continue;
         }
-        binding.check();
         if (!record(frame)) throw invalid();
+        binding.check();
         if (frame.type === "system" && frame.subtype === "init") {
-          if (initialized) throw invalid();
+          if (initialized || frame.model !== binding.model) throw invalid();
           initialized = true;
           if (
             frame.permissionMode !== mode &&
@@ -263,7 +294,23 @@ export async function runClaude(
             turn.supervised();
           continue;
         }
+        if (
+          frame.type === "stream_event" &&
+          initialized &&
+          record(frame.event)
+        ) {
+          const { type, delta } = frame.event;
+          if (
+            type === "content_block_delta" &&
+            record(delta) &&
+            delta.type === "text_delta" &&
+            typeof delta.text === "string"
+          )
+            turn.onDelta?.(delta.text);
+          continue;
+        }
         if (frame.type === "control_request") {
+          if (turn.textOnly) throw invalid();
           const id = frame.request_id;
           const req = frame.request;
           if (
@@ -302,6 +349,7 @@ export async function runClaude(
               req.tool_name,
             ) ||
             detail.length > 4000 ||
+            detail.includes(binding.key) ||
             detail.includes(gateway.token) ||
             redactSensitiveText(detail, 4000) !== detail ||
             /\p{Cf}/u.test(detail)
@@ -333,8 +381,8 @@ export async function runClaude(
       safeToRemove = cleaned;
       agent?.(cleaned ? "removed" : "failed");
     }
-    if (!cleaned || !answer) throw invalid();
-    return { text: answer, responses: [] };
+    if (!cleaned || !answer || !gateway.delivered()) throw invalid();
+    return { text: answer, responses: [{ model: binding.model, usage: null }] };
   } finally {
     try {
       await gateway.close();

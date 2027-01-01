@@ -11,7 +11,7 @@ import {
   remoteRef,
   type ProviderCommand,
 } from "@corax/protocol";
-import { Providers } from "../src/providers/service.js";
+import { LegacyApiProviders } from "./fixtures/legacy-api.js";
 import {
   openFixture,
   sendCommand,
@@ -31,7 +31,7 @@ function fixture() {
   const requests: string[] = [];
   const state = { model: "test", lock: false, keys, requests };
   const create = (path: string) =>
-    new Providers(
+    new LegacyApiProviders(
       path,
       (key) => ({
         getPassword: () => (state.lock ? null : (keys.get(key) ?? null)),

@@ -1,3 +1,4 @@
+import { runtimeNames } from "@corax/protocol";
 import type { Text } from "../../app/workbench.js";
 import type { Instance } from "./agent-projection.js";
 import { staleReading } from "./instance-tree.js";
@@ -13,9 +14,17 @@ export function instanceStatus(t: Text, item: Instance, connected: boolean) {
 }
 
 export function instanceModel(row: Instance, peers: readonly Instance[] = []) {
+  const recipient = row.recipient;
+  if (recipient?.source === "api" && recipient.agent && recipient.stationName)
+    return [
+      runtimeNames[recipient.agent],
+      recipient.model,
+      recipient.stationName,
+    ].join(" · ");
   const model = row.model || "—";
   if (!row.api)
-    return row.nativeReceipt && row.role === "main"
+    return (row.nativeReceipt || recipient?.source === "native") &&
+      row.role === "main"
       ? `Codex · ${model}`
       : model;
   const id = row.connectionId;

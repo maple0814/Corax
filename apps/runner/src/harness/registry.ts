@@ -1,7 +1,13 @@
+import {
+  relayProfile,
+  remoteAgent,
+  relayWorkerVersion,
+  isCodexRelayInstance,
+} from "@corax/protocol";
 import type { CodexAppServerPort } from "../codex/app-server.js";
 import type { Providers } from "../providers/service.js";
 import type { Binding } from "./worker.js";
-import { deepSeek, remoteHarness, textHarness } from "./text.js";
+import { remoteHarness, textHarness } from "./text.js";
 import { rootIdentity } from "../workspace/approved-files.js";
 export function registry(
   root: string,
@@ -9,8 +15,10 @@ export function registry(
   model: string,
   providers?: Providers,
   additional?: string,
+  worktree?: import("@corax/protocol").PlanWorktree,
 ): Binding[] {
   const common = {
+    ...(worktree ? { worktree } : {}),
     workspacePolicy: "exclusive-root",
     approvalPolicy: "reviewed-only",
     rootIdentity: rootIdentity(root),
@@ -42,20 +50,41 @@ export function registry(
     ] as const) {
       if (!ref) continue;
       const match = providers?.resolve(ref);
-      if (match && providers)
-        bindings.unshift({
-          profile: {
-            ...common,
-            id,
-            ref,
-            provider: match.provider.name,
-            model: match.model,
-            harness: "api",
-            version: "chat-v1",
-            concurrency: 1,
-          },
-          adapter: remoteHarness(providers, ref),
-        });
+      if (!match || !providers) continue;
+      const agent = remoteAgent(ref);
+      if (agent === "grok-build" || agent === "antigravity") continue;
+      const profile = relayProfile(match.provider.routing, ref);
+      if (agent && !profile) continue;
+      const instance = profile?.instanceId;
+      const native =
+        process.platform === "win32" &&
+        agent === "codex" &&
+        profile?.runtimeVersion === "0.180.0" &&
+        isCodexRelayInstance(instance);
+      bindings.unshift({
+        profile: {
+          ...common,
+          id,
+          ref,
+          provider: match.provider.name,
+          model: match.model,
+          harness: native ? "codex" : "api",
+          version: native
+            ? relayWorkerVersion
+            : agent && profile
+              ? agent + "@" + profile.runtimeVersion + "/text-v1"
+              : "chat-v1",
+          ...(instance ? { agentInstanceId: instance } : {}),
+          concurrency: 1,
+        },
+        adapter:
+          native && instance
+            ? textHarness({
+                generate: (prompt, signal, bound) =>
+                  providers.codexWorker(ref, instance, prompt, signal, bound),
+              })
+            : remoteHarness(providers, ref, instance),
+      });
     }
     return bindings;
   }
@@ -76,20 +105,6 @@ export function registry(
         generate: (prompt, signal, bound) =>
           codex.generateCandidate!(prompt, model, signal, bound),
       }),
-    });
-  const key = process.env.DEEPSEEK_API_KEY?.trim();
-  if (key)
-    bindings.push({
-      profile: {
-        ...common,
-        id: "deepseek",
-        provider: "deepseek",
-        model: "deepseek-v4-pro",
-        harness: "api",
-        version: "v1",
-        concurrency: 1,
-      },
-      adapter: textHarness(deepSeek(key, "deepseek-v4-pro")),
     });
   return bindings;
 }

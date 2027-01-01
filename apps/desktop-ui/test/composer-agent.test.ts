@@ -244,3 +244,99 @@ test("two selected executors require explicit delegation and both exact catalog 
   for (const draft of ["/plan review", "@codex review", "review"])
     assert(!canSubmitAgent(state(draft), main, second, both));
 });
+
+test("permission menu follows the selected Codex relay and ordinary chat scope", () => {
+  const ref = remoteRef(provider.id, "same", "codex");
+  const routing: import("@corax/protocol").ModelRouting = {
+    version: 1,
+    revision: provider.id,
+    available: ["codex"],
+    checks: [
+      {
+        model: "same",
+        requestId: provider.id,
+        status: "passed",
+        agents: ["codex"],
+      },
+    ],
+    codexProfile: {
+      version: 1,
+      instanceId: "codex-relay:" + "a".repeat(32),
+      runtime: "codex",
+      runtimeVersion: "0.180.0",
+      capabilities: ["approvals", "chatPermissions", "readOnly"],
+    },
+  };
+  const available = (text: string, target = ref) =>
+    composerAgent(
+      text,
+      target,
+      false,
+      { ...settings, providers: [{ ...provider, routing }] },
+      defaultPolicy,
+    ).ordinaryNative;
+  assert(available(""));
+  assert(available("inspect"));
+  for (const text of [
+    "/plan review",
+    "/skill test",
+    "/compact",
+    "/corax orchestrate work",
+  ])
+    assert(!available(text));
+  assert(!available("inspect", main));
+  assert(!available("inspect", remoteRef(provider.id, "other", "codex")));
+  routing.codexProfile!.runtimeVersion = "unknown";
+  assert(!available("inspect"));
+  delete routing.codexProfile;
+  assert(!available("inspect"));
+});
+
+test("project-only runtimes stay out of orchestration and detached conversations", () => {
+  for (const agent of ["grok-build", "antigravity"] as const) {
+    const grok = agent === "grok-build";
+    const model = grok ? "grok-4.6" : "gemini-4-neon";
+    const ref = remoteRef(provider.id, model, agent);
+    const profile: import("@corax/protocol").AgentProfile = {
+      version: 1,
+      instanceId: agent + ":" + "a".repeat(32),
+      runtime: agent,
+      runtimeVersion: grok ? "1.0.112" : "1.6.7",
+      capabilities: grok
+        ? ["approvals", "chatPermissions", "workspaceWrite"]
+        : ["readOnly", "stream", "interrupt"],
+    };
+    const routing: import("@corax/protocol").ModelRouting = {
+      version: 1,
+      revision: provider.id,
+      available: [agent],
+      checks: [
+        { model, requestId: provider.id, status: "passed", agents: [agent] },
+      ],
+      ...(grok ? { grokProfile: profile } : { antigravityProfile: profile }),
+    };
+    const catalog = {
+      ...settings,
+      providers: [{ ...provider, models: [model], routing }],
+      exec: ref,
+    };
+    const draft = (text: string, project = true) =>
+      composerAgent(text, ref, false, catalog, defaultPolicy, false, project);
+    assert.ok(draft("hello").ordinaryNative && canSubmitAgent(draft("hello")));
+    assert.ok(!canSubmitAgent(draft("hello", false)));
+    assert.ok(canSubmitAgent(draft("/corax status", false)));
+    for (const text of [
+      "/plan check",
+      "@codex review",
+      "@executor check",
+      "/corax orchestrate review",
+      "/compact",
+    ])
+      assert.ok(!canSubmitAgent(draft(text)), text);
+    assert.equal(
+      composerAgent("@executor review", "codex", true, catalog, defaultPolicy)
+        .candidate,
+      undefined,
+    );
+  }
+});

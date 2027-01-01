@@ -5,6 +5,9 @@ import {
   inputsMatchStep,
   isRemoteModel,
   isRunFact,
+  remoteAgent,
+  isProviderName,
+  relayWorkerVersion,
   isSteeringReceipt,
   matchesSteering,
   steerableStep,
@@ -79,6 +82,7 @@ export type Instance = {
   compacted?: boolean;
   context?: RecordedContext;
   fact?: RunFact;
+  worktree?: import("@corax/protocol").PlanWorktree;
   files?: RunFact[];
   dispatchIndex?: number;
   stopRequest?: RunFact;
@@ -453,7 +457,7 @@ export function projectAgents(
     !p.stepId ||
     !p.attempt ||
     !step ||
-    (p.steer && !steerableStep(step)) ||
+    (p.steer && !steerableStep(step, p.identity)) ||
     !inputsMatchStep(step, p)
   )
     return rows;
@@ -474,8 +478,43 @@ export function projectAgents(
     "cancelled",
     "unknown",
   ].includes(status);
+  const executor = plan.executors?.find((x) => x.id === step.executorProfileId);
+  const connection = recordedConnection(executor?.ref, p.model);
+  const agent = remoteAgent(executor?.ref);
+  if (
+    p.steer &&
+    p.identity === relayWorkerVersion &&
+    (!executor ||
+      executor.harness !== p.harness ||
+      executor.version !== p.identity ||
+      executor.model !== p.model ||
+      agent !== "codex" ||
+      !connection ||
+      !old.dispatchIndex)
+  )
+    return rows;
   const next = put({
     ...old,
+    ...(plan.worktree ? { worktree: plan.worktree } : {}),
+    ...(p.state === "dispatch" &&
+    executor &&
+    executor.harness === p.harness &&
+    executor.version === p.identity &&
+    executor.model === p.model &&
+    isProviderName(executor.provider) &&
+    connection &&
+    agent
+      ? {
+          recipient: {
+            firstSeq: event.seq,
+            source: "api" as const,
+            stationName: executor.provider,
+            agent,
+            model: executor.model,
+            connectionId: connection,
+          },
+        }
+      : {}),
     role: p.harness === "checksum" ? "local" : "delegated",
     state: status,
     fact: p,
@@ -485,11 +524,7 @@ export function projectAgents(
     inputs: p.inputs ?? old.inputs,
     readAt: p.inputs ? now : old.readAt,
     api: p.harness === "api",
-    connectionId: attemptConnection(
-      old,
-      p,
-      plan.executors?.find((x) => x.id === step.executorProfileId),
-    ),
+    connectionId: attemptConnection(old, p, executor),
     ...(p.apiResponse &&
     old.api &&
     old.connectionId &&

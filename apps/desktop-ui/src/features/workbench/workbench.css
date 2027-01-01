@@ -398,3 +398,33 @@
   background: color-mix(in srgb, var(--color-accent) 6%, var(--color-canvas));
   border-color: color-mix(in srgb, var(--color-accent) 52%, transparent);
 }
+
+.run-board,
+.board-rows,
+.board-rows button {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.board-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 6px;
+}
+.board-rows {
+  max-height: min(38vh, 370px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+.run-board small {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.board-rows strong {
+  font-weight: 550;
+}
+.board-rows button:focus-visible {
+  outline: 2px solid var(--color-accent);
+}

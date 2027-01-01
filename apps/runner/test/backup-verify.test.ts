@@ -1,3 +1,4 @@
+import { fixtureLink } from "./fixtures/filesystem-link.js";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import {
@@ -7,9 +8,9 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   realpathSync,
   rmSync,
-  symlinkSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -23,7 +24,6 @@ function fixture(t: test.TestContext) {
   const root = realpathSync(
     mkdtempSync(join(tmpdir(), "corax-backup-verify-")),
   );
-  t.after(() => rmSync(root, { recursive: true, force: true }));
   const path = join(root, "history.sqlite");
   const store = new SqliteStore(path);
   const now = new Date().toISOString();
@@ -47,6 +47,7 @@ function fixture(t: test.TestContext) {
     payload: { status: "idle" },
   });
   t.after(() => store.close());
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   return { root, path, store };
 }
 
@@ -118,7 +119,7 @@ test("rejects workspace mismatch and linked backup assets", (t) => {
   );
   const symlink = join(f.root, "linked.sqlite");
   const hardlink = join(f.root, "hardlinked.sqlite");
-  symlinkSync(name, symlink);
+  fixtureLink(name, symlink);
   linkSync(join(f.root, name), hardlink);
   assert.throws(
     () => f.store.verifyBackup("linked.sqlite"),
@@ -135,9 +136,8 @@ test("rejects a linked receipt without changing the backup", (t) => {
   const name = f.store.backup();
   const receipt = join(f.root, `${name}.json`);
   const linkedReceipt = join(f.root, "receipt-link.json");
-  symlinkSync(`${name}.json`, linkedReceipt);
-  unlinkSync(receipt);
-  symlinkSync("receipt-link.json", receipt);
+  renameSync(receipt, linkedReceipt);
+  fixtureLink(linkedReceipt, receipt);
   assert.throws(() => f.store.verifyBackup(name), /backup_asset_invalid/);
 });
 

@@ -1,3 +1,4 @@
+import { fixtureLink } from "./fixtures/filesystem-link.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import {
@@ -9,7 +10,6 @@ import {
   realpathSync,
   renameSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -104,12 +104,13 @@ for (const fault of ["extra", "linked", "unregistered"]) {
       fault === "extra" ? workspace : dirname(path),
       fault === "linked" ? "history.sqlite-wal" : "unexpected",
     );
+    let retained = unexpected;
     if (fault === "linked") {
       const target = join(root, "foreign");
       writeFileSync(target, "keep");
-      symlinkSync(target, unexpected);
+      retained = fixtureLink(target, unexpected);
     } else writeFileSync(unexpected, "keep");
     assert.throws(() => check());
-    assert.equal(readFileSync(unexpected, "utf8"), "keep");
+    assert.equal(readFileSync(retained, "utf8"), "keep");
   });
 }

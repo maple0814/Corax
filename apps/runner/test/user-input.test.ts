@@ -54,6 +54,14 @@ test("native user input returns answers to the same RPC and replays from Corax h
       request(42, session.threadId!, turn.turnId!),
     );
     const requestedFrame = await requestedEventPromise;
+    const status = {
+      type: "session.status",
+      sessionId: session.sessionId!,
+    } as const;
+    const waiting = await sendCommand(fixture, "waiting", status);
+    assert.equal(waiting.runtime?.userInputs, 1);
+    assert.equal(waiting.runtime?.approvals, 0);
+    assert.equal(waiting.runtime?.reclaim, "deferred");
     const requested = requestedFrame.event as CoraxEvent;
     assert.equal(requested.type, "user_input.requested");
     assert.equal(requested.turnId, turn.turnId);
@@ -89,6 +97,10 @@ test("native user input returns answers to the same RPC and replays from Corax h
     );
     assert.equal(answer.ok, true);
     const resolved = (await resolvedPromise).event as CoraxEvent;
+    assert.equal(
+      (await sendCommand(fixture, "answered", status)).runtime?.userInputs,
+      0,
+    );
     assert.equal(resolved.turnId, turn.turnId);
     assert.deepEqual(fixture.codex.serverResponses, [
       {

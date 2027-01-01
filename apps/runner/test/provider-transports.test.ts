@@ -22,7 +22,7 @@ import {
   remoteRef,
   type ProviderCommand,
 } from "@corax/protocol";
-import { Providers } from "../src/providers/service.js";
+import { LegacyApiProviders } from "./fixtures/legacy-api.js";
 import { messages } from "../src/providers/anthropic.js";
 import type { Vault } from "../src/providers/credentials.js";
 import {
@@ -107,55 +107,59 @@ test("Claude, Gemini and Grok bind endpoint and credential independently of mode
   const secrets = addresses.map(() => randomUUID());
   const calls: string[] = [];
   const create = () =>
-    new Providers(join(dir, "history.sqlite"), keys, async (input, init) => {
-      const url = String(input);
-      calls.push(url);
-      const i = addresses.findIndex((addr) => url.startsWith(addr + "/"));
-      assert(i >= 0);
-      const headers = new Headers(init?.headers);
-      assert.equal(init?.redirect, "error");
-      assert.equal(
-        headers.get("authorization"),
-        i === 0 ? null : `Bearer ${secrets[i]}`,
-      );
-      assert.equal(headers.get("x-api-key"), i === 0 ? secrets[i] : null);
-      assert.equal(headers.has("anthropic-version"), i === 0);
-      if (url.endsWith("/models"))
-        return Response.json({
-          data: [{ id: model, max_input_tokens: 123456 }],
-        });
-      const payload = JSON.parse(String(init?.body));
-      assert.equal(payload.model, model);
-      assert.equal(payload.messages[0].content, "question");
-      assert(!payload.tools && !payload.stream_options);
-      if (!i) {
-        assert.equal(url, addresses[i] + "/messages");
-        assert(payload.max_tokens > 0);
-        return payload.stream
-          ? sse(frames())
-          : Response.json({
-              ...message,
-              content: [{ type: "text", text: "Claude" }],
-              stop_reason: "end_turn",
-            });
-      }
-      assert.equal(url, addresses[i] + "/chat/completions");
-      return sse(
-        [
-          {
-            model,
-            choices: [
-              {
-                index: 0,
-                delta: { role: "assistant", content: transports[i] },
-                finish_reason: "stop",
-              },
-            ],
-          },
-        ],
-        true,
-      );
-    });
+    new LegacyApiProviders(
+      join(dir, "history.sqlite"),
+      keys,
+      async (input, init) => {
+        const url = String(input);
+        calls.push(url);
+        const i = addresses.findIndex((addr) => url.startsWith(addr + "/"));
+        assert(i >= 0);
+        const headers = new Headers(init?.headers);
+        assert.equal(init?.redirect, "error");
+        assert.equal(
+          headers.get("authorization"),
+          i === 0 ? null : `Bearer ${secrets[i]}`,
+        );
+        assert.equal(headers.get("x-api-key"), i === 0 ? secrets[i] : null);
+        assert.equal(headers.has("anthropic-version"), i === 0);
+        if (url.endsWith("/models"))
+          return Response.json({
+            data: [{ id: model, max_input_tokens: 123456 }],
+          });
+        const payload = JSON.parse(String(init?.body));
+        assert.equal(payload.model, model);
+        assert.equal(payload.messages[0].content, "question");
+        assert(!payload.tools && !payload.stream_options);
+        if (!i) {
+          assert.equal(url, addresses[i] + "/messages");
+          assert(payload.max_tokens > 0);
+          return payload.stream
+            ? sse(frames())
+            : Response.json({
+                ...message,
+                content: [{ type: "text", text: "Claude" }],
+                stop_reason: "end_turn",
+              });
+        }
+        assert.equal(url, addresses[i] + "/chat/completions");
+        return sse(
+          [
+            {
+              model,
+              choices: [
+                {
+                  index: 0,
+                  delta: { role: "assistant", content: transports[i] },
+                  finish_reason: "stop",
+                },
+              ],
+            },
+          ],
+          true,
+        );
+      },
+    );
   let p = create();
   t.after(() => {
     p.close();
@@ -282,7 +286,7 @@ test("one Corax group hands off Claude → Gemini → Grok through confirmed pub
   const f = await openFixture(
     () => {},
     (file) =>
-      new Providers(file, keys, async (url, init) => {
+      new LegacyApiProviders(file, keys, async (url, init) => {
         if (String(url).endsWith("/models"))
           return Response.json({ data: [{ id: model }] });
         const name = new URL(String(url)).hostname.split(".")[0];
@@ -372,7 +376,7 @@ test("Gemini public model import is scoped, rejects linked settings, preserves o
   const item = configuredGemini(home, process.execPath);
   assert(item);
   let candidates = [item];
-  const api = new Providers(
+  const api = new LegacyApiProviders(
     join(home, "history.sqlite"),
     vault(),
     async () => {

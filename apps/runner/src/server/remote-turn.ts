@@ -22,6 +22,7 @@ export function remoteTurn(
   question: string,
   scope: {
     transfer?: Handoff;
+    chat?: Omit<import("../codex/relay.js").RelayChat, "check">;
     tool: boolean;
     planning: boolean;
     selection?: ModelSelection;
@@ -53,6 +54,8 @@ export function remoteTurn(
         signal,
         scope.planning ? undefined : onDelta,
         scope.selection?.effort,
+        !scope.planning,
+        scope.chat && { ...scope.chat, check },
       );
       check();
       return response;

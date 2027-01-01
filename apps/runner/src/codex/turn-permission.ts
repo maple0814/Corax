@@ -5,10 +5,21 @@ export function writablePermission(mode?: TurnPermission) {
     mode === "auto" || mode === "auto-accept-edits" || mode === "full-access"
   );
 }
-export function codexTurnPermission(mode: TurnPermission, version?: string) {
+export function supportsRelayPermissions(version?: string) {
+  return (
+    (process.platform === "win32" && version === "0.180.0") ||
+    (process.platform === "darwin" && version === "0.177.4")
+  );
+}
+export function codexTurnPermission(
+  mode: TurnPermission,
+  version?: string,
+  relay = false,
+) {
   if (
-    version !== "0.177.4" ||
-    process.platform !== "darwin" ||
+    (relay
+      ? !supportsRelayPermissions(version)
+      : version !== "0.177.4" || process.platform !== "darwin") ||
     !isTurnPermission(mode)
   )
     throw new NativeFailure("capability_unavailable");

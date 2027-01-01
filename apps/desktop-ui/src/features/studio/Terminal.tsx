@@ -4,6 +4,7 @@ import { Input } from "@base-ui/react/input";
 import { editors, type TerminalTab, type DeskResult } from "@corax/protocol";
 import { Dropdown } from "../../components/ui/Dropdown.js";
 import type { StudioProps } from "./types.js";
+import { AuxiliaryModels } from "./AuxiliaryModels.js";
 import { locations } from "./locations.js";
 export function Terminal({
   call,
@@ -15,6 +16,7 @@ export function Terminal({
   setEditor,
   root,
   attach,
+  providers,
   review,
 }: StudioProps) {
   const [tabs, list] = useState<TerminalTab[]>([]),
@@ -163,6 +165,16 @@ export function Terminal({
         {current?.cut ? t("studioPartial") + "\n" : ""}
         {current?.output || root}
       </pre>
+      {selection.trim() && (
+        <AuxiliaryModels
+          key={JSON.stringify([tab, selection, providers?.managed?.revision])}
+          t={t}
+          call={call}
+          initial={selection}
+          only="tool"
+          providers={providers}
+        />
+      )}
       <div className="studio-bar">
         {selection ? (
           <>

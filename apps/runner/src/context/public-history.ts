@@ -47,6 +47,7 @@ export function historyForHandoff(
   const rounds: RecentHistory["rounds"] = [];
   let workflow: CoraxEvent | undefined;
   let terminal: CoraxEvent | undefined;
+  let latestCompleted: { turnId: string; seq: number } | undefined;
   let earlierWorkflow = false;
   type NoReply = RecentHistory["rounds"][number]["noReply"];
   const append = (prompt: string, answers: string[], noReply?: NoReply) => {
@@ -129,6 +130,7 @@ export function historyForHandoff(
       finishPending();
       // A rejected or unfinished send retires the previous handoff even
       // though it must never advance the public history cursor.
+      latestCompleted = undefined;
       attemptSeq = event.seq;
       const text = event.payload.text;
       question =
@@ -204,6 +206,7 @@ export function historyForHandoff(
       (!turn && !allowLegacy)
     )
       continue;
+    if (turn) latestCompleted = { turnId: turn, seq: event.seq };
     throughSeq = event.seq;
     if (reuseNative && (event.payload.main ?? "codex") === "codex") {
       rounds.length = 0;
@@ -223,6 +226,11 @@ export function historyForHandoff(
     : Math.max(throughSeq, workflow?.seq ?? 0);
   truncated = earlierWorkflow || (!live && (truncated || !!window?.truncated));
   return {
+    deliveredTurn:
+      latestCompleted?.seq === throughSeq &&
+      (!terminal || terminal.seq < throughSeq)
+        ? latestCompleted.turnId
+        : undefined,
     history: {
       ...fitPublicHistory(
         { rounds, throughSeq, truncated },

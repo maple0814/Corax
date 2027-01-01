@@ -20,9 +20,12 @@ export type SteerCommand = SteeringTarget & {
 };
 export type SteeringStatus = "pending" | "accepted" | "refused" | "unknown";
 export type SteeringReceipt = SteeringTarget & { status: SteeringStatus };
-export function steerableStep(step: PlanStep) {
+export const relayWorkerVersion = "codex@0.180.0/worker-v1";
+export function steerableStep(step: PlanStep, version = "0.177.4") {
   return (
-    step.executorProfileId === "codex" &&
+    (version === relayWorkerVersion
+      ? ["custom", "custom2"].includes(step.executorProfileId)
+      : version === "0.177.4" && step.executorProfileId === "codex") &&
     step.allowedCapabilities.length === 1 &&
     step.allowedCapabilities[0] === "read" &&
     step.expectedArtifacts.length === 0

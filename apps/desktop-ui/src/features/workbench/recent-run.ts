@@ -1,4 +1,7 @@
 import {
+  isProviderName,
+  remoteAgent,
+  type CliAgent,
   isModelSelection,
   isNativeModel,
   nativeKey,
@@ -12,7 +15,13 @@ import { recordedConnection } from "./api-projection.js";
 
 export type RunRecipient = { firstSeq: number } & (
   | { source: "native"; model: string; effort?: ReasoningLevel }
-  | { source: "api"; model: string; connectionId: string }
+  | {
+      source: "api";
+      model: string;
+      connectionId: string;
+      agent?: CliAgent;
+      stationName?: string;
+    }
   | { source: "compact" }
 );
 
@@ -33,7 +42,17 @@ export function startedRecipient(event: CoraxEvent): RunRecipient | undefined {
   if (p.source === "api" && p.nativeThread === undefined) {
     const connectionId = recordedConnection(p.main, p.model);
     if (connectionId && typeof p.model === "string")
-      return { firstSeq, source: "api", model: p.model, connectionId };
+      return {
+        firstSeq,
+        source: "api",
+        model: p.model,
+        connectionId,
+        ...(typeof p.main === "string" &&
+        remoteAgent(p.main) &&
+        isProviderName(p.stationName)
+          ? { agent: remoteAgent(p.main), stationName: p.stationName }
+          : {}),
+      };
     return;
   }
   if (p.source !== "native" || p.main !== "codex" || !nativeKey(p.nativeThread))

@@ -75,11 +75,15 @@ export function useSessionHistory(
       current: () => boolean,
     ): Promise<ListedSessions> => {
       const base = { type: "session.list" as const, page };
-      let titled = await runner.command({
-        ...base,
-        includeTitles: true,
-        shelf: "recent",
-      });
+      const recent = { ...base, includeTitles: true, shelf: "recent" } as const;
+      let titled = await runner.command({ ...recent, includeRuns: true });
+      if (
+        !titled.ok &&
+        current() &&
+        (titled.error?.code === "invalid_command_envelope" ||
+          titled.error?.code === "capability_unavailable")
+      )
+        titled = await runner.command(recent);
       if (
         !titled.ok &&
         current() &&

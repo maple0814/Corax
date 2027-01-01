@@ -118,14 +118,17 @@ test("four platforms verify independently; app settings survive project switch w
   }
   assert.equal(f.secrets.size, 4);
   const second = new ProviderStore("workspace-B", f.vault, f.path);
-  t.after(() => second.close());
-  const rows = second.channels().rows();
-  assert.equal(rows.length, 4);
-  for (const row of rows)
-    assert.equal(
-      second.channels().secret(row),
-      row.config.kind === "telegram" ? tg : secret,
-    );
+  try {
+    const rows = second.channels().rows();
+    assert.equal(rows.length, 4);
+    for (const row of rows)
+      assert.equal(
+        second.channels().secret(row),
+        row.config.kind === "telegram" ? tg : secret,
+      );
+  } finally {
+    second.close();
+  }
   const dir = join(f.path, "..");
   for (const name of readdirSync(dir)) {
     const file = readFileSync(join(dir, name));
