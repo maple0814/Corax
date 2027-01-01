@@ -23,6 +23,14 @@ export const palettes = [
   "iris",
 ] as const;
 export const modes = ["system", "light", "dark"] as const;
+export const themePresets = [
+  "classic",
+  "grove",
+  "tide",
+  "amber",
+  "iris",
+  "rose",
+] as const;
 export type TimeFormat = "locale" | "12-hour" | "24-hour";
 export type GeneralPreferences = {
   editor: Editor;
@@ -44,6 +52,7 @@ export type GeneralPreferences = {
 };
 export type AppearancePreferences = {
   theme: (typeof modes)[number];
+  preset: (typeof themePresets)[number];
   palette: (typeof palettes)[number];
   contrast: "standard" | "high";
   chatWidth: "compact" | "comfortable" | "wide";
@@ -85,6 +94,7 @@ export const defaultPreferences: DesktopPreferences = {
   },
   appearance: {
     theme: "system",
+    preset: "classic",
     palette: "indigo",
     contrast: "standard",
     chatWidth: "comfortable",
@@ -199,6 +209,7 @@ function decodeAppearance(value: unknown): AppearancePreferences {
   const d = defaultPreferences.appearance;
   return {
     theme: choice(i.theme, modes, d.theme),
+    preset: choice(i.preset, themePresets, d.preset),
     palette: choice(i.palette, palettes, d.palette),
     contrast: choice(i.contrast, ["standard", "high"], d.contrast),
     chatWidth: choice(

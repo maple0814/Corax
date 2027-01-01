@@ -86,6 +86,7 @@ export function useDesktopAppearance({
     const attributes = [
       "lang",
       "data-theme",
+      "data-preset",
       "data-palette",
       "data-contrast",
       "data-chat-width",
@@ -114,6 +115,7 @@ export function useDesktopAppearance({
     root.lang = general.language;
     resolve();
     Object.assign(root.dataset, {
+      preset: a.preset,
       palette: a.palette,
       contrast: a.contrast,
       chatWidth: a.chatWidth,

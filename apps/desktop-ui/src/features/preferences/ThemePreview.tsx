@@ -1,12 +1,20 @@
 import type { AppearancePreferences } from "./model.js";
 
 type Mode = AppearancePreferences["theme"];
+type Preset = AppearancePreferences["preset"];
 
-function WorkspaceSample({ mode }: { mode: Exclude<Mode, "system"> }) {
+function WorkspaceSample({
+  mode,
+  preset,
+}: {
+  mode: Exclude<Mode, "system">;
+  preset: Preset;
+}) {
   return (
     <svg
       className="theme-sample"
       data-mode={mode}
+      data-preset={preset}
       viewBox="0 0 240 124"
       fill="var(--color-muted)"
       focusable="false"
@@ -69,11 +77,11 @@ function WorkspaceSample({ mode }: { mode: Exclude<Mode, "system"> }) {
   );
 }
 
-export function ThemePreview({ mode }: { mode: Mode }) {
+export function ThemePreview({ mode, preset }: { mode: Mode; preset: Preset }) {
   return (
     <span className={`theme-preview preview-${mode}`} aria-hidden="true">
-      {mode !== "dark" && <WorkspaceSample mode="light" />}
-      {mode !== "light" && <WorkspaceSample mode="dark" />}
+      {mode !== "dark" && <WorkspaceSample mode="light" preset={preset} />}
+      {mode !== "light" && <WorkspaceSample mode="dark" preset={preset} />}
     </span>
   );
 }

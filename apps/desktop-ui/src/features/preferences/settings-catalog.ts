@@ -1,6 +1,7 @@
 import type { SettingsSection } from "../../app/workbench.js";
 import type { IconName } from "../../components/Icon.js";
 import { translate, type TranslationKey } from "../../i18n/index.js";
+import { themePresets } from "./model.js";
 
 export const monitorFields = [
   "autoOpenMonitor",
@@ -36,6 +37,7 @@ export const sections: Record<SettingsSection, Section> = {
     scope: "desktop",
     fields: [
       "colorScheme",
+      "themePreset",
       "accentPalette",
       "contrast",
       "glassOpacity",
@@ -254,6 +256,10 @@ const fieldTerms: Partial<Record<TranslationKey, string[]>> = {
     "dark",
     "light",
   ],
+  themePreset: themePresets.flatMap((preset) => [
+    translate("zh-CN", `preset_${preset}`),
+    translate("en-US", `preset_${preset}`),
+  ]),
   accentPalette: ["配色", "palette"],
   sendShortcut: ["Enter", "回车"],
   noticeQuiet: ["免打扰", "do not disturb"],

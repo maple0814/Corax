@@ -3,7 +3,12 @@ import { FontPicker } from "./FontPicker.js";
 import type { Localized } from "../../app/workbench.js";
 import { Icon } from "../../components/Icon.js";
 import { Choice, Row, Range, Switch } from "./Controls.js";
-import { modes, palettes, type AppearancePreferences } from "./model.js";
+import {
+  modes,
+  palettes,
+  themePresets,
+  type AppearancePreferences,
+} from "./model.js";
 import { ThemePreview } from "./ThemePreview.js";
 
 type Props = Localized & {
@@ -27,10 +32,10 @@ function ThemeSettings({ t, preferences: p, update }: Props) {
             key={value}
             onClick={() => update({ theme: value })}
           >
-            <ThemePreview mode={value} />
+            <ThemePreview mode={value} preset={p.preset} />
             <span className="theme-label">
               <span>
-                {value === "system" ? (
+                {value === "system" || p.preset !== "classic" ? (
                   t(value)
                 ) : (
                   <>
@@ -44,6 +49,34 @@ function ThemeSettings({ t, preferences: p, update }: Props) {
           </Button>
         ))}
       </div>
+      <h2 id="pref-themePreset">{t("themePreset")}</h2>
+      <div
+        className="preset-options"
+        role="group"
+        aria-labelledby="pref-themePreset"
+      >
+        {themePresets.map((preset) => (
+          <Button
+            type="button"
+            className="preset-option"
+            key={preset}
+            aria-pressed={p.preset === preset}
+            onClick={() => update({ preset })}
+          >
+            <ThemePreview mode={p.theme} preset={preset} />
+            <span className="theme-label">
+              {t(`preset_${preset}`)}
+              {p.preset === preset && <Icon name="check" size={16} />}
+            </span>
+          </Button>
+        ))}
+      </div>
+    </>
+  );
+}
+function AccentSettings({ t, preferences: p, update }: Props) {
+  return (
+    <>
       <h2 id="pref-accentPalette">{t("accentPalette")}</h2>
       <div
         className="palette-options"
@@ -257,6 +290,7 @@ export function AppearanceSettingsPanel({
   return (
     <section id="appearance" className="settings-section-panel">
       <ThemeSettings {...props} />
+      <AccentSettings {...props} />
       <InterfaceSettings {...props} />
       <Typography {...props} />
       <div className="appearance-reset-row">

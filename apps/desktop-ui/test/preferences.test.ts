@@ -8,6 +8,7 @@ import {
   decodePreferencesJson,
   defaultPreferences,
   encodePreferences,
+  themePresets,
 } from "../src/features/preferences/model.js";
 import {
   readDesktopPreferences,
@@ -36,6 +37,7 @@ test("a new preference reader restores only the device UI fields and ignores unr
   };
   const appearance = {
     ...defaultPreferences.appearance,
+    preset: "tide" as const,
     palette: "forest" as const,
     codeWrap: false,
     panelDuration: 375,
@@ -69,6 +71,31 @@ test("a new preference reader restores only the device UI fields and ignores unr
     general,
     appearance: defaultPreferences.appearance,
   });
+});
+
+test("theme presets round-trip independently of mode and accent and fall back for old settings", () => {
+  const appearance = {
+    ...defaultPreferences.appearance,
+    theme: "dark" as const,
+    palette: "rose" as const,
+  };
+  for (const preset of themePresets) {
+    const saved = encodePreferences({
+      ...defaultPreferences,
+      appearance: { ...appearance, preset },
+    });
+    assert.deepEqual(decodePreferencesJson(saved).appearance, {
+      ...appearance,
+      preset,
+    });
+  }
+  for (const preset of [undefined, "custom", ["grove"]]) {
+    const saved = JSON.stringify({
+      schemaVersion: 1,
+      appearance: { ...appearance, preset },
+    });
+    assert.deepEqual(decodePreferencesJson(saved).appearance, appearance);
+  }
 });
 
 test("invalid versions, malformed or oversized UTF-8 reset; invalid individual fields do not erase good ones", () => {
