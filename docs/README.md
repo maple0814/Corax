@@ -265,7 +265,7 @@ UI 内部按 `app/`、`components/`、`i18n/`、`runner/`、`styles/` 组织。R
 | [1.1 CLI 与中转站改造计划](PLAN_1.1-cli-model-routing.md)                     | 本机配置导入、按需检测、对话选模、跨站切换与界面验收    |
 | [1.1 CLI 与中转站验收](acceptance/1.1/cli-model-routing.md)                  | Windows 受控实测、已开放能力与双平台门禁               |
 | [1.1 工作台改造计划](PLAN_1.1-workbench-ui.md)                                 | 对话摘要、双侧复制、失败恢复、任务条与按需工具标签      |
-| [1.1 桌面界面更新提案](PLAN_1.1-desktop-ui-refresh.md)                       | 深浅色概念图、左下角更新提示、会话布局与分阶段验收      |
+| [1.1 桌面界面更新计划](PLAN_1.1-desktop-ui-refresh.md)                       | 工作台与设置预览、更新提示、六套主题和分阶段验收        |
 | [回合摘要与恢复决策](decisions/0170-workbench-turn-outcomes.md)                | 终态、用量与重试边界                                    |
 | [工作台场景验收](acceptance/1.1/workbench-conversation.md)                     | 操作、预期结果和分层证据                                |
 | [1.0 工作台决策](decisions/0024-native-agent-workbench.md)                     | 原生及编排授权边界、版本适用范围                        |
