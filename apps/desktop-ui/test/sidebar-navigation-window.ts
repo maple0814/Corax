@@ -147,7 +147,9 @@ export function verifySidebarNavigation(conversation: ConversationUiState) {
           "child c2"
       )
         throw Error("sidebar_child_focus");
-      const panelIds = Object.keys(panels) as (keyof typeof panels)[];
+      const panelIds = (Object.keys(panels) as (keyof typeof panels)[]).filter(
+        (id) => id !== "overview" && id !== "diff",
+      );
       const panelButtons = () =>
         host.querySelectorAll<HTMLButtonElement>(
           ".surface-options [data-panel]",

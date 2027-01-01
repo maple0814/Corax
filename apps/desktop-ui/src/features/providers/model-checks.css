@@ -138,6 +138,14 @@
     max-width: 32%;
   }
 }
+.check-preview span {
+  display: block;
+  max-height: 4.5em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin-bottom: 4px;
+  color: var(--color-ink-soft);
+}
 
 .provider-modal.relay-modal .provider-form .ui-select {
   width: 100%;

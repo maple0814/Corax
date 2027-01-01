@@ -7,7 +7,11 @@ import { Icon } from "../../components/Icon.js";
 import { DefaultAgentPicker } from "./DefaultAgentPicker.js";
 import { RolePicker } from "./RolePicker.js";
 import type { Editor } from "./ProviderForm.js";
-import { AgentConnectionCatalog } from "./AgentConnectionCatalog.js";
+import { useUpdates } from "../updates/Updates.js";
+import {
+  AgentConnectionCatalog,
+  type CatalogSelection,
+} from "./AgentConnectionCatalog.js";
 import { ApiConnections } from "./ApiConnections.js";
 import { ProviderEditor } from "./ProviderEditor.js";
 import { importedStation } from "./StationSources.js";
@@ -16,9 +20,14 @@ import type { ProviderProps, RunProvider } from "./provider-view.js";
 import "./providers.css";
 export type { ProviderProps } from "./provider-view.js";
 
-export function ProviderPanel(
-  props: ProviderProps & { section: "providers" | "roles" },
-) {
+type Navigation = {
+  section: "agents" | "providers" | "roles";
+  navigate?: (section: "providers") => void;
+  selection?: CatalogSelection;
+  draftModelId?: string;
+  select?: (s: CatalogSelection) => void;
+};
+export function ProviderPanel(props: ProviderProps & Navigation) {
   const { t, providers, manageProvider, providerError } = props;
   const busy = !!props.providerBusy;
   const [notice, setNotice] = useState<TranslationKey>();
@@ -35,7 +44,7 @@ export function ProviderPanel(
   ) : notice ? (
     <p role="status">{t(notice)}</p>
   ) : null;
-  if (props.section === "providers")
+  if (props.section !== "roles")
     return <Connections {...props} run={run} notice={notice} />;
   return (
     <section id="roles" className="settings-section-panel provider-panel">
@@ -92,7 +101,8 @@ export function ProviderPanel(
 }
 
 function Connections(
-  props: ProviderProps & { run: RunProvider; notice?: TranslationKey },
+  props: ProviderProps &
+    Navigation & { run: RunProvider; notice?: TranslationKey },
 ) {
   const {
     t,
@@ -104,6 +114,11 @@ function Connections(
     notice,
     run,
   } = props;
+  const { checking, scan } = useUpdates();
+  const agents = props.section === "agents";
+  const [fallback, setFallback] = useState<CatalogSelection>({});
+  const selection = props.selection ?? fallback;
+  const select = props.select ?? setFallback;
   const trigger = useRef<HTMLButtonElement>(null);
   const discoverButton = useRef<HTMLButtonElement>(null);
   const [source, setSource] =
@@ -113,25 +128,22 @@ function Connections(
   const discovery = previewRequested ? providerDiscovery : undefined;
   const local =
     providers?.localProviders ?? (providers?.local ? [providers.local] : []);
-  const empty =
-    providers &&
-    !providers.pending &&
-    !local.length &&
-    !providers.providers.length;
   const locked = !manageProvider || !providers || !!busy || providers.pending;
   return (
     <section
-      id="providers"
+      id={props.section}
       className="settings-section-panel provider-panel"
       aria-busy={busy}
     >
       <div className="provider-toolbar">
-        <div>
-          <h2>{t("providerTitle")}</h2>
-          <p>{t(empty ? "providerFirstRunHint" : "providerHint")}</p>
-        </div>
         <div className="provider-actions">
-          {props.openSetup && (
+          {agents && (
+            <Button id="pref-refreshRescan" disabled={checking} onClick={scan}>
+              <Icon name="reconnect" size={14} />
+              {t(checking ? "refreshChecking" : "refreshRescan")}
+            </Button>
+          )}
+          {!agents && props.openSetup && (
             <Button
               type="button"
               disabled={locked || props.agentAuthLocked}
@@ -156,19 +168,21 @@ function Connections(
             <Icon name="computer" size={16} />
             {t("providerDiscoverLocal")}
           </Button>
-          <Button
-            className="provider-add provider-primary"
-            id="pref-providerAdd"
-            type="button"
-            disabled={locked}
-            onClick={(event) => {
-              trigger.current = event.currentTarget;
-              setEditor("new");
-            }}
-          >
-            <Icon name="plus" size={16} />
-            {t("providerAdd")}
-          </Button>
+          {!agents && (
+            <Button
+              className="provider-add provider-primary"
+              id="pref-providerAdd"
+              type="button"
+              disabled={locked}
+              onClick={(event) => {
+                trigger.current = event.currentTarget;
+                setEditor("new");
+              }}
+            >
+              <Icon name="plus" size={16} />
+              {t("providerAdd")}
+            </Button>
+          )}
         </div>
       </div>
       {!manageProvider ? (
@@ -209,9 +223,23 @@ function Connections(
       ) : notice ? (
         <p role="status">{t(notice)}</p>
       ) : null}
-      <AgentConnectionCatalog {...props} local={local} />
-      {providers && (
+      {agents && (
+        <AgentConnectionCatalog
+          {...props}
+          selection={selection}
+          select={select}
+          openStation={(station) => {
+            select({ ...selection, station });
+            props.navigate?.("providers");
+          }}
+          local={local}
+        />
+      )}
+      {!agents && providers && (
         <ApiConnections
+          draftModelId={props.draftModelId}
+          selected={selection.station}
+          select={(station) => select({ ...selection, station })}
           t={t}
           settings={providers}
           disabled={locked}

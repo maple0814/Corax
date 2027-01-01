@@ -1,4 +1,4 @@
-import { modelConnection, remoteAgent } from "@corax/protocol";
+import { FooterUpdates } from "../features/updates/Updates.js";
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
 import { useContext, useState, type ReactElement } from "react";
@@ -29,15 +29,11 @@ import { Collections } from "../features/sessions/Collections.js";
 import { SessionActions } from "../features/sessions/SessionActions.js";
 import { SessionPreviewTooltip } from "../features/sessions/SessionPreviewTooltip.js";
 import { ThreadAge } from "../features/sessions/ThreadAge.js";
-import type { ProviderSettings } from "@corax/protocol";
 
 type SidebarProps = LocalizedView &
   PaneWidth & {
     workspace?: Workspace;
     conversation: ConversationUiState;
-    providers?: ProviderSettings;
-    nextTarget?: string;
-    nativeReady?: boolean;
     sessions: SessionRow[];
     sessionPage?: {
       more: boolean;
@@ -125,9 +121,6 @@ export function SidebarTitle({
 export function Sidebar({
   workspace,
   conversation,
-  providers,
-  nextTarget,
-  nativeReady,
   sessions,
   sessionPage,
   onMoreSessions,
@@ -157,23 +150,6 @@ export function Sidebar({
   language,
 }: SidebarProps): ReactElement {
   const { general } = useContext(PreferencesContext);
-  const actual =
-    conversation.turnStatus === "running"
-      ? conversation.main
-      : (nextTarget ?? conversation.main ?? providers?.main);
-  const runtime = remoteAgent(actual);
-  const agentName =
-    runtime === "claude-code"
-      ? t("providerClaude")
-      : runtime === "antigravity"
-        ? t("providerAntigravity")
-        : runtime === "grok-build"
-          ? t("providerGrokBuild")
-          : runtime === "gemini"
-            ? t("providerGemini")
-            : t("codex");
-  const selected =
-    actual === "codex" ? nativeReady : !!modelConnection(providers, actual);
   const [filter, setFilter] = useState("");
   const { query, matches } = historyFilter(filter, language);
   const activeRow = projects?.rows.find((row) => row.key === projects.active);
@@ -721,24 +697,7 @@ export function Sidebar({
         >
           <Icon name="settings" size={17} />
         </Button>
-        <span
-          className={`device-row is-${connection.tone}`}
-          title={t(connection.detail)}
-        >
-          <Icon name="computer" size={15} />
-          <span>{actual ? agentName : t("chooseModel")}</span>
-          <span>
-            {t(
-              connection.tone !== "ready"
-                ? connection.label
-                : conversation.turnStatus === "running"
-                  ? "routeLive"
-                  : selected
-                    ? "routeReady"
-                    : "routeUnavailable",
-            )}
-          </span>
-        </span>
+        <FooterUpdates t={t} />
       </div>
       {!compact && (
         <PaneDivider side="left" t={t} width={width} setWidth={setWidth} />

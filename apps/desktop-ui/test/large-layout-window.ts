@@ -177,11 +177,8 @@ export async function verifyLargeLayout({
     keydown(field, "Enter", "composing");
     await click("panel", ".panel-toggle");
     await click("open_picker", ".desk-picker");
-    const selected = await control(
-      "initial_panel",
-      '.surface-options [data-panel][aria-pressed="true"]',
-    );
-    if (selected.dataset.panel !== find(".desk-panel-intro")?.dataset.panel)
+    await control("initial_overview", ".session-overview");
+    if (find('.surface-options [data-panel][aria-pressed="true"]'))
       throw Error("layout_panel_mismatch");
     for (const id of [
       "agents",
@@ -203,7 +200,7 @@ export async function verifyLargeLayout({
       await control(id + "_closed", '.desk-picker[aria-expanded="false"]');
       if (!find(selector + '[aria-pressed="true"]'))
         throw Error("picker_selection");
-      await control(id + "_intro", `.desk-panel-intro[data-panel="${id}"]`);
+      await control(id + "_tab", `.desk-tab.is-current [role="tab"]`);
       if (
         overflow ||
         getComputedStyle(label).display === "none" ||

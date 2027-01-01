@@ -1,0 +1,149 @@
+/* Shared desktop surfaces and reading rhythm */
+.app-sidebar .sidebar-topbar {
+  height: 52px;
+  padding-right: 14px;
+}
+.sidebar-topbar strong {
+  font-size: 1.1rem;
+  letter-spacing: -0.025em;
+}
+.app-sidebar .thread-tools {
+  padding-bottom: 10px;
+}
+.app-sidebar .thread-tools .sidebar-new-thread {
+  box-shadow: none;
+  border: 0;
+  background: transparent;
+}
+.app-sidebar .thread-tools .sidebar-new-thread:hover {
+  background: var(--hover);
+}
+.app-sidebar .thread-filter {
+  height: 34px;
+  background: var(--hover);
+  border-color: transparent;
+}
+.app-sidebar .thread-filter:focus-within {
+  border-color: var(--color-focus);
+}
+.app-sidebar .project-heading {
+  margin-top: 7px;
+}
+.app-sidebar .thread-item {
+  min-height: 32px;
+  font-size: 0.94rem;
+}
+.app-sidebar .thread-item[aria-current="page"] {
+  background: color-mix(in srgb, var(--color-ink) 9%, transparent);
+  color: var(--color-ink);
+}
+.workspace-titlebar .connection-state.is-ready {
+  display: none;
+}
+.workspace-breadcrumb .divider {
+  color: var(--color-faint);
+}
+.conversation-pane .message-user .message-body {
+  background: color-mix(in srgb, var(--color-ink) 7%, var(--color-canvas));
+  border: 0;
+  box-shadow: none;
+  border-radius: 16px;
+  padding: 11px 16px;
+}
+.message-assistant .message-body {
+  line-height: 1.7;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.message-column .message-label {
+  font-weight: 550;
+  color: var(--color-ink-soft);
+  gap: 8px;
+}
+.message-column .message-footer {
+  margin-block: 6px 12px;
+}
+.composer-dock .composer-surface {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 4%);
+}
+.composer-dock .composer-surface:focus-within {
+  border-color: color-mix(in srgb, var(--color-focus) 65%, var(--color-border));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-focus) 14%, transparent);
+}
+.composer-dock .composer-footer {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.composer-dock .composer-trailing {
+  margin-inline-start: auto;
+}
+.model-picker-menu .model-source-rail {
+  background: var(--color-surface);
+}
+.floating-menu.model-picker-menu .model-picker-option {
+  min-height: 35px;
+  padding-block: 6px;
+  border-radius: 7px;
+}
+.model-picker-menu .model-picker-option[aria-selected="true"] {
+  background: var(--color-surface-active);
+}
+.model-picker-menu .model-picker-station {
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+.model-picker-menu .model-picker-check {
+  color: var(--color-accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-page[open] {
+    animation: none;
+  }
+}
+.composer-trailing .model-picker-button .model-picker-current-station {
+  flex: 0 0 auto;
+  max-width: min(16rem, 42cqi);
+  color: var(--color-ink-soft);
+}
+.composer-trailing
+  .model-picker-button:focus-visible
+  .model-picker-current-station {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.composer-trailing .model-picker-button:focus-visible {
+  height: auto;
+  min-height: 30px;
+}
+.composer-footer .composer-trailing {
+  max-width: 100%;
+}
+.turn-identity {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-muted);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+  margin-inline-end: 10px;
+}
+.turn-identity strong {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.turn-identity bdi {
+  color: var(--color-ink-soft);
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--color-border-strong);
+}
+
+.conversation-pane .transcript {
+  padding-inline: 20px;
+}
+@container work (max-width:520px) {
+  .conversation-pane .transcript {
+    padding-inline: 15px;
+  }
+}

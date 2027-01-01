@@ -13,6 +13,7 @@ export type SettingsSection =
   | "keybindings"
   | "storage"
   | "providers"
+  | "agents"
   | "channels"
   | "roles"
   | "orchestration"
@@ -21,6 +22,8 @@ export type SettingsSection =
   | "history"
   | "about";
 export type WorkPanel =
+  | "overview"
+  | "diff"
   | "plans"
   | "trajectory"
   | "implementation"
@@ -31,7 +34,7 @@ export type WorkPanel =
   | "evidence";
 export type PaneSide = "left" | "right";
 export const paneSizes = {
-  left: { initial: 264, min: 228, max: 460 },
+  left: { initial: 252, min: 228, max: 460 },
   right: { initial: 384, min: 268, max: 680 },
 };
 

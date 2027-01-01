@@ -42,9 +42,17 @@
   min-width: 0;
 }
 .provider-toolbar .provider-actions {
+  justify-content: flex-end;
   gap: 8px;
 }
-.provider-panel button:not(.ui-select),
+.provider-panel
+  button:not(
+    .ui-select,
+    .agent-summary > button,
+    .catalog-tabs button,
+    .station-grid nav button,
+    .update-action
+  ),
 .provider-modal button:not(.ui-select) {
   display: inline-flex;
   align-items: center;
@@ -248,6 +256,179 @@
 .provider-panel button.provider-danger:not(.ui-select) {
   color: var(--color-danger);
 }
+.catalog-tabs,
+.agent-summary,
+.agent-summary > button:first-child,
+.station-grid nav button,
+.station-checks > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.catalog-tabs {
+  gap: 18px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 12px;
+  color: var(--color-muted);
+}
+.catalog-tabs button {
+  border-bottom: 2px solid transparent;
+  padding: 12px 0;
+}
+.catalog-tabs button[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+.catalog-tabs small {
+  margin-inline-start: auto;
+}
+.agent-catalog article {
+  border-bottom: 1px solid var(--color-border);
+  padding-inline: 14px;
+}
+.agent-catalog article[data-expanded="true"] {
+  border-radius: 12px;
+  background: var(--hover);
+  outline: 1px solid var(--color-border);
+}
+.agent-summary > button:first-child {
+  flex: 1;
+  display: grid;
+  grid-template-columns:
+    auto minmax(110px, 1.35fr) minmax(62px, 0.7fr) minmax(76px, 1fr)
+    auto;
+  text-align: start;
+  padding: 16px 2px;
+  overflow-wrap: anywhere;
+}
+.agent-summary small,
+.station-grid nav small {
+  display: block;
+  color: var(--color-muted);
+  margin-top: 5px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.agent-summary [data-state="refreshReady"] {
+  color: var(--color-success);
+}
+.agent-summary [data-state="refreshSetup"] {
+  color: var(--color-warning);
+}
+.agent-extra {
+  padding: 12px 0 18px;
+  border-top: 1px solid var(--color-border);
+}
+.agent-extra details,
+.station-detail details {
+  padding-block: 9px;
+  overflow-wrap: anywhere;
+}
+.agent-extra summary,
+.station-detail summary {
+  cursor: pointer;
+  color: var(--color-ink-soft);
+}
+.station-grid {
+  display: grid;
+  grid-template-columns: minmax(150px, 24%) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.station-grid .provider-empty {
+  grid-column: 1/-1;
+}
+.station-grid nav {
+  padding-right: 14px;
+  border-inline-end: 1px solid var(--color-border);
+  max-height: 68vh;
+  overflow: auto;
+}
+.station-grid nav button {
+  border-radius: 8px;
+  padding: 12px 10px;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.station-grid nav button > span {
+  border-radius: 7px;
+  background: var(--color-surface-active);
+  color: var(--color-accent);
+  padding: 6px 9px;
+}
+.station-grid nav button[aria-current="page"],
+.station-grid nav button:hover,
+.agent-summary > button:hover {
+  background: var(--hover);
+}
+.station-connection {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  color: var(--color-ink-soft);
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+  font-size: 0.92rem;
+}
+.station-detail .provider-api-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 10px;
+}
+.station-detail .provider-api-tools > p {
+  font-size: 0.78rem;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.station-detail .model-checks {
+  height: clamp(275px, 45vh, 490px);
+  margin-block: 18px;
+}
+.station-checks > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+@container (max-width:660px) {
+  .station-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .station-grid nav {
+    display: flex;
+    overflow-x: auto;
+    max-height: 132px;
+    border: none;
+  }
+  .station-grid nav button {
+    min-width: 142px;
+    width: auto;
+  }
+  .agent-summary {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .agent-summary > button:first-child {
+    grid-template-columns: auto 1fr;
+    flex-basis: 100%;
+    gap: 7px;
+  }
+  .agent-summary > button:first-child > svg:last-child {
+    display: none;
+  }
+  .agent-summary > .update-action {
+    margin-bottom: 12px;
+  }
+}
 .provider-panel button.provider-danger:not(.ui-select) {
   border-color: transparent;
   box-shadow: none;
@@ -310,7 +491,7 @@
   }
 }
 .provider-panel fieldset,
-.provider-panel label,
+.provider-panel label:not(.check-search, .check-row label),
 .provider-role {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -323,7 +504,7 @@
   border: 0;
   gap: 16px;
 }
-.provider-panel label {
+.provider-panel label:not(.check-search, .check-row label) {
   font-size: 13px;
   font-weight: 500;
   color: var(--color-ink);
@@ -380,4 +561,63 @@
 .settings-workspace-error {
   font-size: 12px;
   color: var(--color-danger);
+}
+.provider-panel .station-detail .check-row label,
+.provider-panel .station-detail .check-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.provider-panel .station-detail .check-row label {
+  cursor: pointer;
+  font-size: 0.94rem;
+}
+.provider-panel .station-detail .check-row button:not(.ui-select) {
+  padding: 3px 6px;
+  min-height: 24px;
+  box-shadow: none;
+  border-color: transparent;
+  background: transparent;
+}
+.provider-panel .station-detail .check-row[data-checked="true"] {
+  background: color-mix(in srgb, var(--color-accent) 5%, transparent);
+}
+.provider-panel .station-detail .check-row small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 45%;
+  overflow-wrap: anywhere;
+}
+.provider-panel .station-detail .check-row small[data-status="routeConnected"] {
+  color: var(--color-success);
+}
+.provider-panel .station-detail .check-row small[data-status="routePending"] {
+  color: var(--color-warning);
+}
+.agent-summary > button:first-child {
+  border-radius: 8px;
+}
+.agent-summary > .update-action {
+  min-width: 88px;
+}
+.station-detail .check-actions {
+  position: sticky;
+  bottom: 0;
+  padding-block: 8px;
+  background: var(--color-canvas);
+  border-top: 1px solid var(--color-border);
+}
+.station-grid nav button > span {
+  min-width: 30px;
+  text-align: center;
+}
+.station-detail .provider-api-tools {
+  justify-content: flex-end;
+}
+.station-detail .model-checks > small {
+  max-height: 6em;
+  overflow: auto;
+  overflow-wrap: anywhere;
 }

@@ -39,7 +39,7 @@
     var(--color-surface-raised) var(--glass-opacity),
     transparent
   );
-  --chat-max-width: 880px;
+  --chat-max-width: 776px;
   --chat-size: 1rem;
 }
 :root[data-contrast="high"],

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import type { SettingsSection } from "../../app/workbench.js";
 import type { SettingsHit } from "./settings-catalog.js";
 import type { TranslationKey } from "../../i18n/index.js";
@@ -7,11 +7,13 @@ const control =
   'button:not(:disabled), input:not(:disabled):not([type="hidden"]), a[href]';
 
 // Never enable a parent setting or open a confirmation as a side effect of search.
-export function useSettingsTarget(active: SettingsSection) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [hit, setHit] = useState<SettingsHit>();
+export function useSettingsTarget(
+  active: SettingsSection,
+  initialTarget?: SettingsHit,
+) {
+  const [root, dialog] = useState<HTMLDialogElement | null>(null);
+  const [hit, setHit] = useState<SettingsHit | undefined>(initialTarget);
   useLayoutEffect(() => {
-    const root = dialog.current;
     if (!root || !hit || hit.id !== active) return;
     const { target } = hit;
     const field = (key: TranslationKey) =>
@@ -54,7 +56,7 @@ export function useSettingsTarget(active: SettingsSection) {
       window.clearTimeout(timer);
       region.classList.remove("pref-highlight");
     };
-  }, [active, hit]);
+  }, [root, active, hit]);
   return {
     dialog,
     searchHit: hit?.id === active ? hit : undefined,

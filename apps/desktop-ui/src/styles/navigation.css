@@ -111,7 +111,6 @@ textarea::placeholder {
 .project-heading,
 .thread-row,
 .sidebar-bottom,
-.device-row,
 .project-row,
 .thread-item,
 .workspace-picker-button,
@@ -466,35 +465,14 @@ textarea::placeholder {
   font-variant-numeric: tabular-nums;
 }
 .sidebar-bottom {
-  padding: 8px 12px;
+  padding: 8px 10px;
   border-top: 1px solid var(--color-border);
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 1px;
   flex: none;
   color: var(--color-muted);
 }
-.sidebar-bottom .device-row {
-  font-size: 0.85rem;
-  gap: 6px;
-}
-.device-row span:last-child {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.device-row span:last-child::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--color-muted);
-  flex: none;
-}
-.device-row.is-working span:last-child::before {
-  background: var(--color-accent);
-}
-.device-row.is-ready span:last-child::before {
-  background: var(--color-success);
-}
-.device-row.is-error span:last-child::before {
-  background: var(--color-danger);
+.sidebar-bottom .sidebar-settings-button {
+  width: 28px;
+  height: 30px;
 }

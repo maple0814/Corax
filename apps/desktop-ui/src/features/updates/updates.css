@@ -1,0 +1,65 @@
+.sidebar-bottom .update-icon {
+  width: 28px;
+  height: 30px;
+  min-width: 28px;
+  flex: none;
+  position: relative;
+  color: var(--color-ink-soft);
+}
+.update-icon[data-product="corax"] {
+  margin-inline-start: auto;
+  color: var(--color-accent);
+}
+.update-arrow {
+  position: absolute;
+  right: 0;
+  top: 0;
+  background: var(--color-surface);
+  border-radius: 50%;
+  color: var(--color-accent);
+}
+.release-detail {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(370px, 95vw);
+  padding: 20px;
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: var(--menu-shadow);
+  z-index: 1600;
+}
+.release-detail :is(header, footer) {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.release-detail p {
+  color: var(--color-muted);
+  line-height: 1.6;
+}
+.release-detail footer button,
+.update-action {
+  color: var(--color-ink-soft);
+  border-radius: 7px;
+  padding: 6px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-size: 0.92rem;
+}
+.release-detail footer button:hover,
+.update-action:hover {
+  background: var(--hover);
+}
+.update-action[data-new="true"],
+.release-detail footer button:last-child {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+.settings-row.release-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}

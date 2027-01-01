@@ -37,6 +37,11 @@ type Tab = {
   position?: Position;
 };
 type State = {
+  diff?: {
+    turn: string;
+    file?: string;
+    changes: import("@corax/protocol").ChangeSet;
+  };
   disclosures: ReadonlyMap<string, boolean>;
   tabs: Tab[];
   recent: Tab[];
@@ -97,12 +102,15 @@ function remove(s: State, id?: string): State {
   const tabs = id ? s.tabs.filter((x) => x.id !== id) : [];
   const recent = [
     ...s.recent,
-    ...s.tabs.filter((x) => !id || x.id === id),
+    ...s.tabs.filter((x) => x.id !== "overview" && (!id || x.id === id)),
   ].slice(-8);
   const next = {
     ...s,
     tabs,
     recent,
+    diff: [...tabs, ...recent].some((tab) => tab.id === "diff")
+      ? s.diff
+      : undefined,
     trail: s.trail.filter((key) => tabs.some((x) => x.id === key)),
   };
   if (!tabs.length)
@@ -160,6 +168,17 @@ export function useSessionDesk(
     state,
     scope,
     current,
+    showDiff: (
+      turn: string,
+      changes: import("@corax/protocol").ChangeSet,
+      file?: string,
+    ) =>
+      update((s) =>
+        go(
+          { ...s, diff: { turn, changes, file } },
+          { kind: "panel", panel: "diff" },
+        ),
+      ),
     rememberAnchor: useCallback(
       (anchor?: Anchor) =>
         update((s) => (anchor || s.anchor ? { ...s, anchor } : s)),
@@ -185,12 +204,7 @@ export function useSessionDesk(
     canBack: !!previous(state),
     back: () => update((s) => previous(s) ?? s),
     close: (id?: string) => update((s) => remove(s, id)),
-    resume: () =>
-      update((s) =>
-        find(s)
-          ? { ...s, visible: true }
-          : go(s, { kind: "panel", panel: "agents" }),
-      ),
+    resume: () => update((s) => go(s, { kind: "panel", panel: "overview" })),
     maximize: useCallback(
       () => update((s) => ({ ...s, wide: !s.wide })),
       [update],

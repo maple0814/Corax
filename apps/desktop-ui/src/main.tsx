@@ -1,3 +1,4 @@
+import { UpdateProvider } from "./features/updates/Updates.js";
 import { FontProvider } from "./features/preferences/FontProvider.js";
 import { lazy, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -14,7 +15,9 @@ function Desktop() {
   return (
     <PreferencesContext value={shared.preferences}>
       <StartupSplash>
-        <App shared={shared} />
+        <UpdateProvider>
+          <App shared={shared} />
+        </UpdateProvider>
       </StartupSplash>
     </PreferencesContext>
   );

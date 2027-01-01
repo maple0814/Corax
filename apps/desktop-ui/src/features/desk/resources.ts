@@ -12,6 +12,8 @@ import { sameProject } from "../../runner/workspace.js";
 // All addresses are scoped by the owning window's conversation key. They are
 // never serialized into URLs, requests, local preferences or the DOM.
 export const panels = {
+  overview: ["panel", "refreshOverview", "refreshOverview", "refreshOverview"],
+  diff: ["changes", "refreshDiff", "refreshDiff", "deskReview"],
   agents: ["robot", "instanceTitle", "panelAgents", "deskPanelAgentsDetail"],
   plans: ["compose", "deskPlans", "deskPlans", "deskPanelPlansDetail"],
   context: [

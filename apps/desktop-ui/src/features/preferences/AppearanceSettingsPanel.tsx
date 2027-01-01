@@ -15,41 +15,76 @@ type Props = Localized & {
   preferences: AppearancePreferences;
   update: (change: Partial<AppearancePreferences>) => void;
 };
-function ThemeSettings({ t, preferences: p, update }: Props) {
+export function ThemeSettings({
+  t,
+  preferences: p,
+  update,
+  quick,
+}: Props & { quick?: () => void }) {
   return (
     <>
-      <h2 id="pref-colorScheme">{t("colorScheme")}</h2>
-      <div
-        className="settings-theme-options"
-        role="group"
-        aria-label={t("colorScheme")}
-      >
-        {modes.map((value) => (
-          <Button
-            type="button"
-            className="theme-option"
-            aria-pressed={value === p.theme}
-            key={value}
-            onClick={() => update({ theme: value })}
+      {quick ? (
+        <>
+          <div className="quick-appearance">
+            <h2>{t("appearance")}</h2>
+            <Button onClick={quick}>
+              {t("refreshAppearance")} <Icon name="right" size={14} />
+            </Button>
+          </div>
+          <Row hint="" title={t("colorScheme")} id="pref-colorScheme">
+            <div className="language-options">
+              {modes.map((value) => (
+                <Button
+                  type="button"
+                  key={value}
+                  className="language-option"
+                  aria-pressed={p.theme === value}
+                  onClick={() => update({ theme: value })}
+                >
+                  {t(value)}
+                </Button>
+              ))}
+            </div>
+          </Row>
+        </>
+      ) : (
+        <>
+          <h2 id="pref-colorScheme">{t("colorScheme")}</h2>
+          <div
+            className="settings-theme-options"
+            role="group"
+            aria-label={t("colorScheme")}
           >
-            <ThemePreview mode={value} preset={p.preset} />
-            <span className="theme-label">
-              <span>
-                {value === "system" || p.preset !== "classic" ? (
-                  t(value)
-                ) : (
-                  <>
-                    {t(value === "light" ? "themePaper" : "themeNightfall")}{" "}
-                    <small>{t(value)}</small>
-                  </>
-                )}
-              </span>
-              {value === p.theme && <Icon name="check" size={16} />}
-            </span>
-          </Button>
-        ))}
-      </div>
-      <h2 id="pref-themePreset">{t("themePreset")}</h2>
+            {modes.map((value) => (
+              <Button
+                type="button"
+                className="theme-option"
+                aria-pressed={value === p.theme}
+                key={value}
+                onClick={() => update({ theme: value })}
+              >
+                <ThemePreview mode={value} preset={p.preset} />
+                <span className="theme-label">
+                  <span>
+                    {value === "system" || p.preset !== "classic" ? (
+                      t(value)
+                    ) : (
+                      <>
+                        {t(value === "light" ? "themePaper" : "themeNightfall")}{" "}
+                        <small>{t(value)}</small>
+                      </>
+                    )}
+                  </span>
+                  {value === p.theme && <Icon name="check" size={16} />}
+                </span>
+              </Button>
+            ))}
+          </div>
+        </>
+      )}
+      <h2 className={quick ? "sr-only" : undefined} id="pref-themePreset">
+        {t("themePreset")}
+      </h2>
       <div
         className="preset-options"
         role="group"

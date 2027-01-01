@@ -19,11 +19,13 @@ import {
   MemoryInspector,
   type MemoryApi,
 } from "../features/memory/MemoryInspector.js";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { CORAX_VERSION } from "@corax/protocol";
 import type { ReactElement } from "react";
 import { SettingsNavigation } from "./SettingsNavigation.js";
-import { sections } from "../features/preferences/settings-catalog.js";
+import { ReleaseList } from "../features/updates/Updates.js";
+import { ThemeSettings } from "../features/preferences/AppearanceSettingsPanel.js";
+import { sections, groups } from "../features/preferences/settings-catalog.js";
 import { useSettingsTarget } from "../features/preferences/use-settings-target.js";
 import { KeyboardSettingsPanel } from "../features/preferences/KeyboardSettingsPanel.js";
 import { defaultPreferences } from "../features/preferences/model.js";
@@ -55,6 +57,7 @@ type Props = LocalizedView &
   ProviderProps & {
     modelCatalog?: ProviderProps["models"];
     displayedModelId?: string;
+    draftModelId?: string;
     policyApi?: PolicyApi;
     channelApi?: ChannelApi;
     storage?: StorageApi;
@@ -78,7 +81,7 @@ type Props = LocalizedView &
     memoryModel?: string;
     sessionId?: string;
     backup?: () => Promise<string>;
-    codexVersion?: string;
+    initialTarget?: import("../features/preferences/settings-catalog.js").SettingsHit;
     uninstall?: UninstallApi;
     onExit: () => void;
   };
@@ -95,6 +98,7 @@ export function SettingsPage({
   models,
   modelCatalog,
   displayedModelId,
+  draftModelId,
   providers,
   openSetup,
   providerDiscovery,
@@ -110,6 +114,7 @@ export function SettingsPage({
   storage,
   apiEnabled,
   active,
+  initialTarget,
   onSelect,
   workspace,
   onChoose,
@@ -122,12 +127,14 @@ export function SettingsPage({
   memory,
   memoryModel,
   sessionId,
-  codexVersion,
   uninstall,
   onExit,
 }: Props): ReactElement {
   useModalBackground(true);
-  const { dialog, searchHit, setHit } = useSettingsTarget(active);
+  const { dialog, searchHit, setHit } = useSettingsTarget(
+    active,
+    initialTarget,
+  );
   const [snapshot, setSnapshot] = useState<string>();
   const [saving, setSaving] = useState(false);
   const save = async () => {
@@ -141,6 +148,26 @@ export function SettingsPage({
       setSaving(false);
     }
   };
+  const [catalog, setCatalog] = useState<
+    import("../features/providers/AgentConnectionCatalog.js").CatalogSelection
+  >({});
+  const [trail, setTrail] = useState<SettingsSection[]>([]);
+  const pageContent = useRef<HTMLDivElement>(null);
+  const restoreAgent = useRef(false);
+  useLayoutEffect(() => {
+    if (!restoreAgent.current) return;
+    restoreAgent.current = false;
+    pageContent.current
+      ?.querySelector<HTMLButtonElement>(
+        '.agent-summary button[aria-expanded="true"]',
+      )
+      ?.focus();
+  }, [active]);
+  function navigate(page: SettingsSection) {
+    if (page !== active) setTrail((prev) => [...prev, active].slice(-32));
+    onSelect(page);
+  }
+  const heading = groups.find((g) => g.items.includes(active))?.heading;
   const { scope, title } = sections[active];
   const defaults = defaultPreferences.general;
   const generalDefaults = {
@@ -168,6 +195,7 @@ export function SettingsPage({
       <Dialog.Portal>
         <Dialog.Backdrop className="settings-backdrop" />
         <Dialog.Popup
+          initialFocus={initialTarget ? false : undefined}
           render={<dialog open ref={dialog} />}
           className="settings-page"
           aria-label={t("settings")}
@@ -181,14 +209,36 @@ export function SettingsPage({
             active={active}
             onSelect={(hit, fromSearch) => {
               setHit(fromSearch ? hit : undefined);
-              onSelect(hit.id);
+              navigate(hit.id);
             }}
+            workspace={workspace?.name}
             available={{ memory: !!memory }}
           />
           <div className="settings-workspace">
             <header className="settings-toolbar" data-tauri-drag-region="">
+              <Button
+                type="button"
+                className="icon-button"
+                aria-label={t("deskBack")}
+                onClick={() => {
+                  const prior = trail.at(-1);
+                  if (prior) {
+                    setHit(undefined);
+                    setTrail(trail.slice(0, -1));
+                    restoreAgent.current = prior === "agents";
+                    onSelect(prior);
+                  } else onBack();
+                }}
+              >
+                <Icon name="back" />
+              </Button>
               <span className="settings-root-label">{t("settings")}</span>
               <Icon name="right" size={14} />
+              {heading && (
+                <span className="settings-parent">
+                  {t(heading)} <Icon name="right" size={14} />
+                </span>
+              )}
               <h1 tabIndex={-1}>{t(title)}</h1>
               <div className="settings-toolbar-actions">
                 {active === "general" && (
@@ -219,7 +269,7 @@ export function SettingsPage({
                 </Button>
               </div>
             </header>
-            <div className="settings-scroll" key={active}>
+            <div className="settings-scroll" ref={pageContent} key={active}>
               <div className="settings-content">
                 {preferencesStorageFailed && (
                   <p className="preference-save-warning" role="status">
@@ -227,26 +277,35 @@ export function SettingsPage({
                   </p>
                 )}
                 {workspaceFailure && <p role="alert">{t(workspaceFailure)}</p>}
-                {scope === "workspace" && (
-                  <div className="scope-label">
-                    {t("settingsScope")}
-                    <Button
-                      type="button"
-                      title={workspace?.path}
-                      disabled={busy}
-                      onClick={onChoose}
-                    >
-                      {workspace?.name ?? t("chooseWorkspace")}
-                      <Icon name="chevron" size={14} />
-                    </Button>
-                  </div>
-                )}
-                {scope === "app" && (
-                  <div className="scope-label">
-                    {t("settingsScope")}
-                    <span>{t("appScope")}</span>
-                  </div>
-                )}
+                <div className="settings-heading">
+                  <strong>{t(title)}</strong>
+                  {scope === "desktop" && (
+                    <span>
+                      <Icon name="computer" size={15} />
+                      {t("thisDevice")}
+                    </span>
+                  )}
+                  {scope === "workspace" && (
+                    <div className="scope-label">
+                      {t("settingsScope")}
+                      <Button
+                        type="button"
+                        title={workspace?.path}
+                        disabled={busy}
+                        onClick={onChoose}
+                      >
+                        {workspace?.name ?? t("chooseWorkspace")}
+                        <Icon name="chevron" size={14} />
+                      </Button>
+                    </div>
+                  )}
+                  {scope === "app" && (
+                    <div className="scope-label">
+                      <Icon name="layers" size={15} />
+                      <span>{t("refreshShared")}</span>
+                    </div>
+                  )}
+                </div>
                 {active === "project" && (
                   <section className="settings-section-panel" id="project">
                     <h2>{t("projectInfo")}</h2>
@@ -283,12 +342,22 @@ export function SettingsPage({
                   </section>
                 )}
                 {active === "general" && (
-                  <GeneralSettingsPanel
-                    t={t}
-                    language={language}
-                    preferences={generalPreferences}
-                    update={updateGeneral}
-                  />
+                  <>
+                    <GeneralSettingsPanel
+                      t={t}
+                      language={language}
+                      preferences={generalPreferences}
+                      update={updateGeneral}
+                    />
+                    <section className="settings-section-panel quick-theme">
+                      <ThemeSettings
+                        t={t}
+                        preferences={appearancePreferences}
+                        update={updateAppearance}
+                        quick={() => navigate("appearance")}
+                      />
+                    </section>
+                  </>
                 )}
                 {active === "conversation" && (
                   <ConversationSettingsPanel
@@ -370,7 +439,9 @@ export function SettingsPage({
                 {active === "orchestration" && (
                   <PolicyPanel api={policyApi} t={t} />
                 )}
-                {(active === "providers" || active === "roles") && (
+                {(active === "agents" ||
+                  active === "providers" ||
+                  active === "roles") && (
                   <ProviderPanel
                     {...{
                       t,
@@ -387,7 +458,11 @@ export function SettingsPage({
                       agentAuthLocked: busy,
                       apiEnabled,
                     }}
+                    draftModelId={draftModelId}
                     section={active}
+                    navigate={navigate}
+                    selection={catalog}
+                    select={setCatalog}
                   />
                 )}
                 {active === "history" && (
@@ -459,10 +534,7 @@ export function SettingsPage({
                         </strong>
                         <span>{CORAX_VERSION}</span>
                       </div>
-                      <div className="settings-row">
-                        <strong>Codex</strong>
-                        <span>{codexVersion ?? "—"}</span>
-                      </div>
+                      <ReleaseList t={t} />
                     </div>
                   </section>
                 )}

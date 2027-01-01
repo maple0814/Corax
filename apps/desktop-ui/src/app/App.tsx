@@ -120,6 +120,10 @@ function Workbench({
 }): ReactElement {
   const { language } = preferences.general;
   const [settings, setSettings] = useState<SettingsSection>();
+  const [settingsTarget, targetSetting] =
+    useState<
+      import("../features/preferences/settings-catalog.js").SettingsHit
+    >();
   const settingsOpen = !!settings;
   const { isCompact, sidebarOpen, closeSidebar, toggleSidebar } =
     useSidebarNavigation(settingsOpen);
@@ -239,6 +243,7 @@ function Workbench({
       setSearchOpen(false);
       setSearchQuery("");
       setPanel(undefined);
+      targetSetting(undefined);
       setSettings(undefined);
       if (isCompact) closeSidebar();
     }
@@ -354,6 +359,7 @@ function Workbench({
         >
           {palette && (
             <GlobalSearch
+              memoryAvailable={runnerReady && !!conversationApi.memory}
               tools={
                 runnerReady && selectedWorkspace && !workspaceSelecting
                   ? conversationApi.workspaceDesk
@@ -387,7 +393,8 @@ function Workbench({
                     case "addProject":
                       return void addProject();
                     case "settings":
-                      return setSettings("general");
+                      targetSetting(item.setting);
+                      return setSettings(item.setting?.id ?? "general");
                     case "globalFind":
                       return showSearch();
                     case "globalCommands":
@@ -426,9 +433,6 @@ function Workbench({
                   language,
                   workspace,
                   conversation,
-                  providers: conversationApi.providers,
-                  nextTarget: conversationApi.mainAgent.selected,
-                  nativeReady: !!conversationApi.profile,
                   sessions,
                   sessionPage: conversationApi.sessionPage,
                   onMoreSessions: conversationApi.loadMoreSessions,
@@ -507,11 +511,16 @@ function Workbench({
                     resetAppearance: updates.resetAppearance,
                     preferencesStorageFailed: storageFailed,
                     active: settings,
+                    initialTarget: settingsTarget,
+                    draftModelId: draft
+                      ? (modelSelection ?? conversationApi.threadModel)?.id
+                      : undefined,
                     policyApi: runnerReady ? conversationApi : undefined,
                     storage: conversationApi.storage,
                     onSelect: setSettings,
                     workspace,
                     onBack: () => {
+                      targetSetting(undefined);
                       setSettings(undefined);
                       if (isCompact) closeSidebar();
                     },
@@ -564,7 +573,6 @@ function Workbench({
                     backup: runnerReady
                       ? conversationApi.backupHistory
                       : undefined,
-                    codexVersion,
                   }}
                 />
               )}
@@ -976,6 +984,8 @@ function Workbench({
                   />
                 )}
               <ActivityDrawer
+                project={workspace}
+                stats={conversationApi.deskControl.snapshot?.stats}
                 monitorRef={monitor}
                 providers={conversationApi.providers}
                 workspace={selectedWorkspace}

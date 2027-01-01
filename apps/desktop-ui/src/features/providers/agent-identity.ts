@@ -14,6 +14,7 @@ export type AgentMarkKind =
   | "openai"
   | "qwen"
   | "gemini"
+  | "antigravity"
   | "mistral"
   | "grok"
   | "kimi"
@@ -38,7 +39,7 @@ export type AgentIdentityLabels = {
 export function markForRuntime(
   runtime: AgentProfile["runtime"],
 ): AgentMarkKind {
-  if (runtime === "antigravity" || runtime === "gemini") return "gemini";
+  if (runtime === "antigravity" || runtime === "gemini") return runtime;
   if (runtime === "codex") return "codex";
   if (runtime === "grok-build") return "grok";
   if (runtime === "claude") return "claude";
@@ -72,7 +73,7 @@ export function markForAgent(
   if (agent === "deepseek") return "deepseek";
   if (agent === "kimi") return "kimi";
   if (agent === "glm") return "glm";
-  if (agent === "gemini" || agent === "antigravity") return "gemini";
+  if (agent === "gemini" || agent === "antigravity") return agent;
   if (agent === "grok" || agent === "grok-build") return "grok";
   if (agent === "qwen") return "qwen";
   return "unknown";

@@ -75,43 +75,128 @@
   box-shadow: inset 0 0 0 1px
     color-mix(in srgb, var(--color-accent) 8%, transparent);
 }
-.desk-panel-intro {
+.activity-drawer-heading .desk-tabs {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  align-self: stretch;
+  align-items: stretch;
+}
+.activity-drawer-heading .desk-tab {
+  border-radius: 0;
+  max-width: 100%;
+}
+.activity-drawer-heading .desk-tab.is-current {
+  background: none;
+}
+.activity-drawer-body .surface-options {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+.desk-option-group small {
+  color: var(--color-muted);
+  display: block;
+  padding: 5px;
+}
+.desk-option-group button {
+  display: flex;
+  width: 100%;
+}
+.session-overview,
+.inline-diff {
+  font-size: 0.92rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.session-overview section {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.session-overview section:first-child {
+  padding-top: 0;
+}
+.session-overview section:last-child {
+  border-bottom: 0;
+}
+.session-overview section > :is(button, div, strong),
+.overview-turns button,
+.inline-diff button {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 8px;
+  width: 100%;
   min-width: 0;
-  margin: 4px 0 14px;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--color-accent) 4%, var(--color-surface));
+  padding: 7px 6px;
+  text-align: start;
+  border-radius: 6px;
 }
-.desk-panel-intro-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
-  border: 1px solid color-mix(in srgb, var(--color-accent) 24%, transparent);
-  border-radius: 9px;
-  color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 9%, var(--color-surface));
+.session-overview section > strong {
+  font-weight: 600;
+  justify-content: space-between;
 }
-.desk-panel-intro > div {
+.session-overview section span,
+.inline-diff button span {
+  flex: 1;
   min-width: 0;
 }
-.desk-panel-intro h2 {
-  margin: 0;
-  color: var(--color-ink);
-  font-size: 0.98rem;
-  font-weight: 620;
-  line-height: 1.4;
+.session-overview button:hover,
+.inline-diff button:is(:hover, [aria-pressed="true"]) {
+  background: var(--hover);
 }
-.desk-panel-intro p {
-  margin: 3px 0 0;
+.session-overview small,
+.inline-diff small {
   color: var(--color-muted);
-  font-size: 0.8rem;
-  line-height: 1.45;
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+.session-overview svg {
+  flex: none;
+  color: var(--color-muted);
+}
+.session-overview .overview-attention strong {
+  color: var(--color-warning);
+}
+.inline-diff > small {
+  display: block;
+  margin-block: 7px;
+}
+.inline-diff pre {
+  overflow: auto;
+  font: 12px/1.7 var(--font-mono);
+  background: var(--color-code);
+  border-radius: 8px;
+  padding-block: 10px;
+}
+.inline-diff pre span {
+  display: block;
+  min-width: 100%;
+  width: max-content;
+  padding-inline-end: 8px;
+}
+.inline-diff em {
+  font-style: normal;
+  color: var(--color-faint);
+  display: inline-block;
+  width: 4ch;
+  margin-right: 1ch;
+  text-align: right;
+  user-select: none;
+}
+:is(.session-overview, .inline-diff) .add {
+  color: var(--color-success);
+}
+:is(.session-overview, .inline-diff) .remove {
+  color: var(--color-danger);
+}
+.inline-diff pre .added {
+  color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 10%, transparent);
+}
+.inline-diff pre .removed {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
 }
 .work-panel-content {
   min-width: 0;
@@ -372,4 +457,33 @@ button.desk-link:hover,
   .workspace-titlebar .connection-state {
     max-width: 14%;
   }
+}
+.activity-drawer .activity-drawer-heading {
+  border-bottom: 1px solid var(--color-border);
+}
+.activity-drawer .activity-drawer-heading button.icon-button {
+  width: 26px;
+  height: 28px;
+  flex: none;
+}
+.activity-drawer.is-open .activity-drawer-toggle {
+  display: none;
+}
+.activity-drawer .desk-option-group button {
+  display: flex;
+  align-items: center;
+}
+.overview-turns {
+  font-size: 0.9rem;
+  color: var(--color-muted);
+  max-height: 12rem;
+  overflow: auto;
+}
+.overview-turns summary {
+  cursor: pointer;
+  padding: 6px;
+}
+.overview-turns button[aria-pressed="true"] {
+  color: var(--color-accent);
+  background: var(--hover);
 }

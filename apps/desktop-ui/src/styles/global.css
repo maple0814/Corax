@@ -9,6 +9,7 @@
 @import "./preferences.css";
 @import "./appearance.css";
 @import "./model-picker.css";
+@import "./workbench-refresh.css";
 * {
   box-sizing: border-box;
 }

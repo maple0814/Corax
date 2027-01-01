@@ -7,6 +7,8 @@ import {
   type RoutingCommand,
 } from "@corax/protocol";
 import { CheckboxControl } from "../../components/ui/CheckboxControl.js";
+import { AgentMark } from "../../components/AgentMark.js";
+import { markForAgent } from "./agent-identity.js";
 import { Icon } from "../../components/Icon.js";
 import type { Localized } from "../../app/workbench.js";
 import type { TranslationKey } from "../../i18n/index.js";
@@ -33,18 +35,17 @@ type Props = Localized & {
   run: RunProvider;
   busy: boolean;
   error?: TranslationKey;
-  done: () => void;
+  done?: () => void;
 };
 export function ModelChecks({ t, provider, run, busy, error, done }: Props) {
   const { models, routing, id } = provider;
   const checks = routing?.checks ?? [];
   const existing = new Map(checks.map((c) => [c.model, c]));
-  const [picked, setPicked] = useState(
-    () =>
-      new Set(
-        checks.filter((c) => models.includes(c.model)).map((c) => c.model),
-      ),
-  );
+  // Only store explicit edits. A new check from the station editor must never be mistaken for a removal.
+  const [edits, setEdits] = useState(new Map<string, boolean>());
+  const picked = (model: string) =>
+    edits.get(model) ??
+    (existing.has(model) && existing.get(model)?.status !== "retired");
   const [retest, setRetest] = useState(new Set<string>());
   const [query, setQuery] = useState("");
   const [progress, setProgress] = useState<{
@@ -62,7 +63,7 @@ export function ModelChecks({ t, provider, run, busy, error, done }: Props) {
     },
     [id],
   );
-  const selected = models.filter((m) => picked.has(m));
+  const selected = models.filter((m) => picked(m));
   const pending = selected.filter(
     (model) =>
       !existing.has(model) ||
@@ -70,7 +71,7 @@ export function ModelChecks({ t, provider, run, busy, error, done }: Props) {
       retest.has(model),
   );
   const removed = checks
-    .filter((c) => models.includes(c.model) && !picked.has(c.model))
+    .filter((c) => models.includes(c.model) && edits.get(c.model) === false)
     .map((c) => c.model);
   const visible = [
     ...models,
@@ -79,12 +80,12 @@ export function ModelChecks({ t, provider, run, busy, error, done }: Props) {
   const agents = probeAgents(provider.transport);
   const disabled = busy || !!progress;
   function pick(model: string, checked: boolean) {
-    setPicked((previous) => {
-      const next = new Set(previous);
-      if (checked) next.add(model);
-      else next.delete(model);
-      return next;
-    });
+    setEdits((prev) => new Map(prev).set(model, checked));
+    if (!checked && retest.has(model)) {
+      const next = new Set(retest);
+      next.delete(model);
+      setRetest(next);
+    }
   }
   async function submit() {
     if (disabled || current.current || !routing) return;
@@ -105,6 +106,11 @@ export function ModelChecks({ t, provider, run, busy, error, done }: Props) {
         current.current = cmd;
         setProgress({ queue, index });
         if (!(await run({ type: "provider.manage", ...cmd }))) break;
+        setEdits((previous) => {
+          const next = new Map(previous);
+          next.delete(model);
+          return next;
+        });
         setRetest((previous) => {
           const next = new Set(previous);
           next.delete(model);
@@ -147,7 +153,7 @@ export function ModelChecks({ t, provider, run, busy, error, done }: Props) {
           const retired = !models.includes(model);
           const index = progress?.queue.indexOf(model) ?? -1;
           const queued = progress && index >= progress.index;
-          const selectedNow = picked.has(model) && !retired;
+          const selectedNow = picked(model) && !retired;
           const status = queued
             ? index === progress.index
               ? "routeChecking"
@@ -170,7 +176,7 @@ export function ModelChecks({ t, provider, run, busy, error, done }: Props) {
                   .join(" · ")
               : status
                 ? t(status)
-                : "";
+                : t("refreshUnchecked");
           return (
             <div className="check-row" key={model} data-checked={selectedNow}>
               <label>
@@ -182,7 +188,17 @@ export function ModelChecks({ t, provider, run, busy, error, done }: Props) {
                 />
                 <span title={model}>{model}</span>
               </label>
-              <small title={label}>{label}</small>
+              <small title={label} data-status={status}>
+                {status === "routeConnected" &&
+                  item?.agents.map((agent) => (
+                    <AgentMark
+                      key={agent}
+                      kind={markForAgent(agent)}
+                      size={14}
+                    />
+                  ))}
+                {label}
+              </small>
               {item && !retired && !queued && (
                 <Button
                   type="button"
@@ -213,13 +229,21 @@ export function ModelChecks({ t, provider, run, busy, error, done }: Props) {
         <small>{t("routeNotSupported")}</small>
       ) : (
         pending.length > 0 && (
-          <small>
+          <small className="check-preview">
+            <span>
+              {t("routePending")} · {pending.join(", ")}
+            </span>
             {t("routeFee")
               .replace("{site}", provider.name)
               .replace("{types}", agents.map((a) => protocols[a]).join(" / "))
               .replace("{n}", String(pending.length * agents.length))}
           </small>
         )
+      )}
+      {!!removed.length && (
+        <small>
+          {t("refreshRemove")} · {removed.join("、")}
+        </small>
       )}
       <div className="check-actions">
         <Button
@@ -258,7 +282,7 @@ export function ModelChecks({ t, provider, run, busy, error, done }: Props) {
               ? t("routeStart").replace("{n}", String(pending.length))
               : t("providerSaveChanges")}
           </Button>
-        ) : (
+        ) : done ? (
           <Button
             className="provider-primary"
             type="button"
@@ -266,6 +290,10 @@ export function ModelChecks({ t, provider, run, busy, error, done }: Props) {
             onClick={done}
           >
             {t("routeDone")}
+          </Button>
+        ) : (
+          <Button className="provider-primary" type="button" disabled>
+            {t("routeStart").replace("{n}", "0")}
           </Button>
         )}
       </div>

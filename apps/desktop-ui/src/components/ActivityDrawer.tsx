@@ -1,3 +1,4 @@
+import { Overview, InlineDiff } from "../features/desk/Overview.js";
 import { resolveRun } from "../features/workbench/run-rows.js";
 import { Button } from "@base-ui/react/button";
 import { DeskBar } from "../features/desk/DeskBar.js";
@@ -58,7 +59,7 @@ export type MonitorHandle = {
 function PanelIntro({ panel, t }: Localized & { panel: WorkPanel }) {
   const [icon, , label, description] = panels[panel];
   return (
-    <header className="desk-panel-intro" data-panel={panel}>
+    <header className="desk-panel-intro sr-only" data-panel={panel}>
       <span className="desk-panel-intro-icon">
         <Icon name={icon} size={17} />
       </span>
@@ -71,6 +72,10 @@ function PanelIntro({ panel, t }: Localized & { panel: WorkPanel }) {
 }
 
 type Props = LocalizedView & {
+  project?: import("../app/workbench.js").Workspace;
+  stats?: NonNullable<
+    import("../features/composer/desk-control.js").DeskControl["snapshot"]
+  >["stats"];
   monitorRef?: Ref<MonitorHandle>;
   workspace: string | undefined;
   conversation: ConversationUiState;
@@ -85,6 +90,8 @@ type Props = LocalizedView & {
 };
 export function ActivityDrawer({
   monitorRef,
+  project,
+  stats,
   workspace,
   t,
   language,
@@ -121,7 +128,8 @@ export function ActivityDrawer({
   }, [panel, scope, reveal]);
   const open = !!panel;
   const desk = useDesk();
-  const width = desk?.state.width ?? initialWidth;
+  const width =
+    panel === "overview" ? 286 : (desk?.state.width ?? initialWidth);
   const setWidth = desk?.resize ?? setInitialWidth;
   const scroll = useDeskScroll(open);
   const focusInstance = useInstanceFocus(scroll, panel, scope, selected);
@@ -285,6 +293,18 @@ export function ActivityDrawer({
     </>
   );
   const views: Record<WorkPanel, () => ReactElement> = {
+    overview: () => (
+      <Overview
+        language={language}
+        c={conversation}
+        t={t}
+        project={project}
+        stats={stats}
+        api={api}
+        panel={setPanel}
+      />
+    ),
+    diff: () => <InlineDiff t={t} />,
     agents: monitor,
     context: monitor,
     activity,
@@ -326,12 +346,26 @@ export function ActivityDrawer({
   return (
     <section
       ref={drawer}
+      onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          !event.nativeEvent.isComposing &&
+          !event.defaultPrevented &&
+          !(event.target as HTMLElement).closest("input,textarea,[role=dialog]")
+        ) {
+          event.stopPropagation();
+          event.preventDefault();
+          if (wide) desk?.maximize();
+          else if (panel !== "overview" && desk?.canBack) desk.back();
+          else setPanel();
+        }
+      }}
       style={{ "--monitor-width": `${width}px` } as React.CSSProperties}
       className={`activity-drawer ${wide ? "is-maximized" : ""} ${open ? "is-open" : ""} ${active ? "is-active" : ""}`}
       aria-label={t("workPanels")}
       data-testid="activity-drawer"
     >
-      {open && !wide && (
+      {open && !wide && panel !== "overview" && (
         <PaneDivider side="right" t={t} width={width} setWidth={setWidth} />
       )}
       <Button

@@ -1,5 +1,7 @@
 # Corax 1.1 · 验收索引
 
+[桌面界面更新](desktop-ui-refresh.md) 记录工作台、同名模型选站、会话概览、设置与版本提示的截图、受控验证、Windows 便携包实测和待核验项。
+
 [受管 Agent 与多 Agent 工作台](managed-agent-profiles.md) 记录六项功能、Windows 五运行时切换、同名模型跨站路由、配置修订与运行资源控制。记录 SHA-256 为 `a879ebe39d007b71b40d059cdd36fc0e2401a9497a14c608199ed51c78092dc4`。
 
 [P0 Agent 工作台控制](p0-agent-workbench-controls.md) 记录扩展单项显示、失败复测、站点与权限矩阵、运行资源快照、Windows 打包运行时和隔离 WebView2 组件交互验证。记录 SHA-256 为 `199247d30d1db92b6dec2c30d582c4e7d04c480ed261cb9c7f6727ce5a6ba68f`。

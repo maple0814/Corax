@@ -98,20 +98,28 @@ export const sections: Record<SettingsSection, Section> = {
       "hideModel",
     ],
   },
-  providers: {
-    title: "providerTitle",
+  agents: {
+    title: "refreshAgents",
     icon: "robot",
-    scope: "app",
-    fields: ["providerAdd", "providerDiscoverLocal", "providerApiConnections"],
+    scope: "desktop",
+    fields: ["providerDiscoverLocal", "refreshRescan"],
     aliases: [
+      "模型提供方",
       "provider",
       "agent 连接",
-      "API Key",
-      "密钥",
       "Codex",
       "Claude",
       "Gemini",
+      "Grok",
+      "Antigravity",
     ],
+  },
+  providers: {
+    title: "refreshStations",
+    icon: "link",
+    scope: "app",
+    fields: ["providerAdd", "providerApiConnections"],
+    aliases: ["模型提供方", "provider", "API Key", "密钥"],
   },
   roles: {
     title: "roleTitle",
@@ -208,7 +216,7 @@ export const sections: Record<SettingsSection, Section> = {
   },
 };
 
-const groups: {
+export const groups: {
   heading: TranslationKey;
   items: SettingsSection[];
   hidden?: boolean;
@@ -227,7 +235,14 @@ const groups: {
   },
   {
     heading: "agentConnectionsGroup",
-    items: ["providers", "roles", "orchestration", "monitor", "channels"],
+    items: [
+      "agents",
+      "providers",
+      "roles",
+      "orchestration",
+      "monitor",
+      "channels",
+    ],
   },
   {
     heading: "studioextensions",

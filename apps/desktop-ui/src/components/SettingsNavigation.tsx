@@ -3,7 +3,9 @@ import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
 import { useRef, useState, useEffect, useLayoutEffect } from "react";
 import type { Localized, SettingsSection } from "../app/workbench.js";
-import { Icon } from "./Icon.js";
+import { useUpdates } from "../features/updates/Updates.js";
+import { releaseStatus } from "../features/updates/version.js";
+import { Icon, BrandMark } from "./Icon.js";
 import { composingKey } from "../features/preferences/keyboard.js";
 import {
   sections,
@@ -16,11 +18,17 @@ export function SettingsNavigation({
   active,
   onSelect,
   available,
+  workspace,
 }: Localized & {
   active: SettingsSection;
   onSelect: (hit: SettingsHit, fromSearch: boolean) => void;
   available: { memory: boolean };
+  workspace?: string;
 }) {
+  const { items: releases } = useUpdates();
+  const hasUpdates = Object.entries(releases).some(
+    ([id, v]) => id !== "corax" && releaseStatus(v) === "refreshNew",
+  );
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(false);
   const [cursor, setCursor] = useState(0);
@@ -132,6 +140,9 @@ export function SettingsNavigation({
         }
       }}
     >
+      <div className="settings-brand" data-tauri-drag-region="">
+        <BrandMark /> Corax
+      </div>
       <div className="settings-search-bar">
         <Button
           type="button"
@@ -228,7 +239,14 @@ export function SettingsNavigation({
               role="group"
               aria-label={t(heading)}
             >
-              {!hidden && <strong>{t(heading)}</strong>}
+              {!hidden && (
+                <strong>
+                  {t(heading)}
+                  {heading === "workspaceTools" && (
+                    <span title={workspace}>{workspace}</span>
+                  )}
+                </strong>
+              )}
               {items.map(({ id }) => {
                 const section = sections[id];
                 const label = t(section.title);
@@ -247,6 +265,9 @@ export function SettingsNavigation({
                   >
                     <Icon name={section.icon} size={16} />
                     <span>{label}</span>
+                    {id === "agents" && hasUpdates && (
+                      <i className="update-dot" title={t("refreshNew")} />
+                    )}
                   </Link>
                 );
               })}

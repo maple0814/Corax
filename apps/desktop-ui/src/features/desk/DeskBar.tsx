@@ -10,6 +10,12 @@ import { panels, resourceTitle, surface } from "./resources.js";
 import { useDesk, type Desk } from "./use-desk.js";
 import "./desk.css";
 
+const toolGroups = [
+  ["refreshGroupRun", ["agents", "context", "activity"]],
+  ["agentPolicy", ["plans", "workflow", "trajectory"]],
+  ["refreshGroupCheck", ["evidence", "implementation"]],
+] as const;
+
 function Tabs({ desk, t }: Localized & { desk: Desk }) {
   const { state, current } = desk;
   const list = useRef<HTMLDivElement>(null);
@@ -45,53 +51,55 @@ function Tabs({ desk, t }: Localized & { desk: Desk }) {
         ref={list}
         aria-label={t("deskTabs")}
       >
-        {state.tabs.map(({ resource, id }) => {
-          const active = current?.id === id;
-          const label = resourceTitle(resource, t);
-          return (
-            <div
-              key={id}
-              role="presentation"
-              className={`desk-tab ${active ? "is-current" : ""}`}
-            >
-              <BaseTabs.Tab
-                value={id}
-                title={`${label} · ${t("deskTabHint")}`}
-                aria-controls={active ? "desk-content" : undefined}
-                onKeyDown={(e) => {
-                  if (
-                    composingKey(e.nativeEvent) ||
-                    e.ctrlKey ||
-                    e.altKey ||
-                    e.metaKey
-                  )
-                    return;
-                  if (e.key === "Delete") {
-                    e.preventDefault();
+        {state.tabs
+          .filter((tab) => tab.id !== "overview")
+          .map(({ resource, id }) => {
+            const active = current?.id === id;
+            const label = resourceTitle(resource, t);
+            return (
+              <div
+                key={id}
+                role="presentation"
+                className={`desk-tab ${active ? "is-current" : ""}`}
+              >
+                <BaseTabs.Tab
+                  value={id}
+                  title={`${label} · ${t("deskTabHint")}`}
+                  aria-controls={active ? "desk-content" : undefined}
+                  onKeyDown={(e) => {
+                    if (
+                      composingKey(e.nativeEvent) ||
+                      e.ctrlKey ||
+                      e.altKey ||
+                      e.metaKey
+                    )
+                      return;
+                    if (e.key === "Delete") {
+                      e.preventDefault();
+                      keyboard.current = true;
+                      desk.close(id);
+                    }
+                  }}
+                >
+                  <Icon name={panels[surface(resource)][0]} size={14} />
+                  <span>{label}</span>
+                </BaseTabs.Tab>
+                <Button
+                  type="button"
+                  className="icon-button"
+                  tabIndex={active ? 0 : -1}
+                  aria-label={`${t("deskClose")} · ${label}`}
+                  title={t("deskClose")}
+                  onClick={() => {
                     keyboard.current = true;
                     desk.close(id);
-                  }
-                }}
-              >
-                <Icon name={panels[surface(resource)][0]} size={14} />
-                <span>{label}</span>
-              </BaseTabs.Tab>
-              <Button
-                type="button"
-                className="icon-button"
-                tabIndex={active ? 0 : -1}
-                aria-label={`${t("deskClose")} · ${label}`}
-                title={t("deskClose")}
-                onClick={() => {
-                  keyboard.current = true;
-                  desk.close(id);
-                }}
-              >
-                <Icon name="close" size={13} />
-              </Button>
-            </div>
-          );
-        })}
+                  }}
+                >
+                  <Icon name="close" size={13} />
+                </Button>
+              </div>
+            );
+          })}
       </BaseTabs.List>
     </BaseTabs.Root>
   );
@@ -159,9 +167,12 @@ export function DeskBar({
   };
   useLayoutEffect(() => {
     if (!choosing) return;
-    options.current
-      ?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
-      ?.focus({ preventScroll: true });
+    const selected = options.current?.querySelector<HTMLButtonElement>(
+      'button[aria-pressed="true"]',
+    );
+    (selected ?? options.current?.querySelector("button"))?.focus({
+      preventScroll: true,
+    });
     const outside = (e: PointerEvent) => {
       if (
         e.target instanceof Node &&
@@ -178,19 +189,24 @@ export function DeskBar({
   return (
     <>
       <div className="activity-drawer-heading" data-tauri-drag-region="">
-        {desk && (
+        {desk && panel !== "overview" && (
           <Button
             type="button"
             className="icon-button"
             title={t("deskBack")}
             aria-label={t("deskBack")}
-            disabled={!desk.canBack}
-            onClick={() => desk.back()}
+            onClick={() => (desk.canBack ? desk.back() : desk.resume())}
           >
             <Icon name="back" size={16} />
           </Button>
         )}
-        <strong data-tauri-drag-region="">{t("deskTitle")}</strong>
+        {!desk || panel === "overview" ? (
+          <strong data-tauri-drag-region="">
+            {t(panel === "overview" ? "refreshOverview" : "deskTitle")}
+          </strong>
+        ) : (
+          <Tabs desk={desk} t={t} />
+        )}
         <Button
           type="button"
           className="icon-button desk-picker"
@@ -205,7 +221,7 @@ export function DeskBar({
         </Button>
         {desk && (
           <>
-            <TabMenu desk={desk} t={t} />
+            {panel !== "overview" && <TabMenu desk={desk} t={t} />}
             <Button
               type="button"
               className="icon-button"
@@ -244,28 +260,34 @@ export function DeskBar({
           }
         }}
       >
-        {(Object.keys(panels) as WorkPanel[]).map((id) => {
-          const [icon, key, short] = panels[id];
+        {toolGroups.map(([heading, group]) => {
           return (
-            <Button
-              key={id}
-              data-panel={id}
-              type="button"
-              aria-pressed={panel === id}
-              title={t(key)}
-              aria-label={t(key)}
-              onClick={() => {
-                dismiss();
-                setPanel(id);
-              }}
-            >
-              <Icon name={icon} size={16} />
-              <span className="surface-label">{t(short)}</span>
-            </Button>
+            <div className="desk-option-group" key={heading}>
+              <small>{t(heading)}</small>
+              {group.map((id) => {
+                const [icon, key, short] = panels[id];
+                return (
+                  <Button
+                    key={id}
+                    data-panel={id}
+                    type="button"
+                    aria-pressed={panel === id}
+                    title={t(panels[id][3])}
+                    aria-label={t(key)}
+                    onClick={() => {
+                      dismiss();
+                      setPanel(id);
+                    }}
+                  >
+                    <Icon name={icon} size={16} />
+                    <span className="surface-label">{t(short)}</span>
+                  </Button>
+                );
+              })}
+            </div>
           );
         })}
       </div>
-      {desk && <Tabs desk={desk} t={t} />}
     </>
   );
 }

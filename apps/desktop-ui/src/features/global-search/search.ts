@@ -47,6 +47,7 @@ export type Choice = {
   action?: Action;
   product?: string;
   file?: string;
+  setting?: import("../preferences/settings-catalog.js").SettingsHit;
 };
 export function matches(value: string, query: string) {
   return value

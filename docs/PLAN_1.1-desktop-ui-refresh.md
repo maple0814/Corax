@@ -1,6 +1,6 @@
 # Corax 1.1 · 桌面工作台界面更新计划
 
-**状态**　主窗、右栏和设置按本计划的预览推进。六套明暗主题已在 `aabe596` 落地，专项结果见第 4.1 节。其余界面改造待实施，真实版本查询和整体桌面验收均为 `not_run`。图中的项目、版本、能力与检测结果均为示例。
+**状态**　主窗、更新提示、选模、会话概览、只读差异和设置已接入桌面应用。六套主题见 `aabe596`。实测范围、截图与待核验项见[桌面界面验收](acceptance/1.1/desktop-ui-refresh.md)。下方概念图与受控场景中的项目、版本和检测结果均为示例。
 
 **实施路线**　先完成一条可以实际发送的桌面对话，再补齐选模、权限和跨站交接，随后接入右栏和设置。版本查询可独立推进。第 5 节列出每阶段的交付条件，第 6 节用于逐项验收。
 
@@ -128,7 +128,7 @@
 
 1. 先整理[工作台栏](../apps/desktop-ui/src/features/desk/DeskBar.tsx)及[面板容器](../apps/desktop-ui/src/components/ActivityDrawer.tsx)，合并顶部导航，抽出会话概览。复用[资源身份](../apps/desktop-ui/src/features/desk/resources.ts)和[会话内导航](../apps/desktop-ui/src/features/desk/use-desk.ts)。验证同一资源重复打开只聚焦一次，切换项目后恢复各自的标签、阅读位置和草稿。
 2. 接入[实例监视](../apps/desktop-ui/src/features/workbench/AgentMonitor.tsx)、[运行看板](../apps/desktop-ui/src/features/workbench/RunBoard.tsx)和[资源看板](../apps/desktop-ui/src/features/workbench/ResourceBoard.tsx)。验证有无子任务、多个待处理、断线、资源回收与过期操作。切换和收起视图时，按需释放视图订阅，任务继续由原运行时管理。
-3. 文件变更目前由独立的[审阅面板](../apps/desktop-ui/src/features/composer/ReviewPanel.tsx)承载。图中的内嵌差异为拟议改造，先复用现有审阅入口，再将只读内容接入标签。沿用[回合审阅边界](decisions/0187-change-review-delivery.md)，区分工作区观察与执行回执。验证未授权时仅导航，打开概览、切换和展开已有记录产生的额外文件读取、模型请求与审批提交均为零。
+3. 文件变更目前由独立的[审阅面板](../apps/desktop-ui/src/features/composer/ReviewPanel.tsx)承载。内嵌差异复用审阅请求，按回合和文件展示只读内容。沿用[回合审阅边界](decisions/0187-change-review-delivery.md)，区分工作区观察与执行回执。验证未授权时仅导航，打开概览、切换和展开已有记录产生的额外文件读取、模型请求与审批提交均为零。
 
 ### 4.4 设置 · 通用、Agent 管理与中转站
 

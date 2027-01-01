@@ -29,6 +29,23 @@ export function AgentMark({
   kind: AgentMarkKind;
   size?: number;
 }) {
+  if (kind === "antigravity")
+    return (
+      <svg
+        aria-hidden="true"
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+      >
+        <path d="M2 18Q5 17 7 11" stroke="#36ac83" />
+        <path d="M7 11Q10 2 13 6" stroke="#4795ed" />
+        <path d="M13 6Q15 7 17 13" stroke="#9373d6" />
+        <path d="M17 13Q19 18 22 18" stroke="#ec8463" />
+      </svg>
+    );
   const asset = assetMarks[kind];
   if (asset?.mode === "image")
     return (

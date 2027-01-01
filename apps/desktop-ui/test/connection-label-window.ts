@@ -23,17 +23,17 @@ function checkSettings(
   refs: string[],
 ) {
   const names = [
-    ...host.querySelectorAll<HTMLElement>("#providers article summary strong"),
+    ...host.querySelectorAll<HTMLElement>(
+      "#providers .station-grid nav button strong bdi",
+    ),
   ];
   const selected = (role: string) =>
     host.querySelector<HTMLElement>(`#model-${role}`)?.innerText;
-  const identifiers = [
-    ...host.querySelectorAll("#providers article details p code"),
-  ];
+  const identifiers = names.map((name) => name.title);
   if (
     names.length !== 2 ||
     identifiers.length !== 2 ||
-    identifiers.some((code, i) => code.textContent !== refs[i].split(":")[1]) ||
+    identifiers.some((code, i) => code !== refs[i].split(":")[1]) ||
     first !== `API · ${names[0].innerText} · same` ||
     second !== `API · ${names[1].innerText} · same` ||
     !selected("main")?.startsWith(second) ||

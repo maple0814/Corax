@@ -75,6 +75,7 @@ import type {
   ConversationTimelineDetailRow,
   ConversationTimelineRow,
 } from "../features/conversation/timeline.js";
+import { TurnIdentity } from "../features/conversation/TurnIdentity.js";
 import { ConversationTurnWork } from "../features/conversation/ConversationTurnWork.js";
 import { turnLiveActivity } from "../features/conversation/turn-live-activity.js";
 import { ConversationMetrics } from "../features/conversation/ConversationMetrics.js";
@@ -290,6 +291,10 @@ export function ConversationView({
     if (row.kind === "turnWork") {
       return (
         <div key={row.key} className="turn-heading">
+          <TurnIdentity
+            instances={conversation.instances}
+            turn={row.timing.turnId}
+          />
           <ConversationTurnWork
             timing={row.timing}
             original={
@@ -1289,6 +1294,33 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                 (!busy || conversation.sessionId) && (
                   <AttachFiles control={materials} t={t} />
                 )}
+              <Button
+                className="composer-icon-button"
+                type="button"
+                onClick={onPrompts}
+                onContextMenu={(e) => {
+                  if (onCommandPanel && !promptsOpen) {
+                    e.preventDefault();
+                    commands.current?.showModal();
+                  }
+                }}
+                disabled={promptDisabled}
+                aria-label={t("prompts")}
+                title={t("prompts")}
+                aria-expanded={promptsOpen}
+                aria-controls="quick-prompts"
+              >
+                <Icon name="plus" size={17} />
+              </Button>
+              <Button
+                className="composer-context icon-button"
+                type="button"
+                onClick={onContext}
+                title={t("showContext")}
+                aria-label={t("showContext")}
+              >
+                <Icon name="layers" size={16} />
+              </Button>
               {!picker.unassigned && (
                 <ComposerPermissions
                   key={`${main}:${conversation.sessionId}:${profile?.instanceId}`}
@@ -1322,33 +1354,6 @@ const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(
                   planLocked
                 }
               />
-              <Button
-                className="composer-icon-button"
-                type="button"
-                onClick={onPrompts}
-                onContextMenu={(e) => {
-                  if (onCommandPanel && !promptsOpen) {
-                    e.preventDefault();
-                    commands.current?.showModal();
-                  }
-                }}
-                disabled={promptDisabled}
-                aria-label={t("prompts")}
-                title={t("prompts")}
-                aria-expanded={promptsOpen}
-                aria-controls="quick-prompts"
-              >
-                <Icon name="plus" size={17} />
-              </Button>
-              <Button
-                className="composer-context icon-button"
-                type="button"
-                onClick={onContext}
-                title={t("showContext")}
-                aria-label={t("showContext")}
-              >
-                <Icon name="layers" size={16} />
-              </Button>
               {actions?.steer && !blocked && (
                 <SteerButton t={t} run={actions.steer} />
               )}

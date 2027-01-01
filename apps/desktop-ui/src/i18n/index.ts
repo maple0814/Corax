@@ -1,3 +1,4 @@
+import { zhRefresh, enRefresh } from "../features/updates/strings.js";
 import { zhManaged, enManaged } from "../features/workbench/managed-strings.js";
 import { zhExtensions, enExtensions } from "../features/extensions/strings.js";
 import { zhStudio, enStudio } from "../features/studio/strings.js";
@@ -15,6 +16,7 @@ const messages = {
     ...zhStudio,
     ...zhExtensions,
     ...zhManaged,
+    ...zhRefresh,
     ...zhOnboarding,
     ...zhWorkbench,
     ...zhDesk,
@@ -1121,6 +1123,7 @@ const messages = {
     ...enStudio,
     ...enExtensions,
     ...enManaged,
+    ...enRefresh,
     ...enOnboarding,
     ...enWorkbench,
     ...enDesk,

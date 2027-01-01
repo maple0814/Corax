@@ -1,3 +1,4 @@
+import { useDesk } from "../desk/use-desk.js";
 import { useState } from "react";
 import { Button } from "@base-ui/react/button";
 import type { ChangeSet } from "@corax/protocol";
@@ -9,6 +10,7 @@ export function TurnChanges({
   group,
   turn,
 }: Localized & { actions: DeskControl; group: string; turn: string }) {
+  const desk = useDesk();
   const [open, toggle] = useState(false);
   const [patch, set] = useState<ChangeSet | null>();
   const stat = actions.snapshot?.stats?.find((s) => s.turn === turn);
@@ -46,7 +48,11 @@ export function TurnChanges({
               {patch.files.map((f) => (
                 <Button
                   key={f.path}
-                  onClick={() => actions.review(turn, f.path)}
+                  onClick={() =>
+                    desk
+                      ? desk.showDiff(turn, patch, f.path)
+                      : actions.review(turn, f.path)
+                  }
                 >
                   {f.path}{" "}
                   {f.binary ? t("deskBinary") : `+${f.added} −${f.removed}`}

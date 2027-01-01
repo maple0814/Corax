@@ -1,3 +1,4 @@
+import { sections, settingsResults } from "../preferences/settings-catalog.js";
 import { useEffect, useLayoutEffect, useState, useRef, useId } from "react";
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
@@ -18,6 +19,7 @@ import "./search.css";
 
 import type { CallDesk } from "../composer/desk-client.js";
 type Props = Localized & {
+  memoryAvailable?: boolean;
   tools?: CallDesk;
   projects: ProjectNavigation;
   enabled: boolean;
@@ -115,6 +117,7 @@ function useToolMatches(call: CallDesk | undefined, query: string) {
   return results;
 }
 export function GlobalSearch({
+  memoryAvailable = false,
   projects,
   t,
   enabled,
@@ -128,7 +131,7 @@ export function GlobalSearch({
   const [composing, convert] = useState(false);
   const query = value.trim();
   const result = useResults(projects.rows, composing ? "" : query);
-  const items = choices(
+  const resultsWithoutSettings = choices(
     t,
     projects.rows,
     query,
@@ -136,6 +139,20 @@ export function GlobalSearch({
     enabled,
     !!tools,
   );
+  const settingsChoices: Choice[] = query.trim()
+    ? settingsResults(query, { memory: memoryAvailable })
+        .flatMap((group) => group.items)
+        .slice(0, 8)
+        .map((setting) => ({
+          id: "setting:" + setting.id + ":" + (setting.target ?? ""),
+          setting,
+          action: "settings",
+          group: "globalActions",
+          title: t(setting.target ?? sections[setting.id].title),
+          detail: t("settings") + " · " + t(sections[setting.id].title),
+        }))
+    : [];
+  const items = [...resultsWithoutSettings, ...settingsChoices];
   const local = useToolMatches(tools, composing ? "" : query);
   if (local) items.push(...local.items);
   const [cursor, select] = useState<string>();
